@@ -10,8 +10,7 @@
  * (Item 2010) One of the things the one that lives in the yard does (game/world/catHome's nextHome says how often); not at every time: none for a while after one has (BOX_REST), none come to be fed (it has
  * the door on its mind), none in the rain unless the box stands under the eave, none while the shop's shutting (the staff going out past
  * it), none with someone close to it. In it, someone coming close has it duck down in it (not off: it feels safe in a box); rain coming on
- * has it out and away to cover (unless it's under the eave); the owner free to come out to it (the shop shut and him done) has it out and
- * to the door to be fed. While it's in it no one comes to stroke it.
+ * has it out and away to cover (unless it's under the eave). While it's in it no one comes to stroke it.
  *
  * All of it here in the box's own frame (the street's units): x along its length, z out from its front (toward the street), y up from its
  * foot; the box as its model has it.
@@ -144,12 +143,10 @@ export const rollMay = (o: RollNow) =>
   o.beat === 'roll' && !o.duck && !o.poke && !o.perched && !o.turning && o.there && !o.over && !o.rolled && o.left >= ROLL_MIN
 
 /** in it, what it does about what's going on: plays on; ducks down in it (someone near it, or a clap of thunder: it doesn't run, a box is
- * safe); hops out (its time's up, or rain on it); hops out to be fed (the owner come free to come out to it since it got in: the shop shut
- * and him done) */
-export type BoxNow = { t: number; stay: number; wet: boolean; sheltered: boolean; near: boolean; fright: boolean; free: boolean; freeBefore: boolean }
-export function boxLeave(o: BoxNow): 'play' | 'duck' | 'out' | 'beg' {
+ * safe); hops out (its time's up, or rain on it) */
+export type BoxNow = { t: number; stay: number; wet: boolean; sheltered: boolean; near: boolean; fright: boolean }
+export function boxLeave(o: BoxNow): 'play' | 'duck' | 'out' {
   if (o.wet && !o.sheltered) return 'out'
-  if (o.free && !o.freeBefore) return 'beg'
   if (o.near || o.fright) return 'duck'
   return o.t >= o.stay ? 'out' : 'play'
 }
@@ -250,17 +247,6 @@ export function boxRejoin(pts: readonly BoxPt[], s0: number, p: BoxPt): number {
   const cum = lengthsOf(pts), total = cum[cum.length - 1]
   const { s } = nearestOn(pts, cum, p, s0)
   return Math.min(total, (s ?? s0) + REJOIN_ON)
-}
-/** (item 1816) from the box (`p`) to a spot on the front's line (called to be fed by the door): straight there from before the front; from a
- * side strip along it and round the corner first (`round`, as its ways take it: straight there went through the bamboo's pot) */
-export function boxToFront(p: BoxPt, to: BoxPt, line: BoxLine, laneZ: number, round: number): BoxPt[] {
-  if (typeof line === 'number') return [p, to]
-  const k = Math.sign(to.x - line.x) || 1, out: BoxPt[] = [p, { x: line.x, z: Math.min(p.z + 0.15, laneZ - round) }]
-  for (let i = 0; i <= 4; i++) {
-    const a = (i / 4) * (Math.PI / 2)
-    out.push({ x: line.x + k * round * (1 - Math.cos(a)), z: laneZ - round + round * Math.sin(a) })
-  }
-  return [...out, to]
 }
 
 // ---- its hops in and out

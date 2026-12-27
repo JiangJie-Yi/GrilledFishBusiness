@@ -1,12 +1,13 @@
 // 住在後院的貓（第 2010 項，店主 2026-12-27：「貓咪不會從側邊出現或消失，然後因為垃圾桶移到後方，所以有6成比例的活動地點都在後院，有時候會翻找廚餘桶，並窩在紙箱內or紙箱回收區。」）
 import { expect } from 'vitest'
 import type { Rect } from '@/game/world/groundLayout'
-import { DEN_FLAP, DEN_REST, GO_AT, HOME_SECS, RIM_REACH, RUM, RUM_S, RUM_STAGES, YARD_PART, denFlap, dryPlace, errandTo, fleeTo, goesOut, hides, homeMap, homeOn, homeTop, homeWay, inTheYard, nextHome,
+import { BARRED, DEN_FLAP, DEN_REST, GO_AT, HOME_NEAR, HOME_SECS, RIM_REACH, RUM, RUM_S, RUM_STAGES, SHY_OFF, YARD_PART, asideAt, awayFrom, denFlap, dryAt, dryPlace, eatSecs, errandTo, fleeTo, goesOut,
+  goneBy, headOn, hides, homeMap, homeOn, homeTop, homeWay, homeYield, inTheYard, nextHome, wayBarred,
   rumAt, rumDeep, rumIn, rumLen, rumLid, rumOff, tallyOn, tripSide, underRoof,
-  type Errand, type HomeAt, type HomePlace, type HomeTally, type HomeWay } from '@/game/world/catHome'
-import { catWay, planCatVisit, wayLen, type CatStreet } from '@/game/world/strayCats'
+  type Errand, type HomeAt, type HomePlace, type HomeMap, type HomeTally, type HomeWay, type HomeYield } from '@/game/world/catHome'
+import { RUN_NEAR, catWay, planCatVisit, wayLen, type CatPoint, type CatStreet } from '@/game/world/strayCats'
 import { BOX_SPOT, boxStay, boxTurnOff } from '@/game/world/catBox'
-import { PAPER, SLAB_Y, YARD_WALL, paperRects } from '@/game/world/yard'
+import { PAPER, PAPER_PUT, SLAB_Y, YARD_WALL, movedPaper, paperRects, type PaperMove } from '@/game/world/yard'
 import { yardStreet, type YardStreet } from '@/game/world/yardCats'
 import { isNight } from '@/game/world/clock'
 import { PLAY_RUN, leapUp, perchSpots } from '@/game/world/catPlay'
@@ -27,6 +28,11 @@ const FRONT: CatStreet = { laneZ: 4.8055, curbZ: 4.5955, sideX: [-4.909, 2.422],
 const plan = backyard()
 const street: YardStreet = yardStreet(plan, { sides: SIDES, all: ALL, meter: METER, lids: LIDS, scale: DUMPSTER.scale, earth: -0.462 })
 const map = homeMap(plan, street, -FRONT.backZ)
+/** home with the cardboard moved so in the shop's editor (null: it isn't there at all) */
+const movedHome = (by: Partial<PaperMove> | null): HomeMap => {
+  const m = by && { ...PAPER_PUT, ...by }
+  return homeMap(plan, yardStreet(plan, { sides: SIDES, all: ALL, meter: METER, lids: LIDS, scale: DUMPSTER.scale, earth: -0.462, paper: m ?? undefined }), -FRONT.backZ, m)
+}
 /** a walk's and a jog's pace (guestbar/strayCat's WALK, its trot along the sides) */
 const WALK = 0.198, JOG = 0.48
 const secsOf = (w: HomeWay) => { const j = w.jogs.reduce((s, [a, b]) => s + b - a, 0); return (wayLen(w.pts) - j) / WALK + j / JOG + w.hops.length * 1.1 }
@@ -191,9 +197,20 @@ feature('住在後院的貓（第 2010 項）', () => {
     })
     and('吃的地方在紙板堆上，沒有超出邊緣', () => { expect(homeOn(map, e.x + rumOff('eat', 0), e.z)).toBe('pile'); expect(e.x + rumOff('eat', 0) + 0.15).toBeLessThan(map.pile.x[1]); expect(e.x + rumOff('eat', 0) - 0.13).toBeGreaterThan(map.pile.x[0]); expect(RUM_S.dig).toBeGreaterThan(4); expect(RUM.lid).toBeLessThan(1.2) })
     and('有人走近，往遠離那個人的方向跑：能躲進大紙箱就躲進去', () => {
-      expect(fleeTo(map, { x: 0.38, z: 5.8 }, { x: 1.2, z: 6.4 }, true)).toBe('den')
-      expect(fleeTo(map, { x: 0.38, z: 5.8 }, { x: -0.5, z: 6.4 }, true)).toBe(1)
-      expect(fleeTo(map, { x: 0.38, z: 5.8 }, { x: 1.2, z: 6.4 }, false)).toBe(0)
+      const from = (near: CatPoint, ok: boolean) => fleeTo(map, { x: 0.38, z: 5.8, on: homeOn(map, 0.38, 5.8) }, near, [near], ok)
+      expect(from({ x: 1.2, z: 6.4 }, true)).toBe('den')
+      expect(from({ x: -0.5, z: 6.4 }, true)).toBe(1)
+      expect(from({ x: 1.2, z: 6.4 }, false)).toBe(0)
+    })
+    and('吃到一半被拎起來或被嚇跑，放下後從剩下的那一點接著吃，不會變回半條', () => {
+      expect(eatSecs(RUM.fish)).toBeCloseTo(RUM_S.eat); expect(eatSecs(1)).toBe(0)
+      for (const gone of [RUM.fish, 0.62, 0.8, 0.97]) {
+        const secs = eatSecs(gone)
+        expect(goneBy(secs)).toBeCloseTo(gone)
+        let was = gone
+        for (let t = 0; t <= secs; t += 1 / 30) { const g = goneBy(secs - t); expect(g).toBeGreaterThanOrEqual(was - 1e-9); expect(g).toBeLessThanOrEqual(1); was = g }
+        expect(goneBy(0)).toBe(1)
+      }
     })
   })
 
@@ -221,6 +238,133 @@ feature('住在後院的貓（第 2010 項）', () => {
     })
     and('在水泥地上玩、打滾都不擋在後門的階梯前', () => {
       for (let i = 0; i < 300; i++) { const e = errandTo(rnd, map, 'slab'); expect(e.x).toBeLessThan(map.steps[0] - 0.4); expect(e.x).toBeGreaterThan(map.sides[0] + 0.4); expect(PLAY_RUN).toBeLessThan(1) }
+    })
+  })
+
+  scenario('店主在開發者模式拖走紙箱回收區，牠的家跟著搬', ({ given, then, and }) => {
+    const all: HomePlace[] = ['pile', 'rummage', 'den', 'under', 'wall', 'drum', 'slab', 'front', 'pile', 'den', 'steps']
+    given('沒搬的時候，紙板堆、大紙箱、廚餘桶旁都去得了', () => { expect(map.there).toEqual({ den: true, pile: true, drum: true }) })
+    then('往巷子拖出來一點，大紙箱的開口和紙板堆就在新的位置', () => {
+      const m = movedHome({ x: 0.1, z: -0.2 })
+      expect(m.there).toEqual({ den: true, pile: true, drum: false })
+      expect(m.den.x).toBeCloseTo(map.den.x - 0.1); expect(m.den.mouth).toBeCloseTo(map.den.mouth + 0.2); expect(m.den.deep).toBeCloseTo(map.den.deep + 0.2)
+      expect(m.pile.nest.z).toBeCloseTo(map.pile.nest.z + 0.2)
+      expect(homeTop(m, m.pile.nest.x, m.pile.nest.z)).toBe(map.pile.top); expect(homeOn(m, m.den.x, m.den.deep)).toBe('den')
+    })
+    and('拖到哪裡，牠睡的地方都在紙板堆上，走進的都是大紙箱的開口，一路不穿過桶子、紙箱、階梯、矮牆', () => {
+      const { dumpster, cart, drum } = plan.boxes, step = plan.steps, rnd = rand(21)
+      let dens = 0
+      for (let dx = -4.2; dx <= 1.6; dx += 0.15) for (let dz = -1.2; dz <= 0.1; dz += 0.1) {
+        const by = { x: dx, z: dz }, m = movedHome(by), full = { ...PAPER_PUT, ...by }
+        const own = paperRects(plan), den = movedPaper(plan, own.den, full), pile = movedPaper(plan, own.pile, full)
+        const solid: Rect[] = [dumpster, cart, drum, own.box, [step.x[0], step.edges[step.edges.length - 1], step.x[1], 0], ...plan.wall.runs.map(([a, b]) => [a, plan.wall.z[0], b, plan.wall.z[1]] as Rect)]
+        for (const p of ['den', 'pile'] as const) {
+          if (!m.there[p]) continue
+          if (p === 'den') dens++
+          const e = errandTo(rnd, m, p), r = p === 'den' ? den : pile, w = homeWay(m, { x: m.sides[0], z: m.lane - 1, on: 'ground' }, e)
+          // (put right into something else: that's where it's been put)
+          if (solid.some((s) => r[0] < s[2] && r[2] > s[0] && r[1] < s[3] && r[3] > s[1])) continue
+          expect(-e.x > r[0] && -e.x < r[2] && -e.z > r[1] && -e.z < r[3], `${p} at ${dx.toFixed(2)},${dz.toFixed(2)}`).toBe(true)
+          // (from the lane in to it: the last of its way)
+          for (let i = 1; i < w.pts.length; i++) {
+            const a = w.pts[i - 1], b = w.pts[i]
+            if (a.z < m.lane - 0.001 && i < w.pts.length - 3) continue
+            for (let k = 0; k <= 12; k++) {
+              const x = -(a.x + ((b.x - a.x) * k) / 12), z = -(a.z + ((b.z - a.z) * k) / 12)
+              for (const s of solid) expect(x > s[0] && x < s[2] && z > s[1] && z < s[3], `${p} moved ${dx.toFixed(2)},${dz.toFixed(2)} through ${s}`).toBe(false)
+            }
+          }
+        }
+      }
+      expect(dens).toBeGreaterThan(20)
+    })
+    and('搬到走不到的地方（轉了向、抬在半空、擋在矮牆外、整件不在）就當沒有大紙箱：不進去也不打架，其他地方照常去', () => {
+      const day = { day: false, wet: false, last: null, since: () => 1e9 }
+      for (const by of [{ turn: Math.PI / 2 }, { turn: 0.3 }, { up: 0.4 }, { size: 1.5 }, { z: -1.5 }, { z: -0.6 }, { x: 3 }, null]) {
+        const m = movedHome(by), rnd = rand(5), seen = new Set<HomePlace>()
+        expect(m.there.den, JSON.stringify(by)).toBe(false); expect(m.there.drum).toBe(false)
+        const ok = (p: HomePlace) => (p === 'den' ? m.there.den : p === 'pile' ? m.there.pile : p === 'rummage' ? m.there.drum : true)
+        for (let i = 0; i < 200; i++) seen.add(nextHome(rnd, { ...day, ok, den: true }))
+        expect(seen.has('den')).toBe(false); expect(seen.has('rummage')).toBe(false); expect(seen.has('wall') && seen.has('slab') && seen.has('box')).toBe(true)
+        expect(goesOut({ yard: 70, away: 30 }, { wet: false, free: false, since: 99 })).toBe(true)
+        let at: HomeAt = { x: 0, z: m.lane, on: 'ground' }
+        for (const p of all) if (ok(p)) { const e = errandTo(rnd, m, p), w = homeWay(m, at, e), l = w.pts[w.pts.length - 1]; expect(w.hops.length).toBeLessThanOrEqual(2); at = { x: l.x, z: l.z, on: homeOn(m, l.x, l.z) } }
+      }
+    })
+    and('紙板堆被拖出棚子的話，下雨就不睡在上面', () => {
+      expect(dryAt(map, 'pile')).toBe(true)
+      expect(dryAt(movedHome({ x: 0.3, z: -0.3 }), 'pile')).toBe(true)
+      const out = movedHome({ x: 1.5 })
+      expect(dryAt(out, 'pile')).toBe(false); expect(dryAt(out, 'under')).toBe(true); expect(dryAt(out, 'wall')).toBe(false)
+    })
+  })
+
+  scenario('倉儲擋在牠和大紙箱中間，不從他身上穿過去', ({ given, then, and }) => {
+    const lane = map.lane, at: HomeAt = { x: 2.2, z: map.lane, on: 'ground' }
+    const den = errandTo(rand(1), map, 'den'), way = homeWay(map, at, den).pts
+    given('倉儲走的就是貓走的那條線', () => { expect(plan.lane).toBeCloseTo(-lane) })
+    then('他在路上：算擋住；在貓背後、站在旁邊一步外，都不算', () => {
+      expect(wayBarred(way, [{ x: 1.5, z: lane }])).toBe(true)
+      expect(wayBarred(way, [{ x: -0.7, z: lane - 0.2 }])).toBe(true)
+      expect(wayBarred(way, [{ x: at.x + 0.4, z: lane }])).toBe(false)
+      expect(wayBarred(way, [{ x: 1.2, z: lane - BARRED - 0.05 }])).toBe(false)
+      expect(wayBarred(way, [])).toBe(false)
+    })
+    and('嚇到的時候他擋著，就往反方向跑；沒擋著才衝進大紙箱', () => {
+      const him = { x: 1.8, z: lane }
+      expect(fleeTo(map, at, him, [him], true)).toBe(1); expect(awayFrom(map, at, him)).toBe(1)
+      // (the one that scared it's behind it, another stood between it and the carton)
+      const behind = { x: 2.6, z: lane }
+      expect(fleeTo(map, at, behind, [behind], true)).toBe('den')
+      expect(fleeTo(map, at, behind, [behind, { x: 0.6, z: lane }], true)).toBe(0)
+    })
+    and('跑到一半有人就在面前，停下來；人在旁邊、在背後就照跑', () => {
+      const here = { x: 1, z: lane }, dir = { x: -1, z: 0 }
+      expect(headOn(here, dir, [{ x: 0.7, z: lane }])).toBe(true); expect(headOn(here, dir, [{ x: 0.7, z: lane - 0.2 }])).toBe(true)
+      expect(headOn(here, dir, [{ x: 0.7, z: lane - 0.35 }])).toBe(false); expect(headOn(here, dir, [{ x: 1.2, z: lane }])).toBe(false); expect(headOn(here, dir, [{ x: 0.5, z: lane }])).toBe(false)
+    })
+    and('在房子側邊遇到人：人在巷子那頭就退回門前，人在門前那頭就往後院跑', () => {
+      for (const s of [0, 1] as const) {
+        const here: HomeAt = { x: map.sides[s], z: 4, on: 'ground' }, out = s === 0 ? -1 : 1
+        expect(awayFrom(map, here, { x: here.x + 0.05, z: 4.35 })).toBe(out); expect(awayFrom(map, here, { x: here.x - 0.05, z: 4.35 })).toBe(out)
+        expect(awayFrom(map, here, { x: here.x + 0.05, z: 3.65 })).toBe(-out)
+      }
+    })
+    and('沒地方跑就跳上矮牆讓他過：在離他遠的那一邊，而且他從旁邊走過時不再嚇到牠', () => {
+      for (const [x, away] of [[-1.2, -1], [-0.4, -1], [3.6, 1], [2.9, 1]] as const) {
+        const to = asideAt(map, { x, z: lane }, away)!
+        expect((to - x) * away).toBeGreaterThan(0.1); expect(Math.abs(to - x)).toBeLessThan(1)
+        expect(map.wall.x.some(([a, b]) => to > a + 0.05 && to < b - 0.05)).toBe(true)
+      }
+      for (const [x, away] of [[-1.9, -1], [4.55, 1]] as const) expect(Math.abs(asideAt(map, { x, z: lane }, away)! - x)).toBeLessThan(0.06)
+      expect(asideAt(map, { x: -2.2, z: lane }, -1)).toBeNull()
+      expect(map.wall.z - lane).toBeGreaterThan(HOME_NEAR.wall! + 0.05)
+    })
+    and('打完架回箱的路上前後都有人，站在中間不動', () => {
+      const here = { x: 1, z: lane }, dir = { x: -1, z: 0 }, ahead = { x: 0.65, z: lane }
+      expect(homeYield(here, dir, [ahead], 'go')).toBe('back')
+      for (const was of ['go', 'back', 'wait'] as const) expect(homeYield(here, dir, [ahead, { x: 1.35, z: lane }], was)).toBe('wait')
+    })
+    and('打完架回箱的路上迎面遇到他：先停下，他再走近就回頭跑，等他過去才接著走，始終沒有碰到他', () => {
+      for (const v of [0.35, 0.6]) {
+        const back = homeWay(map, { x: map.sides[1], z: 2, on: 'ground' }, den).pts, cum = [0]
+        for (let i = 1; i < back.length; i++) cum.push(cum[i - 1] + Math.hypot(back[i].x - back[i - 1].x, back[i].z - back[i - 1].z))
+        const total = cum[cum.length - 1]
+        const where = (s: number) => { let i = 1; while (i < back.length - 1 && cum[i] < s) i++; const n = cum[i] - cum[i - 1], k = (s - cum[i - 1]) / n
+          return { x: back[i - 1].x + (back[i].x - back[i - 1].x) * k, z: back[i - 1].z + (back[i].z - back[i - 1].z) * k, dx: (back[i].x - back[i - 1].x) / n, dz: (back[i].z - back[i - 1].z) / n } }
+        // (he comes along the lane from the bins as it comes round the corner onto it, to by the steps, stands a while there, and back in along them)
+        const him = (t0: number): CatPoint => { const t = Math.max(0, t0 - 15.6 + 1.6 / v), x = 0.5 + v * t; return t * v < 3.6 ? { x, z: lane } : { x: Math.max(1.2, 4.1 - v * Math.max(0, t - 3.6 / v - 6)), z: lane - 0.42 } }
+        let s = 0, was: HomeYield = 'go', least = 9, t = 0
+        const did = new Set<HomeYield>()
+        for (; t < 240 && s < total; t += 1 / 30) {
+          const p = where(s), q = him(t)
+          was = homeYield(p, { x: p.dx, z: p.dz }, [q], was); did.add(was)
+          s = Math.max(0, s + (was === 'go' ? 0.42 : was === 'back' ? -0.7 : 0) / 30)
+          const n = where(s); least = Math.min(least, Math.hypot(n.x - q.x, n.z - q.z))
+        }
+        expect(s, `${v}`).toBeGreaterThanOrEqual(total); expect(least, `${v}`).toBeGreaterThan(0.3)
+        expect(did.has('wait') && did.has('back')).toBe(true); expect(SHY_OFF).toBeGreaterThan(RUN_NEAR)
+      }
     })
   })
 

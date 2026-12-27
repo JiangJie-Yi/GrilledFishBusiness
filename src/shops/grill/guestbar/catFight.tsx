@@ -24,7 +24,7 @@
  * the scuffle with a pounce off the ground, its blows each cat's own; backing down stepped backward low with its tail down and its eyes off
  * the other, slinking away; the winner's head shaken before it goes; each turned round before it goes off its place.
  */
-import { memo, useEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -44,11 +44,11 @@ import { CAT_FIGHT, nameOver } from '@/shops/grill/bar'
 import { growlSound, hissSound, poofSound, screechSound, thwackSound, yowlSound } from '@/shops/grill/sounds/catSound'
 import { drawBrawl, hideBrawl, inBrawl, makeBrawlDraw, placeInBrawl, type Basis } from './catBrawl'
 import { CATS_OUT, CAT_SCALE, CAT_TIP_TITLE, CAT_URL, COAT_NAME, CREEP_STRIDE, DASH, DASH_S, DEN_DUCK, KEYS, STRIDE, TROT, TROT_STRIDE, WALK, coatOn, gait,
-  groundUnder, crouch, dropFace, faceOn, makeFigure, posed, zero, type CatStone, type Figure, type Pose } from './strayCat'
+  groundUnder, crouch, dropFace, faceOn, inView, makeFigure, posed, zero, type CatStone, type Figure, type Pose } from './strayCat'
 import { RAIN_NOW } from './shopFront'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
 import { frightAt } from '@/game/world/catFright'
-import { denFlap, errandTo, homeWay, inTheYard, type HomeMap } from '@/game/world/catHome'
+import { denFlap, errandTo, homeWay, homeYield, inTheYard, type HomeMap, type HomeYield } from '@/game/world/catHome'
 import { wayLen } from '@/game/world/strayCats'
 import type { YardStreet } from '@/game/world/yardCats'
 import { CAT_DEN } from './paperArea'
@@ -74,8 +74,8 @@ const WAIT_MOST = 9
 /** game minutes after a fight before the cat that comes by is out again */
 const QUIET = 10
 /** (item 2010) one out of the carton this much after the other at the least (s); going in, one waits till the other's this much nearer in (the street's units); how fast one that's not
- * run off goes home along the house's sides */
-const OUT_GAP = 3, IN_GAP = 0.55, HOMEWARD = 0.42
+ * run off goes home along the house's sides; how long one's kept from getting home by someone in its way before it's in there anyway, once no one's looking (s) */
+const OUT_GAP = 3, IN_GAP = 0.55, HOMEWARD = 0.42, KEPT_MOST = 20
 /** how long before the other the first comes to its place (s of walking: the one with the shorter way in sets off that much later than
  * their ways' lengths would have it; the last stretch stalked at about half the pace, it's there 2 to 4.5 s before the other, waiting low) */
 const LEAD: [number, number] = [1, 2.5]
@@ -297,13 +297,14 @@ function slunk(p: Pose, away: number) {
  * its voice; how long it's waited for someone; out of sight. (Item 1532) Its pose's springs' speeds, its heading's; its seed (its own beat);
  * its lash's clock; how high it's off the ground (a pounce, a hop: the street's units); how far a turn on the spot has shifted it (about its
  * hind paws); its forepaws' steps round as it turns; whether it's turning round to go; where its paws were last frame (standing) and
- * whether that's kept; where it was as it began to back down; how long it's still to slink */
+ * whether that's kept; where it was as it began to back down; how long it's still to slink; (item 2010) on its way home, whether it's stood for someone in its way there or run back
+ * from them, and how long since it last got on */
 type Doing = 'walk' | 'stalk' | 'wait' | 'hold' | 'fight' | 'back' | 'flee' | 'chase' | 'glare' | 'leave'
 type Cat = { fig: Figure; pose: Pose; want: Pose; pts: THREE.Vector2[]; cum: number[]; total: number; stopAt: number[]; s: number; dir: 1 | -1
   doing: Doing; t: number; trotT: number; yaw: number; ph: number; off: number; pre: number; post: number; pitch: number; waited: number; gone: boolean; seen: boolean
   late: number; tip: ReturnType<typeof nameOver>
   vel: Pose; yv: number; seed: number; lt: number; hop: number; px: number; pz: number; steps: PawSteps; paws: PawStepOut; round: boolean; feet: Float64Array; feetOn: boolean; off0: number
-  slink: number }
+  slink: number; shy: HomeYield; held: number }
 /** a fight under way: its plan, the two, how long since both came to their places (-1 till then); whose yowl's next and when, how far through
  * the yowling one is; the last swat's sounds made; the scream made; whether they've parted, it's off; (item 1532) when each gets up to square
  * up (s into it) */
@@ -314,6 +315,7 @@ type Fight = { plan: FightPlan; cats: [Cat, Cat]; t: number; yowl: { who: 0 | 1;
   brawl: BrawlPlan | null; cloud: { x: number; z: number } | null; heard: { burst: boolean; marks: number; gone: boolean } }
 /** (item 1532) one kept through a hot update (a ref: made by the code before) given what this code keeps on it */
 function ready(c: Cat, i: number) {
+  if (!(c as Partial<Cat>).shy) { c.shy = 'go'; c.held = 0 }
   if (!(c as Partial<Cat>).feet) { c.steps = newSteps(); c.paws = newPawOut(); c.round = false; c.feet = new Float64Array(12); c.feetOn = false }
   if ((c as Partial<Cat>).vel) return
   c.vel = zero(); c.yv = 0; c.seed = c.pitch + i; c.lt = 0; c.hop = 0; c.px = 0; c.pz = 0; c.off0 = c.off; c.slink = 0
@@ -402,10 +404,12 @@ export const CatFight = memo(function CatFight({ street, yard, home, ground, sto
     setWay(c, pts, stops, 0, c.post)
     c.off = 0; c.px = 0; c.pz = 0
   }
+  /** which way along its way it's going: turned back from someone in its way home, the other */
+  const going = (c: Cat) => (c.shy === 'back' ? -c.dir : c.dir)
   /** (item 1532) how much of its pace it goes at: turned away from its way (turning round to go), the less (it turns first, then goes) */
   const alignOf = (c: Cat) => {
     pointAt(c, Math.min(c.total, Math.max(0, c.s)), tmp.b, tmp.d)
-    return Math.max(0.15, Math.cos(wrap(Math.atan2(tmp.d.x * c.dir, tmp.d.y * c.dir) - c.yaw)))
+    return Math.max(0.15, Math.cos(wrap(Math.atan2(tmp.d.x * going(c), tmp.d.y * going(c)) - c.yaw)))
   }
   /** a fight begun: its plan, the two set on their ways in, their coats */
   const start = () => {
@@ -426,7 +430,7 @@ export const CatFight = memo(function CatFight({ street, yard, home, ground, sto
       const c: Cat = { fig, pose: zero(), want: zero(), pts: [], cum: [], total: 0, stopAt: [], s: 0, dir: 1, doing: 'walk', t: 0, trotT: 0, yaw: 0, ph,
         off: 0, pre: 0, post: 0, pitch, waited: 0, gone: false, seen: false, late: 0, tip: tips.current[i],
         vel: zero(), yv: 0, seed: pitch + i, lt: 10 * hash01(pitch + i, 40), hop: 0, px: 0, pz: 0, steps: newSteps(), paws: newPawOut(), round: false, feet: new Float64Array(12), feetOn: false,
-        off0: 0, slink: 0 }
+        off0: 0, slink: 0, shy: 'go', held: 0 }
       setWay(c, pts, way.stopAt.map((s) => s + pre), pre, wayLen(back))
       c.yaw = Math.atan2(c.pts[1].x - c.pts[0].x, c.pts[1].y - c.pts[0].y)
       return c
@@ -457,6 +461,16 @@ export const CatFight = memo(function CatFight({ street, yard, home, ground, sto
     CATS_OUT.quiet = now + QUIET
     nextAt.current = now + fightGap(Math.random)
   }
+  // (item 2010: the carton moved in the shop's editor with the two of them out: over, their ways home gone from under them)
+  const wasHome = useRef(home)
+  useLayoutEffect(() => {
+    const a = wasHome.current, b = home
+    wasHome.current = home
+    if (!fight.current || (a && b && b.there.den && Math.hypot(a.den.x - b.den.x, a.den.mouth - b.den.mouth) < 1e-3)) return
+    const ck = getClock()
+    end(ck.day * 1440 + ck.minute)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [home])
   // (item 1257: in development a hot update makes the two again (their useMemo run again) while a fight goes on (a ref, kept): the old ones
   // no longer drawn, the new ones never shown till it's over; its cats given the new ones, their coats put on)
   useEffect(() => {
@@ -467,11 +481,11 @@ export const CatFight = memo(function CatFight({ street, yard, home, ground, sto
   useEffect(() => {
     if (!import.meta.env.DEV) return
     const w = window as unknown as { __catFight?: unknown }
-    w.__catFight = { start: () => { if (fight.current || !home) return null; return start() }, soon: () => { nextAt.current = -1e9 }, get fight() { return fight.current }, get nextAt() { return nextAt.current },
+    w.__catFight = { start: () => { if (fight.current || !home?.there.den) return null; return start() }, soon: () => { nextAt.current = -1e9 }, get fight() { return fight.current }, get nextAt() { return nextAt.current },
       figs, street, people }
     return () => { delete w.__catFight }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [figs])
+  }, [figs, home])
 
   /** it's off (someone near, or one gave up waiting for them): each bolts at a dash: out on the front, away from the nearest of them (or out
    * its own end if there's no one) straight along it and round that corner; off it (coming in round its corner or along its side, or going
@@ -514,8 +528,8 @@ export const CatFight = memo(function CatFight({ street, yard, home, ground, sto
     let f = fight.current
     if (!f) {
       // (item 1977: nor with a delivery's truck stood where they'd be at it)
-      // (item 2010: nor with no carton to come out of; the one that lives there in it first: called home for it)
-      const due = now >= nextAt.current && fightsNow(ck.minute, wet.current) && !VAN_NOW.on && !!home && !!yard && !!CAT_DEN.mouth
+      // (item 2010: nor with no carton to come out of, or it moved in the shop's editor to where they can't get to it; the one that lives there in it first: called home for it)
+      const due = now >= nextAt.current && fightsNow(ck.minute, wet.current) && !VAN_NOW.on && !!yard && !!home?.there.den
       CATS_OUT.wanted = due
       if (!due || CATS_OUT.visit) return
       f = start()
@@ -661,6 +675,7 @@ export const CatFight = memo(function CatFight({ street, yard, home, ground, sto
       if (c.gone) continue
       c.t += dt
       const toward = i === 0 ? 1 : -1
+      let stood = false
       where(c, i, tmp.a)
       where(o, 1 - i, tmp.b)
       // (item 2010: not on their ways round the house: they see each other out on the front)
@@ -725,21 +740,34 @@ export const CatFight = memo(function CatFight({ street, yard, home, ground, sto
         const homeward = c.dir === 1 ? c.s > c.total - c.post : c.s < c.pre
         const trot = c.doing === 'flee' || (f.broken && c.doing === 'leave') || homeward, slink = !trot && c.slink > 0
         const left = (q: Cat) => (q.dir === 1 ? q.total - q.s : q.s), behind = left(c) < 1.5 && !o.gone && (o.doing === 'flee' || o.doing === 'leave') && left(o) < left(c) && left(c) - left(o) < IN_GAP
+        // (someone in its way home: stood till they've gone by, run back from them as they come on (no further than out on the front), never by them where there's no room; the one behind it
+        // the same; in at the carton already: on in. Kept from it for good: in, once no one's looking)
+        if (homeward && left(c) > 0.48) {
+          where(c, i, tmp.a); pointAt(c, Math.min(c.total, Math.max(0, c.s)), tmp.b, tmp.d)
+          tmp.p.x = tmp.a.x; tmp.p.z = tmp.a.y; tmp.q.x = tmp.d.x * c.dir; tmp.q.z = tmp.d.y * c.dir
+          c.shy = homeYield(tmp.p, tmp.q, people.current, c.shy)
+          if (!o.gone && o.shy !== 'go' && c.shy !== 'back' && left(o) < left(c) && tmp.a.distanceTo(where(o, 1 - i, tmp.b)) < (o.shy === 'back' ? 0.9 : IN_GAP)) c.shy = o.shy
+          c.held = c.shy === 'go' ? 0 : c.held + dt
+          if (c.held > KEPT_MOST && !inView(state.camera, root.getWorldPosition(tmp.v))) { c.gone = true; root.visible = false; c.fig.hit.raycast = () => {}; CAT_DEN.push[1 + i] = 0; continue }
+        } else c.shy = 'go'
         c.round = !trot && alignOf(c) < ROUND_GO
         if ((c.off || c.px || c.pz) && !c.round) rebase(c, i)
         const align = alignOf(c)
         // (its dash once it's turned to go)
         if (align > 0.7) c.trotT -= dt
         if (slink && !c.round) c.slink -= dt
-        const v = c.round ? 0 : (behind ? 0.4 : 1) * (homeward && c.doing === 'leave' ? HOMEWARD : trot ? TROT + (DASH - TROT) * Math.min(1, Math.max(0, (c.trotT - (2.0 - DASH_S)) / 0.25)) : slink ? WALK * SLINK : WALK) * align
-        c.s += v * dt * c.dir
+        const back = c.dir === 1 ? c.total - c.post + 1e-3 : c.pre - 1e-3
+        stood = c.shy === 'wait' || (c.shy === 'back' && (c.dir === 1 ? c.s <= back : c.s >= back))
+        const v = c.round || stood ? 0 : c.shy === 'back' ? TROT * align : (behind ? 0.4 : 1) * (homeward && c.doing === 'leave' ? HOMEWARD : trot ? TROT + (DASH - TROT) * Math.min(1, Math.max(0, (c.trotT - (2.0 - DASH_S)) / 0.25)) : slink ? WALK * SLINK : WALK) * align
+        c.s += v * dt * going(c)
+        if (c.shy === 'back') c.s = c.dir === 1 ? Math.max(back, c.s) : Math.min(back, c.s)
         c.ph = (c.ph + (v * dt) / (trot ? TROT_STRIDE : slink ? CREEP_STRIDE : STRIDE)) % 1
         if ((c.dir === 1 && c.s >= c.total) || (c.dir === -1 && c.s <= 0)) { c.gone = true; root.visible = false; c.fig.hit.raycast = () => {}; CAT_DEN.push[1 + i] = 0; continue }
       }
       // ---- where it is, its heading
       where(c, i, tmp.a)
       pointAt(c, Math.min(c.total, Math.max(0, c.s)), tmp.b, tmp.d)
-      let yawTo = Math.atan2(tmp.d.x * c.dir, tmp.d.y * c.dir)
+      let yawTo = Math.atan2(tmp.d.x * going(c), tmp.d.y * going(c))
       const other = o.gone ? null : where(o, 1 - i, tmp.o)
       const face = other ? Math.atan2(other.x - tmp.a.x, other.y - tmp.a.y) : yawTo
       const fighting = c.doing === 'fight' && beat !== null
@@ -868,7 +896,8 @@ export const CatFight = memo(function CatFight({ street, yard, home, ground, sto
         // (item 1532: slinking off low, its head low and level before it, its tail low)
         gait(p, c.ph, 'creep', c.t)
         p.hx = -0.05; p.t1x = -0.2; p.t3x = 0.1
-      } else gait(p, c.ph, trots, c.t)
+      } else if (stood) { standBy(p); alive(p, c, c.t, 0.15, 0, 0.5) }
+      else gait(p, c.ph, trots, c.t)
       // (item 1532: turning on the spot, each forepaw kept where it was set down till it's picked up and set down again under its shoulder
       // (catFightMotion's stepPaws; none up on its hind legs, nor the one it's striking with); off the spot, back under its shoulders)
       if (onSpot && !(fighting && beat.stage === 'scuffle')) {
