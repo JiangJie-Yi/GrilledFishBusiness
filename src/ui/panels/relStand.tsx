@@ -33,6 +33,12 @@ export const standMark = (x: number, y: number, k: StandLook) => k.heart ? (
 )
 
 type Dot = { x: number; y: number }
+/** what a mark keeps clear of, each with how far from it: the faces (`face` across) and the number under each, how each gets on with the one picked, the houses of those living in, the owner's
+ * scoldings on his lines to them; he in the `mid`dle, his house by him, no number */
+export const keepOff = (mid: Dot, face: number, faces: readonly Dot[], homes: readonly Dot[] = [], scolded: readonly Dot[] = []) => [
+  { ...mid, r: face / 2 + 9 }, ...faces.flatMap((s) => [{ ...s, r: face / 2 + 9 }, { x: s.x, y: s.y + face * 0.54, r: 19 }, { x: s.x + face * 0.52, y: s.y + face * 0.2, r: 16 }]),
+  ...[mid, ...homes].map((s) => ({ x: s.x + face * 0.62, y: s.y - face * 0.62, r: 16 })), ...scolded.map((s) => ({ x: s.x + (mid.x - s.x) * 0.36, y: s.y + (mid.y - s.y) * 0.36, r: 17 })),
+]
 /** how far along a line its mark may sit: the middle first, then either side of it */
 const ALONG = [0.5, 0.42, 0.58, 0.35, 0.65, 0.29, 0.71] as const
 /** where each line's mark goes: at its middle, or as near it as it's clear of the faces and of the marks set before it (`off`, each with how far to keep from it); no such place on it (two next

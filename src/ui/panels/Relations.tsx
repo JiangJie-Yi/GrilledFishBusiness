@@ -23,7 +23,7 @@ import { OWNER, type Three } from '@/game/staff/courtship'
 import { mayTalk } from '@/game/staff/friction'
 import { OWNER_HEART, heartOf, mateOf } from '@/game/staff/heartDay'
 import { standOf, type Stand } from '@/game/staff/heartSay'
-import { lineOf, placeMarks, standMark, STAND_LOOK, STAND_ORDER } from './relStand'
+import { keepOff, lineOf, placeMarks, standMark, STAND_LOOK, STAND_ORDER } from './relStand'
 import { partnerOf, ROOF_DELTA, type Ties } from '@/game/staff/romance'
 import { money } from '@/data/currency'
 
@@ -156,10 +156,8 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, night
   ].map((l) => ({ ...l, is: standOf(l.a === OWNER ? OWNER_HEART : hearts.get(l.a)!, hearts.get(l.b)!, { t: ties[l.key], v: l.v, three, day: today, companion: l.a === OWNER && !!hired[l.b].companion, lang, name: nameBy }) }))
     .map((l) => ({ ...l, look: STAND_LOOK[l.is.stand] })).filter((l) => l.always || l.look)
   const telling = lines.filter((l) => l.look).sort((x, y) => STAND_ORDER.indexOf(x.is.stand) - STAND_ORDER.indexOf(y.is.stand) || y.v - x.v)
-  const marks = placeMarks(telling.map((l) => ({ a: l.from, b: l.to })), [{ x: MID, y: MID, r: FACE / 2 + 9 }, ...spots.map((s) => ({ x: s.x, y: s.y, r: FACE / 2 + 9 })),
-    // (nor of what's by the faces: how they get on with the one picked, the houses, the owner's scoldings)
-    ...spots.map((s) => ({ x: s.x + FACE * 0.52, y: s.y + FACE * 0.2, r: 16 })), ...[{ x: MID, y: MID }, ...spots.filter((s) => hired[s.w.id].lives)].map((s) => ({ x: s.x + FACE * 0.62, y: s.y - FACE * 0.62, r: 16 })),
-    ...spots.filter((s) => scoldsWithin(hired[s.w.id].scolds, today) > 0).map((s) => ({ x: s.x + (MID - s.x) * 0.36, y: s.y + (MID - s.y) * 0.36, r: 17 }))], { x: MID, y: MID })
+  const marks = placeMarks(telling.map((l) => ({ a: l.from, b: l.to })),
+    keepOff({ x: MID, y: MID }, FACE, spots, spots.filter((s) => hired[s.w.id].lives), spots.filter((s) => scoldsWithin(hired[s.w.id].scolds, today) > 0)), { x: MID, y: MID })
   const feel = (l: { key: string; a: string; b: string }) => ({ onPointerEnter: () => setOver(l.key), onPointerLeave: () => setOver((k) => (k === l.key ? null : k)),
     onClick: () => setPick({ id: l.a === OWNER || l.b === sel?.id ? l.b : l.a, at: performance.now() }) })
   const told = lines.find((l) => l.key === over) ?? telling.find((l) => l.a === sel?.id || l.b === sel?.id) ?? null

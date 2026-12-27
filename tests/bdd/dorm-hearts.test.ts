@@ -11,7 +11,7 @@ import { enterHome, newDay, newHome, stepHome, type Home, type HomeCtx } from '@
 import type { HomeAct } from '@/game/staff/dormActs'
 import { greetOf, roll, type Ties } from '@/game/staff/romance'
 import { NATURE_IDS } from '@/data/natures'
-import { placeMarks } from '@/ui/panels/relStand'
+import { keepOff, placeMarks } from '@/ui/panels/relStand'
 
 const mate = (id: string, over: Partial<HeartMate> = {}): HeartMate => ({ id, female: false, years: 26, lives: true, companion: false, on: true, worn: false, nature: 'gentle', nerve: 74, charm: 74, bond: 40, ...over })
 type Life = { crew: HeartMate[]; pairs?: Record<string, number>; ties?: Ties; three?: Three | null; did?: Record<string, number> }
@@ -148,15 +148,20 @@ feature('熟悉、打情罵俏、曖昧、交往，一步一步來', () => {
 })
 
 feature('關係圖上看得到每一對', () => {
-  scenario('不管幾個員工圍成一圈，兩個人之間的記號都不會被頭像蓋住，也不會疊在一起', ({ then }) => {
-    then('五到十三個人，隔壁、隔一個、對面的各一對，記號離每張臉、離彼此都夠遠', () => {
+  scenario('不管幾個員工圍成一圈，兩個人之間的記號都不會被頭像或好感的數字蓋住，也不會疊在一起', ({ then }) => {
+    then('五到十三個人，每個位置的隔壁、隔一個、對面，記號離每張臉、每個數字、離彼此都夠遠', () => {
+      const mid = { x: 150, y: 150 }, far = (m: { x: number; y: number }, x: number, y: number) => Math.hypot(m.x - x, m.y - y)
       for (let n = 5; n <= 13; n++) {
         const at = (k: number) => { const a = -Math.PI / 2 + (2 * Math.PI * k) / n; return { x: 150 + Math.cos(a) * 112, y: 150 + Math.sin(a) * 112 } }
-        const faces = Array.from({ length: n }, (_, k) => at(k)), lines = [[0, 1], [n - 1, 1], [2, 4], [0, n >> 1]].map(([a, b]) => ({ a: at(a), b: at(b) }))
-        const marks = placeMarks(lines, [{ x: 150, y: 150, r: 29 }, ...faces.map((f) => ({ ...f, r: 29 }))], { x: 150, y: 150 })
-        for (const [i, m] of marks.entries()) {
-          for (const f of [{ x: 150, y: 150 }, ...faces]) expect(Math.hypot(m.x - f.x, m.y - f.y), `${n} 人的第 ${i} 對`).toBeGreaterThan(28)
-          for (const o of marks.slice(i + 1)) expect(Math.hypot(m.x - o.x, m.y - o.y), `${n} 人的第 ${i} 對`).toBeGreaterThan(18)
+        const faces = Array.from({ length: n }, (_, k) => at(k))
+        for (let k = 0; k < n; k++) {
+          const lines = [[k, k + 1], [k + n - 1, k + 1], [k, k + (n >> 1)]].map(([a, b]) => ({ a: at(a), b: at(b) }))
+          for (const [i, m] of placeMarks(lines, keepOff(mid, 40, faces, faces), mid).entries()) {
+            const said = `${n} 人，從第 ${k} 位起的第 ${i} 對`
+            expect(far(m, 150, 150), said).toBeGreaterThan(28)
+            for (const f of faces) { expect(far(m, f.x, f.y), said).toBeGreaterThan(28); expect(far(m, f.x, f.y + 21.6), said).toBeGreaterThan(18) }
+            for (const o of placeMarks(lines, keepOff(mid, 40, faces, faces), mid).slice(i + 1)) expect(far(m, o.x, o.y), said).toBeGreaterThan(18)
+          }
         }
       }
     })
