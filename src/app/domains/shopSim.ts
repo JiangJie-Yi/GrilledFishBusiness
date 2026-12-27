@@ -55,6 +55,8 @@ import { pour } from '@/game/world/drain'
 import { meterAdd, energyOver, hourLog, nextDay, USES, type Use } from '@/game/money/utilities'
 import { AIR } from '@/game/world/air'
 import { FAN } from '@/game/world/wallFan'
+import { BLESS } from '@/game/world/shopState'
+import { blessBuffs } from '@/game/play/blessing'
 import { getLights } from '@/scene/render/lightsStore'
 import { getBgmOff } from '@/ui/kit/bgmStore'
 import { FREEZER_TEMP, FREEZER } from '@/shops/grill/decor/Decor'
@@ -175,7 +177,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       // (the owner too (item 444): at his fire with the shop open, tiring, busy while someone's waiting for their food; with it shut, resting,
       // faster asleep on his futon down here (game/bossStamina))
       if (fifth) {
-        const hours = GAME_SPEED.value * 5 / 60
+        // (item 2027: with Ebisu's blessing on the shop, less of the same hours is felt)
+        const hours = GAME_SPEED.value * 5 / 60 * (aiRef.current.ai ? blessBuffs(BLESS.on).tire : 1)
         const busy = (guestsRef.current[aiRef.current.shop] ?? []).some((g) => g.state === 'waiting')
         const f = aiRef.current.ai ? bossTire(BOSS_BODY.fatigue, hours, busy, LATE.on) : bossRest(BOSS_BODY.fatigue, hours, BOSS_BODY.bed === 'asleep')
         // (item 1671: kept at the save points with the rest of the game (device's), not as it changes)
@@ -201,7 +204,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
             // workFatigue); the cashier idle while no one's paying)
             // (item 1409: with two there, while it isn't theirs)
             if (working && atCounter(w.role)) idleTick(wid, TILL_STATE.k < 0 || PAYING.seat !== (COUNTER_CREW.get(wid) ?? 'chair'), GAME_SPEED.value * 5)
-            const fatigue = working ? workFatigue(st.fatigue, tireNow(w, LATE.on), activityOf(STAFF_IDLE.get(wid)), GAME_SPEED.value * 5 / 60)
+            const fatigue = working ? workFatigue(st.fatigue, tireNow(w, LATE.on) * blessBuffs(BLESS.on).tire, activityOf(STAFF_IDLE.get(wid)), GAME_SPEED.value * 5 / 60)
               : Math.max(Math.min(st.fatigue, st.floor ?? 0), st.fatigue - restPerHour / 60 * GAME_SPEED.value * 5)
             if (w.skills?.length) STAFF_SKILLS.set(wid, w.skills)
             else STAFF_SKILLS.delete(wid)

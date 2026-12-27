@@ -26,6 +26,11 @@ feature('滑鼠指著東西時的標籤（日文、英文）', () => {
     then('玄關、神龕、儲藏室、吧台上的東西', () => {
       for (const l of ['玄關拉門｜點一下拉開，一直開著', '供花・榊與小菊｜平安：客人更有耐心，等比較久才走｜點一下換一組花', '儲藏室｜只有倉儲員工進出｜點裡面的貨看飲料庫存', '筷架｜靛藍釉的筷架，黑漆塗箸擱在上面']) expect(tipIn(l, 'en'), l).not.toMatch(/[\u3400-\u9fff]/)
     })
+    and('神棚的酒壺：還有幾瓶清酒可以供、沒有了、已經供上（第 2027 項）', () => {
+      expect(tipIn('點一下供清酒（用 1 瓶，剩 12 瓶）', 'en')).toBe('Click to offer sake (uses 1 bottle, 12 left)')
+      expect(tipIn('點一下供清酒（用 1 瓶，剩 12 瓶）', 'ja')).toBe('クリックで日本酒を供える（1本使用、残り 12 本）')
+      for (const l of ['清酒沒有了，點一下去補貨', '已經供上了，祝福還在']) for (const lang of ['ja', 'en'] as const) expect(tipIn(l, lang), l).not.toMatch(lang === 'en' ? /[\u3400-\u9fff]/ : /[點經還]/)
+    })
     and('帶數字的：飲料櫃的溫度、砧板、碗櫃、保溫的外帶', () => {
       expect(tipIn('現在 6℃（設定 4℃）', 'en')).toBe('Now 6℃ (set to 4℃)')
       expect(tipIn('食材 3/10｜點一下打開冷凍區', 'en')).toBe('3/10 on the board｜Click for the freezer')

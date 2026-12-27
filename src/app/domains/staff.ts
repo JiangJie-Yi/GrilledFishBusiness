@@ -8,6 +8,7 @@ import { type Rota, type Shift, worksOn } from '@/game/staff/shifts'
 import { CANDIDATES, handsOf, ROLLS_PER_DAY, refreshApplicants } from '@/game/staff/hiring'
 import { weekPlanned } from '@/game/staff/rotaPlan'
 import { atCounter, counterShift } from '@/game/staff/counterCrew'
+import { BLESS_AIR } from '@/game/play/blessing'
 import { dutyDay, STAFF_BOND, CREW_BONDS, ATMOS, moodFor, URGED, SHOP, LODGERS, COMPANION, LATE } from '@/game/world/shopState'
 import { NATURE_PRAISED } from '@/data/natureLines'
 import { PART_PRAISED } from '@/data/partLines'
@@ -80,7 +81,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   const { lang, langRef, talk } = chatCore
   const { book, cash } = moneyCore
   const { ai, hired, hiredOf, hoursToday, newDay, setHired, staffOf } = shopCore
-  const { sayStaff } = shopDayPart
+  const { blessed, sayStaff } = shopDayPart
   // (the owner's own tiredness (item 444, game/bossStamina): kept in its own key, brought back as the page loads; ticked with the staff's;
   // item 1671: kept at the save points with the rest of the game, device's)
   const [bossFatigue, setBossFatigue] = useState(() => {
@@ -146,8 +147,9 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     }
     const pairBonds: number[] = []
     for (let i = 0; i < who.length; i++) for (let j = i + 1; j < who.length; j++) pairBonds.push(pairNow(pairs, who[i].id, who[j].id, natureOf(who[i]), natureOf(who[j])))
-    return atmosphere(on, pairBonds)
-  }, [hired, pairs, ai])
+    // (item 2027, the owner's 「店內氣氛也會變得比較好」: and warmer with Ebisu's blessing on the shop)
+    return Math.min(100, atmosphere(on, pairBonds) + (blessed ? BLESS_AIR : 0))
+  }, [hired, pairs, ai, blessed])
   useEffect(() => {
     STAFF_BOND.clear()
     CREW_BONDS.clear()

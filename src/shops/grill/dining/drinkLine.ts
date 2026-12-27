@@ -75,9 +75,11 @@ function hull(s: Shape, rings: readonly Ring[], sides: number, w: number, ends: 
   for (let i = 1; i < at.length; i++) wall(s, at[i - 1], at[i], sides)
   if (!ends.openTop) shut(s, at[at.length - 1], sides, true)
 }
-/** a see-through part's own faces, for their depth: what of the hull is behind them isn't drawn */
-function solid(s: Shape, rings: readonly Ring[], sides: number) {
+/** a see-through part's own faces, for their depth: what of the hull is behind them isn't drawn; `foot`: its foot too, for one that's tipped up (item 2027: poured at the shrine, the sake's
+ * showed the line's inside through it, a black disc; a customer's, drunk from, the same) */
+function solid(s: Shape, rings: readonly Ring[], sides: number, foot: boolean) {
   const at = rings.map((r) => ring(s, r, sides, 0))
+  if (foot) shut(s, at[0], sides, true)
   for (let i = 1; i < at.length; i++) wall(s, at[i - 1], at[i], sides, true)
 }
 /** a brick's hull, `x` by `z` (half of each way) from `y0` up to `y1`, its upright edges cut by `c`; its foot shut or not */
@@ -167,7 +169,7 @@ function bottle(s: Shape, id: DrinkId, shaped: keyof typeof LITE_PTS, of: LineOf
     if (!open && y >= lid.lo - 1e-6) { const [r0, y0] = glass[glass.length - 1]; glass.push([r0 + ((lid.lo - y0) / Math.max(1e-6, y - y0)) * (r - r0), lid.lo]); break }
     glass.push([r, glass.length ? y : foot])
   }
-  solid(s, glass, sides)
+  solid(s, glass, sides, full)
   hull(s, glass.map(([r, y]): Ring => {
     if (r === wide) return [Math.max(r, label), y]
     // (at the band round its neck, or a hair off either end of it: as far out as the band there)
