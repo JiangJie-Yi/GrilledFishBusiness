@@ -86,8 +86,8 @@ export const sipTip = (i: number, n: number) => (i === n - 1 ? 1.62 : 0.95 + 0.3
 /** the drinks that hiss as they're opened (a can's tab, a soda's cap, the ramune's marble) */
 export const SIP_FIZZ: ReadonlySet<string> = new Set(['beerCan', 'highball', 'chuhai', 'cola', 'ramune', 'yuzuSoda', 'lacticSoda'])
 
-/** what each likes, the first liked best: the owner after closing a can of beer or a highball, if he could reach them (they stand on the
- * alcohol's top shelf, over anyone's reach: GuestBar3D's sipPlace offers only what's in reach), else a ramune, or tea; in the day tea or
+/** what each likes, the first liked best: the owner after closing a can of beer or a highball (on the alcohol's top shelf: item 1991,
+ * he jumps for it), else a ramune, or tea; in the day tea or
  * coffee; the young a soda (the young women a cultured soda, a yuzu soda, juice), the others coffee or tea, the old tea */
 export const SIP_LIKES = {
   ownerLate: ['beerCan', 'highball', 'ramune', 'oolong'],

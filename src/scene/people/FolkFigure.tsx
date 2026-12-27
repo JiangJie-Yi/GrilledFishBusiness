@@ -2584,7 +2584,9 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     tillRise.current += (tillRiseWant.current - tillRise.current) * follow(dt, 6)
     // (item 1967: and up off the stool, the shoulder round to it, for the sauces on the rail (dashNow below: `want`, how far past the arm they are))
     dashFar.current.far += (dashFar.current.want - dashFar.current.far) * follow(dt, 7)
-    b.position.y = walk * Math.abs(Math.sin(ph)) * 0.035 + hop + (pd ? 0.011 * Math.abs(pd.shake) : 0)
+    // (item 1991: jumping for a drink on a shelf over their reach)
+    const jump = gear?.()?.fetch
+    b.position.y = walk * Math.abs(Math.sin(ph)) * 0.035 + hop + (jump?.on ? jump.rise : 0) + (pd ? 0.011 * Math.abs(pd.shake) : 0)
       + TILL_RISE * tillRise.current + DASH_RISE * dashFar.current.far + mx.rise
     // (item 1951: stood on a call, a step to one side and back as they talk, as the crew take it (./crewPhone))
     const paces = pd && walking && settled ? pd : null
@@ -2621,6 +2623,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     b.rotation.y += shook.current + twisted.current
     b.scale.y = 1 + (walking ? sk * STAND_BREATH : 0.008) * Math.sin(t * 1.7 + id) + squash + TILL_STRETCH * tillRise.current
     b.scale.x = b.scale.z = 1 - squash * 0.5
+    if (jump?.on && jump.tall !== 1) { b.scale.y += jump.tall - 1; b.scale.x -= (jump.tall - 1) * 0.5; b.scale.z -= (jump.tall - 1) * 0.5 }
     const low = STRIDE_SQUASH * walk * Math.abs(Math.cos(ph))
     b.scale.y -= low; b.scale.x += low * 0.5; b.scale.z += low * 0.5
     // (item 1827: and what they're acting out, over all that)
@@ -3275,7 +3278,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
         }
         if (fe.take > 0) {
           const d = FETCH_V.distanceTo(right ? SHOULDER_R : SHOULDER_L)
-          tillRiseWant.current = FETCH_V.y < SHOULDER_R.y ? 0 : Math.min(1, Math.max(0, (d - ARM) / TILL_PAST)) * Math.min(1, fe.take * 2)
+          tillRiseWant.current = FETCH_V.y < SHOULDER_R.y || fe.rise > 0 ? 0 : Math.min(1, Math.max(0, (d - ARM) / TILL_PAST)) * Math.min(1, fe.take * 2)
           // (up to its height first and then in over its shelf's edge; out over it first and then down)
           const up = 1 - (1 - fe.take) ** 4, out = fe.take ** 3, down = FETCH_V.y < take.y
           take.set(take.x + (FETCH_V.x - take.x) * out, take.y + (FETCH_V.y - take.y) * (down ? out : up), take.z + (FETCH_V.z - take.z) * out)

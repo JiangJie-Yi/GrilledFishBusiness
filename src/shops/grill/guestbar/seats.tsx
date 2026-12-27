@@ -185,7 +185,9 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
     /** (item 1931) at the drinks fridge: the leaf of its doors what they're after is behind (game/guests/fridgeHands), the very one their hand goes in to (its shelf, its
      * place along it, that from the middle; null: nothing left there for them), and whether they've had it; where they were as they got there and how they faced; and,
      * on their way to it or from it, how far they've to go to it or come from it */
-    leaf?: Leaf; to?: { r: number; k: number; id: DrinkId; x: number } | null; got?: boolean; from?: THREE.Vector3; yaw0?: number; left?: number; turn?: boolean; stayed?: number }
+    leaf?: Leaf; to?: { r: number; k: number; id: DrinkId; x: number } | null; got?: boolean; from?: THREE.Vector3; yaw0?: number; left?: number; turn?: boolean; stayed?: number
+    /** (item 1991) at the drinks fridge, jumping for one over their reach: how high (their own measure), how long up to the top of it (s; 0, no need) */
+    up?: number; rise?: number }
   /** what they've fetched from the fridge, stood by their plate */
   drink?: DrinkId
   leaving?: boolean

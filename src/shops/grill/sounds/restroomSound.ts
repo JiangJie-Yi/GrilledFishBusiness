@@ -883,6 +883,16 @@ export function plateDownSound(at: THREE.Vector3) {
   ping(a, t, 4100, 0.08, 0.05, o)
   ping(a, t, 210, 0.3, 0.06, o)
 }
+/** (item 1991) landing from a jump on the boards: a soft low thump, both feet */
+export function landSound(at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate(`land${at.x.toFixed(1)}${at.z.toFixed(1)}`)) return
+  const t = a.currentTime, o = out(a, 0.3 * near, pan)
+  ping(a, t, 92, 0.5, 0.1, o)
+  ping(a, t + 0.018, 118, 0.3, 0.07, o)
+  ping(a, t, 240, 0.08, 0.035, o)
+}
 /** a bar stool pulled out over the boards: a short wooden scrape, low, its feet's rub dying away */
 export function stoolSound(at: THREE.Vector3) {
   const a = ctx()
