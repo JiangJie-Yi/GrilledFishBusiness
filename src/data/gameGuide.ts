@@ -57,7 +57,7 @@ export const GAME_GUIDE: GuidePage[] = [
     id: 'grill', tab: t('烤魚', '焼き場', 'Grilling'), title: t('自己站爐', '自分で焼く', 'At the fire yourself'),
     lines: [
       { icon: 'search', head: t('研製', '試作', 'Try it out'),
-        text: t('閉店時按 2 到灶台：自己夾魚上架、穿串、翻面、調味，看火候和熟度，烤出好吃的組合。', '閉店中に 2 で炉端へ。魚を取って串打ち、返して味付け、火加減と焼き加減を見る。', 'While shut, press 2 for the hearth: take the fish, skewer it, turn it, season it, and watch the heat and how done it is.') },
+        text: t('閉店時哪個視角都能動手，按 2 看得最清楚：自己夾魚上架、穿串、調味，看火候和熟度，烤出好吃的組合。', '閉店中はどの視点でも手を出せる（2 が一番よく見える）。魚を取って串打ち、味付け、火加減と焼き加減を見る。', 'While shut you can cook from any view (2 shows it best): take the fish, skewer it, season it, and watch the heat and how done it is.') },
       { icon: 'bolt', head: t('炭火', '炭火', 'The coals'),
         text: t('冷爐放上炭，要拿桌上的噴燈照才會燃，紅了再引燃旁邊的。火太弱烤不熟、太強會焦；開店前老闆點火，營業中三廚添炭、顧火。', '冷えた炉の炭は卓上のガストーチで火を付ける。赤くなれば隣の炭へ移る。弱いと生焼け、強いと焦げる。開店前は店主が熾し、営業中は三番手が炭を足して火を見る。', 'On a cold hearth, light the charcoal with the gas torch on the table; what\'s red lights the rest. Too low and it won\'t cook, too high and it burns. The owner lights it before opening; while open, the third cook feeds and tends it.') },
       { icon: 'notes', head: t('研發新菜', '新しい料理', 'New dishes'),

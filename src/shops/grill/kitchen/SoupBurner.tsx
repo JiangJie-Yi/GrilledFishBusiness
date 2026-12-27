@@ -106,7 +106,8 @@ export const SoupBurner = memo(function SoupBurner() {
   return (
     <group ref={stands} name="soup-burner" position={AT} rotation-y={FACE}>
       <primitive object={parts.r} />
-      <GasTap scene={gltf.scene} />
+      {/* (a page kept open since before the tap was made has the model without it) */}
+      {gltf.scene.getObjectByName('GasTap') && <GasTap scene={gltf.scene} />}
       {/* (its two cocks, both turned by a click on either) */}
       <group onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; SOUP.heat = nextHeat(SOUP.heat); lightSwitchSound(SOUP.heat !== 0); setTip({ title: TIP, hint: says() }) }}
         onPointerOver={(e) => { handOver.onPointerOver(e); if (getEdit().on) return; now.current.over = true }}

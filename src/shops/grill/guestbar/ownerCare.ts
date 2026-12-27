@@ -9,7 +9,7 @@ import { shadeSize } from '@/game/staff/doorSteps'
 import { setOffPace } from '@/game/staff/setOff'
 import { keep } from '@/game/system/hotKeep'
 import { OWNER_AT, SHOP } from '@/game/world/shopState'
-import { VIEW_NOW } from '@/scene/kit/viewNow'
+import { atHearth } from '@/shops/grill/kitchen/hearthHands'
 import { BOSS_BED, CAT_FEED, OWNER_GRILL, OWNER_OUT, SELF_GRILL, bossAway, ownerAway, ownerReady, ownerWaited } from '@/shops/grill/bar'
 import { CARE, careBegins, careFor, leavesCounter, takesCounter } from '@/shops/grill/kitchen/counterStore'
 import { careLets, careStart, careStood, careWorks, newCareHands } from '@/shops/grill/kitchen/counterWork'
@@ -57,7 +57,7 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THRE
   const fr = BOSS_BED.frame
   if (!fr || OWNER_OUT.by !== null || bossAway() || BOSS_TASTE.at || BOSS_DRINK.at || now - OWNER_AT.hereAt > 600 || HOOD_DUTY.wait || CAT_FEED.coming) return false
   // (open, his fire quiet; shut, nobody at it)
-  if (OWNER_GRILL.over > 0 || (SHOP.open ? OWNER_GRILL.onBoard > 0 : SELF_GRILL.on || (OWNER_GRILL.lit && VIEW_NOW.id === 'grill'))) return false
+  if (OWNER_GRILL.over > 0 || (SHOP.open ? OWNER_GRILL.onBoard > 0 : SELF_GRILL.on || (OWNER_GRILL.lit && atHearth()))) return false
   const boss = scene.getObjectByName('BossFollow')
   if (!boss) return false
   fr.updateWorldMatrix(true, false); par.updateWorldMatrix(true, false); boss.updateWorldMatrix(true, false)
