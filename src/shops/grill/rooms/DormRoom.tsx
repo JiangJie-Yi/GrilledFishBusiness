@@ -1648,6 +1648,8 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
       for (const c of theirs) table.attach(c)
       if (spare) table.add(spare)
     }
+    // (the table folded away stood 30 cm further back along its wall, short of the bathroom's doorway: the box half packed by the stair's head has its place there)
+    r.getObjectByName('DormTableAway')?.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).name === 'DormWood') m.position.z -= 0.3 })
     const made = new Map<THREE.Material, THREE.Material>()
     // (the television's screen (items 612, 613): its own small canvas, what's on drawn into it (dormTvShows); unlit, as the drink fridges'
     // thermostats' displays are (the one shader for both, made with theirs as the shop loads: none made going up the stair))

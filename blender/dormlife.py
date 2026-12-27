@@ -823,9 +823,10 @@ q.box((-0.017, -0.148, -0.021), (0.017, -0.03, 0.021), "pink", ch=0.006, top="no
 q.box((-0.009, -0.078, 0.0195), (0.009, -0.052, 0.0245), "white", ch=0.002, back="none")
 q.m = Matrix.Identity(4)
 made.append(q.make())
-# ---------------------------------------------------------------- the box half packed, by the wall at the stair's head (out of everybody's way, and of the futons at night): open, a shirt and an
+# ---------------------------------------------------------------- the box half packed, by the wall at the stair's head (out of everybody's way, of the futons at night and of the table folded
+# away along that wall, which DormRoom stands so far back for it): open, a shirt and an
 # apron over what's in it, a frame stuck in at the side
-BX, BZ = 1.68, -0.7
+BX, BZ = 1.68, -0.285
 q = Shape("LifeBox", (BX, FLOOR, BZ))
 W2, HB, D2, TH = 0.095, 0.24, 0.14, 0.006
 q.m = turn(BX, FLOOR, BZ, ry=-0.06)
