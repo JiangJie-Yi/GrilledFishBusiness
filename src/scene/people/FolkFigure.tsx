@@ -67,7 +67,7 @@ import { dyeOf, END_PART, HAT_RISE, HATS, hidByHat, IN_THE_HAND, IN_WIDE, onlyFa
   type FolkTint } from './folkLooks'
 import { PHONE_STEP } from './crewPhone'
 import { phoneBuzz } from './phoneBuzz'
-import { bowTo, newPhonePose, phoneFinger, phonePose, PHONE_IN_HAND, type PhoneNear } from './phoneHold'
+import { bowTo, newPhonePose, phoneFinger, phonePose, PHONE_IN_HAND, PHONES_HELD, type PhoneNear } from './phoneHold'
 import { PHONE_CASES, phonePieces } from './phoneLook'
 import { phoneScreens, PHONE_SCREEN, PHONE_UNIFORMS, screenGlow, screenUniforms, showScreen } from './phoneScreen'
 import { BOOK, CARDS, PAPER, cardHole, cardRing, coverOffset, leafHinge, printAtlas, readPieces, tipHinge, type ReadPart } from './readLook'
@@ -1104,6 +1104,8 @@ const PH_REACH = 0.47
 /** (item 1951) an old one's held well out from them, to make out what's on it */
 const PH_FAR_SIGHTED = new THREE.Vector3(0, -0.012, 0.045)
 const PH_TURN_Q = new THREE.Quaternion(), PH_TURN_E = new THREE.Euler()
+/** (item 1966) out of the pocket this far, it's in their hand (PHONES_HELD) */
+const PHONE_THERE = 0.3
 const phSm = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k) }
 /** past where it's going and back (the follow-through) */
 const phBack = (x: number) => { const c = 1.6, k = Math.max(0, Math.min(1, x)) - 1; return 1 + (c + 1) * k * k * k + c * k * k }
@@ -1767,7 +1769,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
   // (their skeleton's picture let go as they go)
   useEffect(() => () => releaseFigure(fig.root), [fig])
   // (item 1332: their hands' business let go of with them)
-  useEffect(() => () => { HANDS_BUSY.delete(id); TOAST_PT.delete(id); DEV_PLAYS.delete(id); PEST_SEEN.delete(id); forgetActor(id) }, [id])
+  useEffect(() => () => { HANDS_BUSY.delete(id); PHONES_HELD.delete(id); TOAST_PT.delete(id); DEV_PLAYS.delete(id); PEST_SEEN.delete(id); forgetActor(id) }, [id])
   // (item 1431: and how far they're leant forward and what hangs low on them, for how high they stand on the door's steps, and how far up they're to hold
   // their hands there; let go of with them, if it's still theirs (one called off the bench is drawn twice a moment, sat there and setting off))
   const stance = useMemo(() => ({ tilt: 0, up: 0, hung: hungOn(spec.acc), x: 0, y: 0, z: 0, facing: 0 }), [spec])
@@ -2250,7 +2252,9 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     // (item 1951: over by the wall for a call, straight out with it; their case is by their stool)
     const calls = !!ringing?.there
     const handsIdle = (!walking || (settled && stoodFor.current > (calls ? STAND_CALL_S : STAND_PHONE_S) && !held)) && !(spec.briefcase && (walking || ground) && !calls)
-    const showPhone = handsIdle && !eating && !talk && !poseNow && (!gazing || calls) && !soupNow && !praying && !handsFor && idleNow === 'phone'
+    // (item 1966: nor with it in the drawer at their place, or on its way in)
+    const stowed = PHONES_AWAY.has(id)
+    const showPhone = handsIdle && !eating && !talk && !poseNow && (!gazing || calls) && !soupNow && !praying && !handsFor && idleNow === 'phone' && !stowed
     const showRead = !!reading && handsIdle && !eating && !talk && !poseNow && !gazing && !soupNow && !praying && !handsFor && idleNow === 'read'
     // (how tall they stand, for the dust a running child kicks up (DustPuffs' footDust: a grown-up customer never does, and it's never
     // asked of them): a child's measured once for each shape, its copies sharing it (item 374: every customer's skinned mesh was posed vertex
@@ -3500,9 +3504,11 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     }
     // (the phone: out of the pocket and back into it with the beats; taken from them part way (their food come, a word), put away quickly
     // rather than gone in a frame)
-    phoneShown.current = pb ? pp.shown : phoneShown.current * (1 - follow(dt, 14))
+    phoneShown.current = pb ? pp.shown : stowed ? 0 : phoneShown.current * (1 - follow(dt, 14))
     if (phoneShown.current < 0.02) phoneShown.current = 0
     fig.phone?.scale.setScalar(phoneShown.current)
+    // (item 1966: told of while it's in the hand: their food come, it's put away from there)
+    if (fig.phone && !ground && !walking && phoneShown.current > PHONE_THERE && !gc) { if (PHONES_HELD.get(id) !== fig.phone) PHONES_HELD.set(id, fig.phone) } else if (PHONES_HELD.get(id) === fig.phone) PHONES_HELD.delete(id)
     // (item 1951: the finger for its screen, in the hand till the hand's nearly there; and what's on the screen, its light on their face, gone with it)
     pointShown.current = pb && !sipping ? pp.point : pointShown.current * (1 - follow(dt, 16))
     if (pointShown.current < 0.02) pointShown.current = 0

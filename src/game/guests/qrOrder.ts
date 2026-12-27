@@ -48,19 +48,21 @@ export const sitsAgain = (s: { content: boolean; owes: boolean; pays: boolean; p
 /** (a child's got none of their own out: it's on the grown-up's) */
 export const hasPhoneOut = (id: number) => !isChild(id)
 
-/** (item 1965: `bill`, paying of one who called their order out: the card read first, for what they've had; item 1966: `take`, theirs out of the drawer at their place as they get up to go) */
-export type QrAct = 'order' | 'pay' | 'bill' | 'take'
+/** (item 1965: `bill`, paying of one who called their order out: the card read first, for what they've had; item 1966: `stow`, theirs into the drawer at their place as their food comes; `take`, out of
+ * it as they get up to go) */
+export type QrAct = 'order' | 'pay' | 'bill' | 'stow' | 'take'
 /**
  * How long each takes (the bar's clock, s) and its beats, as shares of it: the hand down for the phone and it up before their eyes (`up`), out to the card (`over`), read (`read`: the
  * beep), back (`back`), a tap or two on what they'd like (`taps`), sent (`sent`: the slip's printed in the kitchen; paid: the money's in), looked at a moment, put away from `away` on.
- * To pay there's nothing to read: what they've had is on it already
+ * To pay there's nothing to read: what they've had is on it already. Put in the drawer it's in their hand to begin with, and all of it's the drawer's (seatDrawer's phoneIn)
  */
-export const QR_S: Readonly<Record<QrAct, number>> = { order: 4.4, pay: 3, bill: 4, take: 1.3 }
+export const QR_S: Readonly<Record<QrAct, number>> = { order: 4.4, pay: 3, bill: 4, stow: 0, take: 1.3 }
 type Beats = { up: number; over: readonly [number, number]; read: number; back: readonly [number, number]; taps: readonly number[]; sent: number; away: number }
 export const QR_BEATS: Readonly<Record<QrAct, Beats>> = {
   order: { up: 0.15, over: [0.16, 0.28], read: 0.4, back: [0.44, 0.55], taps: [0.61, 0.69, 0.79], sent: 0.8, away: 0.88 },
   pay: { up: 0.2, over: [1, 1], read: 1, back: [1, 1], taps: [0.36, 0.52], sent: 0.54, away: 0.8 },
   bill: { up: 0.165, over: [0.175, 0.31], read: 0.44, back: [0.485, 0.605], taps: [0.67, 0.77], sent: 0.78, away: 0.87 },
+  stow: { up: 0.5, over: [1, 1], read: 1, back: [1, 1], taps: [], sent: 1, away: 0.5 },
   take: { up: 0.2, over: [1, 1], read: 1, back: [1, 1], taps: [], sent: 1, away: 0.55 },
 }
 const ss = (x: number, a: number, b: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
@@ -74,9 +76,9 @@ const TAP = 0.05
 export function qrBeat(what: QrAct, k: number, o: QrBeat): QrBeat {
   const B = QR_BEATS[what]
   o.up = ss(k, 0, B.up) * (1 - ss(k, B.away, 1))
-  o.over = what === 'pay' || what === 'take' ? 0 : ss(k, B.over[0], B.over[1]) * (1 - ss(k, B.back[0], B.back[1]))
+  o.over = what === 'pay' || what === 'stow' || what === 'take' ? 0 : ss(k, B.over[0], B.over[1]) * (1 - ss(k, B.back[0], B.back[1]))
   o.tap = 0
   for (const at of B.taps) if (k > at - TAP / 2 && k < at + TAP / 2) o.tap = 1 - Math.abs((k - at) / (TAP / 2))
-  o.page = what === 'take' ? 'off' : k >= B.sent ? 'done' : what === 'pay' || k >= B.back[0] + 0.04 ? 'menu' : k >= B.read ? 'found' : 'camera'
+  o.page = what === 'stow' || what === 'take' ? 'off' : k >= B.sent ? 'done' : what === 'pay' || k >= B.back[0] + 0.04 ? 'menu' : k >= B.read ? 'found' : 'camera'
   return o
 }

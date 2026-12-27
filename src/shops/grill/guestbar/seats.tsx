@@ -82,6 +82,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   gave?: boolean
   /** (item 1957) their phone out, or about to be, at their place (guestbar/qrScan): for what they'd like, off the card there; for what they've had, paid on it */
   qr?: QrAct
+  /** (item 1966) the first of their food's come: their phone, in their hand till then, put away for it (or not) */
+  fed?: boolean
   /** (item 1964) a menu asked for, on its way to them or before them, what they'd like to be called out over it (guestbar/barMenus) */
   menu?: boolean
   /** (item 1565) minded to get up (for the fridge, the toilet, or away in a huff) and waiting for their chopsticks to be laid down on the rest

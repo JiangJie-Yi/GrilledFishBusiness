@@ -260,7 +260,8 @@ import { parcelSweep, parcelTurn } from './guestbar/parcelGift'
 import { QR, qrBegin, qrSweep, qrTurn, type QrSeat } from './guestbar/qrScan'
 import { SEAT_TRAYS, type PlaceAt } from './guestbar/seatTrays'
 import { phoneFoundBy, phoneLostAt, LOST, phonesFetched } from './guestbar/lostPhones'
-import { forgetsPhone, PHONES_AWAY } from '@/game/guests/seatDrawer'
+import { forgetsPhone, PHONES_AWAY, stowsNow } from '@/game/guests/seatDrawer'
+import { PHONES_HELD } from '@/scene/people/phoneHold'
 import { BAR_MENUS, DOWN as MENU_DOWN, FIND, GET as MENU_GET, LAY as MENU_LAY, menuAsk, menuCall, menuFetched, menuFor, menuLaid, menuLet, menuNext, menuPose, menuReturned, menuRound, menusOpen, menuSweep, menuTaken, menuTurn, MENU_PHASES, TAKE as MENU_TAKE, type MenuJob } from './guestbar/barMenus'
 import { MenusOut } from './guestbar/menuPile'
 import { cardInstead, menuAt, onPile, wantsMenu } from '@/game/service/menus'
@@ -4326,6 +4327,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     qrBegin(s.id, what, placeOf(s.seat)!, clock.current)
     return null
   }
+  /** (item 1966, the owner's 「供客人放置menu或是手機」) the first of their food before them, `s`'s phone in their hand yet: into the drawer at their place, for most, before anything's eaten */
+  const stowPhone = (s: Shown) => {
+    const held = PHONES_HELD.get(s.id), busy = s.sipAt !== undefined || s.soupSipAt !== undefined || !!s.toast || !!s.menu || !!s.qr || !!s.upFor || DASHING.has(s.id) || chopsUp(CHOP_HOLDS.get(s.id))
+    const st = stowsNow(s.id, { food: true, inHand: !!held, busy }) ? placeOf(s.seat) : null
+    if (st && qrBegin(s.id, 'stow', st, clock.current, held)) s.qr = 'stow'
+  }
   /** (item 1966) their phone in the drawer at their place yet, about to get up: out of it into their pocket first, but for those who forget it. Whether they're at it still */
   const takesPhone = (s: Shown): boolean => {
     if (s.qr !== 'take') {
@@ -7614,6 +7621,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         g?.position.copy(st.stool).addScaledVector(backOf(st, SEAT_BACK), SEAT_PULL.get(s.seat) ?? 0)
         if (g) g.rotation.y = st.yaw
         if (s.qr === 'order') ordersOn(s)
+        else if (s.qr === 'stow' && qrTurn(s.id, clock.current) === 'over') s.qr = undefined
         if (s.menu) readsMenu(s)
         // (item 1495: done, and someone in the till's line up in the room waiting for it there for a while yet (or on their way to where it waits): sat on till
         // they're about to go down for their shoes (roomSoon), not stood behind them in the room's way the while: the second in line a body's length further in
@@ -8728,6 +8736,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     // (item 1947: what each of them eats, a mouthful at a time: guestbar/eating)
     eatingFrame(shown, tick(dt), clock.current, frame.current)
+    // (item 1966: the first of their food come, their phone put away for it: before their hands go together, and before a bite)
+    for (const s of shown) if (s.phase === 'sit' && !s.fed && (FED.has(s.id) || !onlySoup(s.id))) { s.fed = true; stowPhone(s) }
     // (item 1526: their food first come, sat: some put their hands together for it, a beat after its hop, once their hands are free (no drink
     // at their mouth, no phone or book going away; still full after GASSHO_WAIT, none), and say so (開動了) as their hands meet)
     const nowG = clock.current * 1000

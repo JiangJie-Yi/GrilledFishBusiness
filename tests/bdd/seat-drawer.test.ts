@@ -1,7 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { isChild, kindOf } from '@/data/guests'
-import { forgetsPhone, newDrawerBeat, PHONE_IN_S, PHONE_OUT_S, phoneFound, phoneIn, phoneOut, phonesDue, stowsPhone, type LostPhone } from '@/game/guests/seatDrawer'
+import { forgetsPhone, newDrawerBeat, PHONE_IN_S, PHONE_OUT_S, phoneFound, phoneIn, phoneOut, phonesDue, stowsNow, stowsPhone, type LostPhone } from '@/game/guests/seatDrawer'
+import { newQrBeat, QR_BEATS, QR_S, qrBeat } from '@/game/guests/qrOrder'
 
 const FOLK = Array.from({ length: 3000 }, (_, i) => i + 1)
 
@@ -10,10 +11,22 @@ feature('座位底下的抽屜：客人放手機', () => {
   scenario('有些客人把手機收進抽屜，不是每個人', ({ given, then, and }) => {
     const w = { grown: [] as number[] }
     given('三千位客人', () => { w.grown = FOLK.filter((id) => !isChild(id)) })
-    then('大人裡大約三個有一個會放', () => { const n = w.grown.filter(stowsPhone).length / w.grown.length; expect(n).toBeGreaterThan(0.2); expect(n).toBeLessThan(0.45) })
+    then('大人裡一半多一點會放', () => { const n = w.grown.filter(stowsPhone).length / w.grown.length; expect(n).toBeGreaterThan(0.5); expect(n).toBeLessThan(0.75) })
     and('小孩沒有手機可放', () => expect(FOLK.filter((id) => isChild(id) && stowsPhone(id))).toHaveLength(0))
     and('整晚滑手機的學生與辣妹不放', () => expect(FOLK.filter((id) => ['gyaru', 'collegeStudent'].includes(kindOf(id).kind) && stowsPhone(id))).toHaveLength(0))
     and('同一位客人每次都一樣', () => { for (const id of w.grown.slice(0, 50)) expect(stowsPhone(id)).toBe(stowsPhone(id)) })
+  })
+
+  // (第 1966 項；第 19 點：等餐時「多半會是在滑手機」，點完餐就收起來，等餐就沒得滑了)
+  scenario('等餐時手機一直在手上，菜上桌了才收進抽屜', ({ given, when, then, and, but }) => {
+    const w = { some: [] as number[] }
+    given('會把手機收進抽屜的客人，等餐時正在滑', () => { w.some = FOLK.filter(stowsPhone); expect(w.some.length).toBeGreaterThan(500) })
+    when('菜還沒來', () => {})
+    then('誰都不收', () => expect(w.some.filter((id) => stowsNow(id, { food: false, inHand: true, busy: false }))).toHaveLength(0))
+    and('菜一上桌就收', () => expect(w.some.every((id) => stowsNow(id, { food: true, inHand: true, busy: false }))).toBe(true))
+    and('手機已經在手上，不會先從口袋再掏一次', () => { const b = qrBeat('stow', QR_BEATS.stow.away, newQrBeat()); expect(QR_S.stow).toBe(0); expect([b.up, b.over, b.page]).toEqual([1, 0, 'off']) })
+    but('手機在口袋裡的不會特地拿出來放', () => expect(w.some.filter((id) => stowsNow(id, { food: true, inHand: false, busy: false }))).toHaveLength(0))
+    and('正拿著飲料或醬料的也不放', () => expect(w.some.filter((id) => stowsNow(id, { food: true, inHand: true, busy: true }))).toHaveLength(0))
   })
 
   scenario('放進去、拿出來都是真的拉開抽屜', ({ given, then, and }) => {
