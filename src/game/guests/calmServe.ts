@@ -126,9 +126,9 @@ export function treatDue(at: 'to' | 'made' | 'over' | 'down' | null, walk: numbe
   if (at === null) return null
   return at === 'down' ? PUT_S : at === 'over' ? walk + PUT_S : (at === 'to' ? walk : 0) + cook + OVER_S + PUT_S
 }
-/** (s) how much longer one of the floor with nothing in hand stands ready for it: with something else waited on out there too (food to carry, the till), and with only their own chores, any of which
- * they'd be at till well after it was down; never longer than `most` in one go */
-export const STANDS_BY = { waited: 3, chores: 10, most: 12 }
+/** (s) how much longer one of the floor with nothing in hand stands ready for it: with something else waited on out there too (food to carry, the till), and with only their own chores (a round of
+ * them is ten seconds and more: begun now, they'd be at it well after it was down); never longer than `most` in one go */
+export const STANDS_BY = { waited: 3, chores: 6, most: 8 }
 /** whether one of the floor done with what they were at stands ready for one nearly made (`due`, treatDue's; 0 on the counter already), sooner than off on something else: `waited`, something else
  * is waited on out there; `taken`, another of them's free for it */
 export const standsBy = (s: { due: number | null; waited: boolean; taken: boolean }) => s.due !== null && !s.taken && s.due <= (s.waited ? STANDS_BY.waited : STANDS_BY.chores)

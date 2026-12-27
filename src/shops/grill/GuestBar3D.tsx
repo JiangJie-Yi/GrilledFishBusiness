@@ -12882,11 +12882,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         return !!STATION_OBJ.group && treatOut() && takeBowls()
       }
-      /** (item 2023) free at their place with a dish on the house nearly made, nobody else free for it: stood ready for it (from the takeaway stand, back to their place), not for ever. Whether they do */
+      /** (item 2023) free at their place with a dish on the house nearly made, nobody else free for it: stood ready for it (from the takeaway stand, back to their place), turned to whoever's making it; not
+       * for ever. Whether they do */
       const standsReady = () => {
-        const on = wi !== H && (w.stood ?? 0) < STANDS_BY.most && standsFor(wi, carryWaits() || tillWants())
-        w.stood = on ? (w.stood ?? 0) + 0.25 : 0
+        const was = w.stood ?? 0, on = wi !== H && was < STANDS_BY.most && standsFor(wi, carryWaits() || tillWants())
+        w.stood = on ? was + 0.25 : 0
         if (on && w.waitAt) go(kitchenRoute(home.at, w.pos), 'back')
+        else if (!ownerServes && (on || was > 0)) { const c = platerRun.current.pos; w.yaw = on ? Math.atan2(c.x - w.pos.x, c.z - w.pos.z) : home.yaw }
         return on
       }
       /** (item 207) customers' bowls waiting at the counter taken out: the oldest set, and one more for a seat at the same counter on the same
