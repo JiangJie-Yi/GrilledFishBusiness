@@ -4,7 +4,7 @@ import { NATURE_IDS, type NatureId } from '@/data/natures'
 import { BOSS_SEES, IDLE_TALK, IDLE_TOPICS, PHONE_CAUGHT, PHONE_MUTTER, TALK_ENDS, type Say3 } from '@/data/idleTalk'
 import { CALL_MORE, CALL_NODS, PHONE_CALLS } from '@/data/phoneCalls'
 import { phoneHabit } from '@/game/people/phoneActs'
-import { deal, drops, due, HER_PHONE, IDLE_S, type IdleAct, idleFor, idlePick, idleTopic, type IdleWho, kindOfTopic, mayTalk, newPack, nextTalk, OWNER_BY, type Pack, settles, TALK_BY, type TalkKind, type TalkMate, talkRank } from '@/game/staff/idleActs'
+import { deal, drops, due, HER_PHONE, IDLE_S, type IdleAct, idleFor, idlePick, idleTopic, type IdleWho, kindOfTopic, mayTalk, newPack, nextTalk, OWNER_BY, type Pack, settled, settles, TALK_BY, type TalkKind, type TalkMate, talkRank } from '@/game/staff/idleActs'
 import { jobsOf, newQuiet, quietStep, tillWants, type QuietState } from '@/game/staff/quietTill'
 import { STAFF_TV, staffTurn } from '@/game/world/tvWatch'
 
@@ -126,6 +126,10 @@ feature('員工沒事做的時候（第 1958、1959 項）', () => {
       expect(share({ talk: 999, tv: 999 }, 'phone', true)).toBeGreaterThan(0.6)
       for (const n of NATURE_IDS) expect(settles(n, true)).toBeLessThan(settles(n) * 0.6)
       expect(HER_PHONE).toBeGreaterThan(IDLE_S.phone[0])
+    })
+    and('補貨走到一半在架子前停半秒，不會去摸手機；走回位子站定了就拿', () => {
+      expect(settled(1.6, 0.5, 'hasty', true)).toBe(false)
+      for (const n of NATURE_IDS) { expect(settled(3, 1, n, true)).toBe(true); expect(settled(settles(n), 1, n)).toBe(true); expect(settled(settles(n) - 0.1, 1, n)).toBe(false) }
     })
   })
   scenario('旁邊沒人就不會自言自語地聊天，電視沒開就不會盯著電視', ({ given, then }) => {

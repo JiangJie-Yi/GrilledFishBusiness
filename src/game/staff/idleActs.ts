@@ -55,6 +55,10 @@ const SETTLES: Partial<Record<NatureId, number>> = { hasty: 1.4, sunny: 1.8, bol
 export const settles = (n?: NatureId, female = false) => (SETTLES[n as NatureId] ?? 2.6) * (female ? HER_EASE : 1)
 /** (the women's phone is out the sooner, and out again the sooner once what it was put away for is over; not begun on with a word for so long after (s)) */
 export const HER_EASE = 0.5, HER_PHONE = 30
+/** stopped where they are for this long first (s): the half a second the stocker stands at a shelf between one leg of it and the next is no time to reach for a phone, and put it back */
+export const STOPPED = 0.9
+/** whether they've been at nothing long enough to turn to something: `idle` since their last job, on their way back from it too; `stopped`, since they came to a stand with nothing to do (s) */
+export const settled = (idle: number, stopped: number, n?: NatureId, female = false) => stopped >= STOPPED && Math.max(idle, stopped) >= settles(n, female)
 /** how long they're at each (s): the phone, the TV, stood; between one thing and the next, a moment of nothing. A talk's as long as what's said. `glance`: up at the TV with their hands still at
  * what they have at their place, no longer than a cook takes their eyes off it */
 export const IDLE_S: Readonly<Record<'phone' | 'tv' | 'stand' | 'gap' | 'glance', readonly [number, number]>> = { phone: [16, 44], tv: [9, 20], stand: [4, 8], gap: [1.5, 4], glance: [2.6, 5] }
