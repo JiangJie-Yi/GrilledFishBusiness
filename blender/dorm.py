@@ -251,8 +251,9 @@ def glazed(tag, x, z0, z1, group):
 
 glazed("Back", X1 + 0.068, QD0, QDM, RIGHT_CUT)
 glazed("Front", X1 + 0.032, QDM - 0.042, QD1, "DormBalconyDoor")
+# (its pull, as the bathroom's further on, at the height of a hand of those living here (item 2026's, who slide it): over their heads, where a grown-up's would be)
 for sd in (-1, 1):
-    block(f"DormBalconyPull{sd}", (X1 + 0.032 + sd * 0.0155 - 0.0025, 0.86, QD1 - 0.031), (X1 + 0.032 + sd * 0.0155 + 0.0025, 0.96, QD1 - 0.011), "iron", group="DormBalconyDoor")
+    block(f"DormBalconyPull{sd}", (X1 + 0.032 + sd * 0.0155 - 0.0025, 0.507, QD1 - 0.031), (X1 + 0.032 + sd * 0.0155 + 0.0025, 0.607, QD1 - 0.011), "iron", group="DormBalconyDoor")
 
 # (its timbers, the house's posts and rails standing a little proud of the plaster as an old one's do; the skirting; the walls' tops)
 B = 0.014
@@ -436,8 +437,8 @@ lathe("NkCupCup", a + 0.30, NY, Z0 + 0.09, [(0.03, 0.0), (0.03, 0.03), (0.045, 0
 soft("NkCupFoot", (a + 0.262, NY, Z0 + 0.052), (a + 0.338, NY + 0.014, Z0 + 0.128), "lacquer", r=0.004, segs=1, group=nook("Cup"), no="D")
 lathe("NkSakeBottle", a + 0.44, NY, Z0 + 0.085, [(0.03, 0.0), (0.036, 0.02), (0.034, 0.075), (0.014, 0.10), (0.012, 0.13), (0.02, 0.14)], "tea", 10, group=nook("Sake"))
 lathe("NkSakeCup", a + 0.52, NY, Z0 + 0.10, [(0.012, 0.0), (0.026, 0.028), (0.021, 0.028), (0.008, 0.008)], "cup", 10, group=nook("Sake"))
-soft("NkBearBody", (a + 0.42, NY, Z0 + 0.05), (a + 0.52, NY + 0.09, Z0 + 0.13), "terra", r=0.035, group=nook("Bear"), no="D", tint="#c99264")
-soft("NkBearHead", (a + 0.42, NY + 0.082, Z0 + 0.045), (a + 0.52, NY + 0.165, Z0 + 0.13), "terra", r=0.038, group=nook("Bear"), tint="#c99264")
+soft("NkBearBody", (a + 0.42, NY, Z0 + 0.05), (a + 0.52, NY + 0.09, Z0 + 0.13), "terra", r=0.032, segs=1, group=nook("Bear"), no="D", tint="#c99264")
+soft("NkBearHead", (a + 0.42, NY + 0.082, Z0 + 0.045), (a + 0.52, NY + 0.165, Z0 + 0.13), "terra", r=0.034, segs=1, group=nook("Bear"), tint="#c99264")
 for sd in (-1, 1):
     soft(f"NkBearEar{sd}", (a + 0.47 + sd * 0.036 - 0.014, NY + 0.15, Z0 + 0.075), (a + 0.47 + sd * 0.036 + 0.014, NY + 0.18, Z0 + 0.095), "terra", r=0.01, segs=1, group=nook("Bear"), tint="#a87345")
     block(f"NkBearEye{sd}", (a + 0.47 + sd * 0.017 - 0.005, NY + 0.118, Z0 + 0.1302), (a + 0.47 + sd * 0.017 + 0.005, NY + 0.13, Z0 + 0.1315), "dark", group=nook("Bear"), no="B")
@@ -1212,7 +1213,7 @@ for k, (f, hw) in enumerate(((0.05, 0.004), (0.085, 0.004), (0.12, 0.004), (0.56
     block(f"DormBathDoorRail{k}", (GX0, by - hw, DZ - 0.010), (GX1, by + hw, DZ + 0.010), "hinoki", group=DOOR)
 # (its pull: a rounded bright plate on the leading stile, either face, its dark hollow in it, at a hand's height (iron, dark on the dark
 # frame, it wasn't seen))
-PX, PYU = DX1_ - ST / 2, BF + 0.88
+PX, PYU = DX1_ - ST / 2, 0.57
 for sd in (-1, 1):
     zf = DZ + sd * FT
     soft(f"DormBathDoorPull{'ab'[sd > 0]}", (PX - 0.016, PYU, min(zf, zf + sd * 0.003)), (PX + 0.016, PYU + 0.06, max(zf, zf + sd * 0.003)), "chrome", r=0.008, group=DOOR)
