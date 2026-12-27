@@ -220,13 +220,13 @@ function floorMap(meshes: THREE.Mesh[], g: THREE.Object3D, c0: THREE.Vector3, fl
   return r.value
 }
 type FloorMap = ReturnType<typeof floorMap>
-/** (item 1287) how far round the step he stands on at the futon's foot is kept clear (the maps', the world's): his reach standing and turning
+/** (item 1287) how far round the step he stands on off the futon's head is kept clear (the maps', the world's): his reach standing and turning
  * there and walking up to it (his big head, his elbows and sleeves: 0.6 round his feet, the walk's map keeps only 0.26 of it clear) and a
  * little; 0.5 left the kabuto's stand 0.59 off, in his side from his knee to his shoulder as he came to it */
 const STAND_CLEAR = 0.66
 /** where the futon lies clear on a map, its middle at (u, v) and its length's way (du, dv) one of the room's four: the futon and a hand's
- * margin clear and in the shop on the one floor, and the spot before its foot he steps up from; and nothing of it in `keepOut` (the map's
- * rectangles: before a door) */
+ * margin clear and in the shop on the one floor, and the spot off its head he lays it out and folds it from; and nothing of it in `keepOut`
+ * (the map's rectangles: before a door) */
 function futonFits(f: FloorMap, u: number, v: number, du: number, dv: number, keepOut: [number, number, number, number][] = [], tall: FloorMap | null = null) {
   // (item 1557, the owner's 「記得睡覺的時候要選對地方，勿穿模」: as wide as its quilt lies over it, out past the mattress either side 16 cm
   // in the air, not the mattress's width (the quilt's corner over the kabuto's stand beside it))
@@ -234,39 +234,24 @@ function futonFits(f: FloorMap, u: number, v: number, du: number, dv: number, ke
   const eu = du ? half + 0.06 : wide, ev = dv ? half + 0.06 : wide
   if (f.taken(u - eu, u + eu, v - ev, v + ev)) return null
   if (keepOut.some(([u0, u1, v0, v1]) => u + eu > u0 && u - eu < u1 && v + ev > v0 && v - ev < v1)) return null
-  const bu = u + du * (half + 0.8), bv = v + dv * (half + 0.8)
-  if (f.taken(bu - 0.15, bu + 0.15, bv - 0.15, bv + 0.15)) return null
-  // (item 1287: and the step off its foot's end he stands on to lay it out and to fold it (Boss's `off`, 0.14 on), as far round it as he
-  // reaches: laid by the corner, the red kabuto's stand there was 0.49 from where he stood, in his arm and his side as he came to it and as he
-  // got up)
-  const ou = u + du * (half + 0.14 * GRILL_SCALE), ov = v + dv * (half + 0.14 * GRILL_SCALE)
-  if (f.taken(ou - STAND_CLEAR, ou + STAND_CLEAR, ov - STAND_CLEAR, ov + STAND_CLEAR)) return null
-  // (item 1378: and as far round where he stands to lay it out now, a step further back (FOLD_BACK, where item 1364 has him fold it); his
-  // way onto it is over the step he stood on before)
-  const nu = u + du * (half + FOLD_BACK * GRILL_SCALE), nv = v + dv * (half + FOLD_BACK * GRILL_SCALE)
-  if (f.taken(nu - STAND_CLEAR, nu + STAND_CLEAR, nv - STAND_CLEAR, nv + STAND_CLEAR)) return null
-  // (item 1475, the owner's 「不准穿模」: and as far round where he stands off its head, the same step back (FOLD_BACK): he lays it out from
-  // there of a night and steps on there (game/staff/layFromHead); its foot's spots are where he gets off and folds it of a morning)
+  // (item 1475, the owner's 「不准穿模」: and as far round as he reaches where he stands off its head, a step back (FOLD_BACK): he lays it out
+  // from there of a night and steps on there (game/staff/layFromHead), and gets off and folds it there of a morning (item 1489). Item 2030:
+  // the three spots past its foot he did that from before then (items 537, 1287, 1378) were still asked for, and nowhere in the shop had them
+  // clear as well: no place ever found, it was laid where it's laid out to be whatever stood there, its foot 25 cm into the kabuto's stand)
   const hu = u - du * (half + FOLD_BACK * GRILL_SCALE), hv = v - dv * (half + FOLD_BACK * GRILL_SCALE)
   if (f.taken(hu - STAND_CLEAR, hu + STAND_CLEAR, hv - STAND_CLEAR, hv + STAND_CLEAR)) return null
-  const m = f.at(u, v), before = f.at(bu, bv), off = f.at(hu, hv)
+  const m = f.at(u, v), off = f.at(hu, hv)
   // (and that spot clear up to his height (the shop's map, his: item 652, the Tester window's: laid by the side counter, he stood up to fold it
-  // under its top, 1.2 m up, and through a stool's seat going back); item 1287: and where he stands, as far round)
+  // under its top, 1.2 m up, and through a stool's seat going back))
   if (tall) {
-    const q = before.clone().sub(tall.at(0, 0)), tu = q.dot(tall.U), tv = q.dot(tall.V)
-    if (tall.taken(tu - 0.15, tu + 0.15, tv - 0.15, tv + 0.15)) return null
-    const o = f.at(ou, ov).sub(tall.at(0, 0)), su = o.dot(tall.U), sv = o.dot(tall.V)
-    if (tall.taken(su - STAND_CLEAR, su + STAND_CLEAR, sv - STAND_CLEAR, sv + STAND_CLEAR)) return null
-    const n = f.at(nu, nv).sub(tall.at(0, 0)), nu2 = n.dot(tall.U), nv2 = n.dot(tall.V)
-    if (tall.taken(nu2 - STAND_CLEAR, nu2 + STAND_CLEAR, nv2 - STAND_CLEAR, nv2 + STAND_CLEAR)) return null
     const h = off.clone().sub(tall.at(0, 0)), hu2 = h.dot(tall.U), hv2 = h.dot(tall.V)
     if (tall.taken(hu2 - STAND_CLEAR, hu2 + STAND_CLEAR, hv2 - STAND_CLEAR, hv2 + STAND_CLEAR)) return null
   }
   const corners = [-1, 1].flatMap((su) => [-1, 1].map((sv) => f.at(u + su * eu, v + sv * ev)))
-  if (![m, ...corners, before, off].every(f.inRoom)) return null
+  if (![m, ...corners, off].every(f.inRoom)) return null
   const lv = f.level(m)
-  if (!corners.every((q) => f.level(q) === lv) || f.level(before) !== lv || f.level(off) !== lv) return null
-  return { foot: f.at(u + du * half, v + dv * half), head: f.at(u - du * half, v - dv * half), before }
+  if (!corners.every((q) => f.level(q) === lv) || f.level(off) !== lv) return null
+  return { foot: f.at(u + du * half, v + dv * half), head: f.at(u - du * half, v - dv * half) }
 }
 /** what the boss's way to bed goes by, found in one walk round the scene (item 543: a walk round it for each, eight thousand things a walk) */
 type BedFinds = { door: THREE.Object3D | null; fridge: THREE.Object3D | null

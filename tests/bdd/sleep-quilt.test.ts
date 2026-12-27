@@ -5,6 +5,8 @@ import {
   CHEST_BY_BREATH, FOLD, HANDS, LAP, OVER_OWNER, OVER_STAFF, QUILT, SHAKE, coverSat, creaseAt, edgeShort, foldsOf, handOn, holdsAfter, layQuilt, newQuilt, quiltSway,
   shoulderRock, slipOf, stirOf, type QuiltOver, type QuiltPose,
 } from '@/game/staff/sleepQuilt'
+import { FUTON } from '@/shops/grill/bar'
+import { BASES } from '@/shops/grill/edit'
 // @ts-expect-error (a plain script, no types of its own)
 import { quiltFlat } from '../../scripts/quilt-flat.mjs'
 
@@ -63,6 +65,8 @@ function edgeAt(P: Float64Array, x: number) {
 /** how long it is along a column of its own (`i`), from row `a` to `b` */
 const longAt = (P: Float64Array, i: number, a = 0, b = R - 1) => { let s = 0; for (let j = a; j < b; j++) s += far(P, j * C + i, (j + 1) * C + i); return s }
 const MID = (C - 1) / 2
+/** what's in a model's file (its JSON) */
+const glb = (name: string) => { const b = readFileSync(new URL(`../../public/models/${name}.glb`, import.meta.url)); return JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))) }
 /** how much its edge's strip is turned from one place across it to the next, at the most (rad; an even fold: little; over it on one side of a place and beside it on the other, twisted there: a
  * third of the way round and more) */
 function twist(P: Float64Array) {
@@ -264,6 +268,25 @@ feature('老闆睡覺的棉被：蓋到鼻子下、看得到身體、搖醒時�
     and('摺好時在腳邊佔不到四分之一的長度，三層疊起來不高', () => { const P = laid({ up: 0 }); for (let i = 0; i < P.length; i += 3) { expect(P[i + 2]).toBeLessThan(0.28); expect(P[i + 1]).toBeLessThan(0.15) } })
   })
 
+  // (item 1557's 「記得睡覺的時候要選對地方，勿穿模」, with the quilt's corner in the kabuto's stand: it still was, 25 cm of its foot)
+  scenario('地鋪鋪在員工門與頭盔木台中間：攤著、被搖、坐起來，被子都不會壓進木台', ({ given, then, and }) => {
+    given('木台靠近被子的那一側，與員工門的中線離多遠', (w) => {
+      const along = +/KSTAND_ALONG = ([\d.]+)/.exec(readFileSync(new URL('../../src/shops/grill/dining/staffDoor.tsx', import.meta.url), 'utf8'))![1]
+      const j = glb('kabutostand'), body = j.meshes[j.nodes.find((n: { name: string }) => n.name === 'KabutoStandBody').mesh]
+      w.stand = along + BASES.kabutostand[2] - Math.max(...body.primitives.map((p: { attributes: { POSITION: number } }) => j.accessors[p.attributes.POSITION].max[0]))
+      expect(w.stand).toBeGreaterThan(1.5)
+    })
+    then('被子最靠木台的那一點，離它至少 6 公分', (w) => {
+      const poses: Partial<QuiltPose>[] = [{}]
+      for (let t = 0; t < 2.6; t += 0.05) poses.push({ shakes: shaken(t), slip: slipOf(shaken(t)) })
+      for (let i = 0; i <= 60; i++) { const up = Math.max(0, (i - 26) / 34); poses.push({ up: coverSat(Math.min(1, i / 26), up), sit: LAP.sat * up }, { up: LAP.up * (i / 60), sit: LAP.sat * (i / 60) }) }
+      let past = 0
+      for (const p of poses) { const P = laid(p); for (let i = 0; i < R * C; i++) past = Math.max(past, -P[i * 3 + 2]) }
+      // (the bar's units: two metres of the world's)
+      expect((w.stand - (Math.abs(FUTON.along) + FUTON.L / 2 + past)) * 2).toBeGreaterThan(0.06)
+    })
+    and('頭那頭也不擋到員工門（門中線兩側各留 95 公分）', () => { expect((Math.abs(FUTON.along) - FUTON.L / 2) * 2).toBeGreaterThan(0.95) })
+  })
   scenario('員工睡覺也是同一套：照他們的身材，被子蓋到鼻子下面', ({ given, then, and }) => {
     given('員工在樓上睡著', (w) => { w.P = laid({}, OVER_STAFF) })
     then('被子邊停在鼻子下緣，嘴巴在被子裡', (w) => { const e = edgeAt(w.P, 0); expect(e).toBeLessThanOrEqual(STAFF_NOSE + 0.004); expect(e).toBeGreaterThan(STAFF_NOSE - 0.02) })
@@ -284,7 +307,7 @@ feature('老闆睡覺的棉被：蓋到鼻子下、看得到身體、搖醒時�
       for (const who of ['owner', 'staff']) for (const k of ['x', 'z']) now[who][k].forEach((r: number[], j: number) => r.forEach((v, i) => expect(Math.abs(v - was[who][k][j][i]), `${who} ${k} ${j},${i}`).toBeLessThan(2e-3)))
     })
     and('花紋的圖只畫一半，從正中間往兩側對映，中間沒有一條白線', () => {
-      const glb = readFileSync(new URL('../../public/models/futon.glb', import.meta.url)), j = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)))
+      const j = glb('futon')
       const kakes = j.materials.filter((m: { name: string }) => m.name.startsWith('FutonKake'))
       expect(kakes.length).toBe(3)
       for (const m of kakes) expect(j.samplers[j.textures[m.pbrMetallicRoughness.baseColorTexture.index].sampler].wrapS, m.name).toBe(33648)
