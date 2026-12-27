@@ -57,7 +57,7 @@ import { boxSetSound, lanternDoorSound, matchStrikeSound } from '@/shops/grill/s
 import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, HEAD_GEO, HEAD_MAT, MATCH_LEN, STICK_GEO, STICK_MAT, STONE_CANDLE, flicker, setCandle } from './candleParts'
 import type { OwnerPose } from './doorStand'
 import { along, facing, onFloor, runOf } from './ownerTrip'
-import { boxRound, dropBoxRound } from './boxRound'
+import { boxRound, clearForBoxes, dropBoxRound } from './boxRound'
 import { atStacks, byLantern } from './doorBoxes'
 import { dropFanRound, fanRound } from './fanRound'
 import { dropOwnerCare, ownerCare } from './ownerCare'
@@ -314,7 +314,7 @@ export const LanternRound = memo(function LanternRound() {
   /** (item 1843) he'd be off but for what's in his hands: asked for till the next look */
   const waits = useRef(false)
   /** (item 1383) since when his fire's been held for him (ms), and till when it's not to be again */
-  const holdFrom = useRef(0), holdRest = useRef(0)
+  const holdFrom = useRef(0), holdRest = useRef(0), holding = useRef(false)
   // (what he holds made once, programs made with the rest as the page loads)
   useEffect(() => {
     const box = new THREE.Group(), match = new THREE.Group(), flame = new THREE.Group()
@@ -489,9 +489,11 @@ export const LanternRound = memo(function LanternRound() {
       // (item 1383: kept waiting too long with the doors open, his fire's let clear for him to go, nothing more put on it; never for longer
       // than HOLD_MS at a stretch, then let be a while)
       const hold = holdsFire({ open, closing, due, overdue: late, canGo, out: false }) && now >= holdRest.current
-      if (hold && !STONE_CANDLE.holdFire) holdFrom.current = now
-      STONE_CANDLE.holdFire = hold
-      if (hold && now - holdFrom.current > HOLD_MS) { STONE_CANDLE.holdFire = false; holdRest.current = now + HOLD_REST_MS }
+      if (hold && !holding.current) holdFrom.current = now
+      holding.current = hold
+      if (hold && now - holdFrom.current > HOLD_MS) { holding.current = false; holdRest.current = now + HOLD_REST_MS }
+      // (item 1999: or for him to carry in what's been left by the front door too long, no stock keeper in: boxRound)
+      STONE_CANDLE.holdFire = holding.current || clearForBoxes()
       // (item 1652: nothing to light it with: he'd have set out now, and says why he doesn't, once a night)
       if (dueNow && plan && !plan.ok && !asked && !STONE_CANDLE.force) {
         const night = nightOf(c.day, c.minute) ?? -1

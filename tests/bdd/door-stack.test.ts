@@ -2,7 +2,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { APART, boxesLeft, carryIn, DOOR_COLUMNS as COLUMNS, DOOR_PLACES as PLACES, goodsOfOrder, ordersText, packed, readOrders, skippedTo, stageOf, type Order, type Orders, type Van } from '@/game/stock/deliveries'
-import { allDown, allInBy, calledFor, columnOf, freePlaces, levelOf, nextStack, placesFor, setDown, SIGN_WAIT, signFor, stacksOf, TOGETHER, toTheDoor, whoCarries, whoSigns, type Hands } from '@/game/stock/doorStack'
+import { allDown, allInBy, BETWEEN, calledFor, clearsFire, columnOf, freePlaces, hearthWaits, LEFT_LONG, levelOf, mayCarry, nextStack, placesFor, setDown, SIGN_WAIT, signFor, stacksOf, TOGETHER, toTheDoor, whoCarries, whoSigns, type AtHearth, type Hands } from '@/game/stock/doorStack'
 import { WANTED_AT } from '@/game/stock/usePace'
 import { lotsOf } from '@/game/stock/vanRun'
 import { OPEN_AT } from '@/game/world/hours'
@@ -128,6 +128,38 @@ feature('貨送到門口（第 1999 項）', () => {
     and('工讀生去吃飯，換回老闆', () => { expect(whoCarries(about(null, {}, null, { rest: true }), 3, true)).toEqual(['owner']) })
     and('只有他在、老闆離不開爐子：送貨員照樣放門口', () => { expect(toTheDoor(about(null, { free: false }, null, {}), true)).toBe(true); expect(toTheDoor(about(null, { free: false }, null, null), true)).toBe(false) })
     but('簽收還是掌櫃、老闆、倉儲，輪不到他', () => { expect(whoSigns(about(null, { free: false }, null, {}), 3)).toBe('wait'); expect(whoSigns(about(null, { free: false }, null, {}), SIGN_WAIT.all)).toBeNull(); expect(whoSigns(about(null, {}, {}, {}))).toBe('owner') })
+  })
+
+  scenario('還沒開店：看玩家的手，不看停在哪個視角；手上真的在忙，送貨員照舊搬進倉庫，不丟在門口', ({ given, then, and, but }) => {
+    given('火點著，倉儲還沒來', (w) => { w.at = (o: Partial<AtHearth>): AtHearth => ({ open: false, onFire: 0, onBoard: 0, hands: false, left: 0, since: 1e9, ...o }) })
+    then('玩家只是停在灶台前看，手上沒東西：老闆照樣去簽、去搬', (w) => { expect(mayCarry(w.at({}))).toBe(true) })
+    and('手上拿著料、剛放下，或火上有東西在烤：他留在爐邊', (w) => { expect(mayCarry(w.at({ hands: true }))).toBe(false); expect(mayCarry(w.at({ onFire: 2 }))).toBe(false) })
+    and('那時候到的貨，送貨員自己搬進倉庫；倉儲在的話還是放門口，由他簽、由他搬', () => {
+      expect(toTheDoor(about(null, { free: false, kept: true }, null), false)).toBe(false)
+      expect(toTheDoor(about(null, { free: false, kept: true }, {}), false)).toBe(true)
+    })
+    but('已經放在門口的，超過 45 分鐘他就先去搬一疊，火上沒東西就走', (w) => {
+      expect(mayCarry(w.at({ hands: true, left: LEFT_LONG - 1 }))).toBe(false)
+      expect(mayCarry(w.at({ hands: true, left: LEFT_LONG }))).toBe(true)
+      expect(mayCarry(w.at({ hands: true, left: LEFT_LONG, onFire: 1 }))).toBe(false)
+    })
+  })
+
+  scenario('營業中沒有倉儲：老闆一次搬一疊，砧板上有單就先回爐邊；放太久才先不上新的火，讓他走得開', ({ given, then, and }) => {
+    given('門口還有三疊', (w) => { w.at = (o: Partial<AtHearth>): AtHearth => ({ open: true, onFire: 0, onBoard: 0, hands: false, left: 5, since: 1e9, ...o }) })
+    then('爐上、砧板上都空著，他就去搬，搬完一疊接著下一疊', (w) => { expect(mayCarry(w.at({}))).toBe(true); expect(hearthWaits(w.at({}))).toBe(false) })
+    and('砧板上有單：不去；已經在搬的，搬完手上這一疊就回來', (w) => { expect(mayCarry(w.at({ onBoard: 1 }))).toBe(false); expect(hearthWaits(w.at({ onBoard: 1 }))).toBe(true) })
+    and(`放了 ${LEFT_LONG} 分鐘：先不上新的火，火上的烤完他就去搬一疊`, (w) => {
+      expect(clearsFire(w.at({ onBoard: 5, onFire: 2, left: LEFT_LONG - 1 }))).toBe(false)
+      expect(clearsFire(w.at({ onBoard: 5, onFire: 2, left: LEFT_LONG }))).toBe(true)
+      expect(mayCarry(w.at({ onBoard: 5, onFire: 2, left: LEFT_LONG }))).toBe(false)
+      expect(mayCarry(w.at({ onBoard: 5, left: LEFT_LONG }))).toBe(true)
+    })
+    and(`搬完一疊回來至少烤 ${BETWEEN} 分鐘，才再搬下一疊`, (w) => {
+      expect(clearsFire(w.at({ onBoard: 5, left: LEFT_LONG + 10, since: BETWEEN - 1 }))).toBe(false)
+      expect(clearsFire(w.at({ onBoard: 5, left: LEFT_LONG + 20, since: BETWEEN }))).toBe(true)
+    })
+    and('還沒開店沒有上不上火的問題', (w) => { expect(clearsFire({ ...w.at({ left: 999 }), open: false })).toBe(false) })
   })
 
   scenario('先搬食材，冰的最先；別人手上的不搶', ({ given, then, and }) => {

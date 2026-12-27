@@ -4,7 +4,7 @@ import { BANKRUPT_AT, warningsDue, bankrupt, restockOrder, autoOpeningOrder, fai
 import { marketDay, pricesOn } from '@/game/money/market'
 import { tl, UI, type Lang } from '@/data/i18n'
 import { rotaDay } from '@/app/core/rotaDay'
-import { dutyDay, SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW, SENT_HOME, workedToday } from '@/game/world/shopState'
+import { dutyDay, SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW, SENT_HOME, STOCK_TILL, workedToday } from '@/game/world/shopState'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { buyPlan } from '@/game/stock/usePace'
 import { deliverySays } from '@/data/deliveryText'
@@ -467,7 +467,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       if (!buyer) {
         // (item 1645: past nought, on the suppliers' credit down to the line where it closes)
         // (item 1977: put down with the suppliers, by how fast each good goes: only what won't last till a van could come, or at the last call tomorrow's)
-        const plan = buyPlan(c.minute)
+        const plan = buyPlan(c.minute, false, STOCK_TILL.at)
         const { buy, cost, fuel } = plan ? restockOrder(d, entriesOf(d.id), withOrders(stock), stockBudget(savings), 60, undefined, pricesOn(marketDay(c)), { ...plan, pace: ON_ORDER.pace })
           : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
         if (cost || fuel) {

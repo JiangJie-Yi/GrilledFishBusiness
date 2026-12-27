@@ -62,8 +62,9 @@ export function signFor(orders: Orders, id: number, who: Signer): Orders {
 }
 
 // ---- who sees to it
-/** one of the shop's as things stand: in for the day; off for a break; free to leave what they're at (the owner: nothing on his fire that needs him; the manager: nobody paying) */
-export type Hand = { in: boolean; rest?: boolean; free: boolean }
+/** one of the shop's as things stand: in for the day; off for a break; free to leave what they're at (the owner: nothing on his fire that needs him; the manager: nobody paying); `kept` there
+ * for as long as the player likes (the owner: the doors shut, the player's hands at his hearth) */
+export type Hand = { in: boolean; rest?: boolean; free: boolean; kept?: boolean }
 export type Hands = { manager: Hand; owner: Hand; stock: Hand; part?: Hand }
 export type Asked = 'manager' | 'owner' | 'stock'
 /** ... and who carries: the manager doesn't (off her chair with somebody come to pay there'd be nobody at the till; the driver's own way in is there for it). (Item 2029, the owner's
@@ -94,8 +95,23 @@ export function whoCarries(h: Hands, left: number, open: boolean, going = 0): Po
   return second && (left + going >= TOGETHER || !h[first]!.free) ? [first, second] : [first]
 }
 /** a van come: whether it's put down by the door (there's someone in to carry it from there: before the doors open, the owner with something else in hand just now comes to it as he's done), or
- * its driver takes it all the way in himself as before (the manager to sign, or nobody) */
-export const toTheDoor = (h: Hands, open: boolean) => about(h.stock) || (!!h.part && about(h.part)) || (about(h.owner) && (h.owner.free || !open))
+ * its driver takes it all the way in himself as before (the manager to sign, or nobody; or the owner's kept at his hearth, what's in the player's hands or on the fire theirs to see to) */
+export const toTheDoor = (h: Hands, open: boolean) => about(h.stock) || (!!h.part && about(h.part)) || (about(h.owner) && (h.owner.free || (!open && !h.owner.kept)))
+
+/** (the shop's minutes) how long they've stood there with nobody in to carry them but the owner before what's waiting for him waits for the one stack; and how long he's at it again between that
+ * one and the next */
+export const LEFT_LONG = 45, BETWEEN = 15
+/** the owner's hearth just now: what's on the fire, what's on his board to go on it next (the doors open), the player's hands at it (the doors shut); how long the stacks have been left out there,
+ * and since he last carried one in */
+export type AtHearth = { open: boolean; onFire: number; onBoard: number; hands: boolean; left: number; since: number }
+/** something's waiting for him there: with one stack in, he's back to it before the next */
+export const hearthWaits = (h: AtHearth) => h.onFire > 0 || (h.open ? h.onBoard > 0 : h.hands)
+/** left out there too long: the next one's to be carried in whatever's on his board */
+export const leftLong = (h: AtHearth) => h.left >= LEFT_LONG && h.since >= BETWEEN
+/** whether he can leave it to carry one in: nothing on the fire, and nothing waiting to go on it, or they've been left too long */
+export const mayCarry = (h: AtHearth) => h.onFire === 0 && (!hearthWaits(h) || leftLong(h))
+/** ... and, that long left with the doors open, nothing more's put on his fire till it's bare and he's been (as for the stone lantern: an open evening's never bare else) */
+export const clearsFire = (h: AtHearth) => h.open && leftLong(h)
 
 const FIRST: Readonly<Record<Van, number>> = { food: 0, drinks: 1, goods: 2 }
 /** the next to be carried in: signed for, nothing on top of it, nobody at that column just now; what's kept cold first, the food before the rest, those there longest. `held`: those somebody's

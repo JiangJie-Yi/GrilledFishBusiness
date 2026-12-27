@@ -55,9 +55,9 @@ export const DOOR = keep(import.meta.hot, 'DOOR_BOXES', {
   /** the stacks somebody's on their way to, or has (doorStack's stackKey): whose, whether they're down to it by now, and whether it's off its pile, in their arms */
   held: new Map<string, { by: string; who: Porter; at?: boolean; up: boolean }>(),
   floor: [] as Pile[],
-  /** the stock keeper as his own frame last had him; whether the owner could leave what he's at for it, as guestbar/boxRound last had it */
+  /** the stock keeper as his own frame last had him; whether the owner could leave what he's at for it, and whether the player's hands are at his hearth, the doors shut, as guestbar/boxRound last had it */
   stock: { in: false, rest: false, free: false } as Hand, stockAt: -1e9,
-  ownerFree: false, ownerAt: -1e9,
+  ownerFree: false, ownerKept: false, ownerAt: -1e9,
   /** (item 2029) the part-timers as guestbar/partPort last had them: whether one of them's in, and has a hand free */
   part: { in: false, free: false } as Hand, partAt: -1e9,
   /** (ms) who's in past the counter's end with a stack just now, or on their way out again: one at a time there */
@@ -72,12 +72,17 @@ const FRESH = 500
 /** the owner up, and down in the shop: at his place, or out on whichever of his rounds */
 const ABOVE = new Set(['up', 'upstairs', 'bathUp', 'bathing', 'visitUp', 'visiting', 'safeUp', 'safing'])
 const ownerIn = () => BOSS_BODY.bed === 'off' && !ABOVE.has(OWNER_VIEW.phase)
+/** somebody in just now, and not off for their break, whose it is to carry them: the stock keeper, or (item 2029) a part-timer */
+export function keeperAbout() {
+  const now = performance.now()
+  return (now - DOOR.stockAt < FRESH && DOOR.stock.in && !DOOR.stock.rest) || (now - DOOR.partAt < FRESH && DOOR.part.in && !DOOR.part.rest)
+}
 /** those who may see to it, as things stand */
 export function handsNow(): Hands {
   const now = performance.now(), gone: Hand = { in: false, free: false }
   return {
     manager: managerSat() ? { in: true, free: TILL_STATE.k < 0 } : gone,
-    owner: { in: ownerIn(), free: now - DOOR.ownerAt < FRESH && DOOR.ownerFree },
+    owner: { in: ownerIn(), free: now - DOOR.ownerAt < FRESH && DOOR.ownerFree, kept: now - DOOR.ownerAt < FRESH && DOOR.ownerKept },
     stock: now - DOOR.stockAt < FRESH ? DOOR.stock : gone,
     part: now - DOOR.partAt < FRESH ? DOOR.part : gone,
   }
@@ -87,8 +92,12 @@ export function handsNow(): Hands {
  * opened); on his way out for one, his hands empty, he is: his name first, the driver not kept there till he's been in with it and out again */
 export function signersNow(): Hands {
   const h = handsNow(), has = (who: Porter) => [...DOOR.held.values()].some((x) => x.who === who && (x.up || x.at))
-  return { ...h, owner: { ...h.owner, free: h.owner.free && !has('owner') }, stock: { ...h.stock, free: h.stock.free && !has('stock') } }
+  // (nor the stock keeper with the owner, or a part-timer, in there with theirs: he's not to set out against them, and they're by, or the owner's free to, in a moment)
+  const against = oneInside() && [...DOOR.held.values()].some((x) => x.by === DOOR.inside && x.who !== 'stock')
+  return { ...h, owner: { ...h.owner, free: h.owner.free && !has('owner') }, stock: { ...h.stock, free: h.stock.free && !has('stock') && !against } }
 }
+/** somebody in past the counter's end with a stack just now, or on their way out of there again */
+export const oneInside = () => performance.now() - DOOR.insideAt < 300
 /** whether the ground before the stacks is `by`'s just now, or nobody's and so his from now on: asked again each frame he's on his way on to it, and while he's there */
 export function standMine(by: string): boolean {
   const now = performance.now()
@@ -121,7 +130,11 @@ export const upKeys = () => new Set([...DOOR.held].filter(([, h]) => h.up).map((
 let of: { list: readonly Order[]; stacks: Stack[] } = { list: [], stacks: [] }
 export const stacksNow = () => (of.list === ON_ORDER.orders.list ? of : (of = { list: ON_ORDER.orders.list, stacks: stacksOf(ON_ORDER.orders.list) })).stacks
 /** how many there are, signed for, spoken for by nobody */
-export const leftOut = () => stacksNow().filter((s) => s.signed && !DOOR.held.has(s.key)).length
+export function leftOut() {
+  let n = 0
+  for (const s of stacksNow()) if (s.signed && !DOOR.held.has(s.key)) n++
+  return n
+}
 
 /** the drawn boxes for those of an order's: the ones they have, or the next that are free */
 export function slotsFor(id: number, ks: readonly number[], kinds: readonly BoxKind[]): number[] {
@@ -145,11 +158,12 @@ const letGo = (slot: number) => { DOOR.cargo?.show(slot, null); for (const [k, s
 export function layStack(slots: readonly number[], kinds: readonly BoxKind[], x: number, y: number, z: number, yaw: number) {
   const c = DOOR.cargo
   if (!c) return
-  slots.forEach((q, n) => {
-    c.slots[q].position.set(x, y, z)
-    c.slots[q].rotation.y = yaw
+  for (let n = 0; n < slots.length; n++) {
+    const b = c.slots[slots[n]]
+    b.position.set(x, y, z)
+    b.rotation.y = yaw
     y += BOX[kinds[n]].h
-  })
+  }
 }
 export const heightOf = (kinds: readonly BoxKind[]) => kinds.reduce((h, k) => h + BOX[k].h, 0)
 const kindsOf = (o: Order, ks: readonly number[]) => ks.map((k) => o.boxes[k].kind)
@@ -188,16 +202,41 @@ export const dropFloor = (by: string) => { DOOR.floor = DOOR.floor.filter((p) =>
 
 /** how high the ground is at each of the columns' feet (the floor's frame): it doesn't move */
 const HIGH: number[] = [], AT = new THREE.Vector3()
-/** how high the foot of a stack at `place` is: on the ground, or on what's under it there still */
-export function footOf(place: number, stacks: readonly Stack[] = stacksNow()): number {
-  const sc = DOOR.scene, c = columnOf(place)
-  if (!sc) return 0
+function groundOf(c: number, sc: DoorScene) {
   if (HIGH[c] === undefined) { sc.frame.updateMatrix(); HIGH[c] = sc.under(AT.set(COLS[c], 0, COL_Z).applyMatrix4(sc.frame.matrix)) }
-  const s = levelOf(place) ? stacks.find((x) => x.place === place - DOOR_COLUMNS && !DOOR.held.get(x.key)?.up) : null, o = s && ON_ORDER.orders.list.find((x) => x.id === s.id)
-  return HIGH[c] + (s && o ? heightOf(kindsOf(o, s.boxes)) : 0)
+  return HIGH[c]
+}
+/** how high the foot of a stack at `place` is: on the ground, or on what's under it there still */
+export function footOf(place: number): number {
+  const sc = DOOR.scene
+  if (!sc) return 0
+  const s = levelOf(place) ? stacksNow().find((x) => x.place === place - DOOR_COLUMNS && !DOOR.held.get(x.key)?.up) : null, o = s && ON_ORDER.orders.list.find((x) => x.id === s.id)
+  return groundOf(columnOf(place), sc) + (s && o ? heightOf(kindsOf(o, s.boxes)) : 0)
+}
+/** the stacks by the door as they're drawn, and the one each stands on: worked out as the orders change (or the boxes they're drawn with do), not each frame: at every one it made 14 kB of odds
+ * and ends anew with five of them there */
+type Laid = { key: string; first: string; col: number; kinds: BoxKind[]; slots: number[]; h: number; on: Laid | null }
+const LAID = { list: null as readonly Order[] | null, cargo: null as Cargo | null, all: [] as Laid[] }
+const stillLaid = (c: Cargo) => { for (const l of LAID.all) if (DOOR.slots.get(l.first) !== l.slots[0]) return false; return LAID.cargo === c }
+function laidNow(c: Cargo): readonly Laid[] {
+  const list = ON_ORDER.orders.list
+  if (LAID.list === list && stillLaid(c)) return LAID.all
+  const at = new Map<number, Laid>()
+  LAID.list = list; LAID.cargo = c
+  LAID.all = stacksNow().map((s) => {
+    const kinds = kindsOf(list.find((x) => x.id === s.id)!, s.boxes), l: Laid = { key: s.key, first: `${s.id}:${s.boxes[0]}`, col: columnOf(s.place), kinds, slots: slotsFor(s.id, s.boxes, kinds), h: heightOf(kinds), on: null }
+    at.set(s.place, l)
+    return l
+  })
+  for (const [place, l] of at) l.on = at.get(place - DOOR_COLUMNS) ?? null
+  return LAID.all
 }
 /** how high each column stands (0: nothing there), for what's pointed at and what goes round them */
 export const PILED = [0, 0, 0]
+/** where each of them stands, for those who go round them */
+const COLUMN_AT = COLS.map((x): [number, number] => [x, COL_Z])
+/** what the boxes drawn were last looked over by, for any gone some other way */
+const SWEPT = { list: null as readonly Order[] | null, van: null as number | null, floor: -1, slots: -1 }
 
 /** how long a stack stands on the stock room's floor before it's put away (s), and each of its boxes gone in */
 const STANDS = 3.4, PUT = 0.3
@@ -207,31 +246,33 @@ export function drawDoor(dt: number, onVan: number | null) {
   const c = DOOR.cargo, sc = DOOR.scene, list = ON_ORDER.orders.list
   if (!c || !sc) return
   if (!list.length && !DOOR.slots.size && !DOOR.floor.length) { PILED.fill(0); VAN_NOW.boxes = 0; VAN_NOW.stacks.length = 0; c.root.visible = false; return }
-  const stacks = stacksNow()
   PILED.fill(0)
-  for (const s of stacks) {
-    if (DOOR.held.get(s.key)?.up) continue
-    const o = list.find((x) => x.id === s.id)!, kinds = kindsOf(o, s.boxes), y = footOf(s.place, stacks), col = columnOf(s.place)
-    layStack(slotsFor(s.id, s.boxes, kinds), kinds, COLS[col], y, COL_Z, COL_YAW)
-    PILED[col] = Math.max(PILED[col], y - HIGH[col] + heightOf(kinds))
+  for (const l of laidNow(c)) {
+    if (DOOR.held.get(l.key)?.up) continue
+    const y = groundOf(l.col, sc) + (l.on && !DOOR.held.get(l.on.key)?.up ? l.on.h : 0)
+    layStack(l.slots, l.kinds, COLS[l.col], y, COL_Z, COL_YAW)
+    PILED[l.col] = Math.max(PILED[l.col], y - HIGH[l.col] + l.h)
   }
   VAN_NOW.stacks.length = 0
-  COLS.forEach((x, i) => { if (PILED[i]) VAN_NOW.stacks.push([x, COL_Z]) })
+  for (let i = 0; i < COLS.length; i++) if (PILED[i]) VAN_NOW.stacks.push(COLUMN_AT[i])
   const w = DOOR.floor.length ? sc.way() : null
-  for (const p of [...DOOR.floor]) {
+  VAN_NOW.boxes = 0
+  for (let j = DOOR.floor.length - 1; j >= 0; j--) {
+    const p = DOOR.floor[j], g = w?.spots[p.spot], n = p.slots.length
     p.t += dt
-    const g = w?.spots[p.spot], n = p.slots.length
     if (g) layStack(p.slots, p.kinds, g.x, 0, g.z, Math.PI)
     // (put away: the upper one first)
     for (let i = 0; i < n; i++) c.slots[p.slots[n - 1 - i]].scale.setScalar(Math.max(1e-3, 1 - smooth((p.t - STANDS - i * PUT) / (PUT * 1.2))))
-    if (p.t > STANDS + n * PUT + 0.1) { p.slots.forEach(letGo); DOOR.floor = DOOR.floor.filter((x) => x !== p) }
+    if (p.t > STANDS + n * PUT + 0.1) { p.slots.forEach(letGo); DOOR.floor.splice(j, 1) } else VAN_NOW.boxes += n
   }
-  VAN_NOW.boxes = DOOR.floor.reduce((n, p) => n + p.slots.length, 0)
-  // (gone some other way: everything brought in at once, the clock set on over it; or its van with it)
-  for (const [key, slot] of [...DOOR.slots]) {
-    if (DOOR.floor.some((p) => p.slots.includes(slot))) continue
-    const [id, k] = key.split(':').map(Number), b = list.find((o) => o.id === id)?.boxes[k]
-    if (!b || b.in || (b.door === undefined && id !== onVan)) letGo(slot)
+  // (gone some other way: everything brought in at once, the clock set on over it; or its van with it. Looked over as any of it changes)
+  if (SWEPT.list !== list || SWEPT.van !== onVan || SWEPT.floor !== DOOR.floor.length || SWEPT.slots !== DOOR.slots.size) {
+    for (const [key, slot] of [...DOOR.slots]) {
+      if (DOOR.floor.some((p) => p.slots.includes(slot))) continue
+      const [id, k] = key.split(':').map(Number), b = list.find((o) => o.id === id)?.boxes[k]
+      if (!b || b.in || (b.door === undefined && id !== onVan)) letGo(slot)
+    }
+    SWEPT.list = list; SWEPT.van = onVan; SWEPT.floor = DOOR.floor.length; SWEPT.slots = DOOR.slots.size
   }
   c.root.visible = DOOR.slots.size > 0
 }

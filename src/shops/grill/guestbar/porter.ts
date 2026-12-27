@@ -15,7 +15,7 @@ import { boxDown } from '@/shops/grill/sounds/vanSound'
 import { COMMUTERS, turnToward } from '@/shops/grill/staff/commuteWalk'
 import { boxIn, goodsSaid, ON_ORDER } from '@/shops/grill/stock/onOrder'
 import { comersIn, comingOut, holdAt, newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Hold, type Walk } from './courierWalk'
-import { BEFORE, carryPose, COL, COL_YAW, colX, DOOR, dropFloor, footOf, gripAt, handsNow, heightOf, heldKeys, IN_BY, keepFloor, layStack, leftOut, MEET, onStand, onStep, slotsFor, standMine, stepMine, TO_SHOP, upKeys, type Pose, type Way } from './doorBoxes'
+import { BEFORE, carryPose, COL, COL_YAW, colX, DOOR, dropFloor, footOf, gripAt, handsNow, heightOf, heldKeys, IN_BY, keepFloor, layStack, leftOut, MEET, onStand, onStep, oneInside, slotsFor, standMine, stepMine, TO_SHOP, upKeys, type Pose, type Way } from './doorBoxes'
 import { DOOR_BOUND } from './shopFront'
 import { DOOR_ASK, laneOthers, SIGNING, VAN_NOW } from './vanNow'
 import { LANE_TAKEN, ownerInLane } from './walking'
@@ -77,9 +77,9 @@ const carriers = () => whoCarries(handsNow(), leftOut(), SHOP.open, DOOR.held.si
 /** whether there's anything of it for him just now: his name to be put, or a stack to be carried in (`inside`: he'd set out from in by the stock room, not from the kitchen) */
 export function portWanted(who: Porter, inside = !byGate(who)): boolean {
   if (!DOOR.scene) return false
-  // (from in there not along the aisle against one coming in along it with their arms full, nor with one stood by the counter's end with his, next in: item 2029, with a part-timer carrying too, the
-  // stock keeper on his way out to sign for the next van's walked through him)
-  if (inside && (performance.now() - DOOR.insideAt < 300 || [...TRIPS.values()].some(nextIn))) return false
+  // (from in there not along the aisle against one coming in along it with their arms full, for a stack or to sign (he walked through the owner on his way in with one), nor with one stood by the
+  // counter's end with his, next in: item 2029, a part-timer carrying too)
+  if (inside && (oneInside() || [...TRIPS.values()].some(nextIn))) return false
   return !!asked(who) || (leftOut() > 0 && carriers().includes(who) && !!nextStack(ON_ORDER.orders.list, heldKeys(), upKeys()))
 }
 const nextIn = (o: PortTrip) => o.aim === 'store' && o.did.has('by') && o.at.z > INSIDE_Z

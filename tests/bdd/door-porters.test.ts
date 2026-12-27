@@ -8,7 +8,7 @@ import { placesFor, whoSigns, type Porter } from '@/game/stock/doorStack'
 import { lotsOf } from '@/game/stock/vanRun'
 import { SHOP } from '@/game/world/shopState'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
-import { atStacks, BEFORE, byLantern, COL, DOOR, drawDoor, IN_BY, MEET, onStand, onStep, ROUND, signersNow, standMine, stepMine } from '@/shops/grill/guestbar/doorBoxes'
+import { atStacks, BEFORE, byLantern, COL, DOOR, drawDoor, IN_BY, keeperAbout, MEET, onStand, onStep, ROUND, signersNow, standMine, stepMine } from '@/shops/grill/guestbar/doorBoxes'
 import { boxBegin, boxesDue, boxesTo, boxStep, boxWaits, PART_PORT, partHands } from '@/shops/grill/guestbar/partPort'
 import { newPort, portAsHeComes, portStep, portWanted, roomOut, type PortTrip } from '@/shops/grill/guestbar/porter'
 import { comersIn, holdAt, newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Walk } from '@/shops/grill/guestbar/courierWalk'
@@ -295,6 +295,24 @@ feature('一起把門口的貨搬進倉庫（第 1999 項）', () => {
       })
       expect(r).toEqual([false, true])
     })
+  })
+  scenario('門口的貨放著，老闆什麼時候才要為它停火（第 2029 項：工讀生也算有人搬）', ({ then, but, and }) => {
+    const asIf = (stock: boolean, part: { in: boolean; rest?: boolean } | null, f: () => void) => {
+      const clock = performance.now, was = { ...DOOR }
+      performance.now = () => 5e6
+      try {
+        DOOR.stockAt = stock ? 5e6 : -1e9; DOOR.stock = { in: stock, free: true }; DOOR.partAt = part ? 5e6 : -1e9; DOOR.part = { in: false, free: true, ...part }
+        f()
+      } finally { performance.now = clock; Object.assign(DOOR, { stock: was.stock, stockAt: was.stockAt, part: was.part, partAt: was.partAt, held: was.held, inside: was.inside, insideAt: was.insideAt }) }
+    }
+    then('倉儲在、或工讀生在：有人會搬，老闆不停火', () => { asIf(true, null, () => expect(keeperAbout()).toBe(true)); asIf(false, { in: true }, () => expect(keeperAbout()).toBe(true)) })
+    but('兩個都不在，或工讀生去吃飯：只剩老闆', () => { asIf(false, null, () => expect(keeperAbout()).toBe(false)); asIf(false, { in: true, rest: true }, () => expect(keeperAbout()).toBe(false)) })
+    and('工讀生抱著貨在裡面時，不叫倉儲迎面出來簽名；他放好了就可以', () => asIf(true, { in: true }, () => {
+      DOOR.inside = 'the-part-timer'; DOOR.insideAt = 5e6; DOOR.held = new Map([['1:0', { by: 'the-part-timer', who: 'part', at: true, up: true }]])
+      expect(signersNow().stock.free).toBe(false)
+      DOOR.held = new Map()
+      expect(signersNow().stock.free).toBe(true)
+    }))
   })
   scenario('簽收的兩個人不擋著搬貨的人', ({ then, and }) => {
     then('送貨員與簽收的人站在貨前一步外，搬貨的人從中間過得去', () => {

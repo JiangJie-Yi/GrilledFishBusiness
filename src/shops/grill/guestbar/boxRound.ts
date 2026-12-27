@@ -4,6 +4,7 @@
 // lanternRound's, his own hidden at his place (OWNER_OUT, his job 'boxes'): one round at a time, that component asks this one each frame.
 import * as THREE from 'three'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
+import { clearsFire, hearthWaits, mayCarry, type AtHearth } from '@/game/stock/doorStack'
 import { BOSS_TURN, FIRST_GATE, turnPace } from '@/game/staff/firstGate'
 import { crossingAhead, GATE_TURNS, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { isDue } from '@/game/staff/ownerDue'
@@ -11,13 +12,13 @@ import { setOffPace } from '@/game/staff/setOff'
 import { shadeSize } from '@/game/staff/doorSteps'
 import { keep } from '@/game/system/hotKeep'
 import { OWNER_AT, SHOP } from '@/game/world/shopState'
-import { VIEW_NOW } from '@/scene/kit/viewNow'
 import { BOSS_BED, bossAway, CAT_FEED, OWNER_DUE, OWNER_GRILL, OWNER_OUT, ownerAway, ownerReady, ownerRound, ownerWaited, SELF_GRILL } from '@/shops/grill/bar'
+import { handsNow } from '@/shops/grill/kitchen/hearthHands'
 import { BOSS_DRINK, BOSS_TASTE } from '@/shops/grill/staff/Boss'
 import { COMMUTERS, turnEase } from '@/shops/grill/staff/commuteWalk'
 import { FIRST_LINE, firstLineIn, SECOND_LINE, secondLineIn, waitLag } from '@/shops/grill/staff/ownerHands'
 import { LANTERN_WALKER, STONE_CANDLE } from './candleParts'
-import { DOOR, IN_BY, leftOut } from './doorBoxes'
+import { DOOR, IN_BY, keeperAbout, leftOut } from './doorBoxes'
 import { standAt, staffStand, type OwnerPose } from './doorStand'
 import { STAFF_SCALE } from './fixedSizes'
 import { along, facing, onFloor, runOf } from './ownerTrip'
@@ -27,8 +28,8 @@ import { SPEED } from './walking'
 /** how often he looks whether he's wanted (ms); open, not till the first moments are over; out on it no longer than this (s of the game: a morning's three vans); home, the longest he's
  * turned for before his own figure's there again (s) */
 const TRY_MS = 300, OPEN_SETTLE_MS = 9000, LONGEST = 400, HOME_TURN = 1.2
-/** (ms) how long one's left out there, the doors open, before what's on his board waits for it */
-const LEFT_MS = 15000
+/** (ms) his fire kept clear for him to go to them no longer than this at a stretch, then let be a while (as the stone lantern's round has it) */
+const CLEAR_MS = 90000, CLEAR_REST_MS = 60000
 /** a little quicker on his feet than at his unhurried rounds: somebody's stood waiting for him */
 const BRISK = 1.35
 /** (s) the longest he stands by the bar's gate for the stock keeper to be by */
@@ -37,10 +38,13 @@ const GATE_WAIT = 12
 const TO_BOX = { bend: 0.42, squat: 0.36, back: 0.12, nod: 0.12 }, TO_SIGN = { bend: 0.1, squat: 0, back: 0, nod: 0.3 }
 
 type Leg = { pts: THREE.Vector3[]; cum: number[]; d: number; yaw: number }
-type Round = { leg: Leg | null; back: boolean; trip: PortTrip | null; age: number; stood: number; homeYaw: number; turned: number }
+/** (`one`: he's had a stack in his arms, this time out) */
+type Round = { leg: Leg | null; back: boolean; trip: PortTrip | null; one: boolean; age: number; stood: number; homeYaw: number; turned: number }
 const ROUND = keep(import.meta.hot, 'boxRound', { current: null as Round | null })
 const CROSS: Crossing = { gate: -1, to: 0, side: 0 }, AT = new THREE.Vector3(), GO = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Vector3()
-let tried = 0, waits = false, leftFrom = 0
+let tried = 0, waits = false
+/** (the shop's minutes) how long they've been left out by the door with only him to carry them; since he last had one in. And his fire kept clear for it: since when, not again before (ms) */
+const LEFT = keep(import.meta.hot, 'boxLeft', { for: 0, since: 1e9, clear: false, from: 0, rest: 0 })
 
 const clear = (o: THREE.Object3D) => { const ud = o.userData; ud.holdR = ud.holdL = undefined; ud.stoop = false; ud.armOut = false; delete ud.staffId }
 /** let go of (his figure's gone, or he's been out too long): his own back at his place, what he had in his arms back by the door */
@@ -55,15 +59,28 @@ export function dropBoxRound(o?: THREE.Object3D) {
   if (o) { o.visible = false; clear(o) }
   ownerAway('boxes', false)
 }
-/** whether he could leave what he's at for it just now: in, at his place, nothing on his fire or waiting for it, nor the player at it */
-function mayLeave(now: number) {
-  if (bossAway() || BOSS_TASTE.at || BOSS_DRINK.at || now - OWNER_AT.hereAt > 600 || HOOD_DUTY.wait || CAT_FEED.coming || SELF_GRILL.on || SHOP.leaving) return false
-  return SHOP.open ? now - SHOP.openedAt > OPEN_SETTLE_MS && !busy() : OWNER_GRILL.over === 0 && !(OWNER_GRILL.lit && VIEW_NOW.id === 'grill')
+const HEARTH: AtHearth = { open: false, onFire: 0, onBoard: 0, hands: false, left: 0, since: 0 }
+/** his hearth as it is (doorStack's rules go by it): the player's at it by what their hands are doing, not by which view they've stopped at (item 2000) */
+function hearth() {
+  HEARTH.open = SHOP.open; HEARTH.onFire = OWNER_GRILL.over; HEARTH.onBoard = OWNER_GRILL.onBoard; HEARTH.hands = handsNow()
+  HEARTH.left = LEFT.for; HEARTH.since = LEFT.since
+  return HEARTH
 }
-/** his fire wants him, the doors open: something on it, or on his board to go on (that can wait a minute once a stack's been left out by the door a while, nobody else in to carry it) */
-const busy = () => SHOP.open && (OWNER_GRILL.over > 0 || (OWNER_GRILL.onBoard > 0 && performance.now() - leftFrom < LEFT_MS))
-/** out on it and wanted at his fire, or at something else of his that's waited: home after this one */
-const calledHome = () => busy() || isDue(OWNER_DUE, performance.now())
+/** whether he could leave what he's at for it just now, but for his fire: in, at his place, on nothing else */
+const mayGo = (now: number) => !(bossAway() || BOSS_TASTE.at || BOSS_DRINK.at || now - OWNER_AT.hereAt > 600 || HOOD_DUTY.wait || CAT_FEED.coming || SELF_GRILL.on || SHOP.leaving)
+  && (!SHOP.open || now - SHOP.openedAt > OPEN_SETTLE_MS)
+/** out on it, one of them in, and something waiting at his hearth, or something else of his that's waited: home after that one */
+const calledHome = (r: Round) => (r.one && hearthWaits(hearth())) || isDue(OWNER_DUE, performance.now())
+/** (item 1999, the review's) each frame: how long they've been left with only him to carry them; and whether nothing more's put on his fire for him to go (Roasting's, by STONE_CANDLE.holdFire: lanternRound) */
+function leftTick(dt: number, now: number) {
+  LEFT.for = leftOut() && !keeperAbout() ? LEFT.for + dt : 0
+  LEFT.since = Math.min(1e9, LEFT.since + dt)
+  const want = clearsFire(hearth()) && !SHOP.closing && OWNER_OUT.by === null && mayGo(now) && now >= LEFT.rest
+  if (want && !LEFT.clear) LEFT.from = now
+  LEFT.clear = want
+  if (want && now - LEFT.from > CLEAR_MS) { LEFT.clear = false; LEFT.rest = now + CLEAR_REST_MS }
+}
+export const clearForBoxes = () => LEFT.clear
 
 /** his way between his place and a place out on the shop's floor (the bar's nearer gate, round what's in the kitchen), from there home, in `par`'s frame */
 function wayHome(par: THREE.Object3D, from: THREE.Vector3, homeAt: THREE.Vector3): THREE.Vector3[] | null {
@@ -79,9 +96,9 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THRE
   if (now - tried < TRY_MS) { if (waits) ownerWaited('boxes'); return false }
   tried = now
   waits = false
-  if (DOOR.stock.in || !leftOut()) leftFrom = now
-  const boss = scene.getObjectByName('BossFollow'), fl = DOOR.scene?.frame, may = OWNER_OUT.by === null && mayLeave(now)
+  const boss = scene.getObjectByName('BossFollow'), fl = DOOR.scene?.frame, h = hearth(), may = OWNER_OUT.by === null && mayGo(now) && mayCarry(h)
   DOOR.ownerFree = may
+  DOOR.ownerKept = !h.open && hearthWaits(h)
   DOOR.ownerAt = now
   if (!may || !boss || !fl || !portWanted('owner')) return false
   par.updateWorldMatrix(true, false); boss.updateWorldMatrix(true, false); fl.updateWorldMatrix(true, false)
@@ -89,7 +106,7 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THRE
   if (!way) return false
   if (!ownerReady('boxes')) { waits = true; return false }
   const pts = way.reverse(), homeYaw = facing(boss, par)
-  ROUND.current = { leg: { pts, cum: runOf(pts), d: 0, yaw: homeYaw }, back: false, trip: null, age: 0, stood: 0, homeYaw, turned: 0 }
+  ROUND.current = { leg: { pts, cum: runOf(pts), d: 0, yaw: homeYaw }, back: false, trip: null, one: false, age: 0, stood: 0, homeYaw, turned: 0 }
   ownerAway('boxes', true)
   o.position.copy(pts[0])
   o.rotation.set(0, homeYaw, 0)
@@ -128,12 +145,16 @@ export function boxRound(o: THREE.Object3D, par: THREE.Object3D, dt: number, now
   let r = ROUND.current
   // (its round under way or not, heard of each frame: bar's ownerRound)
   ownerRound('boxes', !!r)
+  leftTick(dt, now)
   if (!r) { if (!setOut(o, par, now, scene)) return false; r = ROUND.current! }
   r.age += dt
   const sc = DOOR.scene
   if (r.age > LONGEST || OWNER_OUT.by !== 'boxes' || !sc) { dropBoxRound(o); return false }
   STONE_CANDLE.holdFire = SHOP.open
-  DOOR.ownerFree = !(r.trip && calledHome())
+  // (one in: the count of how long the rest have been left goes on, he's to be at his fire a while before the next)
+  if (r.trip?.load?.up) { r.one = true; LEFT.since = 0 }
+  DOOR.ownerFree = !(r.trip && calledHome(r))
+  DOOR.ownerKept = false
   DOOR.ownerAt = now
   const ud = o.userData
   o.visible = true
