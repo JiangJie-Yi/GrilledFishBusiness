@@ -151,15 +151,16 @@ export const stockNight = (day: number, guests: number, first = false) =>
 export const PART_AT = 30, PARTS_AT = MID_AT
 /**
  * The crew a night of so many customers is worth, the ones it can least do without first; `till`: one of the nights with someone at the till. (Item 1975) Two halves of eight hours:
- * the second cook and a server open it, the third cook and the second server close it, the four of them in together from 18:30 till 00:30 (item 2008's hours; 20:30 before them), and the stock keeper in the middle, the
- * busiest of it in his hours; the manager the whole of it, twelve hours, on hers. (Item 1858's, whole nights of twelve hours measured: a second on the floor from the opening brought in no more than
+ * the second cook and a server open it, the third cook and the second server close it, the four of them in together from 18:30 till 00:30 (item 2008's hours; 20:30 before them); the stock keeper with
+ * those who open it (item 1999: from 15:45, for what the vans have put down by the front door that afternoon; he was in the middle, from 17:30); the manager the whole of it, twelve hours, on hers. (Item
+ * 1858's, whole nights of twelve hours measured: a second on the floor from the opening brought in no more than
  * one from 20:30, 23,445 against 23,425; the owner's own at the fire, the third cook's hands were the ones worth having.) An ordinary night's six against the four of them alone,
  * measured too: the two halves' four cost 3,600 less, had 29 customers and 62 dishes against 33 and 84, somebody waiting three hours for their first bite, and left the shop much the same.
  * (Item 2029) `parts`: how many part-timers the shop has to put down
  */
 export function crewFor(guests: number, till = false, stock = true, parts = 0): Need[] {
   const out: Need[] = [{ role: 'chef', duty: 'early' }, { role: 'server', duty: 'early' }, { role: 'sous', duty: 'late' }, { role: 'server', duty: 'late' }]
-  if (stock && guests >= STOCK_AT) out.push({ role: 'stock', duty: 'mid' })
+  if (stock && guests >= STOCK_AT) out.push({ role: 'stock', duty: 'early' })
   const n = Math.min(parts, guests >= PARTS_AT ? 2 : guests >= PART_AT ? 1 : 0)
   for (let i = 0; i < n; i++) out.push({ role: 'part', duty: 'mid' })
   if (guests >= MID_AT && n < 2) out.push({ role: 'server', duty: 'mid' })

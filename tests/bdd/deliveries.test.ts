@@ -122,11 +122,11 @@ feature('叫貨會算等貨的時間（第 1977 項：「自動經營不會因�
       expect(buyPhase(1 * 60)).toBeNull()
       expect(buyPhase(9 * 60)).toBeNull()
     })
-    and('收店前叫的，明天下午三點到；中午以後叫的照車程', () => {
+    and('收店前叫的，明天下午兩點四十五分到；中午以後叫的照車程', () => {
       expect(wantedFrom(at(4, 2, 5))).toBe(at(4, 0) + WANTED_AT)
       expect(wantedFrom(at(4, 20))).toBeUndefined()
       const o = place({ next: 9, list: [] }, { Salmon: 5 }, 1, at(4, 2, 5), { open: true, wanted: wantedFrom(at(4, 2, 5)) }).orders.list[0]
-      expect(o.due).toBe(at(4, 15))
+      expect(o.due).toBe(at(4, 14, 45))
     })
   })
   const menu = grill.items.filter((i) => i.id !== 'Rice' && i.id !== 'Sake').slice(0, 12).map((i) => entryOf(i.id))
