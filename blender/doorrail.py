@@ -5,8 +5,8 @@ the shop's.
 down its length, a thin ridge left between them, the door's top standing in its groove; what ours ran on was a strip with a brass line, broken
 off at its end.) Real grooves, in the outline; how dark it gets down in them, their worn edges and the run the door polishes are in the picture.
 
-- `rail_sheet(plain)`: the picture. Its left half the wood as given (across it u, its grain up v), its right half the same wood in strips, one for
-  each kind of face a groove has (STRIPS), so the timbers, the posts and all are one material.
+- `rail_sheet(plain, rail)`: the picture. Its left half the wood as given (across it u, its grain up v), its right half the timbers' wood (`rail`;
+  else the same) in strips, one for each kind of face a groove has (STRIPS), so the timbers, the posts and all are one material.
 - `section(...)`: a timber's outline from its front, over its grooved face, to its back.
 - `timber(bm, uvl, ...)`: that outline run along a length.
 """
@@ -16,14 +16,15 @@ import numpy as np
 STRIPS = {"lip": (0.516, 0.590), "edge": (0.602, 0.618), "side": (0.632, 0.676), "floor": (0.690, 0.800), "deepside": (0.814, 0.858), "deepfloor": (0.872, 0.985)}
 
 
-def rail_sheet(plain):
-    """`plain` (N, N, 3), a wood whose grain runs up it: its left half kept, its right half the strips of it"""
+def rail_sheet(plain, rail=None):
+    """`plain` (N, N, 3), a wood whose grain runs up it: its left half kept, its right half the strips, of `rail` where the timbers' wood is a
+    lighter one than the posts' (the same size)"""
     n, w = plain.shape[:2]
     out = plain.astype(np.float32).copy()
     u = (np.arange(w) + 0.5) / w
     half = w // 2
-    # (the wood in the strips the left half's own, so the grain's of one piece)
-    out[:, half:] = plain[:, :w - half]
+    # (the wood in the strips from a left half too, so the grain's of one piece)
+    out[:, half:] = (plain if rail is None else rail)[:, :w - half]
     k = np.ones(w, np.float32)
     names = list(STRIPS)
     for i, name in enumerate(names):
@@ -38,24 +39,25 @@ def rail_sheet(plain):
         elif name == "edge":
             k[at] = 1.38
         elif name == "side":
-            k[at] = 0.86 - 0.42 * t
+            k[at] = 0.88 - 0.34 * t
         elif name == "deepside":
-            k[at] = 0.72 - 0.44 * t
+            k[at] = 0.78 - 0.36 * t
         else:
             # (a floor: darkest in its corners; the sill's with the door's run rubbed smooth along its middle)
             e = np.minimum(t, 1 - t)
             corner = np.clip(e / 0.3, 0, 1)
             corner = corner * corner * (3 - 2 * corner)
-            k[at] = (0.40 + 0.26 * corner) if name == "floor" else (0.26 + 0.14 * corner)
+            k[at] = (0.50 + 0.24 * corner) if name == "floor" else (0.38 + 0.16 * corner)
             if name == "floor":
                 k[at] += 0.10 * np.exp(-(((t - 0.5) / 0.16) ** 2))
     return np.clip(out * k[None, :, None], 0, 1)
 
 
-def section(front, back, grooves, face, floor, far, c=0.0012, bevel=0.0025, deep=False, whole=False):
+def section(front, back, grooves, face, floor, far, c=0.0012, bevel=0.0025, deep=False, whole=False, skin="plain"):
     """a timber's outline, across it from `front` to `back`: [(point, point, kind)], a point (across, up). `face` the height of its grooved face,
     `floor` its grooves', `far` its other side's; `grooves` [(from, to)] from the front one on; `c` how much its edges are taken off, `bevel` its
-    front one; `deep` the head's darker grooves; `whole` its other side made too (the head's top; the sill's foot lies on the floor)"""
+    front one; `deep` the head's darker grooves; `whole` its other side made too (the head's top; the sill's foot lies on the floor);
+    `skin` its outer faces' kind: "lip" where the timbers' wood isn't the posts'"""
     s = 1 if back > front else -1
     up = 1 if face > far else -1
     d = "deep" if deep else ""
@@ -66,7 +68,7 @@ def section(front, back, grooves, face, floor, far, c=0.0012, bevel=0.0025, deep
         out.append((at, p, kind))
         at = p
 
-    go((front, face - up * bevel), "plain")
+    go((front, face - up * bevel), skin)
     go((front + s * bevel, face), "edge")
     for a, b in grooves:
         go((a - s * c, face), "lip")
@@ -76,9 +78,9 @@ def section(front, back, grooves, face, floor, far, c=0.0012, bevel=0.0025, deep
         go((b, face - up * c), d + "side<")
         go((b + s * c, face), "edge")
     go((back, face), "lip")
-    go((back, far), "plain")
+    go((back, far), skin)
     if whole:
-        go((front, far), "plain")
+        go((front, far), skin)
     return out
 
 
@@ -137,7 +139,7 @@ def timber(bm, uvl, outline, l0, l1, put, tile=0.4, off=0.07, caps=(False, False
                     ring.append(bm.verts.new(put(a, far, (l0, l1)[e])))
             f = bm.faces.new(ring)
             for lp in f.loops:
-                lp[uvl].uv = (off + 0.02, 0.1)
+                lp[uvl].uv = (off + 0.02 if outline[0][2] == "plain" else sum(STRIPS["lip"]) / 2, 0.1)
             facing(f, put(*pts[0], (l1, l0)[e]), put(*pts[0], (l0, l1)[e]))
             faces.append(f)
     return faces

@@ -8,7 +8,7 @@
 - "StaffDoorPanel" (item 1815, the owner's 「拉門應該朝外」): the staff's door's, the same, lapping its doorway's posts further.
 - "WcDoorFrame": the doorway's two posts, dark cedar, in the doorway's frame (its middle at z = 0, the wall's face at x = 0, the room toward -x).
 - "StaffDoorRail", "WcDoorRail" (the women's, sliding toward +z), "WcDoorRailM" (the men's, the other way round, toward -z): what each runs in,
-  the same wood, in the doorway's frame: the sill (敷居) in the floor, as long as the panel's run, ending in a piece across it, and the head
+  the panels' own light cedar, in the doorway's frame: the sill (敷居) in the floor, as long as the panel's run, ending in a piece across it, and the head
   (鴨居) over the doorway, on 10 cm past its post; two grooves down each (doorrail.py), the panel in the outer. The staff's have a post at the shut
   end for the panel to meet (戸当り); the toilets' two pairs meet between their doorways, one timber to look at.
 
@@ -36,7 +36,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
-from doorrail import rail_sheet, section, timber  # noqa: E402
+from doorrail import STRIPS, rail_sheet, section, timber  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -118,16 +118,18 @@ def washi():
 
 M = {"cedar": pbr("WcDoorCedar", (1, 1, 1), tex=image("wcdoorcedar", wood((0.5, 0.32, 0.19), (0.33, 0.19, 0.1), 0)), rough=0.6),
      "board": pbr("WcDoorBoard", (1, 1, 1), tex=image("wcdoorboard", wood((0.64, 0.43, 0.27), (0.42, 0.25, 0.13), 1, sd=9)), rough=0.6),
-     "frame": pbr("WcDoorFrameWood", (1, 1, 1), tex=image("wcdoorframe", rail_sheet(wood((0.3, 0.18, 0.1), (0.18, 0.1, 0.05), 0, sd=11))), rough=0.6),
+     # (the doorways' posts the room's dark wood; the timbers the doors run in the doors' own, as light as the floor's boards they lie on: in
+     # the posts' they went black, their grooves with them)
+     "frame": pbr("WcDoorFrameWood", (1, 1, 1), tex=image("wcdoorframe", rail_sheet(wood((0.3, 0.18, 0.1), (0.18, 0.1, 0.05), 0, sd=11), wood((0.6, 0.4, 0.245), (0.42, 0.26, 0.145), 0, sd=11))), rough=0.6),
      "paper": pbr("WcDoorPaper", (1, 1, 1), tex=image("wcdoorpaper", washi()), rough=0.9),
      "brass": pbr("WcDoorBrass", lin("#c49a48"), rough=0.35, metal=1.0),
      "lacquer": pbr("WcDoorLacquer", lin("#141010"), rough=0.3)}
 
 
-def beam(name, x, y, z, mat, parts, fit=False, along=None, sheet=False):
+def beam(name, x, y, z, mat, parts, fit=False, along=None, sheet=None):
     """a box from x[0]..x[1], y[0]..y[1], z[0]..z[1] (the game's frame), its UVs on each face from the face's own two axes, the box's
-    longest axis along v, so the grain runs along the member (`along`: that axis given, 0 x, 1 y, 2 z; `sheet`: the picture a rail_sheet, its
-    left half the plain wood)"""
+    longest axis along v, so the grain runs along the member (`along`: that axis given, 0 x, 1 y, 2 z; `sheet`: the picture a rail_sheet: its
+    "plain" left half, or its strip of that name, as wide as the widest of the box's faces)"""
     lo, hi = (x[0], y[0], z[0]), (x[1], y[1], z[1])
     size = [hi[i] - lo[i] for i in range(3)]
     long_ax = along if along is not None else max(range(3), key=lambda i: size[i])
@@ -159,8 +161,11 @@ def beam(name, x, y, z, mat, parts, fit=False, along=None, sheet=False):
                 if fit:
                     # (the picture laid once over the whole face, as a board's own figure is)
                     lp[uvl].uv = ((co[a_u] - lo[a_u]) / (size[a_u] or 1), (co[a_v] - lo[a_v]) / (size[a_v] or 1))
-                elif sheet:
+                elif sheet == "plain":
                     lp[uvl].uv = ((co[a_u] - lo[a_u]) / TILE + 0.02 + 0.16 * (zlib.crc32(name.encode()) % 97) / 97, co[a_v] / TILE)
+                elif sheet:
+                    (s0, s1), wide = STRIPS[sheet], max(size[i] for i in range(3) if i != long_ax)
+                    lp[uvl].uv = (s0 + (s1 - s0) * min(1, (co[a_u] - lo[a_u]) / wide), co[a_v] / TILE)
                 else:
                     lp[uvl].uv = (co[a_u] / TILE + (zlib.crc32(name.encode()) % 97) / 97, co[a_v] / TILE)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -278,7 +283,7 @@ sp, staff_root = panel("StaffDoorPanel", STAFF_W, DH, "S")
 fp = []
 for sd in (-1, 1):
     zc = sd * (OW / 2 + 0.03)
-    beam(f"WcPost{sd}", (-0.06, 0.0), (0.0, OH + HEAD_H - 0.012), (zc - 0.03, zc + 0.03), M["frame"], fp, sheet=True)
+    beam(f"WcPost{sd}", (-0.06, 0.0), (0.0, OH + HEAD_H - 0.012), (zc - 0.03, zc + 0.03), M["frame"], fp, sheet="plain")
 frame_root = bpy.data.objects.new("WcDoorFrame", None)
 bpy.context.collection.objects.link(frame_root)
 for o in fp:
@@ -293,8 +298,8 @@ def door_rail(root_name, half, go, post, mirror=False):
     m = -1 if mirror else 1
     z0, z1 = -half - CLEAR - 0.01 if post else -(OW / 2 + 0.0597), go + half + CLEAR
     rp = []
-    for nm, line, end, off in (("Sill", section(-TIMBER_X, 0.0015, GROOVES, SILL_Y, SILL_IN, 0.0, bevel=0.004), z1 + 0.01, 0.05),
-                               ("Head", section(-TIMBER_X, 0.002, GROOVES, OH, OH + GROOVE, OH + HEAD_H, deep=True, whole=True), OW / 2 + 0.06 + HORN, 0.13)):
+    for nm, line, end, off in (("Sill", section(-TIMBER_X, 0.0015, GROOVES, SILL_Y, SILL_IN, 0.0, bevel=0.004, skin="lip"), z1 + 0.01, 0.05),
+                               ("Head", section(-TIMBER_X, 0.002, GROOVES, OH, OH + GROOVE, OH + HEAD_H, deep=True, whole=True, skin="lip"), OW / 2 + 0.06 + HORN, 0.13)):
         bm = bmesh.new()
         uvl = bm.loops.layers.uv.new()
         timber(bm, uvl, line, z0, end, lambda a, y, l: P(a, y, m * l), tile=TILE, off=off, caps=(not post, nm == "Head"))
@@ -310,7 +315,7 @@ def door_rail(root_name, half, go, post, mirror=False):
     if post:
         ends.append(("Post", -(OW / 2 + 0.072), -half - CLEAR, OH + HEAD_H + 0.002, 1))
     for nm, a, b, top, up in ends:
-        beam(root_name + nm, (-POST_X, 0.001), (0.0, top), (min(m * a, m * b), max(m * a, m * b)), M["frame"], rp, sheet=True, along=up)
+        beam(root_name + nm, (-POST_X, 0.001), (0.0, top), (min(m * a, m * b), max(m * a, m * b)), M["frame"], rp, sheet="lip", along=up)
     r = bpy.data.objects.new(root_name, None)
     bpy.context.collection.objects.link(r)
     for o in rp:
