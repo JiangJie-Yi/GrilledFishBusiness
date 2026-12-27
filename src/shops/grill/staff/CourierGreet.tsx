@@ -5,7 +5,7 @@
 import { memo, useEffect, useRef, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type { Lang } from '@/data/i18n'
-import { COURIER_SAYS, toCourier } from '@/data/courierLines'
+import { COURIER_SAYS, LINE_ASIDE, toCourier } from '@/data/courierLines'
 import { isChild, kindOf } from '@/data/guests'
 import { circleOf } from '@/game/guests/acquaint'
 import { HANDS_BUSY } from '@/game/guests/pastime'
@@ -19,6 +19,7 @@ import { FED, TILL_STATE } from '@/shops/grill/bar'
 import { LANTERN_WALKER } from '@/shops/grill/guestbar/candleParts'
 import type { Shown } from '@/shops/grill/guestbar/seats'
 import { COURIER, isCourier, SIGNING } from '@/shops/grill/guestbar/vanNow'
+import { VAN_WAY } from '@/shops/grill/guestbar/vanWay'
 import { managerSat } from '@/shops/grill/till/paying'
 import { sayOver } from './crewTalk'
 
@@ -41,7 +42,7 @@ type Spot = { x: number; z: number; v: number; at: number }
 type Found = Near & { x: number; z: number; still: boolean }
 
 export const CourierGreet = memo(function CourierGreet({ shown, onSay }: { shown: RefObject<readonly Shown[]>; onSay?: (who: 'chef' | 'guest', text: string, guest?: number) => void }) {
-  const s = useRef({ t: 0, order: -1, seen: new Set<string>(), nodded: new Set<string>(), said: new Set<string>(), hello: -1e9, bye: -1e9, wordAt: -1e9, was: new Map<string, Spot>() })
+  const s = useRef({ t: 0, order: -1, seen: new Set<string>(), nodded: new Set<string>(), said: new Set<string>(), hello: -1e9, bye: -1e9, wordAt: -1e9, was: new Map<string, Spot>(), aside: false })
   const say = useRef(onSay)
   useEffect(() => { say.current = onSay })
   const timers = useRef(new Set<number>())
@@ -52,6 +53,13 @@ export const CourierGreet = memo(function CourierGreet({ shown, onSay }: { shown
     if (st.t < EVERY) return
     st.t = 0
     const now = performance.now(), here = now - OWNER_AT.hereAt < 600
+    // (item 2022: his truck's horn at the line outside: the first of them to step in has a word for the rest, more often than not)
+    if (!VAN_WAY.toots) st.aside = false
+    else if (!st.aside && VAN_WAY.made.length) {
+      st.aside = true
+      const id = VAN_WAY.made.find((q) => !isChild(q) && !PHONES_HELD.has(q))
+      if (id !== undefined && shown.current?.some((q) => q.id === id) && Math.random() < 0.75) say.current?.('guest', oneOf(LINE_ASIDE[langNow()]), id)
+    }
     if (!COURIER.on) {
       if (st.order >= 0) { st.order = -1; st.was.clear() }
       if (here) before(now, null)

@@ -10,6 +10,10 @@ export const VAN_NOW = keep(import.meta.hot, 'VAN_NOW', {
   on: null as [number, number, number, number] | null,
   /** the last frame (performance.now()) it was on the way people cross to the door by, or about to be; its driver in the stock room's lane, or waiting to go in */
   crossAt: -1e9, laneAt: -1e9, wantsAt: -1e9,
+  /** (item 1999) ... and its driver on his way out from the till by the front door, over the ground before its steps */
+  outAt: -1e9,
+  /** (item 1999) one of them with something in his arms waiting for his turn at the front door, or stood in its mouth: nobody else sets out for it (one at it already goes on in) */
+  turnAt: -1e9,
   /** (item 1999) whose it is, in that lane: the driver's, or the id of one of the shop's own carrying in what he left by the door (guestbar/porter) */
   laneBy: '',
   /** (item 1999) where the stacks by the front door stand (the room floor's x, z), for whoever goes by them */
@@ -33,10 +37,21 @@ export const COURIER = keep(import.meta.hot, 'COURIER_NOW', { on: false, id: 0, 
 /** whether whoever's at the till is asked just now (their hands at it: guestbar/register) */
 export const tillAsked = () => !!SIGNING.ask && SIGNING.ask.who === 'manager' && SIGNING.ask.here && !SIGNING.ask.done
 /** whether one at the front door, going `out` or coming in, lets somebody through it first (GuestBar3D's, as its customers ask it; `waited`: how long so far, s) */
-export const DOOR_ASK: { waits: (out: boolean, waited: number) => boolean } = { waits: () => false }
+export const DOOR_ASK: { waits: (out: boolean, waited: number) => boolean; comes: () => boolean } = { waits: () => false, comes: () => false }
+/** (item 1999) one of the shop's own, or a driver, about to go `out` by it or in with a stack, a customer on their way up to it from the street: they're let in first, he waits where he's stood, clear of
+ * the doorway (gone on into it, he stood in it before one stopped outside and they walked in through him). It's his turn after that one: the next of them don't set out while he's waiting */
+export function customersFirst(out: boolean, waited: number) {
+  if (!DOOR_ASK.waits(out, waited) && !DOOR_ASK.comes()) return false
+  VAN_NOW.turnAt = performance.now()
+  return true
+}
 /** (these let go of by themselves: asked of a delivery no longer there, a moment later nobody's kept waiting) */
 const FRESH_MS = 300
 export const vanCrossing = () => performance.now() - VAN_NOW.crossAt < FRESH_MS
+/** (item 1999) it's one of theirs next */
+export const turnTaken = () => performance.now() - VAN_NOW.turnAt < FRESH_MS
+/** (item 1999) he's coming out: whoever's stood at the stacks with one to carry in lets him by first (they met on the way between, 0.08 apart) */
+export const driverOut = () => performance.now() - VAN_NOW.outAt < FRESH_MS
 export const vanInLane = () => performance.now() - VAN_NOW.laneAt < FRESH_MS
 /** (item 1999) and another than `id` is it */
 export const laneOthers = (id: string) => vanInLane() && VAN_NOW.laneBy !== id

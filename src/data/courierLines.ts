@@ -34,7 +34,15 @@ export function toCourier(who: MeetWho, when: 'come' | 'by' | 'go', van: Van, in
   return (who === 'child' ? CHILD : who === 'old' ? OLD : who === 'regular' ? REGULAR[van] : PLAIN)[lang]
 }
 /** his own: with his arms full through a narrow place; somebody come up to the door he's before */
-export const COURIER_SAYS: Readonly<Record<'letBy' | 'afterYou', Lines>> = {
+export const COURIER_SAYS: Readonly<Record<'letBy' | 'afterYou' | 'vanBy' | 'vanHush' | 'vanThanks', Lines>> = {
+  /** (item 2022) out of his cab: the line stood in his truck's way, by day and with the neighbours asleep; past them */
+  vanBy: { zh: ['不好意思，車子借過一下！', '麻煩讓一讓，車要過囉！', '抱歉抱歉，過一下就好！'], ja: ['すみません、車が通ります！', 'ちょっとだけ、前を失礼します！', 'すみませーん、通してくださーい！'], en: ['Excuse me, van coming through!', 'Could you let me by, please?', 'Sorry, just squeezing past!'] },
+  vanHush: { zh: ['不好意思，借過一下……', '抱歉，車子過一下就好……'], ja: ['すみません、車が通ります……', '夜分にすみません、前を失礼します……'], en: ['Sorry, could I get by...', 'Excuse me, just getting past...'] },
+  vanThanks: { zh: ['謝謝大家！', '謝謝，不好意思啊！'], ja: ['ありがとうございます！', 'どうもすみません！'], en: ['Thank you!', 'Thanks, sorry about that!'] },
   letBy: { zh: ['借過一下，謝謝！', '不好意思，借過～'], ja: ['すみません、通ります！', '失礼、後ろ通ります！'], en: ['Excuse me, coming through!', 'Sorry, just getting by!'] },
   afterYou: { zh: ['您先請！', '不好意思，請進！'], ja: ['お先にどうぞ！', 'すみません、どうぞ！'], en: ['After you!', 'Sorry, go ahead!'] },
+}
+/** (item 2022) one of those in the line, his horn sounded behind them, to the rest as they step in */
+export const LINE_ASIDE: Lines = {
+  zh: ['車子要過，靠邊一點。', '啊，擋到車了。', '來，讓一下車。'], ja: ['車が通るよ、寄って寄って。', 'あ、車だ、よけよう。', 'おっと、道をふさいでた。'], en: ['Van coming, step in a bit.', "Oh, we're in its way.", 'Mind the van.'],
 }
