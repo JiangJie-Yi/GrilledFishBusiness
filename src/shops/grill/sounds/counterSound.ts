@@ -1,7 +1,8 @@
 // The rice-ball counter's sounds as it's put away and set out (item 1972), made on the spot with WebAudio as the room's others are (riceSound.ts): the case's glass lid let down on its frame
 // (a dull ring), the cloth shaken out and tied, the cold cupboard's door (a suck, a clap), the toppings' box slid in on wood, the daikon set down, the knife into its block, the nori box's
-// lid, the hand water poured out into the pail and scooped up again, its bowl stood on its rim, the cloth wiped over wood, the board stood up at the back. Each as loud as the counter's near
-// the view, off to its side.
+// lid, the hand water poured out into the pail and scooped up again, its bowl stood on its rim, the cloth wiped over wood, the board stood up at the back. Item 1989: the fryer's baskets on
+// their bar or the rack's wires, its steel cover down on the tank, the ladle laid by, the soup's gas shut off, its pot off its iron claws and on them again, what was left in it poured out, its
+// wooden lid. Each as loud as the counter's near the view, off to its side.
 import * as THREE from 'three'
 import { gate, heard, sharedAudio } from '@/scene/interact/sfx'
 import type { CareSound } from '@/game/staff/counterRound'
@@ -59,5 +60,18 @@ export function counterSound(at: THREE.Vector3, kind: CareSound) {
   } else if (kind === 'fill') { burst('counter-fill', 0.34, (x) => Math.sin(Math.PI * x), 0.5, 'lowpass', 700, 0.7, 0.2); for (let i = 0; i < 3; i++) note(360 + 90 * i, 0.03, 0.09, 0.1 + i * 0.08, 'sine', 0.6) }
   else if (kind === 'bowl') { note(820, 0.03, 0.18, 0, 'sine', 1.03); wood(210, 0.07) }
   else if (kind === 'wipe') burst('counter-wipe', 0.34, (x) => Math.sin(Math.PI * x) * (0.8 + 0.2 * Math.random()), 0.3, 'bandpass', 1900, 0.5, 0.055)
+  else if (kind === 'baskets') { for (const l of [0, 0.035, 0.09]) { note(1750 + 420 * Math.random(), 0.02, 0.13, l, 'triangle', 1.01); burst('counter-wires', 0.05, (x) => (1 - x) ** 2, 0.1, 'highpass', 3200, 0.7, 0.05, l) } }
+  // (a thin steel sheet let down on steel: a dull clap under a short ring)
+  else if (kind === 'cover') { note(610, 0.05, 0.34, 0, 'triangle', 1.01); note(1420, 0.022, 0.26, 0.006, 'sine', 1.01); burst('counter-sheet', 0.12, (x) => (1 - x) ** 2, 0.25, 'bandpass', 1300, 0.7, 0.16); wood(190, 0.06, 0.004) }
+  else if (kind === 'ladle') { note(1980, 0.022, 0.2, 0, 'sine', 1.02); note(2900, 0.01, 0.14, 0.01, 'sine', 1.02); wood(260, 0.04) }
+  else if (kind === 'gas') { burst('counter-cock', 0.03, (x) => (1 - x) ** 2, 0.1, 'bandpass', 2400, 1.2, 0.09); burst('counter-out', 0.16, (x) => (1 - x) ** 2, 0.7, 'lowpass', 420, 0.6, 0.13, 0.05) }
+  else if (kind === 'potUp') { note(420, 0.03, 0.2, 0, 'triangle', 1.02); wood(150, 0.05) }
+  else if (kind === 'potDown') { note(380, 0.06, 0.3, 0, 'triangle', 1.02); note(1130, 0.02, 0.2, 0.01, 'sine', 1.01); wood(120, 0.1) }
+  else if (kind === 'soup') {
+    // (poured out in one go, deeper than the bowl's water, falling off to a trickle)
+    const w = burst('counter-soup', 1.15, (x) => Math.min(1, x * 7) * Math.min(1, (1 - x) * 2.2) * (0.78 + 0.22 * Math.random()), 0.35, 'bandpass', 520, 0.6, 0.26)
+    w.frequency.linearRampToValueAtTime(980, t + 1.1)
+    for (let i = 0; i < 8; i++) note(300 + 190 * Math.random(), 0.024, 0.08, 0.14 + i * 0.11, 'sine', 0.7)
+  } else if (kind === 'potLid') { burst('counter-lid', 0.16, (x) => Math.sin(Math.PI * x), 0.35, 'bandpass', 760, 0.8, 0.07); wood(240, 0.08, 0.1) }
   else { wood(160, 0.09); wood(205, 0.045, 0.06) }
 }

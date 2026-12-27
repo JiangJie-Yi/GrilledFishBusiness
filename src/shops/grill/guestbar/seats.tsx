@@ -86,7 +86,7 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   menu?: boolean
   /** (item 1565) minded to get up (for the fridge, the toilet, or away in a huff) and waiting for their chopsticks to be laid down on the rest
    * first: up with them in hand, the pair had gone back onto the rest at once as they stood */
-  upFor?: 'fridge' | 'wc' | 'leave' | 'water'
+  upFor?: 'fridge' | 'wc' | 'leave' | 'water' | 'call'
   /** (item 1717) been for their cup of water at the dispenser (once a visit) */
   watered?: boolean
   /** (item 1777) found the dispenser dry when its bottle had been changed so many times (WATER_JUG.swaps): not up for water again till it's
@@ -172,7 +172,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   // (item 1717: for a cup of water, the tap it's filled at; item 1792: what's known of it beat by beat (game/guests/waterErrand: whether a
   // cup came out of the tube, whether the taps were dry, whether it's taken back to their seat), where they stand to the tube, the taps and
   // the bin and what they face at each (the bar's frame, worked out as they come to it), and the beat they're at, told to their figure)
-  wc?: { who: 'm' | 'f' | 'drink' | 'water'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap
+  // (item 1951: or their phone gone in their pocket, taken over by the wall (./callTrip))
+  wc?: { who: 'm' | 'f' | 'drink' | 'water' | 'call'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap
     run?: WaterRun; spots?: WaterSpots; beat?: string
     /** (item 1931) at the drinks fridge: the leaf of its doors what they're after is behind (game/guests/fridgeHands), the very one their hand goes in to (its shelf, its
      * place along it, that from the middle; null: nothing left there for them), and whether they've had it; where they were as they got there and how they faced; and,

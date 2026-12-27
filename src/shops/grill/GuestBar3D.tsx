@@ -213,7 +213,7 @@ import { kitchenPath, kitchenPathThrough, midNarrowsAt, outOfPieces, reachSpot, 
 import { PER_RACK } from '@/shops/grill/kitchen/PlateRack'
 import { RICE_FULL, RICE_GO_AFTER_MS, SCOOP_S, SHAPE_EACH, TRAY_MAX, WASH_S, emptyKama, kamaTick, riceErrandDue, riceGoes, riceKeptAtOpen, setOn, takeRice, trayWants } from '@/game/kitchen/rice'
 import { businessDay, dryAhead, weatherOf } from '@/game/world/weather'
-import { MAKE_S, SOUP_BOWLS, emptyPot, heatNow, heatRate, potTick, setSoup, soupGoes, soupReady, takeBowl, topUpGoes } from '@/game/kitchen/soup'
+import { MAKE_S, SOUP_BOWLS, heatNow, heatRate, potTick, setSoup, soupGoes, soupReady, takeBowl, topUpGoes } from '@/game/kitchen/soup'
 import { SoupHand, type SoupFor, type SoupHandProps } from './guestbar/soupHand'
 import { LADLE_CUP, SeatBowls, fillRice, fillSoup, ladleRest, leftOf, riceFillPose, soupFillPose, useSideProps, type FillAt, type FillPose, type WareAt } from '@/shops/grill/kitchen/SideBowls'
 import { addWares, bowlCount, canFill, layPlace, leftAdded, noWares, takeForFill, wareCount, wareIntoWasher, wareOut, wareTrip, wareUrgent, wareWashNow, type Wares } from '@/game/service/ware'
@@ -255,7 +255,7 @@ import { parcelSweep, parcelTurn } from './guestbar/parcelGift'
 import { QR, qrBegin, qrSweep, qrTurn, type QrSeat } from './guestbar/qrScan'
 import { SEAT_TRAYS, type PlaceAt } from './guestbar/seatTrays'
 import { phoneFoundBy, phoneLostAt, LOST, phonesFetched } from './guestbar/lostPhones'
-import { forgetsPhone } from '@/game/guests/seatDrawer'
+import { forgetsPhone, PHONES_AWAY } from '@/game/guests/seatDrawer'
 import { BAR_MENUS, DOWN as MENU_DOWN, FIND, GET as MENU_GET, LAY as MENU_LAY, menuAsk, menuCall, menuFetched, menuFor, menuLaid, menuLet, menuNext, menuPose, menuReturned, menuRound, menusOpen, menuSweep, menuTaken, menuTurn, MENU_PHASES, TAKE as MENU_TAKE, type MenuJob } from './guestbar/barMenus'
 import { MenusOut } from './guestbar/menuPile'
 import { cardInstead, menuAt, onPile, wantsMenu } from '@/game/service/menus'
@@ -280,7 +280,8 @@ import { POT_LID } from './guestbar/riceBowl'
 import { binPlace } from './guestbar/ricePour'
 import { RiceStream } from './guestbar/riceStream'
 import { binHolds, pourOf, pourOn, pourOver, pourPosed, pourStarts, PUT_BY_S } from './guestbar/pourRound'
-import { AT_PREP, careAt, counterReady, kitchenDone, platesAt } from '@/shops/grill/kitchen/counterStore'
+import { AT_PREP, careAt, counterFirst, counterReady, fryerOpen, kitchenDone, platesAt, potInHand, potOpen } from '@/shops/grill/kitchen/counterStore'
+import { soupToday, tipsSoup } from './kitchen/soupStore'
 import { CASE_S } from '@/game/staff/counterRound'
 import { comesWithSack, potIn, potToday, potWantsSack, sackComing, tipsPot } from './kitchen/riceStore'
 import { RICE_FIRST } from '@/data/riceLines'
@@ -316,6 +317,7 @@ import { SHOE_CUBBIES, BenchShoes } from './guestbar/genkan'
 import { shoeKey } from '@/game/guests/shoes'
 import { holdsStool } from '@/game/guests/stoolHold'
 import { figureKey, figureNews } from '@/game/guests/figureTold'
+import { atTheCall, CALL_PUT_S, callDue, callOff, callWay } from './guestbar/callTrip'
 import { STOOLS_HELD } from './guestbar/stoolsHeld'
 import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
 import { FoodDrumYard } from './guestbar/foodDrum'
@@ -946,6 +948,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     return windsUp(WINDS)
   }
   const closesUp = (wi: number) => SHOP.leaving || (offToday(wi) ? SHOP.few : winding())
+  /** (item 1989) no more soup's made as the bar's closed up but for somebody waiting for a bowl of it: what's left goes out with the pot; nor in the pot with last night's lid still on it */
+  const soupMore = () => potOpen() && (!winding() || BOWLS.want.some((x) => x.soup))
   /** (item 1842) and whether the bar's not wiped any more by them today: their cloth's to be washed and hung up */
   const dayDone = (wi: number) => SHOP.leaving || offToday(wi) || winding()
   const ownerHome = useRef<(typeof homes)[number] | null>(null)
@@ -6745,11 +6749,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // cook not to make another; what he'd said and not gone to yet let go, the third cook to see to it. Item 1952: and any other put on today: the
     // player's own, by a click, or the shop's, shut and opened again the same evening)
     const ck = getClock(), kept = riceKeptAtOpen(RICE_ERRAND.day, businessDay(ck.day, ck.minute)) || potToday()
-    dayPrep.current = { rice: kept, soup: false }
+    // (item 1989: a pot of soup put on this afternoon by the player's own click stays too)
+    const souped = soupToday()
+    dayPrep.current = { rice: kept, soup: souped }
     RICE_ERRAND.saidAt = 0
     if (!kept) { tipsPot(); RICE.kama = emptyKama() }
-    SOUP.pot = emptyPot()
-    SOUP.left = 0
+    if (!souped) tipsSoup()
     SOUP_SEATS.clear()
     SOUP.served++
     SAKE_SEATS.clear()
@@ -7776,6 +7781,19 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             s.phase = 'wcGo'
             s.t = 0
           }
+        // (item 1951: their phone goes in their pocket: sorry, they'll take it over by the wall, and off with it; item 1966: not one put away in the drawer at their place)
+        } else if (!SHOP.closing && !s.wipeAt && !SICK.has(s.id) && !PHONES_AWAY.has(s.id) && callDue(s, guest, kindOf(s.id).kind, tick(dt))) {
+          if (handFull) { s.upFor = 'call'; DRINK_DUE.add(s.id) }
+          else {
+            s.upFor = undefined
+            const path = callWay(counters, st), off = path && callOff(s.id, kindOf(s.id).kind, lang)
+            if (path && off) {
+              s.wc = { who: 'call', path, len: pathLength(path) }
+              s.phase = 'wcGo'
+              s.t = 0
+              onSay?.('guest', off, s.id)
+            }
+          }
         } else if (wcs && (SICK.has(s.id) || s.upFor === 'wc' || guest?.state === 'waiting' && !s.toast && Math.random() < wcRate() * tick(dt))
           // (one at a time: a toilet someone's on their way to, in, or coming out of is left till they're done)
           && !shown.some((x) => x !== s && x.wc?.who === (HER.has(kindOf(s.id).kind) ? 'f' : 'm') && x.phase.startsWith('wc'))
@@ -7924,6 +7942,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             s.t = FRIDGE_T.on - 1e-3
           }
           atTheFridge(s, g)
+        }
+        // (item 1951: by the wall with their phone, talking, till they've rung off and put it away: stood where their way ends each frame, as at the fridge)
+        if (s.wc?.who === 'call' && g) {
+          s.still = true
+          g.position.copy(s.wc.path[s.wc.path.length - 1])
+          atTheCall(s, g, dt)
         }
         // (item 1717: at the water dispenser, the cup held under the cold or the warm tap while it runs (the tap pushed in, the water metered as
         // the cup's filled); then drunk there, or taken back to their seat; and back to their stool. Item 1792, the owner's 「杯子要像台灣小吃那
@@ -8074,7 +8098,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (t < WATER_FILL) { WATER_DISP.pourUntil = performance.now() + 150; WATER_DISP.tap = w.tap ?? 'cold'; WATER_DISP.dry = false }
           }
         }
-        if (toiletDone && (s.wc?.who === 'drink' ? s.t > (s.wc.to ? fridgeStay(s.wc.leaf ?? 1) : DRINK_NONE) : s.wc?.who === 'water' ? !s.wc.run || s.t >= errandLength(s.wc.run) : s.wcOut?.t === 0)) {
+        if (toiletDone && (s.wc?.who === 'drink' ? s.t > (s.wc.to ? fridgeStay(s.wc.leaf ?? 1) : DRINK_NONE) : s.wc?.who === 'water' ? !s.wc.run || s.t >= errandLength(s.wc.run) : s.wc?.who === 'call' ? s.t > CALL_PUT_S : s.wcOut?.t === 0)) {
           // (item 1717: drunk there (item 1792: the cup in the bin), or to take back with them (set down at their place as they sit))
           // (item 1777: none had, the dispenser dry: back to their seat; item 1792: the tube empty, the same)
           if (s.wc?.who === 'water') {
@@ -8845,7 +8869,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // middle ones, and stepping aside for them sent them off it, 0.35, reaching for its handle from there; two at the cupboard at once step aside for each other)
         // (item 1495: nor one held at the step in their shoes waiting for the till (STEP_WAIT): stepping aside they went against the shoe cupboard, hands in it)
         // (item 1931: nor one before a drinks fridge, its door in their hand: stepping aside for one going by behind them they went a head's half into it)
-        addFolk(c, x.id, g.position.x, g.position.z, x.phase !== 'sit' && paying?.s.id !== x.id && !STEP_WAIT.has(x.id) && !(AT_FRIDGE.on && AT_FRIDGE.key === x.id), step, wayOf(g)).busy = !!x.shoeKeep
+        // (item 1951: nor one over by the wall on their phone, out of the way there)
+        addFolk(c, x.id, g.position.x, g.position.z, x.phase !== 'sit' && paying?.s.id !== x.id && !STEP_WAIT.has(x.id) && !(AT_FRIDGE.on && AT_FRIDGE.key === x.id) && !(x.phase === 'wcIn' && x.wc?.who === 'call'), step, wayOf(g)).busy = !!x.shoeKeep
         x.shoeKeep = false
       }
       // (item 1931: a leaf of a drinks fridge stood open in someone's hand: gone round as they are)
@@ -9484,7 +9509,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       /** a dish asked for that can be begun now: its customer sat at the bar (item 1780: or its takeaway still waiting), its station free */
       function kitchenOpen(x: { guest: number; id: string; takeout?: boolean }) {
         // (item 1972: what's cut or rolled at the board, once it's set out)
-        return (x.takeout ? takeawayWaits(x.guest) : guestSeat(x.guest) >= 0) && !stationBusy(x.id) && (counterReady(plater?.id ?? 'owner') || (prepSeconds(x.id) <= 0 && stationOf(x.id) !== 'board'))
+        // (item 1989: nor fried with the oil under its cover)
+        return (x.takeout ? takeawayWaits(x.guest) : guestSeat(x.guest) >= 0) && !stationBusy(x.id) && (counterReady(plater?.id ?? 'owner') || (prepSeconds(x.id) <= 0 && stationOf(x.id) !== 'board')) && (stationOf(x.id) !== 'fryer' || fryerOpen())
       }
       /** (item 1006) whether a dish's station has something left cooking at it by itself (its basket down, its pot on) */
       function stationBusy(id: string) {
@@ -9553,7 +9579,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         // (a pot set on only with rice (or the soup's makings) in stock, and only as much as there is (item 199: made full from nothing))
         if (open && riceGoes(RICE.kama) && anyInStock(['Onigiri'])) { RICE.kama = setOn(); RICE.batch = batchOf('Onigiri', RICE_FULL) }
-        if (open && soupGoes(SOUP.pot) && anyInStock(['MisoSoup'])) { SOUP.pot = setSoup(); SOUP.batch = batchOf('MisoSoup', SOUP_BOWLS) }
+        if (open && soupGoes(SOUP.pot) && soupMore() && anyInStock(['MisoSoup'])) { SOUP.pot = setSoup(); SOUP.batch = batchOf('MisoSoup', SOUP_BOWLS) }
         if (open && washGoes(SKEWERS.s)) SKEWERS.s = washAll(SKEWERS.s)
         // (item 1832: the plater's round standing still from here on: the irons not left in the air with it, nor the fire waiting for them)
         endCoal('plater')
@@ -9626,7 +9652,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const mNow = minutesNow()
           const pourFirst = atBar && !sakeJob.current && sakeOverdue(SAKE.want.map((g) => (guestSeat(g) >= 0 ? mNow - (SAKE_MIN.get(g) ?? mNow) : -1)))
           // (a pot to be put on: the day's first of each, and one empty (the soup's run low) with someone sat waiting on it)
-          const cooks = open && !SHOP.leaving, ricePot = cooks && riceGoes(RICE.kama) && anyInStock(['Onigiri']) && !sackComing(), soupPot = cooks && anyInStock(['MisoSoup'])
+          const cooks = open && !SHOP.leaving, ricePot = cooks && riceGoes(RICE.kama) && anyInStock(['Onigiri']) && !sackComing(), soupPot = cooks && soupMore() && anyInStock(['MisoSoup'])
           const firstRice = ricePot && !dayPrep.current.rice, firstSoup = soupPot && !dayPrep.current.soup && soupGoes(SOUP.pot)
           const riceWaited = ricePot && BOWLS.want.some((x) => x.rice && guestSeat(x.guest) >= 0)
           const soupWaited = soupPot && (soupGoes(SOUP.pot) || topUpGoes(SOUP.pot, SOUP.left)) && BOWLS.want.some((x) => x.soup && guestSeat(x.guest) >= 0)
@@ -9770,7 +9796,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // the whole of it tipped out)
           } else if (open && !SHOP.leaving && riceGoes(RICE.kama) && anyInStock(['Onigiri']) && !sackComing() && (BOWLS.want.some((x) => x.rice) || (!winding() && !platerGoes(PLATING.stock, PLATING.coming, PLATE_RACK.n + LOW_RACK.n)))) {
             riceRun()
-          } else if (open && !SHOP.leaving && (soupGoes(SOUP.pot) || topUpGoes(SOUP.pot, SOUP.left)) && anyInStock(['MisoSoup']) && (BOWLS.want.some((x) => x.soup) || (!winding() && (topUpGoes(SOUP.pot, SOUP.left) || !platerGoes(PLATING.stock, PLATING.coming, PLATE_RACK.n + LOW_RACK.n))))) {
+          } else if (open && !SHOP.leaving && (soupGoes(SOUP.pot) || topUpGoes(SOUP.pot, SOUP.left)) && soupMore() && anyInStock(['MisoSoup']) && (BOWLS.want.some((x) => x.soup) || (!winding() && (topUpGoes(SOUP.pot, SOUP.left) || !platerGoes(PLATING.stock, PLATING.coming, PLATE_RACK.n + LOW_RACK.n))))) {
             soupRun()
           } else if (fetchNow === 'after') {
             // (nothing else anybody's waiting on, only the odd jobs below: the orders before those)
@@ -11940,7 +11966,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
        * and (item 1407, the owner's 「有需要洗滌再從流理台洗完再拿回來晾乾」) their cloth washed and hung up to dry for tomorrow */
       const closeBar = (from?: OnFloor) => {
         // (and with nobody at the till, while there's anyone in yet to pay at it: whoever asked them if they'd like the bill went on with this, and they stood at it on their own)
-        if (wi === H ? !cookFree() : !SHOP.leaving && !offToday(wi) && !mayWindUp(toServe(guestsNow.current, TAKEOUT.orders) || (!cashierIn() && toPay()), busyOthers(wi), nServers, carryWaits() || tillWants())) return false
+        // (item 1989: nor the only cook in with the rice-ball counter, the fryer and the soup's pot still to be put away: those first)
+        if (wi === H ? !cookFree() || (!!plater && aide?.id === plater.id && counterFirst(plater.id)) : !SHOP.leaving && !offToday(wi) && !mayWindUp(toServe(guestsNow.current, TAKEOUT.orders) || (!cashierIn() && toPay()), busyOthers(wi), nServers, carryWaits() || tillWants())) return false
         // (item 1877: a paper cup left lying about, first: it's in the way of the rest)
         if (cupStart(from)) return true
         const next = roundNext(from)
@@ -16450,7 +16477,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 600: what's off the places laid out below, after the customers' bowls)
       const j = bowlJob.current, f = frame.current
       const now = performance.now()
-      if (now - restsAt.current.at > 1000 && STATION_OBJ.group) {
+      if (now - restsAt.current.at > 1000 && STATION_OBJ.group && !potInHand()) {
         restsAt.current.at = now
         restsAt.current.ladle = ladleRest(soupFillAt())
       }
@@ -16602,7 +16629,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1882: in the player's hand (guestbar/soupHand), the same ladle, its soup and its stream)
       const theirs = pose && j?.stage === 'soup' ? null : SOUP_HAND.ladle
       SOUP_HAND.obj = side.otama
-      const ladle = pose && j?.stage === 'soup' ? pose.tool : theirs ?? restsAt.current.ladle
+      const ladle = pose && j?.stage === 'soup' ? pose.tool : theirs ?? SOUP_HAND.laid ?? restsAt.current.ladle
       side.otama.visible = !!ladle
       if (ladle) { side.otama.position.copy(ladle.grip); side.otama.quaternion.copy(ladle.q); side.otama.updateWorldMatrix(true, false); side.otama.localToWorld(SOUP_HAND.cup.copy(LADLE_CUP)) }
       const inIt = theirs ? theirs.load : pose && j?.stage === 'soup' ? pose.load : 0

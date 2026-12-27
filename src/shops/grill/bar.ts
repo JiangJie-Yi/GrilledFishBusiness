@@ -1870,7 +1870,8 @@ export const PAY_REACH = { id: -1, at: new THREE.Vector3(), k: 0, hand: new THRE
 // and back, the note off it into the drawer and the change out of the drawer onto it, her other (`left`) where it is idle; how far
 // she's turned round in her chair to between the tray and the drawer (radians, her +y) and how far she leans out over the till after her
 // working hand (radians), guestbar/register's; roasting/crewWalk turns and leans her)
-export const PAY_HANDS = { on: false, left: new THREE.Vector3(), right: new THREE.Vector3(), turn: 0, lean: 0 }
+// (item 1954: `arm`, how far their sleeves are drawn out to them (scene/people/sleeves' reachArm): at the phone, the two mittens lay on the marble by themselves)
+export const PAY_HANDS = { on: false, left: new THREE.Vector3(), right: new THREE.Vector3(), turn: 0, lean: 0, arm: 0 }
 /** where the stand is, in the bar's frame: right behind the cashier's chair, its front to it */
 export const STAND_AT = { x: 1.72, z: -2.14, yaw: Math.atan2(-0.59, -0.81) }
 /**
@@ -2241,9 +2242,11 @@ export const SOUP_LID = keep(import.meta.hot, 'SOUP_LID', { open: false })
  * now; `clear` counts the times the counter's cleared (a day over or begun): the bowl out on it goes with the rest of the ware; `obj`, the ladle as it's drawn
  */
 export const SOUP_HAND: { ladle: { grip: THREE.Vector3; q: THREE.Quaternion; load: number; stream: [THREE.Vector3, THREE.Vector3] | null } | null; busy: boolean; clear: number; obj: THREE.Object3D | null
+  /** (item 1989) out of the pot with that being put away or shut (Decor's MisoPot says where: the same frame); null, it lies in it */
+  laid: { grip: THREE.Vector3; q: THREE.Quaternion } | null
   /** its cup's middle, in the world, whoever has it: what floats in the pot keeps out of its way */
   cup: THREE.Vector3 } =
-  keep(import.meta.hot, 'SOUP_HAND', { ladle: null, busy: false, clear: 0, obj: null, cup: new THREE.Vector3(0, 99, 0) })
+  keep(import.meta.hot, 'SOUP_HAND', { ladle: null, busy: false, clear: 0, obj: null, laid: null, cup: new THREE.Vector3(0, 99, 0) })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __soupHand: SOUP_HAND })
 /**
  * The sake stand's bottles (game/sakeStand, item 89): how full each is; a bottle dragged by the player over the stand's tokkuri or a glass pours

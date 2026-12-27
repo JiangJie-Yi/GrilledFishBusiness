@@ -12,6 +12,7 @@ Nodes (each its own, for the game to work):
 - "FryerGlow": the burner's window and the red lamp (lit while the burner's lit); "FryerReady": the green lamp (the oil hot).
 - "FryerBasketL", "FryerBasketR": the two baskets, each its floor's middle at its origin, hung on the bar, its handle out to the front: in each its frame and handle
   ("FryBasketL", with a line round it in the game) and its ribs and net ("FryRibsL", without).
+- "FryerLid": the stainless cover over the tank for the night (item 1989), its foot's middle at its origin, its handle up; as made: by day, stood up behind the draining rack.
 - "FryerRack": the draining tray (天ぷらバット) at the fryer's right and the skimmer's (かす揚げ) hoop and handle; "FryRackWire": the rack over it and the skimmer's net.
 Materials: "FryMetal" (stainless, brass) and "FryIron" (what's not metal), one picture between them; "FryMesh" the wire net (its picture cut out); "FryGlow"; "FryOil".
 
@@ -51,6 +52,13 @@ DW, DD, DZ = 0.34, 0.40, 0.008               # (the deck: across, deep, its midd
 WZ = -0.0065                                 # (the tank's middle)
 LIP = 0.0105                                 # (the deck's height at its rim and round the tank)
 OIL_Y = -0.029
+# (item 1989, the owner's 「而且都沒人在，食材就這樣裸露。」: the oil stood open all night) the lid: across, deep, high; its foot over the deck as it lies on the tank's lip (its top 0.7 mm over the
+# lip's, its skirt a millimetre off the deck); its rings (height, across, deep, corner), and how far out from its middle each comes laid out flat in its picture
+LW, LD, LH, LID_Y = 0.291, 0.256, 0.0125, 0.0078
+LID_RINGS = ((0.0, LW, LD, 0.011), (0.0095, LW, LD, 0.011), (LH, LW - 0.009, LD - 0.009, 0.009))
+LID_FLAT = (0.0149, 0.0054, 0.0)
+LID_K = 0.827                                 # (how large it's painted, in the deck's picture where the tank's hole is: nothing of the deck's seen there)
+LID_GRIP = (0.047, 0.054, 0.0385)             # (its handle: half as wide along its top, at its feet; how high)
 parts = []
 
 # ---------------------------------------------------------------------------------------------------- its picture
@@ -150,7 +158,47 @@ def p_deck(w, h):
     col = mix(col, (0.72, 0.52, 0.24), spots * 0.45)
     e = np.minimum(np.minimum(u * DW, (1 - u) * DW), np.minimum(v * DD, (1 - v) * DD))
     col = mix(col, (0.95, 0.955, 0.96), np.exp(-((e - 0.0055) / 0.0024) ** 2) * 0.7)
-    return mix(col, (0.45, 0.46, 0.48), np.exp(-((e - 0.0125) / 0.003) ** 2) * 0.55)
+    col = mix(col, (0.45, 0.46, 0.48), np.exp(-((e - 0.0125) / 0.003) ** 2) * 0.55)
+    lid, on = p_lid(w, (x - CX) / LID_K, (z - WZ) / LID_K)
+    return np.where(on[..., None], lid, col)
+
+
+def p_lid(w, x, z):
+    """the lid's picture and where it is, `x`, `z` from its middle: brushed along it; a panel pressed up in it, its edge lit behind and dark before; its fold lit; its skirt laid out flat round it,
+    darker to its foot; the handle's two tabs with their welds; the marks a cloth leaves"""
+    hx, hz = LID_RINGS[2][1] / 2, LID_RINGS[2][2] / 2
+    out = LID_FLAT[0]
+    col = gaspic.brushed(w, (0.83, 0.838, 0.852), lines=150, k=0.15, sheen=0.24)
+    # (how far in from the fold)
+    e = np.minimum(hx - np.abs(x), hz - np.abs(z))
+    arc = np.hypot(x + 0.05, z - 0.3)
+    col = col * (1 + 0.035 * np.sin(arc * 520) * smooth(0.45, 0.75, fbm(w, 4, 4, 3)))[..., None]
+    # (the pressed panel: a step a centimetre and a half in, its corners round)
+    px, pz, r = hx - 0.0185, hz - 0.0185, 0.012
+    qx, qz = np.abs(x) - (px - r), np.abs(z) - (pz - r)
+    d = np.hypot(np.maximum(qx, 0), np.maximum(qz, 0)) + np.minimum(np.maximum(qx, qz), 0) - r
+    back = np.clip(0.5 - 0.5 * (z / hz + 0.35 * x / hx), 0, 1)
+    step = np.exp(-((d + 0.0002) / 0.0017) ** 2)
+    col = mix(col, (0.97, 0.975, 0.98), step * back * 0.85)
+    col = mix(col, (0.42, 0.43, 0.45), step * (1 - back) * 0.7)
+    col = mix(col, (0.6, 0.61, 0.63), np.exp(-((d - 0.004) / 0.003) ** 2) * 0.22)
+    # (the handle's tabs: the shade round them, their edge, a weld in each corner)
+    for s in (-1, 1):
+        tx, tz = np.abs(x - s * (LID_GRIP[1] + 0.004)) - 0.0105, np.abs(z) - 0.0098
+        tab = np.maximum(tx, tz)
+        col = mix(col, (0.4, 0.41, 0.43), smooth(0.007, 0.0, tab) * 0.42)
+        col = mix(col, (0.8, 0.808, 0.82), smooth(0.0007, 0.0, tab))
+        col = mix(col, (0.96, 0.965, 0.97), smooth(0.0016, 0.0004, np.abs(tab + 0.0012)) * 0.5)
+        for a, b in ((-0.0062, -0.0058), (-0.0062, 0.0058), (0.0062, -0.0058), (0.0062, 0.0058)):
+            g = np.hypot(x - s * (LID_GRIP[1] + 0.004) - a, z - b)
+            col = mix(col, (0.5, 0.5, 0.52), smooth(0.0021, 0.0014, g) * 0.75)
+            col = mix(col, (0.9, 0.9, 0.91), smooth(0.0011, 0.0004, g) * 0.6)
+    # (the fold, then the skirt down to its foot)
+    col = mix(col, (0.97, 0.975, 0.98), smooth(0.0012, -0.0012, e) * smooth(-0.0072, -0.0046, e) * 0.9)
+    skirt = smooth(-0.0048, -0.0062, e)
+    col = mix(col, (0.6, 0.608, 0.625), skirt * 0.6)
+    col = mix(col, (0.36, 0.365, 0.38), skirt * smooth(-0.0095, -0.0149, e) * 0.6)
+    return col, e > -out - 0.0012
 
 
 def p_flue(w, h):
@@ -596,6 +644,75 @@ for f in bm.faces:
 wires.append(gasfit.link("sieve", bm, NET, smooth=None, recalc=False))
 rack.append(put(lever("reach", METAL, (SK[0] + 0.004, SK[1] + 0.0005, SK[2] - 0.04), 0.175, 0.012, 0.0022, direction=(0.1, 0.02, -1), out=(0, 1, 0), crank=0.016), "steel", keep=False))
 parts += [join(rack, "FryerRack"), join(wires, "FryRackWire")]
+
+# ---- the lid (item 1989): a stainless sheet folded down all round, its corners turned, a strap for a handle welded across its middle. Its foot's middle its origin; made stood up on its
+# front edge behind the draining rack, leaning on the shelf's edge there, its handle to the cook
+bm = bmesh.new()
+uvl = bm.loops.layers.uv.new("UVMap")
+cell = PIC.rect["deck"]
+steel = PIC.rect["steel"]
+inside = rr(LW - 0.008, LD - 0.008, 0.009, 0.0034, 0, steps=1, cx=0)
+rings = [inside] + [rr(w, d, r, y, 0, steps=1, cx=0) for y, w, d, r in LID_RINGS]
+laid = [rr((LID_RINGS[2][1] + 2 * f) * LID_K, (LID_RINGS[2][2] + 2 * f) * LID_K, 0.009 * LID_K, 0, WZ, steps=1) for f in LID_FLAT]
+vs = [[bm.verts.new(P(*p)) for p in r] for r in rings]
+where = {vt: (i, j) for i, r in enumerate(vs) for j, vt in enumerate(r)}
+faces = []
+for i in range(len(vs) - 1):
+    n = len(vs[i])
+    for j in range(n):
+        faces.append(bm.faces.new((vs[i][j], vs[i][(j + 1) % n], vs[i + 1][(j + 1) % n], vs[i + 1][j])))
+under = faces[:len(inside)] + gasfit.fill_rect(bm, vs[0], 1)
+gasfit.fill_rect(bm, vs[-1], 1)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+for f in bm.faces:
+    f.smooth = True
+    for lp in f.loops:
+        i, j = where[lp.vert]
+        if f in under:
+            lp[uvl].uv = (steel[0] + (lp.vert.co.x / LW + 0.5) * steel[2], steel[1] + (lp.vert.co.y / LD + 0.5) * steel[3])
+        else:
+            q = laid[i - 1][j]
+            lp[uvl].uv = (cell[0] + ((q[0] - CX) / DW + 0.5) * cell[2], cell[1] + ((DZ + DD / 2 - q[2]) / DD) * cell[3])
+for ed in bm.edges:
+    # (each fold sharp along it, its corners round)
+    ed.smooth = where[ed.verts[0]][0] != where[ed.verts[1]][0]
+plate = gasfit.link("lidplate", bm, METAL, smooth=None, recalc=False)
+gx0, gx1, gy = LID_GRIP
+strap = [(-gx1, LH - 0.0008), (-gx0, gy), (gx0, gy), (gx1, LH - 0.0008)]
+half, thick = 0.0088, 0.0046
+bm = bmesh.new()
+uvl = bm.loops.layers.uv.new("UVMap")
+sect = []
+for k, (x, y) in enumerate(strap):
+    a, b = Vector(strap[max(0, k - 1)]), Vector(strap[min(3, k + 1)])
+    here = Vector((x, y))
+    ins = [(here - a).normalized() if k else None, (b - here).normalized() if k < 3 else None]
+    ns = [Vector((-t.y, t.x)) for t in ins if t is not None]
+    m = sum(ns, Vector((0, 0))) / len(ns)
+    m = m / m.length_squared if len(ns) > 1 else m
+    sect.append([bm.verts.new(P(x + m.x * h, y + m.y * h, z)) for h, z in ((thick / 2, half), (thick / 2, -half), (-thick / 2, -half), (-thick / 2, half))])
+for k in range(3):
+    for j in range(4):
+        f = bm.faces.new((sect[k][j], sect[k][(j + 1) % 4], sect[k + 1][(j + 1) % 4], sect[k + 1][j]))
+        f.smooth = False
+        for lp, q in zip(f.loops, ((j / 4, k / 3), ((j + 1) / 4, k / 3), ((j + 1) / 4, (k + 1) / 3), (j / 4, (k + 1) / 3))):
+            lp[uvl].uv = (steel[0] + q[1] * steel[2], steel[1] + q[0] * steel[3])
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+# (an open tube, its two ends in the plate: which way's out told by its top)
+top = max(bm.faces, key=lambda f: f.calc_center_median().z)
+if top.normal.z < 0:
+    for f in bm.faces:
+        f.normal_flip()
+grip = gasfit.link("lidgrip", bm, METAL, smooth=None, recalc=False)
+lid = join([plate, grip], "FryerLid")
+# (by day: on its front edge on the counter, leaning back on the edge of the shelf's lower board: the game's own numbers for it are game/staff/counterRound's)
+LEAN = math.radians(82)
+lid.rotation_euler = (LEAN, 0, 0)
+lid.location = P(RX, LD / 2 * math.sin(LEAN) + 0.0005, -0.3385)
+if os.environ.get("LID") == "on":
+    lid.rotation_euler = (0, 0, 0)
+    lid.location = P(CX, LID_Y, WZ)
+parts.append(lid)
 
 # ---- the gas: a brass tap up out of the counter behind the flue, its red lever along it (open), one hose round to the flue's back, the other down through the counter (to
 # the pan stove)

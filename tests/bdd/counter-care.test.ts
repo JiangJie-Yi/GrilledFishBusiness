@@ -2,8 +2,10 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { OPEN_AT } from '@/game/world/hours'
 import { needOf, takeNeed, type Entry, type Stock } from '@/game/money/economy'
-import { CARE_OWNER, CARE_WAITS, careByItself, careWho, counterWants, OWNER_SETS, type CareCook, type CounterSeen } from '@/game/service/counterCare'
-import { careBack, careHand, careMan, carePlan, careThing, careWater, COUNTER, restOf, THINGS, type CarePlan } from '@/game/staff/counterRound'
+import { coldOil, coversIn, fryerOn, OIL_COVERS, OIL_READY, oilStep } from '@/game/kitchen/gas'
+import { soupDay, soupIn, soupOver, soupTipped } from '@/game/kitchen/soup'
+import { CARE_OWNER, CARE_WAITS, careByItself, careFirst, careWho, counterWants, endsFor, oilCovered, OWNER_SETS, potShut, type CareCook, type CounterSeen } from '@/game/service/counterCare'
+import { careAct, careBack, careHand, careMan, carePlan, careSoupRuns, careThing, careWater, COUNTER, ELSEWHERE, endBy, endPlan, onThing, PAIL, POT, restOf, THINGS, type CarePlan, type Ends } from '@/game/staff/counterRound'
 import { PREP_TRAY } from '@/shops/grill/bar'
 
 const shut: CounterSeen = { open: false, closing: false, leaving: false, done: false, cooks: 0, minute: 9 * 60 + 24 }, night: CounterSeen = { ...shut, open: true, cooks: 2, minute: 23 * 60 }
@@ -94,5 +96,143 @@ feature('收店後飯糰台不留食材，開店前再擺出來（第 1972 項�
       expect(need.Onigiri).toBe(3)
       for (const k of Object.keys(need)) expect(left[k], k).toBe(7)
     })
+  })
+})
+
+feature('收店後油鍋、湯鍋也蓋起來（第 1989 項）', () => {
+  const all: Ends = { soup: 10, pot: true, fryer: true, rests: 0 }
+  /** the whole round with both of them in it: a pot of soup left, none left with the oil hot yet, set out; and each by itself */
+  const rounds = () => [carePlan(true, 0, PREP_TRAY, all), carePlan(true, 3, PREP_TRAY, { ...all, soup: 0, rests: 40 }), carePlan(false, 0, PREP_TRAY, all)], alone = () => [true, false].flatMap((fryer) => [endPlan(fryer, true), endPlan(fryer, false)])
+  /** the first moment a thing's off its place */
+  const leaves = (p: CarePlan, th: (typeof ELSEWHERE)[number]) => { const a = careThing(p, 0, th, row()); let at = p.lasts; for (let t = p.lasts; t >= 0; t -= 1 / 60) if (apart(careThing(p, t, th, row()).slice(1), a.slice(1)) > 0.01) at = t; return at }
+  scenario('收店後蓋著，開店前打開', ({ given, then, and }) => {
+    given('料理台收好了，沒有人在炸東西，鍋裡沒有湯', () => {})
+    then('油鍋的蓋子蓋著，湯鍋的蓋子也蓋滿', () => { expect(oilCovered({ out: false, frying: false, lifted: false })).toBe(true); expect(potShut({ out: false, soup: 0, lidOff: false })).toBe(true) })
+    and('開店前把料理台擺出來，兩個都打開', () => { expect(oilCovered({ out: true, frying: false, lifted: false })).toBe(false); expect(potShut({ out: true, soup: 0, lidOff: false })).toBe(false) })
+    and('收的那一輪做完，籃子在滴油架上、兩個蓋子都在鍋上、湯杓在鍋蓋上；擺出來剛好相反', () => rounds().concat(alone()).forEach((p) => {
+      for (const th of ELSEWHERE) {
+        const seen = /basket|cover/.test(th) ? p.ends.fryer : p.ends.pot
+        const from = careThing(p, 0, th, row()), to = careThing(p, p.lasts, th, row()), a = restOf(th, !p.away, PREP_TRAY), b = seen ? restOf(th, p.away, PREP_TRAY) : a
+        // (the pot come round a whole turn with him is as it was)
+        const round = (x: number, c: number) => (c >= 4 && c <= 6 ? Math.atan2(Math.sin(x), Math.cos(x)) : x)
+        if (seen) for (let c = 1; c < 8; c++) { expect(round(from[c] - a[c], c), `${th} ${c}`).toBeCloseTo(0, 5); expect(round(to[c] - b[c], c), `${th} ${c}`).toBeCloseTo(0, 5) }
+      }
+    }))
+    and('開店前最先做的就是把油鍋打開，收店時它是最後一個', () => { const [away, , out] = rounds(); expect(away.acts[away.acts.length - 1][0]).toBe('cover'); expect(leaves(out, 'cover')).toBeLessThan(0.5) })
+  })
+  scenario('開門的時候還在擺，油鍋和湯鍋已經能用', ({ then, and }) => {
+    const out = rounds()[2], opened = (which: 'pot' | 'fryer') => { let t = 0; while (endBy(out, t, which) !== 0) t += 1 / 60; return t }
+    then('油鍋先打開，不到五分鐘就能炸', () => { expect(opened('fryer')).toBeLessThan(5) })
+    and('接著是湯鍋，別的東西還在擺', () => { expect(opened('pot')).toBeGreaterThan(opened('fryer')); expect(opened('pot')).toBeLessThan(out.lasts / 2) })
+  })
+  scenario('只剩一位廚師收店，先收料理台，再去幫外場', ({ given, then, and, but }) => {
+    const s = { out: true, taken: false, soupAsked: false, leaving: false, kept: true }
+    given('菜都出完了，外場在收位子，廚房只剩他一個', () => { expect(careWho('away', [second()])).toBe('second') })
+    then('料理台還擺著，就先收它', () => { expect(careFirst(s)).toBe(true) })
+    and('收好了才去外場', () => { expect(careFirst({ ...s, out: false })).toBe(false) })
+    but('有人正在收，或還有客人在等湯，就照常幫忙', () => { expect(careFirst({ ...s, taken: true })).toBe(false); expect(careFirst({ ...s, soupAsked: true })).toBe(false) })
+    and('大家都要下班了只多留他一下，不會整晚關不了門', () => { expect(careFirst({ ...s, leaving: true })).toBe(true); expect(careFirst({ ...s, leaving: true, kept: false })).toBe(false) })
+  })
+  scenario('炸東西的時候絕對不是蓋著的', ({ then, and, but }) => {
+    then('有東西在炸，就不蓋', () => { for (const out of [true, false]) expect(oilCovered({ out, frying: true, lifted: false })).toBe(false) })
+    and('蓋著的時候爐火不會點著', () => { for (const open of [true, false]) for (let minute = 0; minute < 24 * 60; minute += 30) expect(fryerOn({ open, closing: false, minute, crew: true, covered: true })).toBe(false) })
+    but('關店後按一下油炸鍋，蓋子先拿開', () => { expect(oilCovered({ out: false, frying: false, lifted: true })).toBe(false) })
+  })
+  scenario('油還燙就先收別的', ({ given, when, then, and }) => {
+    let oil = { ...coldOil(), at: OIL_READY }, waits = 0
+    given('剛炸完最後一份，油還是燙的', () => { waits = coversIn(oil.at); expect(waits).toBeGreaterThan(20) })
+    when('關了火等這麼久', () => { for (let t = 0; t < waits; t++) oil = oilStep(oil, 1, false, false).oil })
+    then('油就涼到可以蓋了', () => { expect(oil.at).toBeLessThan(OIL_COVERS + 1); expect(coversIn(OIL_COVERS)).toBe(0) })
+    and('那一輪裡，不到那個時候不會去拿蓋子', () => { const p = carePlan(true, 0, PREP_TRAY, { ...all, rests: 60 }); expect(leaves(p, 'cover')).toBeGreaterThan(60); expect(leaves(p, 'basketL')).toBeLessThan(60) })
+  })
+  scenario('當晚的剩湯倒掉，老闆下午先煮的留著', ({ given, then, and, but }) => {
+    // (business days: past midnight, still the evening's)
+    const tonight = soupDay({ open: true, day: 6, evening: 5, last: 5 }), forNext = soupDay({ open: false, day: 6, evening: 6, last: 5 }), atNight = soupDay({ open: false, day: 6, evening: 5, last: 5 })
+    given('第 5 天晚上煮的湯，過了午夜收店', () => { expect(tonight).toBe(5) })
+    then('今晚的已經賣完一輪，要倒掉，鍋子蓋起來', () => { expect(soupOver(tonight, { evening: 5, last: 5 })).toBe(true); expect(endsFor(true, { soup: 7, over: true, oil: 40, covered: false, shut: false })).toEqual({ soup: 7, pot: true, fryer: true, rests: 0 }) })
+    but('老闆隔天下午先煮的是當天晚上要用的，不倒、不蓋', () => {
+      for (const pot of [forNext, atNight]) { expect(pot).toBe(6); expect(soupOver(pot, { evening: 5, last: 5 })).toBe(false); expect(soupOver(pot, { evening: 6, last: 5 })).toBe(false) }
+      expect(endsFor(true, { soup: 12, over: false, oil: 40, covered: false, shut: false })).toMatchObject({ soup: 0, pot: false })
+      expect(potShut({ out: false, soup: 12, lidOff: false })).toBe(false)
+    })
+    and('那天沒開店，隔天就不能用了', () => { expect(soupOver(forNext, { evening: 7, last: 5 })).toBe(true) })
+    and('還在加熱的也算一鍋，空鍋是零', () => { expect(soupIn({ state: 'hot', left: 0 }, 7, 12)).toBe(7); expect(soupIn({ state: 'heating', left: 9 }, 0, 12)).toBe(12); expect(soupIn({ state: 'empty', left: 0 }, 3, 12)).toBe(0) })
+  })
+  scenario('湯是端去水桶倒的，不是憑空不見', ({ then, and }) => {
+    then('先關瓦斯，才把鍋子端起來', () => { const p = rounds()[0]; expect(p.gas).toBeLessThan(leaves(p, 'pot')) })
+    and('端著走的時候鍋蓋是蓋滿的，斜著倒才推開一道縫，倒完又蓋上', () => {
+      const p = rounds()[0], a = { name: '', k: 0 }, pot = row(), lid = row()
+      let open = 0
+      through(p, (t) => {
+        if (careAct(p, t, a).name !== 'soup') return
+        careThing(p, t, 'pot', pot); careThing(p, t, 'potLid', lid)
+        const gap = POT.x - lid[1], tips = -pot[6]
+        if (tips < 0.4) expect(gap, t.toFixed(2)).toBeLessThan(0.02)
+        if (careSoupRuns(p, t) > 0.2) { open++; expect(gap, t.toFixed(2)).toBeGreaterThan(0.05) }
+      })
+      expect(open).toBeGreaterThan(20)
+    })
+    and('鍋子端得夠遠，不會碰到他的臉和身體，也不會撞到旁邊的電子鍋', () => {
+      const p = rounds()[0], a = { name: '', k: 0 }, pot = row(), man = [0, 0, 0, 0, 0]
+      through(p, (t) => {
+        if (careAct(p, t, a).name !== 'soup') return
+        careThing(p, t, 'pot', pot); careMan(p, t, man)
+        // (its side .336 from its middle, his nose .53 before him; the rice cooker .27 round, beside the burner)
+        if (pot[2] > POT.y + 0.005) { expect(Math.hypot(pot[1] - man[1], pot[3] - man[2]), t.toFixed(2)).toBeGreaterThan(0.336 + 0.47); expect(Math.hypot(pot[1] + 1.5332, pot[3]), t.toFixed(2)).toBeGreaterThan(0.336 + 0.27) }
+      })
+    })
+    and('湯流出來的時候，鍋口在水桶上面', () => [1, 5, 12].forEach((n) => {
+      const p = carePlan(true, 0, PREP_TRAY, { ...all, soup: n }), lip = [0, 0, 0]
+      let runs = 0
+      through(p, (t) => {
+        if (careSoupRuns(p, t) <= 0) return
+        runs++
+        onThing(careThing(p, t, 'pot', row()), 0.326, 0.084, 0, lip)
+        expect(Math.hypot(lip[0] - PAIL.x, lip[2] - PAIL.z), t.toFixed(2)).toBeLessThan(PAIL.r)
+        expect(lip[1]).toBeGreaterThan(PAIL.rim)
+      })
+      expect(runs).toBeGreaterThan(20)
+    }))
+    and('鍋子斜著時湯面還是平的，不高過鍋口，也不低過鍋底', () => {
+      const f = { to: 0, up: 0, long: 1, wide: 1 }
+      for (const left of [1, 0.4, 0.05]) for (const h of [0.05, 0.12, 0.31]) for (let tips = 0; tips < 1.5; tips += 0.04) {
+        soupTipped(h, tips, f, left)
+        const half = (0.2885 - f.to) * Math.tan(tips)
+        expect(f.up + half).toBeLessThan(0.4001)
+        if (f.to > 0) expect(f.up - half).toBeGreaterThan(0.0119)
+        expect(f.wide).toBeLessThanOrEqual(1)
+      }
+      expect(soupTipped(0.2, 0, f)).toEqual({ to: 0, up: 0.2, long: 1, wide: 1 })
+    })
+    and('倒完端回來，鍋子又在爐子上', () => { const p = rounds()[0], a = careThing(p, p.lasts, 'pot', row()); expect(apart(a.slice(1), [POT.x, POT.y, POT.z])).toBeLessThan(1e-5) })
+  })
+  scenario('跳時間過去，直接就是蓋好的', ({ then, and }) => {
+    then('跳過的那幾小時裡算收好了，兩個蓋子跟料理台一起到位', () => { expect(careByItself({ to: 'away', open: false, skipped: true, hadCooks: false, waited: 0 })).toBe(true); expect(oilCovered({ out: false, frying: false, lifted: false })).toBe(true) })
+    and('一輪的開頭是開的，結尾是蓋的', () => rounds().concat(alone()).forEach((p) => { for (const which of ['pot', 'fryer'] as const) if (p.ends[which]) { expect(endBy(p, 0, which)).toBe(p.away ? 0 : 1); expect(endBy(p, p.lasts, which)).toBe(p.away ? 1 : 0) } }))
+  })
+  scenario('是人一件一件動手做的', ({ then, and }) => {
+    then('籃子、蓋子、鍋子、湯杓在動的時候，手一定在它上面', () => rounds().forEach((p) => {
+      const was = row(), now = row(), pot = row(), act = { name: '', k: 0 }, R = [0, 0, 0], L = [0, 0, 0]
+      for (const th of ELSEWHERE) {
+        careThing(p, 0, th, was)
+        through(p, (t) => {
+          careThing(p, t, th, now)
+          if (apart(now.slice(1), was.slice(1)) * 60 > 0.35) {
+            careHand(p, t, true, R); careHand(p, t, false, L)
+            // (the pot's lid pushed back with his thumbs as he pours: his hands are on the pot's ears)
+            const on = th === 'potLid' && careAct(p, t, act).name === 'soup' ? careThing(p, t, 'pot', pot) : now
+            expect(Math.min(apart(R, on.slice(1)), apart(L, on.slice(1))), `${p.away ? '收' : '擺'} ${th} ${t.toFixed(2)}`).toBeLessThan(0.43)
+          }
+          for (let c = 0; c < 8; c++) was[c] = now[c]
+        })
+      }
+    }))
+    and('手不跳、人不瞬移', () => rounds().forEach((p) => {
+      const a = [0, 0, 0], b = [0, 0, 0], m = [0, 0, 0, 0, 0], n = [0, 0, 0, 0, 0]
+      for (const right of [true, false]) { careHand(p, 0, right, a); through(p, (t) => { careHand(p, t, right, b); expect(apart(a, b) * 60, `${right} ${t.toFixed(2)}`).toBeLessThan(6 * COUNTER.his); for (let c = 0; c < 3; c++) a[c] = b[c] }) }
+      careMan(p, 0, m)
+      through(p, (t) => { careMan(p, t, n); expect(Math.hypot(n[1] - m[1], n[2] - m[2]) * 60).toBeLessThan(3); for (let c = 1; c < 5; c++) m[c] = n[c] })
+    }))
+    and('多這兩件，收一趟不超過四十八秒，擺一趟不超過二十五秒', () => { const [a, , out] = rounds(); expect(a.lasts).toBeLessThan(48); expect(out.lasts).toBeLessThan(25) })
   })
 })

@@ -22,6 +22,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '蠟燭燒完了': ['ろうそくは燃え尽きた', 'The candle has burnt down'],
   '點一下：打開': ['クリック：開ける', 'Click: open it'],
   '點一下：關上': ['クリック：閉める', 'Click: shut it'],
+  '點一下：蓋上': ['クリック：ふたをする', 'Click: cover it'],
   '【石燈籠】蠟燭': ['【石灯籠】ろうそく', '[Stone lantern] Candle'],
   '點一下：捏熄': ['クリック：指でつまんで消す', 'Click: pinch it out'],
   '拖火柴盒過來：點燃': ['マッチ箱をここへドラッグ：灯す', 'Drag the matchbox here: light it'],
@@ -833,6 +834,9 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '煎玉子燒與蛋包飯的蛋皮、煮蛋花湯': ['玉子焼き、オムライスの卵、かき玉汁', 'For rolled omelette, omurice and egg-drop soup'],
   '【廚具】瓦斯油炸機': ['【調理器具】ガスフライヤー', '[Kitchen] Gas fryer'],
   '左籃薯條、右籃天婦羅，炸好掛起來滴油': ['左がポテト、右が天ぷら。揚げたら掛けて油切り', 'Fries left, tempura right; hung up to drip'],
+  // (item 1989: its oil covered for the night, the soup's pot being emptied and shut)
+  收店後油鍋蓋起來了: ['閉店後は油にふたをする', 'Shop shut: the oil’s under its cover'],
+  '正在整理湯鍋，等一下': ['汁鍋の片付け中、少し待って', 'Seeing to the soup pot, just a moment'],
   砧板: ['まな板', 'Chopping board'],
   點一下洗米煮飯: ['クリックで米を研いで炊く', 'Click to wash the rice and cook it'],
   方形鐵盤: ['角型の鉄皿', 'Square iron tray'],

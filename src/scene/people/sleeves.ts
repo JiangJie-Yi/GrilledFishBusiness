@@ -28,10 +28,12 @@ type ArmState = { hand: THREE.Object3D | null; t: number; w: [number, number, nu
  * arm drawn out to it: its hand's `userData.armOut` (0 its sleeve as ever, swinging on its shoulder, its hand floating below it .. 1 all the way), set
  * by whoever puts the hand there and back to 0 as it comes back. The sleeve points straight at the wrist and is as long as it takes for its cuff to be on
  * it (CUFF_IN over the wrist, short of it: the mitten's round fills it), and a little slimmer: the same few faces, longer
+ * (item 1951: `inn` over CUFF_IN for one turned so its round doesn't: a hand round a phone, PHONE_CUFF, a hairline of daylight between the two)
  */
 const CUFF_IN = -0.045, SLIM = 0.75
+export const PHONE_CUFF = -0.027
 export const CUFF_PART = (arm: string) => `${arm}Cuff`
-export const reachArm = (hand: THREE.Object3D | null | undefined, k: number) => { if (hand) hand.userData.armOut = k }
+export const reachArm = (hand: THREE.Object3D | null | undefined, k: number, inn?: number) => { if (hand) { hand.userData.armOut = k; hand.userData.armIn = inn } }
 
 const W_AT = new THREE.Vector3(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), A = new THREE.Vector3(), D = new THREE.Vector3()
 const Q = new THREE.Quaternion(), Q0 = new THREE.Quaternion()
@@ -84,7 +86,7 @@ function solveArm(o: ArmBone) {
   if (far > 0) {
     // (item 1851: straight out to the wrist, its cuff on it)
     const gone = Math.hypot(W_AT.x - tx, W_AT.y - ty, W_AT.z - tz)
-    if (gone > 1e-4) { A.set((W_AT.x - tx) / gone, (W_AT.y - ty) / gone, (W_AT.z - tz) / gone); D.lerp(A, far).normalize(); long = 1 + far * Math.max(0, (gone + CUFF_IN) / SLEEVE_ARM.len - 1) }
+    if (gone > 1e-4) { A.set((W_AT.x - tx) / gone, (W_AT.y - ty) / gone, (W_AT.z - tz) / gone); D.lerp(A, far).normalize(); long = 1 + far * Math.max(0, (gone + ((hand.userData.armIn as number | undefined) ?? CUFF_IN)) / SLEEVE_ARM.len - 1) }
     A.fromArray(spec.a)
   }
   Q.setFromUnitVectors(A, D).multiply(Q0)
@@ -173,6 +175,12 @@ export function sleeveCuff(pos: THREE.BufferAttribute | THREE.InterleavedBufferA
   for (let i = 0; i < pos.count; i++) if (along[i] > 0.045 && flat[i] > end - CUFF && !(puffed && Math.abs(along[i] - 0.05) < 5e-4)) mine.add(key(pos.getX(i), pos.getY(i), pos.getZ(i)))
   return (x: number, y: number, z: number) => (mine.has(key(x, y, z)) ? 1 : 0)
 }
+
+/**
+ * (item 1951: a hand out to a phone, everyone's sleeves drawn out to it: a plaid's checks three times as long as they're wide, the grain of a log) Where on its picture the cloth `d` down
+ * a sleeve is, however long that's drawn out: its own length of it over and over, to and fro, so its checks stay their own size (rigidSkin has the figures' program do the same)
+ */
+export const clothAt = (d: number) => (d <= SLEEVE_ARM.len ? d : SLEEVE_ARM.len * Math.abs((((d - SLEEVE_ARM.len) / SLEEVE_ARM.len) % 2) - 1))
 
 export function sleeveShare(side: number, unit = 1) {
   const { T, a } = armOf(side)

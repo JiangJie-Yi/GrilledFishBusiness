@@ -14,9 +14,9 @@ import { HOVER } from '@/scene/interact/hoverGlow'
 import { LuckyCat } from '@/shops/grill/decor/LuckyCat'
 import { IpadModel } from '@/shops/grill/till/Ipad'
 import { OrderPhone } from '@/shops/grill/till/OrderPhone'
-import { phoneHands } from '@/shops/grill/till/phoneHands'
+import { phoneHands, type CallKeys } from '@/shops/grill/till/phoneHands'
 import { SPARE, SpareHeld, spareHands, type RegisterSpots } from '@/shops/grill/till/spareHands'
-import { onPhone } from '@/shops/grill/till/phoneState'
+import { PHONE, onPhone } from '@/shops/grill/till/phoneState'
 import { TillBoxes } from '@/shops/grill/till/TillBoxes'
 import { TillKeyRing } from '@/shops/grill/till/TillKeys'
 import { RedBook3D } from '@/shops/grill/till/RedBook3D'
@@ -690,6 +690,15 @@ function ringSpot(i: number, lines: number, items: number, card: boolean, id: nu
   out.y += KEY_HAND
   return out
 }
+/** (item 1954) a call's order keyed in by the hand that isn't at the phone (till/phoneHands): sat on the stool, on the tablet's menu, those of its dishes on that hand's side, its button to send it; in
+ * the chair, the register's keys, a dish by its key and the subtotal's to send it */
+const CALL_DISHES = DISHES.filter(([x]) => x > -0.03)
+/** (the one its places were last looked up for) */
+const CALL_SEEN = { at: null as typeof PHONE.at }
+const callKeys: CallKeys = (seat, i, sends, up, whose, out) => {
+  if (seat === 'stool') { const [x, y] = sends ? PAY_BTN : CALL_DISHES[Math.floor(hash(whose, 91 + i) * CALL_DISHES.length) % CALL_DISHES.length]; onScreen(x, y, TAP_UP * up, out); return }
+  out.copy(sends ? SPOT.SUBTOTAL : i % 2 ? SPOT.D2 : SPOT.D1).y += KEY_HAND + KEY_UP * up
+}
 /** her working hand ringing the bill up at `u` of the payment's own time (into `out`): down on each in turn, up off it on to the next */
 function ringHand(u: number, lines: number, items: number, card: boolean, id: number, out: THREE.Vector3) {
   const go = ringGo(u, lines), i = Math.floor(go), f = go - i, up = Math.sin(Math.PI * f)
@@ -1292,7 +1301,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       }
     } else if (sp.n) { sp.t = 0; sp.n = 0; sp.rest = TABLET.rest[0] }
     // (item 1403: whoever's on the shop's phone: their hands at it, and it in them)
-    if (root) phoneHands(fr.scene, root, top, COUNTER, (s) => (s === 'stool' && stoolNow ? sp.turn : 0))
+    if (root && PHONE.at !== CALL_SEEN.at) { CALL_SEEN.at = PHONE.at; if (PHONE.at) takeSpots(fr.scene, root) }
+    if (root) phoneHands(fr.scene, root, top, COUNTER, (s) => (s === 'stool' && stoolNow ? sp.turn : 0), callKeys)
     // (item 1503: the cashier off to the spare money in the walnut stand's drawers, the till quiet: her hands at it, the register's drawer out for her)
     if (root && !getEdit().on) spareHands(fr.scene, root, top, tick(delta), COUNTER.chair, regSpots(top, open.current))
     w.k = tn ? k : -1
