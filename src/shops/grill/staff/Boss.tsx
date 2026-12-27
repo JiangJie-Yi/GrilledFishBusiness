@@ -95,6 +95,8 @@ import { VISIT_ASKED_S, VISIT_ASK_MS, visitDue, visitLen, visitSeen } from '@/ga
 import { safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStartS, safeTripS, safeTurnBack } from '@/game/staff/safeTrip'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { CUFF_PART, reachArm, sleeveCuff } from '@/scene/people/sleeves'
+import { applyReach, newFigureReach, undoReach, type FigureReach } from '@/scene/people/bodyReach'
+import { AT_THE_DOOR, AT_THE_FIRE, AT_WORK, CARRYING, OVER_THE_LEDGE, POSED, SAT } from '@/game/staff/shortArm'
 import { strokeHand } from '@/game/world/catPet'
 import { LAY_TIP, layTurn } from '@/scene/people/layHand'
 import { hugAt } from '@/shops/grill/guestbar/catMoves'
@@ -357,7 +359,7 @@ import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
 import { capShare } from '@/game/staff/armReach'
 import { keep } from '@/game/system/hotKeep'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
-import { TONGS_AIM, TONGS_HAND, TONGS_OFF, TONGS_TIP, handFor, holdTongs, openOn, lieAt, restTongs, turnTongs } from './bossTongs'
+import { TONGS_AIM, TONGS_HAND, TONGS_OFF, TONGS_TIP, handFor, holdTongs, tongsTo, openOn, lieAt, restTongs, turnTongs } from './bossTongs'
 import { bossActs, bossLooks, newBossActing, type BossActing, type FireNow } from './bossActing'
 import { money } from '@/data/currency'
 import { hookRender } from '@/scene/kit/sceneHook'
@@ -2054,6 +2056,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossFx?: typeof BOSS_FX }).__bossFx = BOSS_FX
 /** the parts of him that move on their own (his bones, after his body): his hands, what they hold, his moustache (bobbing as he talks
  * and breathes); his face is a painted patch, its expression a frame of its sheet (scene/faceSheet) */
+/** (item 2012) what he does with his hands at nothing: his arms are as long as they are, his body's not after them */
+const OWN_POSES = new Set(['', 'idle', 'walk', 'run', 'look', 'stretch', 'phone', 'drink', 'book', 'nod', 'sleep'])
 const BOSS_BONES = ['BossHandL', 'BossHandR', 'BossTongs', 'BossFan', 'BossMoustache', 'BossHeadBone', 'BossGlasses', 'BossHips', 'BossBand', 'BossNightHair',
   ...SPECS_FOLDS, ...ARM_PARTS]
 /** (items 1110, 1111, the owner's 「起來的樣子也很像不倒翁」) where his body bends at his waist (his hips' part, BossHips), of his body's height
@@ -2711,6 +2715,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   // (item 1843: one of those he's drawn by, the others the floor's (guestbar/ownerWalker): what's drawn goes from one to the next with nothing jumping)
   useEffect(() => joinFigures('owner', root, () => mover.current), [root])
   const body = useRef<THREE.Group>(null)
+  const shortReach = useRef<FigureReach | null>(null)
   const parts = useMemo(() => ({
     handR: root.getObjectByName('BossHandR'),
     handL: root.getObjectByName('BossHandL'),
@@ -3351,6 +3356,17 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const out = Math.hypot(r.x - feet.x, r.z - feet.z)
     return TILL_LEAN * THREE.MathUtils.clamp((out - TILL_REACH_FROM) / (TILL_REACH_FULL - TILL_REACH_FROM), 0, 1)
   }
+  /** where his hands are, for what he carries: between his two palms as they're drawn (the hands' bones aren't on them: drawnCentre); and what he seasons with, in the right one */
+  const carriedAt = () => {
+    if (!parts.handR || !parts.handL) return
+    parts.handR.updateWorldMatrix(true, false); parts.handL.updateWorldMatrix(true, false)
+    palm.current ??= drawnCentre(root, parts.handR)
+    palmL.current ??= drawnCentre(root, parts.handL)
+    parts.handR.localToWorld(OWNER_GRILL.hand.copy(palm.current))
+    OWNER_GRILL.fingers.copy(OWNER_GRILL.hand)
+    OWNER_GRILL.holdTool?.()
+    OWNER_GRILL.hand.add(parts.handL.localToWorld(HAND_AT.copy(palmL.current))).multiplyScalar(0.5)
+  }
   /**
    * (item 1213) his bank bag and the money in his hand at the till, where his palms are drawn: the bag in his left hand as it comes out of
    * his breast and goes back into it, lying on the counter by the drawer between; the money under his right palm, held across between his
@@ -3733,6 +3749,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (sleepSayUntil.current && performance.now() > sleepSayUntil.current) { sleepSayUntil.current = 0; setSleepSay(null) }
     const m = mover.current, b = body.current
     if (!m || !b) return
+    // (item 2012: his arms short, his body after his hands (scene/people/bodyReach): the last frame's off first)
+    const short = (shortReach.current ??= newFigureReach(b, [parts.handL, parts.handR], [root.getObjectByName('BossUpperL'), root.getObjectByName('BossUpperR')], [[() => parts.fan, 1]]))
+    undoReach(short)
     // (item 1949: his account book's pages, written out afresh as there's something new for them)
     keepBook(langNow())
     // (item 1493: on a turn at the first gate this frame, on his way through it or walked to it by the keys)
@@ -6709,7 +6728,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const atLap = onQuilt > 0 && ff.turned ? lapOf(ff.cover) : 0
     if (onQuilt > 0) { palm.current ??= drawnCentre(root, parts.handR!); palmL.current ??= drawnCentre(root, parts.handL!) }
     const armsOut = bedOn && trip && bd.phase === 'cat' ? easeIO(crouchOf(trip.t, trip.order)) : onQuilt > 0 ? onQuilt * crestOf(ff.cover, ff.turned ? 1 : 0) : atCounter?.arm ?? 0
-    reachArm(parts.handR, act === 'lids' ? LIDS_LIE.R.k : armsOut); reachArm(parts.handL, act === 'lids' ? LIDS_LIE.L.k : armsOut)
+    // (item 2012: and his right on the front door's leaf, a short arm to it as well)
+    const doorArm = bedOn ? easeIO(trip?.gate?.hand ?? 0) : 0
+    reachArm(parts.handR, act === 'lids' ? LIDS_LIE.R.k : Math.max(armsOut, doorArm)); reachArm(parts.handL, act === 'lids' ? LIDS_LIE.L.k : armsOut)
     if (bd.phase !== 'cat') CAT_FEED.rubbing = false
     if (bedOn && trip && parts.handR && parts.handL && (bd.phase === 'toCat' || bd.phase === 'cat' || bd.phase === 'back')) {
       palm.current ??= drawnCentre(root, parts.handR)
@@ -6863,20 +6884,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         if (act === 'wipe') { const k = Math.sin(wc.a * 2) * WIPE_WORK; cl.scale.x *= 1 + k; cl.scale.z *= 1 - k * 0.6 }
       }
     }
-    // (item 1213: his bag and the money in his hand at the till, where his palms now are)
-    tillHeld(tr, tillHands, s.yaw)
     // (item 1225: the plate in his hands, the fish on it; or put back on his table)
     catPlateHeld(camera, open)
-    // (where his hands are, for what he carries: between his two palms as they're drawn (the hands' bones aren't on them: drawnCentre))
-    if (grill && parts.handR && parts.handL) {
-      parts.handR.updateWorldMatrix(true, false); parts.handL.updateWorldMatrix(true, false)
-      palm.current ??= drawnCentre(root, parts.handR)
-      palmL.current ??= drawnCentre(root, parts.handL)
-      parts.handR.localToWorld(OWNER_GRILL.hand.copy(palm.current))
-      OWNER_GRILL.fingers.copy(OWNER_GRILL.hand)
-      OWNER_GRILL.holdTool?.()
-      OWNER_GRILL.hand.add(parts.handL.localToWorld(HAND_AT.copy(palmL.current))).multiplyScalar(0.5)
-    }
+    if (grill) carriedAt()
     // ---- (item 1561) his fan, at his waist, in his hand at the fire, or on its way between them and its holder, his right hand with it
     // on its way (staff/bossFanPose): after where his hands are for what he carries (OWNER_GRILL.hand) is taken, so a piece taken up off the
     // fire as he puts his fan down goes to where his hand's coming to, not off toward his waist
@@ -6956,6 +6966,13 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     rh.mv = ts.move; rh.mt = ts.t
     // ---- (item 1951) his phone in his right hand and his other's finger at its screen, over wherever they'd be otherwise; at his ear on a call
     if (phoning && parts.handR && parts.handL) cellHands(cell, cell.laid ? 'counter' : 'stand', parts.handR, parts.handL, parts.head, (parts.head?.userData.nod as { neck: number[] } | undefined)?.neck)
+    // ---- (item 2012) his hands no further off than a short arm goes, his body after them; what's in them below, where they are now
+    // (at the fire one hand's out over it, the other as he holds it before his chest: that's no reason to stay back)
+    short.own[0] = grill && !moving && (tongsAim || act === 'dab' || act === 'tongs')
+    applyReach(short, dt, bedOn && (trip?.gate?.hand ?? 0) > 0.02 ? AT_THE_DOOR : atCounter ? SAT : (OWN_POSES.has(act) && !tillHands) || Math.abs(b.rotation.x) > 0.9 ? POSED : moving ? CARRYING : grill && !bedOn ? (act === 'cord' || act === 'lids' ? OVER_THE_LEDGE : AT_THE_FIRE) : AT_WORK)
+    // (item 1213: his bag and the money in his hand at the till, where his palms now are; item 2012: as what he carries and seasons with is, his arm no longer than it is)
+    tillHeld(tr, tillHands, s.yaw)
+    if (grill && !fs.move) carriedAt()
     // ---- what's in his hand: the tongs at the fire, the fan down the aisle; held at the right hand, swinging with it
     // (item 1829: its middle where its wrist, turned with what he acts out, has it)
     const hand = HAND_NOW.copy(REST.R)
@@ -7096,7 +7113,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           TONGS_POS.lerp(TONGS_G, e).setY(TONGS_POS.y + TONGS_BY.toss * Math.sin(Math.PI * e))
           TONGS_Q.slerp(WRIST_Q.setFromEuler(TONGS_ROT.set(TONGS_BY.tip, TONGS_BY.round, 0)), e)
         }
-        holdTongs(parts.tongs.parent, TONGS_M.compose(TONGS_POS, TONGS_Q, TONGS_ONE), act === 'hold' && TONGS_AIM.holding ? openOn(TONGS_AIM.rod) : acts.open, g.over <= 0)
+        // (item 2012: his arm short, his hand's back from where their teeth would have been at what he's after: held out to it from where the hand is, by their end)
+        holdTongs(parts.tongs.parent, tongsTo(parts.tongs.parent, TONGS_POS, TONGS_Q, dt, tongsAim && g.over <= 0, TONGS_M), act === 'hold' && TONGS_AIM.holding ? openOn(TONGS_AIM.rod) : acts.open, g.over <= 0)
       } else { g.held = false; restTongs() }
     }
     // (his uchiwa the one from the holder on the table, fanning with it just now (his fan drawn above, item 1561); and while it's on its way
