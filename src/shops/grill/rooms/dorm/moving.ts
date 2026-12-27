@@ -24,6 +24,9 @@ export type Piece<W extends string = string> = {
 type Lot = { mesh: THREE.Mesh; pos0: Float32Array; nor0: Float32Array; pos: THREE.BufferAttribute; nor: THREE.BufferAttribute; list: Uint32Array; index: THREE.BufferAttribute
   parts: ({ v0: number; v1: number; i0: number; i1: number } | null)[] }
 const M3 = new THREE.Matrix3(), M4 = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), P = new THREE.Vector3()
+/** each piece's line about its own origin as first made, by its name (or whose it's the same as) and how many points it's round: most of the time the room takes to be put together, and it's put together
+ * anew each time it's gone up to. Only read from; never sent to the GPU itself */
+const LINES = new Map<string, { points: number; geo: THREE.BufferGeometry | null; ink: THREE.Material | null }>()
 
 /** shapes put together as one, each `null` or what a piece has of it: `keep` the attributes */
 function lotOf(shapes: (THREE.BufferGeometry | null)[], keep: readonly string[], mat: THREE.Material): Lot {
@@ -63,8 +66,8 @@ export class Moving<W extends string = string> {
   private readonly lots: Lot[] = []
   /** `nodes`: the pieces as the model has them, straight under the room's root (their own place their origin's), their meshes' materials the room's already; `inked`: whether one of their meshes has a line
    * round it, 'sheet' that it's a cloth's own face (the line along its edges; pushed out along its faces it has none there); `wallOf` which wall each is taken away with; `width` the lines'; `likeOf` what
-   * somebody else moves it by, if they do */
-  constructor(nodes: readonly THREE.Object3D[], wallOf: (name: string) => W | null, inked: (m: THREE.Mesh, name: string) => boolean | 'sheet', width: number, likeOf: (name: string) => THREE.Object3D | null = () => null) {
+   * somebody else moves it by, if they do; `kinOf` the name it's one of several alike by */
+  constructor(nodes: readonly THREE.Object3D[], wallOf: (name: string) => W | null, inked: (m: THREE.Mesh, name: string) => boolean | 'sheet', width: number, likeOf: (name: string) => THREE.Object3D | null = () => null, kinOf = (name: string) => name) {
     const lines: (THREE.BufferGeometry | null)[] = [], mats = new Map<THREE.Material, (THREE.BufferGeometry | null)[]>(), looks = new Map<THREE.Material, { cast: boolean; take: boolean }>()
     let ink: THREE.Material | null = null
     nodes.forEach((o, n) => {
@@ -76,7 +79,7 @@ export class Moving<W extends string = string> {
         const mat = m.material as THREE.Material, geo = m === o ? m.geometry : m.geometry.clone().applyMatrix4(inv.clone().multiply(m.matrixWorld))
         shapes.push({ geo, mat })
         const line = inked(m, o.name)
-        if (line) (line === 'sheet' ? sheets : own).push(new THREE.Mesh(line === 'sheet' ? sheetInkShape(geo) : geo))
+        if (line) (line === 'sheet' ? sheets : own).push(new THREE.Mesh(geo))
         const l = looks.get(mat) ?? looks.set(mat, { cast: false, take: false }).get(mat)!
         l.cast ||= m.castShadow; l.take ||= m.receiveShadow
       })
@@ -85,9 +88,17 @@ export class Moving<W extends string = string> {
       this.all.push({ p, key: [], shown: false })
       for (const { mat } of shapes) if (!mats.has(mat)) mats.set(mat, new Array(n).fill(null))
       for (const [mat, l] of mats) l.push(shapes.find((s) => s.mat === mat)?.geo ?? null)
-      const hulls = [own.length ? inkTogether(own, { width, weld: true }) : null, sheets.length ? inkTogether(sheets, { width }) : null].filter((h) => h !== null)
-      ink ??= (hulls[0]?.material as THREE.Material | undefined) ?? null
-      lines.push(hulls.length > 1 ? mergeGeometries(hulls.map((h) => (h.geometry.index ? h.geometry.toNonIndexed() : h.geometry))) : hulls[0]?.geometry ?? null)
+      const kin = kinOf(o.name)
+      let points = 0, line = LINES.get(kin)
+      for (const s of shapes) points += s.geo.attributes.position.count
+      if (line?.points !== points) {
+        for (const m of sheets) m.geometry = sheetInkShape(m.geometry)
+        const hulls = [own.length ? inkTogether(own, { width, weld: true }) : null, sheets.length ? inkTogether(sheets, { width }) : null].filter((h) => h !== null)
+        line = { points, ink: (hulls[0]?.material as THREE.Material | undefined) ?? null, geo: hulls.length > 1 ? mergeGeometries(hulls.map((h) => (h.geometry.index ? h.geometry.toNonIndexed() : h.geometry))) : hulls[0]?.geometry ?? null }
+        LINES.set(kin, line)
+      }
+      ink ??= line.ink
+      lines.push(line.geo)
     })
     for (const [mat, l] of mats) {
       const lot = lotOf(l, (mat as THREE.MeshToonMaterial).vertexColors ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', 'uv'], mat), look = looks.get(mat)!

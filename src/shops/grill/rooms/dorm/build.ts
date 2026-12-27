@@ -304,7 +304,7 @@ export function buildRoom(rooms: THREE.Object3D, bins: THREE.Object3D, safes: TH
   const loose = r.children.filter((o) => LOOSE.test(o.name) || HUNG[o.name])
   // (the winter's quilt and the curtain: their printed face a cloth's; the quilt's back, never seen, none)
   const lineOf = (m: THREE.Mesh, name: string) => (m.userData.inked ? false : /^(DormKotatsu$|MvCurtain)/.test(name) ? ((m.material as THREE.Material).name === 'DormPrint' ? 'sheet' : name !== 'DormKotatsu') : true)
-  const moving = new Moving<Wall>(loose, wallOf, lineOf, LINE, (n) => led_.get(n) ?? null)
+  const moving = new Moving<Wall>(loose, wallOf, lineOf, LINE, (n) => led_.get(n) ?? null, (n) => n.replace(/^(Nk\D+)\d$/, '$1'))
   for (const o of loose) o.removeFromParent()
   // (the room's line, in its own metres)
   inkModel(r, () => false, { width: LINE, weld: true })
