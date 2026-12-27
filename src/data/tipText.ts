@@ -486,6 +486,10 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '水（退火用）': ['水（火を弱める）', 'Water (to cool the fire)'],
   '拖至炭火／爐心': ['炭火へドラッグ', 'Drag onto the coals'],
   拖到食物上: ['食材へドラッグ', 'Drag onto the food'],
+  // (item 2009: the seasonings' lids by the fire, nothing written on them)
+  '碟子的木蓋，收店時蓋回去': ['器の木ぶた。閉店でかぶせる', 'Its wooden lid, put back on at closing'],
+  蓋著木蓋: ['木ぶたをしてある', 'Under its wooden lid'],
+  老闆調味用的: ['店主が味つけに使う', 'What the owner seasons with'],
   // ---- what they're for, and what a click does
   '一直保溫著的味噌湯（豆腐、海帶芽、蔥）': ['いつも温かい味噌汁（豆腐・わかめ・ねぎ）', 'Miso soup kept hot (tofu, wakame, spring onion)'],
   '惠比壽大神的御札，供在中間那扇門裡': ['恵比寿大神の御札、中央の扉の内に', 'Ebisu’s talisman, behind the middle doors'],
