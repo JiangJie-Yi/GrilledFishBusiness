@@ -3,10 +3,10 @@ it was a pot, a stick, fourteen tubes and 140 little cones, 2,128 triangles): wi
 
 The pot turned on 16 sides, its glaze a celadon green-grey run pale down from the rim in drips, its foot unglazed clay; dark soil in it. A
 slender trunk with an easy S in it (6 sides), six branches arching out from its top and over (4 sides). From the branches hang the willow's
-long twigs: each a pair of crossed strips (so it has body from any side), painted with a thin twig and its narrow leaves alternating down
-it, cut out by their alpha (WillowLeaves: the game draws it double-sided, alpha-tested, no ink line). Some 1,300 triangles.
+long twigs: each a thin thread with its narrow leaves alternating down it, every leaf a folded one of its own (blender/foliage.py, item 2006;
+they were strips crossed, painted and cut out by their alpha). WillowLeaves: the game's own leaf material, no ink line.
 
-Materials: WillowPot, WillowSoil, WillowBark, WillowLeaves.
+Materials: WillowPot, WillowSoil, WillowBark, Foliage.
 
 The game's frame (y up), the pot's foot's middle at the origin.
 
@@ -25,6 +25,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
+from foliage import Foliage, lin as leaf_lin, mixed  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -33,6 +34,7 @@ PREVIEW = argv[1] if len(argv) > 1 else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 rnd = random.Random(23)
 npr = np.random.default_rng(23)
+A_TWIG = 16          # (so many leaves down a twig)
 
 
 def P(x, y, z):
@@ -63,51 +65,21 @@ bark = mix((0.3, 0.25, 0.19), (0.46, 0.4, 0.31), smooth(0.25, 0.9, furrow) * (0.
 bark = mix(bark, (0.62, 0.58, 0.48), (fbm(S, 60, 20, 2) > 0.8).astype(np.float32) * 0.35)
 bark_tex = image("WillowBarkPic", bark)
 
-# (a hanging twig: a thin olive twig down the middle, swaying a little, and its narrow leaves on short stalks, alternating side to side, each
-# pointing down and out, in a few greens with a paler midrib; transparent between. 128 across, 1024 down: the strip's top at the top)
-LW, LH = 128, 1024
-rgb = np.zeros((LH, LW, 3), np.float32)
-alpha = np.zeros((LH, LW), np.float32)
-yy, xx = np.mgrid[0:LH, 0:LW].astype(np.float32)
-sway = lambda y: LW / 2 + 5 * math.sin(y / LH * math.pi * 3.0)
-twig = np.abs(xx - np.array([sway(y) for y in range(LH)], np.float32)[:, None]) < 1.6 + 0.8 * (1 - yy / LH)
-rgb[twig] = (0.42, 0.4, 0.22)
-alpha[twig] = 1
+# (a hanging twig's leaves, down it from the branch, as they were drawn when they were a picture: how far down (0..1), which side, how long,
+# how far off the twig it points, its green; A_TWIG of them, longer (item 2006))
 GREENS = [(0.42, 0.58, 0.22), (0.5, 0.66, 0.27), (0.36, 0.52, 0.2), (0.56, 0.7, 0.32), (0.46, 0.6, 0.24)]
+SPRAY = []
 y = 18.0
-side = 1
-while y < LH - 40:
-    L = 66 + 30 * rnd.random() * (0.6 + 0.4 * y / LH)          # (a little longer toward the tip, as willow's are)
-    Wd = 7.5 + 3 * rnd.random()
+while y < 984:
+    L = 66 + 30 * rnd.random() * (0.6 + 0.4 * y / 1024)         # (a little longer toward the tip, as willow's are)
+    rnd.random()
     ang = math.radians(28 + 16 * rnd.random())                  # (off the twig, down and out)
-    cx0 = sway(y)
-    dx, dy = math.sin(ang) * side, math.cos(ang)
-    cx, cy = cx0 + dx * (L / 2 + 3), y + dy * (L / 2 + 3)
-    # (the leaf: a long ellipse pointed at both ends, in its own frame along (dx, dy))
-    lx = (xx - cx) * dx + (yy - cy) * dy
-    ly = -(xx - cx) * dy + (yy - cy) * dx
-    t = np.clip(1 - (2 * lx / L) ** 2, 0, 1)
-    inside = np.abs(ly) < (Wd / 2) * t ** 0.8
-    g = np.array(GREENS[rnd.randrange(len(GREENS))], np.float32) * (0.9 + 0.2 * rnd.random())
-    shade = 0.82 + 0.18 * (ly / (Wd / 2 + 1e-3) * side > 0)        # (one half a shade darker, as the leaf's fold catches the light)
-    col = g[None, None, :] * np.where(inside, shade, 1)[..., None]
-    rib = inside & (np.abs(ly) < 0.7)
-    rgb[inside] = col[inside]
-    rgb[rib] = np.clip(g * 1.25, 0, 1)
-    alpha[inside] = 1
-    # (its little stalk to the twig)
-    st = (np.abs(-(xx - cx0) * dy + (yy - y) * dx) < 0.9) & (((xx - cx0) * dx + (yy - y) * dy) > 0) & (((xx - cx0) * dx + (yy - y) * dy) < 5)
-    rgb[st] = (0.4, 0.42, 0.2)
-    alpha[st] = 1
+    g = np.array(GREENS[rnd.randrange(len(GREENS))]) * (0.9 + 0.2 * rnd.random())
+    SPRAY.append((y / 1024, L, ang, g))
     y += 19 + 10 * rnd.random()
-    side = -side
-
-# (the leaves deeper toward the branch and fresher toward the tips (the owner's): a dark ink green to a young yellow green down each strip)
-ramp = np.linspace(0, 1, LH, dtype=np.float32)[::-1][:, None, None]      # (rgb's row 0 is the strip's top, by the branch: 1 there)
-deep, fresh = np.array((0.24, 0.37, 0.165), np.float32), np.array((0.55, 0.7, 0.29), np.float32)
-tint = deep * ramp + fresh * (1 - ramp)
-rgb = np.where(alpha[..., None] > 0, np.clip(rgb * 0.45 + tint * 0.75, 0, 1), rgb)
-leaves_tex = image("WillowLeafStrip", rgb[::-1], alpha=alpha[::-1])
+SPRAY = [SPRAY[int(1 + m * (len(SPRAY) - 2) / (A_TWIG - 1))] for m in range(A_TWIG)]
+# (the leaves deeper toward the branch and fresher toward the tips (the owner's): a dark ink green to a young yellow green down each twig)
+DEEP, FRESH = np.array((0.24, 0.37, 0.165)), np.array((0.55, 0.7, 0.29))
 # (the moss: speckled greens, a darker hollow here and there)
 mu, mv = grid01(S)
 moss = mix((0.16, 0.26, 0.1), (0.3, 0.45, 0.16), fbm(S, 18, 18, 3))
@@ -118,7 +90,6 @@ M = {
     "pot": pbr("WillowPot", (1, 1, 1), tex=pot_tex, rough=0.3),
     "soil": pbr("WillowSoil", (1, 1, 1), tex=moss_tex, rough=0.95),
     "bark": pbr("WillowBark", (1, 1, 1), tex=bark_tex, rough=0.85),
-    "leaves": pbr("WillowLeaves", (1, 1, 1), tex=leaves_tex, rough=0.6, blend=True),
 }
 parts = []
 
@@ -253,9 +224,9 @@ for b, (at, a, reach) in enumerate([(0.62, 0.3, 0.3), (0.76, 2.4, 0.26), (0.88, 
 
 
 # =====================================================================
-# The hanging twigs: each two strips crossed, falling from where it hangs, curving out a little and swaying
+# The hanging twigs: each falling from where it hangs, curving out a little and swaying, its leaves off it by turns, round it too
 # =====================================================================
-leaf_parts = []
+leaves, tone = Foliage("WillowLeaves", to=P), random.Random(2006)
 SEGS = 6
 for j, (p, d) in enumerate(hang):
     # (those nearer the trunk shorter, filling the crown; the outer ones falling furthest)
@@ -267,16 +238,20 @@ for j, (p, d) in enumerate(hang):
     side = Vector((-dd.z, 0, dd.x))
     path = [p + dd * (out * math.sin(i / SEGS * math.pi * 0.6)) + Vector((0, -length * i / SEGS, 0)) + side * (0.015 * math.sin(i / SEGS * math.pi * 1.5 + j))
             for i in range(SEGS + 1)]
-    for c, across in enumerate((side, dd)):
-        verts, faces, uvs = [], [], []
-        for i, q in enumerate(path):
-            verts += [tuple(q - across * width / 2), tuple(q + across * width / 2)]
-        for i in range(SEGS):
-            a0 = i * 2
-            faces.append((a0, a0 + 1, a0 + 3, a0 + 2))
-            uvs.append([(0, 1 - i / SEGS), (1, 1 - i / SEGS), (1, 1 - (i + 1) / SEGS), (0, 1 - (i + 1) / SEGS)])
-        leaf_parts.append(mesh_from(f"WillowTwig{j}_{c}", verts, faces, uvs, M["leaves"]))
-leaves = join(leaf_parts, "WillowLeaves")
+    twig = tuple(leaf_lin((0.36, 0.37, 0.17)))
+    leaves.thread([path[0], path[2], path[4], path[6]], 0.0042, 0.0, twig, leaf_lin((0.5, 0.58, 0.27)), side=side + dd * tone.uniform(-0.8, 0.8))
+    round_ = tone.uniform(0, math.pi)
+    for m, (f, L, ang, g) in enumerate(SPRAY):
+        k = min(SEGS - 1, int(f * SEGS))
+        q = path[k].lerp(path[k + 1], f * SEGS - k)
+        # (by turns to one side and the other, the pair's plane turning round the twig as it goes down: body from any side)
+        a_ = round_ + m * math.pi + (m // 2) * 0.9 + tone.uniform(-0.35, 0.35)
+        o = side * math.cos(a_) + dd * math.sin(a_)
+        long_ = L / 128 * width * 1.5
+        tip = q + (o * math.sin(ang) + Vector((0, -math.cos(ang), 0))) * long_
+        green = np.clip(g * 0.45 + (DEEP * (1 - f) + FRESH * f) * 0.75, 0, 1)
+        leaves.leaf(q, tip, long_ * 0.17, leaf_lin(green * 0.8), leaf_lin(np.clip(green * 1.12, 0, 1)), at=0.38, fold=0.2, twist=tone.uniform(-0.9, 0.9), row="blade")
+leaves = leaves.done()
 parts.append(leaves)
 
 root = bpy.data.objects.new("Willow", None)
