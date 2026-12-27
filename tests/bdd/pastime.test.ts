@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { KINDS, kindOf, type GuestKind } from '@/data/guests'
-import { ALIKE_MOST, CARRIES, COVERS, PASTIMES, PHONES_MOST, READ_AWAY_S, READ_KINDS, READ_OUT_S, READINGS, coverOf, examsNear, handsBusy, menuHands, newMenuHands, pastimeOf, readBeat, readingOf, roundTheBar, tooAlike, varied, type Pastime, type ReadBeat, type Reading } from '@/game/guests/pastime'
+import { ALIKE_MOST, CARRIES, COVERS, PASTIMES, PHONES_MOST, READ_AWAY_S, READ_KINDS, READ_OUT_S, READINGS, coverOf, examsNear, handsBusy, leavesMenu, menuHands, newMenuHands, pastimeOf, readBeat, readingOf, roundTheBar, tooAlike, varied, type Pastime, type ReadBeat, type Reading } from '@/game/guests/pastime'
 
 /** each pastime's share of the spells of `n` customers of a kind, 40 spells each, sat at the bar (the shop's menu at hand); `exams`: some near */
 function shares(kind: GuestKind, n = 400, from = 1, exams = false) {
@@ -217,6 +217,13 @@ feature('等餐時翻菜單：從座位抽屜拿出來，看完放回去（第 1
     and('換手時一直有手拿著：左手搭上了才換過去，換好了右手才放', () => { for (const a of w.all) if (a.has) { if (a.by > 0) expect(a.left, `${a.t}`).toBe(1); if (a.by < 1) expect([a.to, a.k], `${a.t}`).toEqual(['menu', 1]) } })
     and('菜單到了面前、抽屜推回去了，才翻開', () => { for (const a of w.all) if (a.shut < 1) expect(a.way + a.out, `${a.t}`).toBe(0) })
     and('最後兩手拿著、翻開了、抽屜關著', () => expect(w.all.at(-1)).toMatchObject({ out: 0, way: 0, has: true, left: 1, by: 1, shut: 0, down: 0, to: 'cover' }))
+  })
+  scenario('起身去廁所時，店裡的菜單留在抽屜裡，不會在廁所裡拿出來看（第 1966 項）', ({ given, when, then, and }) => {
+    const at = (what: Pastime, next: Pastime | null) => ({ what, next }), reads = at('menu', 'menu'), own = at('phone', 'read')
+    given('一位正在翻菜單、下一段還要翻的客人，和一位滑手機、下一段要看書的客人', () => { expect(reads.what).toBe('menu') })
+    when('兩位都起身去廁所', () => { leavesMenu(reads); leavesMenu(own) })
+    then('翻菜單的那位在那裡只是發呆，這一段、下一段都是', () => { expect(reads).toEqual({ what: 'look', next: 'look' }) })
+    and('自己的手機、書照樣可以看', () => { expect(own).toEqual({ what: 'phone', next: 'read' }) })
   })
   scenario('放回去：闔上、拉開抽屜、放好，再推回去', ({ given, then, and }) => {
     const w: { all: ReturnType<typeof run> } = { all: [] }

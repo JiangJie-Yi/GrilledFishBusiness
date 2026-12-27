@@ -11,7 +11,7 @@ import type { Lang } from '@/data/i18n'
 import { hash } from '@/scene/people/Person3D'
 import { bringsHomework, newHomework, staysOn, stepHomework, type Homework } from '@/game/guests/homework'
 import { DRINK_DUE } from '@/game/guests/chopHold'
-import { AT_IT, MENU_HANDS, examsNear, readingOf, roundTheBar, varied, type Moment, type Pastime } from '@/game/guests/pastime'
+import { AT_IT, MENU_HANDS, examsNear, leavesMenu, readingOf, roundTheBar, varied, type Moment, type Pastime } from '@/game/guests/pastime'
 import { PHONES_AWAY } from '@/game/guests/seatDrawer'
 import { HANDS_DUE } from '@/game/guests/uncap'
 import { roomBeside } from '@/game/service/placeSetting'
@@ -155,7 +155,8 @@ function pastimes(shown: readonly Shown[], clock: number) {
   row.fill(null)
   for (const s of shown) if (s.phase === 'sit' && s.seat >= 0) row[turn[s.seat]] = WORKS.has(s.id) ? 'homework' : (AT_IT.get(s.id)?.what ?? null)
   for (const s of shown) {
-    if (s.phase !== 'sit') continue
+    // (item 1966: sat on the toilet, one who'd had the shop's menu before took it out again, of a drawer that wasn't there)
+    if (s.phase !== 'sit') { const away = AT_IT.get(s.id); if (away) leavesMenu(away); continue }
     const mineAt = turn[s.seat] ?? 0, kind = kindOf(s.id).kind, long = spellS(s.id), at = (clock + s.id * 9) / long, spell = Math.floor(at)
     let a = AT_IT.get(s.id)
     if (!a) AT_IT.set(s.id, (a = { first: spell, spell: spell - 1, what: 'look', was: null, next: null, reading: readingOf(kind, s.id, TODAY.exams) }))

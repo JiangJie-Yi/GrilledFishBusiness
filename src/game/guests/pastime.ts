@@ -197,6 +197,12 @@ export function varied(kind: GuestKind, id: number, spell: number, reading: Read
 export type AtIt = { first: number; spell: number; what: Pastime; was: Pastime | null; next: Pastime | null; reading: Reading | null }
 /** each one's (not in it: their own way, pastimeOf) */
 export const AT_IT = keep(import.meta.hot, 'AT_IT', new Map<number, AtIt>())
+/** (item 1966) up from their stool, off to the toilet: the shop's menu stays in the drawer at their place, so that's not what they're at over there, this spell or the next; what's
+ * their own (their phone, a book) they have along */
+export function leavesMenu(a: Pick<AtIt, 'what' | 'next'>) {
+  if (a.what === 'menu') a.what = 'look'
+  if (a.next === 'menu') a.next = 'look'
+}
 /** (item 1966) those with the shop's menu in their hands, or at the drawer at their place for it (FolkFigure says: how far out they have that, 0 .. 1; whether it's in their hands, not the
  * drawer): the one drawer there, and one of the shop's twelve menus (guestbar/passing, guestbar/barMenus) */
 export const MENU_HANDS = keep(import.meta.hot, 'MENU_HANDS', new Map<number, { out: number; has: boolean; back: number }>())
