@@ -1846,7 +1846,7 @@ function bossNow(open: boolean, tw: TalkWas): BossNow {
   return {
     lit: OWNER_GRILL.lit, food: OWNER_GRILL.over > 0, fanning: OWNER_GRILL.fanning, guests, empty: open && !guests, noneYet: open && !tw.firstIn,
     lanterns: door, unlit: !door, cat: CAT_FEED.call, till: TILL_DUE.on, worked,
-    justOpened: open && abs - tw.openedAt < JUST_OPENED_M, dark: sky === 'night' || sky === 'dawn', dusk: sky === 'dusk' || sky === 'night',
+    justOpened: open && abs - tw.openedAt < JUST_OPENED_M, nearDawn: ck.minute >= 4 * 60 + 15 && ck.minute < 6 * 60, dusk: sky === 'dusk' || sky === 'night',
     menu: SHOP_MENU.dishes.length > 0, riceBalls: SHOP_MENU.dishes.some((d) => d.id === RICE_BALL), served: worked && tw.firstIn,
     // (`crews`, item 1983: two of them in or more, for what he says to them all)
     dry: RAIN_NOW.k < DRY_BELOW, company: SEATS_TAKEN.size >= 2, busy: SEATS_TAKEN.size >= 3, crew, crews: staffIn('owner') > 1,

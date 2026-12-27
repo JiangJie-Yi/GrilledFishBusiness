@@ -224,7 +224,7 @@ feature('抽油煙機的電費：老闆開著才算（第 1836 項）', () => {
     }
     given('照營業時間開一整晚', () => { s.n.lit = true; s.n.open = true; pass(night) })
     when('打烊，火半分鐘後熄，他把它關掉，之後一直到隔天下午', () => { s.n.open = false; pass(30); s.n.lit = false; pass(600) })
-    then('一晚約 5 度，跟「火點著就算」差不到 5%', () => { expect(bySwitch).toBeGreaterThan(4.8); expect(bySwitch).toBeLessThan(5.6); expect(Math.abs(bySwitch / byFire - 1)).toBeLessThan(0.05) })
+    then('一晚約 4 度，跟「火點著就算」差不到 5%', () => { expect(bySwitch).toBeGreaterThan(4); expect(bySwitch).toBeLessThan(4.7); expect(Math.abs(bySwitch / byFire - 1)).toBeLessThan(0.05) })
     and('關掉以後就不再算', () => { const was = bySwitch; pass(60); expect(bySwitch).toBe(was) })
   })
 })

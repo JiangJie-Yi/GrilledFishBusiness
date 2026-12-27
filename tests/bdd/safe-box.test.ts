@@ -198,15 +198,15 @@ feature('老闆不在員工面前開保險箱', () => {
   // （第 1960 項：住樓上的最多三個人，最後一個洗好、再坐一會兒，燈才一起關）
   scenario('三個人住在二樓：燈關了、三個都睡著了才上去存', ({ given, then, and, but }) => {
     const three = (m: number) => {
-      const ls = [lodger(m, { bathAt: at(4, 10) }), lodger(m, { bathAt: at(4, 40) }), lodger(m, { bathAt: at(5, 10) })], light = lightOutAt(m, DAY * 1440 + m, ls)
+      const ls = [lodger(m, { bathAt: at(2, 10) }), lodger(m, { bathAt: at(2, 40) }), lodger(m, { bathAt: at(3, 10) })], light = lightOutAt(m, DAY * 1440 + m, ls)
       return ls.map((l) => lodgerWatch({ ...l, light }))
     }
     let ws: Watch[] = []
-    given('04:50，第一個早就洗好了，另外兩個一個在洗、一個在等', () => { ws = three(at(4, 50)) })
-    then('洗好的也還坐著等大家，三個都醒著，老闆不上去', () => { expect(ws).toEqual(['awake', 'awake', 'awake']); expect(safeGo(ws, at(4, 50))).toBe(false) })
-    but('最後一個 05:36 洗好、十分鐘後熄燈，大家躺好睡著以後就可以', () => { expect(safeGo(three(at(5, 50)), at(5, 50))).toBe(false); expect(three(at(6, 10))).toEqual(['asleep', 'asleep', 'asleep']); expect(safeGo(three(at(6, 10)), at(6, 10))).toBe(true) })
+    given('02:50，第一個早就洗好了，另外兩個一個在洗、一個在等', () => { ws = three(at(2, 50)) })
+    then('洗好的也還坐著等大家，三個都醒著，老闆不上去', () => { expect(ws).toEqual(['awake', 'awake', 'awake']); expect(safeGo(ws, at(2, 50))).toBe(false) })
+    but('最後一個 03:36 洗好、十分鐘後熄燈，大家躺好睡著以後就可以', () => { expect(safeGo(three(at(3, 50)), at(3, 50))).toBe(false); expect(three(at(4, 10))).toEqual(['asleep', 'asleep', 'asleep']); expect(safeGo(three(at(4, 10)), at(4, 10))).toBe(true) })
     and('有一個還沒上樓：燈不會先關，不會趁這時候去', () => {
-      const m = at(4, 50), ls = [lodger(m), lodger(m), lodger(m, { here: false, coming: true })]
+      const m = at(2, 50), ls = [lodger(m), lodger(m), lodger(m, { here: false, coming: true })]
       expect(lightOutAt(m, DAY * 1440 + m, ls)).toBe(null)
       expect(ls.map((l) => lodgerWatch({ ...l, light: null }))).toEqual(['awake', 'awake', 'awake'])
     })

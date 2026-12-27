@@ -209,7 +209,8 @@ import { spareFirst, spareLeft } from '@/shops/grill/till/spareHands'
 import { platformOf } from '@/data/platforms'
 import { ANSWER_S, hasCome, phoneEnd } from '@/game/guests/phoneOrders'
 import { boxGoes, type TakeoutOrder } from '@/game/guests/takeout'
-import { lateFate } from '@/game/guests/lastOrders'
+import { lateFate, lateWord } from '@/game/guests/lastOrders'
+import { takesAway } from '@/game/world/hours'
 import { atMeal } from '@/game/guests/stay'
 import { soldTo } from '@/game/guests/drinkPick'
 import { ASK_LEAN, ASK_S, CLOSE_PACE, STUCK_MIN, MOP_END_S, MOP_WALK, SWEEP_END_S, SWEEP_WALK, askBow, askNext, barLeft, clearsOnTheWay, comesUp, cookHelps, foodToCome, loopTurns, mayWindUp, mopFor, mopsAfter, newBarNows, newPlaceNow, newStuck, nextPlace,
@@ -10611,7 +10612,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const busy = busyUntil(STAFF_TALK, who, speakerOf, now, HEARING)
           v.noBy ??= now + NO_LATE_MS
           if (busy > now && now < v.noBy) return true
-          const text = v.order.over ? L.takeoutOver : L.takeoutLate(v.rider), { after } = crewSay(who, text, 0, 3200)
+          // (item 2008: one come in for a stool in the last hour, told so, and that there's still something to take with them; the last half hour, neither)
+          const away = takesAway(getClock().minute)
+          if (!away) v.order.wants = false
+          const text = { late: L.takeoutLate(v.rider), over: L.takeoutOver, seats: L.seatsOver, all: L.allOver }[lateWord(v.order, away)], { after } = crewSay(who, text, 0, 3200)
           v.noTo = who
           v.noAt = Math.max(now + after, busy) + typedMs(text, crewPace(who), crewBreath(who)) + ECHO_BEAT
           // (their eyes on whoever's telling them)
@@ -10619,7 +10623,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         if (now < v.noAt) return true
         if (v.noSaid) return false
-        const back = L.takeoutNoBack(v.id, v.rider), ms = typedMs(back, guestPace(v.id), guestBreath(v.id))
+        const back = v.order.wants ? L.seatsTake(v.id) : L.takeoutNoBack(v.id, v.rider), ms = typedMs(back, guestPace(v.id), guestBreath(v.id))
         onSay?.('guest', back, v.id)
         if (v.noTo) HEARING.set(speakerOf(v.noTo), now + ms)
         v.noSaid = true; v.noAt = now + ms
@@ -10724,7 +10728,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             v.fold = undefined; v.late = false
             if (v.gear) { v.gear.umb = -1; v.gear.swap = undefined }
             // (item 1134: a word as they come up to the till (a rider's: the order they've come for), the cashier's answer a moment on)
-            const hi = LINES[lang].takeoutHi(v.id, v.rider, v.order.by === 'call'), hearer = bagsIn() ? speakerOf(COUNTER_WHO[bagSeat()] || 'role:cashier') : null
+            const hi = v.order.seat ? LINES[lang].seatsHi(v.id) : LINES[lang].takeoutHi(v.id, v.rider, v.order.by === 'call'), hearer = bagsIn() ? speakerOf(COUNTER_WHO[bagSeat()] || 'role:cashier') : null
             onSay?.('guest', hi, v.id)
             // (item 1526: heard out by whoever has the bags before their answer: it had come 0.9 s on, over it)
             if (hearer) HEARING.set(hearer, Math.max(HEARING.get(hearer) ?? 0, performance.now() + typedMs(hi, guestPace(v.id), guestBreath(v.id))))
@@ -10777,7 +10781,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           v.reach = srv && !v.moving ? Math.min(1, v.reach + step / TAKE_REACH_S) : Math.max(0, v.reach - step / TAKE_REACH_S)
           // (the cashier's answer to their word as they came in (item 1134), a moment after it; none at the till, none)
           // (item 1837: come too late for one: told so, and off)
-          if (v.order.over) { if (v.t > 0.9 && !toldNo(v)) v.order.gone = true }
+          // (item 2008: having theirs to take with them after all: their order taken (Roasting), theirs one like any other from then on, answered at the till and sent to the kitchen as below)
+          if (v.order.over) {
+            const o = v.order.asked ? TAKEOUT.orders.find((x) => x.id === v.id) : undefined
+            if (o) { v.order = o; o.came = true; v.hi = 1; v.t = 0; v.leanAt = 0 }
+            else if (!v.order.asked && v.t > 0.9 && !toldNo(v)) { if (v.order.wants) v.order.asked = true; else v.order.gone = true }
+          }
           else if (v.hi === 1 && v.t > 0.9 && !v.order.gone) {
             v.hi = 2
             if (bagsIn()) crewSay(COUNTER_WHO[bagSeat()] || 'role:cashier', LINES[lang].takeoutHiBack(v.rider), 0, 2600)

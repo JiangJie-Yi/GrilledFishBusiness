@@ -17,9 +17,9 @@ export const onShift = (shift: Shift | undefined, day: number) => (shift ?? 'A')
 
 /**
  * (item 1858, the owner's 「這樣要有個排班表，對吧?!」; item 1975, his 「基本工時為8H」「掌櫃的上班時間會比一般員工多4H」) What one of the staff is down for on a night: off; a shift of eight
- * hours, the early one (早班, 16:30 to 00:30), the middle one (中班, 18:00 to 02:00) or the late one (晚班, 20:30 to the shutting); or the whole night (整晚, twelve hours: the
- * manager's; anyone else's, four of them overtime). The getting ready before the doors open and the closing up after they shut are worked as well, about three quarters of an
- * hour, and a break as long is taken out of the middle (game/staff/mealBreak), not paid: so a shift's eight hours' work. The three are all in from 20:30 to 00:30. A week of them
+ * hours, the early one (早班, 16:30 to 00:30), the middle one (中班, 17:30 to 01:30) or the late one (晚班, 18:30 to the shutting); or the whole night (整晚, ten hours, item 2008:
+ * the manager's, twelve with the getting ready and the closing up; anyone else's, two of them overtime). The getting ready before the doors open and the closing up after they shut are worked as well, about three quarters of an
+ * hour, and a break as long is taken out of the middle (game/staff/mealBreak), not paid: so a shift's eight hours' work. The three are all in from 18:30 to 00:30. A week of them
  * is each one's own (`week`, by the day of it: weekSlot), round again week by week; one with none (a game kept from before it, one just taken on) goes by their old shift, A, B
  * or both, the whole night on its days
  */
@@ -30,7 +30,7 @@ export const WEEK_DAYS = 7
 export type Span = readonly [from: number, to: number]
 /** the hours of each */
 export const DUTY_HOURS: Readonly<Record<Exclude<Duty, 'off'>, Span>> = {
-  early: [OPEN_AT, 24 * 60 + 30], mid: [18 * 60, 26 * 60], late: [20 * 60 + 30, CLOSE_AT + 1440], all: [OPEN_AT, CLOSE_AT + 1440],
+  early: [OPEN_AT, 24 * 60 + 30], mid: [17 * 60 + 30, 25 * 60 + 30], late: [18 * 60 + 30, CLOSE_AT + 1440], all: [OPEN_AT, CLOSE_AT + 1440],
 }
 export const hoursFor = (duty: Duty): Span | null => (duty === 'off' ? null : DUTY_HOURS[duty])
 /** (item 1975) how long before their hour one whose shift begins with the shop open sets off in, and one out on their break is called back (the game's minutes): from the street to their

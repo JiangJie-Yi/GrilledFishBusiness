@@ -1851,9 +1851,9 @@ const TURN_A = new THREE.Vector3(), TURN_B = new THREE.Vector3()
  */
 export const TAKEOUT = keep(import.meta.hot, 'TAKEOUT', { orders: [] as TakeoutOrder[] })
 /** (item 1837, game/guests/lastOrders) for the takeaways of the business night `day`: how long the kitchen took to get to each of the last skewers put on the fire
- * (`gaps`, its pace) and when the last one was (`on`, the game's minutes from day 0), how many have been told at the till it's too late for one, and the one coming
+ * (`gaps`, its pace) and when the last one was (`on`, the game's minutes from day 0), how many have been told at the till it's too late for one (`seats`: to sit down and eat, item 2008), and the one coming
  * in to ask (Roasting's; GuestBar3D walks them in, has them told and sees them off) */
-export const TAKEOUT_NIGHT = keep(import.meta.hot, 'TAKEOUT_NIGHT', { day: -1, gaps: [] as number[], on: -1, turned: 0, ask: null as TakeoutOrder | null })
+export const TAKEOUT_NIGHT = keep(import.meta.hot, 'TAKEOUT_NIGHT', { day: -1, gaps: [] as number[], on: -1, turned: 0, seats: 0, ask: null as TakeoutOrder | null })
 /** the numbers of the delivery riders' orders still about (item 210): their food's ordered through the platform they ride for, which keeps its
  * cut of it (App's orderEntry, game/costs' platformCut); put in as the order's placed, let go as it's gone */
 export const RIDERS = keep(import.meta.hot, 'RIDERS', new Set<number>())

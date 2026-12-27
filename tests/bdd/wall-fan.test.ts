@@ -12,7 +12,7 @@ import {
 
 // (item 1884, the owner's, 2026-12-24: 「紅圈部份增加一台吊扇，可以切換與旋轉，它沒有鐵鏽，老闆或客人都會主動觸發。」)
 /** how full the shop is through the night (of its stools), an ordinary one: the first round at seven to nine, a lull, the second about midnight, few after */
-const CROWD: [number, number][] = [[16.5, 0], [17.5, 0.25], [19, 0.55], [21, 0.6], [22, 0.4], [23.5, 0.55], [24.5, 0.5], [25.5, 0.25], [27, 0.12], [28.5, 0]]
+const CROWD: [number, number][] = [[16.5, 0], [17.5, 0.25], [19, 0.55], [21, 0.6], [22, 0.4], [23.5, 0.55], [24.5, 0.4], [25.5, 0.2], [26.5, 0.08]]
 const crowdAt = (h: number, most = 1) => {
   const i = CROWD.findIndex(([x]) => x > h)
   if (i <= 0) return i < 0 ? 0 : CROWD[0][1]

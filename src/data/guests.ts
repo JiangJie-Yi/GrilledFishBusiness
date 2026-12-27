@@ -113,70 +113,68 @@ export const guestLabel = (id: number, lang: Lang) => kindOf(id)[lang]
  * own crowd. After school (16:30) the schoolchildren, the high schoolers, mothers with the shopping done, the old folk at their early supper
  * and the building sites' crews off at five; the dinner hour (18:30) families and the offices let out; the evening (21:00) the drinkers, the
  * office workers, the students, the couples; round midnight (23:30) those off the last train and the night's trades just done (the
- * restaurants' cooks, the bands off the stage, the nurses off the late shift); the deep night (01:30) the taxi drivers on their break, the
- * night road crews, the bikers; the dawn (03:30) the fish market's hands before the auction and the taxis' last fares. A weight against each
+ * restaurants' cooks, the bands off the stage, the nurses off the late shift); the deep night (00:30) the taxi drivers on their break, the
+ * night road crews, the bikers, the fish market's hands on their way to work (item 2008: the shop shuts at half past two; till then the dawn from 03:30 was theirs). A weight against each
  * kind's own (KINDS), by the part (0: not at all); and the young and the old not out past their hour at all (CURFEW).
  */
-export type CrowdPart = 'afterSchool' | 'dinner' | 'evening' | 'midnight' | 'deep' | 'dawn'
+export type CrowdPart = 'afterSchool' | 'dinner' | 'evening' | 'midnight' | 'deep'
 export const CROWD_PARTS: readonly { part: CrowdPart; from: number; zh: string; ja: string; en: string }[] = [
   { part: 'afterSchool', from: 16 * 60 + 30, zh: '放學後', ja: '放課後', en: 'After school' },
   { part: 'dinner', from: 18 * 60 + 30, zh: '晚餐時間', ja: '夕食どき', en: 'Dinner' },
   { part: 'evening', from: 21 * 60, zh: '晚上', ja: '夜', en: 'Evening' },
   { part: 'midnight', from: 23 * 60 + 30, zh: '午夜', ja: '真夜中', en: 'Midnight' },
-  { part: 'deep', from: 1 * 60 + 30, zh: '深夜', ja: '深夜', en: 'Deep night' },
-  { part: 'dawn', from: 3 * 60 + 30, zh: '清晨', ja: '明け方', en: 'Dawn' },
+  { part: 'deep', from: 30, zh: '深夜', ja: '深夜', en: 'Deep night' },
 ]
-/** the part of the night it is (minutes from midnight; the hours before the opening count as after school, those after the closing as dawn) */
+/** the part of the night it is (minutes from midnight; the hours before the opening count as after school, those after the closing as the deep night) */
 export function crowdPart(minute: number): CrowdPart {
   const m = ((Math.floor(minute) % 1440) + 1440) % 1440
   if (m >= 23 * 60 + 30) return 'midnight'
   if (m >= 21 * 60) return 'evening'
   if (m >= 18 * 60 + 30) return 'dinner'
   if (m >= 12 * 60) return 'afterSchool'
-  if (m >= 3 * 60 + 30) return 'dawn'
-  if (m >= 1 * 60 + 30) return 'deep'
+  if (m >= 30) return 'deep'
   return 'midnight'
 }
-/** each kind's weight in each part, in CROWD_PARTS' order: after school, dinner, evening, midnight, deep night, dawn */
-export const CROWD: Record<GuestKind, readonly [number, number, number, number, number, number]> = {
-  salaryman: [0.4, 1.3, 1.8, 1.5, 0.3, 0.1],
-  officeLady: [0.4, 1.4, 1.5, 0.6, 0.1, 0],
-  civilServant: [1.2, 1.3, 0.5, 0.1, 0, 0],
-  schoolboy: [2.2, 1.0, 0.3, 0, 0, 0],
-  schoolgirl: [2.2, 1.0, 0.3, 0, 0, 0],
-  collegeStudent: [0.8, 1.0, 1.6, 1.6, 0.8, 0.2],
-  kid: [2.5, 1.0, 0, 0, 0, 0],
-  uncle: [0.7, 1.0, 1.5, 1.2, 0.6, 0.3],
-  grandpa: [2.0, 0.8, 0.1, 0, 0, 0],
-  grandma: [2.0, 0.8, 0.1, 0, 0, 0],
+/** each kind's weight in each part, in CROWD_PARTS' order: after school, dinner, evening, midnight, deep night */
+export const CROWD: Record<GuestKind, readonly [number, number, number, number, number]> = {
+  salaryman: [0.4, 1.3, 1.8, 1.5, 0.3],
+  officeLady: [0.4, 1.4, 1.5, 0.6, 0.1],
+  civilServant: [1.2, 1.3, 0.5, 0.1, 0],
+  schoolboy: [2.2, 1.0, 0.3, 0, 0],
+  schoolgirl: [2.2, 1.0, 0.3, 0, 0],
+  collegeStudent: [0.8, 1.0, 1.6, 1.6, 0.8],
+  kid: [2.5, 1.0, 0, 0, 0],
+  uncle: [0.7, 1.0, 1.5, 1.2, 0.6],
+  grandpa: [2.0, 0.8, 0.1, 0, 0],
+  grandma: [2.0, 0.8, 0.1, 0, 0],
   // (item 1567: in after the market, with a grandchild from school as often as not, and at dinner a little more than the old lady)
-  ama: [2.2, 1.0, 0.1, 0, 0, 0],
-  yukataLady: [0.6, 1.3, 1.4, 0.4, 0, 0],
-  foreignTourist: [1.0, 1.2, 1.2, 0.8, 0.3, 0.3],
-  gyaru: [0.6, 0.8, 1.5, 1.8, 1.2, 0.3],
-  maidCoser: [0.6, 1.0, 1.3, 0.6, 0.1, 0],
-  delinquent: [0.2, 0.3, 1.0, 2.0, 2.5, 1.0],
-  bosozoku: [0, 0.1, 0.6, 2.0, 3.0, 1.5],
-  housewife: [2.5, 0.8, 0.1, 0, 0, 0],
-  constructionWorker: [1.6, 1.0, 0.5, 0.8, 1.5, 1.5],
-  taxiDriver: [0, 0.2, 0.6, 1.5, 2.5, 2.5],
-  nurse: [0.2, 0.3, 0.4, 1.2, 2.0, 1.2],
-  bandman: [0, 0.2, 0.8, 2.2, 1.5, 0.3],
-  offShiftChef: [0, 0, 0.4, 2.2, 1.6, 0.6],
-  marketWorker: [0, 0, 0, 0.2, 1.2, 5.0],
+  ama: [2.2, 1.0, 0.1, 0, 0],
+  yukataLady: [0.6, 1.3, 1.4, 0.4, 0],
+  foreignTourist: [1.0, 1.2, 1.2, 0.8, 0.3],
+  gyaru: [0.6, 0.8, 1.5, 1.8, 1.2],
+  maidCoser: [0.6, 1.0, 1.3, 0.6, 0.1],
+  delinquent: [0.2, 0.3, 1.0, 2.0, 2.5],
+  bosozoku: [0, 0.1, 0.6, 2.0, 3.0],
+  housewife: [2.5, 0.8, 0.1, 0, 0],
+  constructionWorker: [1.6, 1.0, 0.5, 0.8, 1.5],
+  taxiDriver: [0, 0.2, 0.6, 1.5, 2.5],
+  nurse: [0.2, 0.3, 0.4, 1.2, 2.0],
+  bandman: [0, 0.2, 0.8, 2.2, 1.5],
+  offShiftChef: [0, 0, 0.4, 2.2, 1.6],
+  marketWorker: [0, 0, 0, 0.4, 3],
   // (item 1946: the schoolgirl as the boy is; the shrine shut at five, the postman's round and the temple's day done, in for an early supper; the
   // florist once her shop's swept; the ball players off the field; the stable's wrestlers at dinner and after; the fire corps on its night round and
   // the constable at the box by the station, through the night; the last flights in, the crew after them)
-  kidGirl: [2.5, 1.0, 0, 0, 0, 0],
-  shrineMaiden: [1.6, 1.4, 0.5, 0, 0, 0],
-  policeOfficer: [0.3, 0.6, 0.8, 1.2, 2.2, 1.8],
-  postman: [1.8, 1.2, 0.3, 0, 0, 0],
-  fireCorps: [0.5, 1.2, 1.6, 0.8, 0.8, 0.8],
-  monk: [1.8, 1.2, 0.3, 0, 0, 0],
-  cabinCrew: [0.3, 1.0, 1.6, 1.2, 0.3, 0.1],
-  florist: [0.8, 1.8, 0.6, 0, 0, 0],
-  ballPlayer: [1.4, 1.6, 1.0, 0.3, 0, 0],
-  wrestler: [0.8, 1.6, 1.4, 0.5, 0.1, 0],
+  kidGirl: [2.5, 1.0, 0, 0, 0],
+  shrineMaiden: [1.6, 1.4, 0.5, 0, 0],
+  policeOfficer: [0.3, 0.6, 0.8, 1.2, 2.2],
+  postman: [1.8, 1.2, 0.3, 0, 0],
+  fireCorps: [0.5, 1.2, 1.6, 0.8, 0.8],
+  monk: [1.8, 1.2, 0.3, 0, 0],
+  cabinCrew: [0.3, 1.0, 1.6, 1.2, 0.3],
+  florist: [0.8, 1.8, 0.6, 0, 0],
+  ballPlayer: [1.4, 1.6, 1.0, 0.3, 0],
+  wrestler: [0.8, 1.6, 1.4, 0.5, 0.1],
 }
 /** the young and the old not coming in after then (minutes from midnight, the evening's): the children after half past seven (a visit's an
  * hour or two of the game's clock: so they've gone home by nine, as the evening's word in the log has it; at eight, one in at 19:59 was still at

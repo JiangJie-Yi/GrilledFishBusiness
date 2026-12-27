@@ -78,7 +78,7 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
         // (at the grill the owner is the head chef: with no cooks hired, it's all theirs to do)
         if (!ai && dish.roast && !staffOf(dish.id, 'chef').length && !staffOf(dish.id, 'sous').length) say(UI[lang].ownerCooks)
         if (leaving) return
-        // (only in the shop's hours, 16:30 to 04:30 (the owner's))
+        // (only in the shop's hours, 16:30 to 02:30 (the owner's))
         if (!ai && !inHours(getClock().minute)) { say(tl(lang, `營業時間 ${hoursText()}，還沒到開店的時候`, `営業時間は ${hoursText()}、まだ開けられません`, `Open ${hoursText()}: not yet`)); return }
         // (item 1187: opened with the customers' order table empty, the last day's counts not made again on the grill)
         if (!ai) { openFresh(); setAi(true) }

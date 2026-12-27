@@ -13,9 +13,9 @@ feature('住二樓的員工：上樓、在房裡、下樓', () => {
     })
   })
 
-  scenario('凌晨四點到上午十一點在睡，其他時間在休息', ({ then, and }) => {
-    then('收店後的清晨與上午在睡', () => { for (const m of [4 * 60, 5 * 60, 10 * 60 + 59]) expect(dormDoing(m)).toBe('sleep') })
-    and('中午以後、半夜在休息', () => { for (const m of [11 * 60, 15 * 60, 23 * 60, 3 * 60 + 59]) expect(dormDoing(m)).toBe('rest') })
+  scenario('凌晨兩點到上午十一點在睡，其他時間在休息', ({ then, and }) => {
+    then('收店後的清晨與上午在睡', () => { for (const m of [2 * 60, 5 * 60, 10 * 60 + 59]) expect(dormDoing(m)).toBe('sleep') })
+    and('中午以後、半夜在休息', () => { for (const m of [11 * 60, 15 * 60, 23 * 60, 1 * 60 + 59]) expect(dormDoing(m)).toBe('rest') })
   })
 
   scenario('開店前下樓：起身、走到樓梯口、往下走，走完就不在二樓', ({ given, then, and }) => {

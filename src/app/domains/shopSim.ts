@@ -17,7 +17,7 @@ import { UI } from '@/data/i18n'
 import { ingredientName } from '@/data/storage'
 import { personName } from '@/data/people'
 import { ALL_ITEMS } from '@/app/dishes'
-import { isLate, AUTO_CALL_MIN, LAST_CALL_MIN, lastCall, hoursEndBy, crewPay, tallyPay } from '@/game/world/hours'
+import { isLate, lastCall, takesAway, hoursEndBy, crewPay, tallyPay } from '@/game/world/hours'
 import { getClock, advanceClock } from '@/ui/kit/clockStore'
 import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } from '@/data/staff'
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
@@ -163,7 +163,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   // power booked to the ledger every fifth, as five seconds' worth: each of those is a redraw of the whole page, and at one a second, with the
   // payments and the talk, the page was drawn three times a second, each one 30-50 ms in the dev build: the stutter at closing time, item 24)
   const slowTick = useRef({ n: 0, wage: 0, utility: 0, overtime: 0, night: 0 })
-  /** (item 1791) the clock's minute as the last tick left it (game/world/hours' hoursEndBy): set on past 04:30 between two ticks, the shop shuts */
+  /** (item 1791) the clock's minute as the last tick left it (game/world/hours' hoursEndBy): set on past 02:30 between two ticks, the shop shuts */
   const clockSeen = useRef<number | null>(null)
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -367,16 +367,18 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       // (the deep night, past midnight till the sky lightens (game/hours): the staff tire faster, a different crowd comes in, the night
       // owls at their best)
       LATE.on = isLate(getClock().minute)
-      // (the last half hour: takeaways only (game/hours' lastCall); said once as it starts)
-      const lastNow = lastCall(getClock().minute, autoOn.current ? AUTO_CALL_MIN : LAST_CALL_MIN)
+      // (the last hour: takeaways only (game/hours' lastCall); said once as it starts; item 2008: and once more as the last half hour does, nothing more taken to go either)
+      const lastNow = lastCall(getClock().minute), noneNow = lastNow && !takesAway(getClock().minute)
       if (lastNow && !LAST_CALL.on && aiRef.current.ai) lastCallSay.current()
+      if (noneNow && !LAST_CALL.take && LAST_CALL.on && aiRef.current.ai) lastCallSay.current(true)
       LAST_CALL.on = lastNow
+      LAST_CALL.take = noneNow
       // (a new part of the night, and so another crowd (item 377): said as it begins, while the shop's open (not at its opening: its first
       // part's said then too, once))
       const partNow = crowdPart(getClock().minute)
       if (!aiRef.current.ai) crowdWas.current = null
       else if (partNow !== crowdWas.current) { crowdWas.current = partNow; if (!lastNow) crowdSay.current(partNow) }
-      // (the hours over (04:30, the owner's): shut up as by hand, last orders and all)
+      // (the hours over (02:30, the owner's): shut up as by hand, last orders and all)
       if (aiRef.current.ai && hoursEndBy(seen, was, getClock().minute)) hoursOver.current()
       // (and the staff's wages while the shop's open, by the game's clock: each tick is GAME_SPEED of its minutes, and an hour of it is an
       // hour's pay (item 210: a minute was paid as a second, a sixtieth of the wage); in the same tick, so the two are one redraw of the page)

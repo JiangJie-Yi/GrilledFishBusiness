@@ -9,7 +9,7 @@ import {
 const rainDays = () => Array.from({ length: 2000 }, (_, i) => weatherOf(i + 1)).filter((w) => w.sky === 'rain')
 const clockOf = (m: number) => m % (24 * 60)
 /** the shop's hours, each minute (session minutes: 16:30 to 04:30) */
-const HOURS = Array.from({ length: 12 * 60 }, (_, i) => 16 * 60 + 30 + i)
+const HOURS = Array.from({ length: 10 * 60 }, (_, i) => 16 * 60 + 30 + i)
 const evening = (w: Weather) => w.spells!.filter((s) => s.to > EVENING[0] && s.from < EVENING[1])
 
 feature('雨天的雨一陣一陣，大小從 10% 到 100%（第 1821 項）', () => {

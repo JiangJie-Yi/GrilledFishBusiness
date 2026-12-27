@@ -46,7 +46,7 @@ export const CLOSE_DORM: Lines = {
     },
   },
 }
-/** the owner as the shop's shut for the day (closing time, 04:30): no one more comes in, those here finish. Said as it's shut, after the last
+/** the owner as the shop's shut for the day (closing time, 02:30): no one more comes in, those here finish. Said as it's shut, after the last
  * orders were called (the chef's): it said "nearly last orders" then, the other way round (the owner's item 39); the door's lanterns
  * are in by then (they go out at the last orders), named (item 1481): the stone lantern by the steps burns on till the dawn; item 1580:
  * named as the fish lantern (one since item 1621), the door's circuit's with or without the long red lanterns (item 1590 took them down),

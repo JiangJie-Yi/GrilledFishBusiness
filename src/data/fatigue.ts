@@ -34,5 +34,6 @@ export const FATIGUE = {
   runRecover: [1, 0.85, 0.8, 0.75, 0.7] as readonly number[],
   /** the owner (game/staff/bossStamina): his stamina, on his staff's scale (a cook used to long nights); as tired as `futonAt` as the
    * shop shuts he lays his futon down in the shop, sheds `futonRest` an hour asleep on it, and gets up of himself rested to `wakeAt` */
-  boss: { stamina: 80, futonAt: 70, futonRest: 16, wakeAt: 20 },
+  // (item 2008: 62, it was 80: the night's two hours shorter, and he's as worn out at the end of a busy one as before)
+  boss: { stamina: 62, futonAt: 70, futonRest: 16, wakeAt: 20 },
 }

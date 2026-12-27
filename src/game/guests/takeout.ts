@@ -1,7 +1,7 @@
 /**
  * Takeaways and deliveries (the owner's): now and then someone comes to the till for a takeaway, or a delivery rider for an order placed
- * with them; from the last orders on (game/hours' lastCall) they're all that's taken, and in the last half hour (LATE_TAKE_MIN) they come several times as often
- * (that half hour's thirty of the shop's seconds: two or three of them in it). Their food
+ * with them; from the last orders on (game/hours' lastCall) they're all that's taken, and they come several times as often till the last half hour (onlyAway; item 2008:
+ * nothing's taken any more in that one; the half hour before it's thirty of the shop's seconds: two or three of them in it). Their food
  * is cooked like anyone's, packed into a box at the plating place instead of plated, carried out to them at the till by a server, and off
  * they go with it.
  */
@@ -13,10 +13,10 @@ export const TAKEOUT_GAP = 45
 export const TAKEOUT_MAX = 2
 /** how many of them are delivery riders */
 export const RIDER_SHARE = 0.5
-/** how much shorter the gap is in the last half hour */
+/** how much shorter the gap is in the half hour there's nothing else to be had (game/hours' onlyAway) */
 export const LAST_CALL_GAP = 0.25
-/** the gap before the next one: a quarter in the last half hour */
-export const takeoutGap = (lastCall: boolean, crowd = 1) => TAKEOUT_GAP * crowd * (lastCall ? LAST_CALL_GAP : 1)
+/** the gap before the next one: a quarter in that half hour */
+export const takeoutGap = (onlyAway: boolean, crowd = 1) => TAKEOUT_GAP * crowd * (onlyAway ? LAST_CALL_GAP : 1)
 /** the game's minutes a takeaway takes once its last piece is off the fire to be packed into its box (whether one's taken with closing near: lastOrders) */
 export const PACK_MIN = 6
 /**
@@ -52,5 +52,8 @@ export type TakeoutOrder = { id: number; rider: boolean; items: number; packed: 
   set?: boolean; plan?: SetPlace[]
   /** (item 1837, game/guests/lastOrders) the game's minute it's to be packed by, as reckoned when it was taken; `over`: no order at all, only someone come in to
    * ask for one too late, told so and off again; `sorry`: not done in time after closing, given up by the shop: its customer told so before they go */
-  due?: number; over?: boolean; sorry?: boolean }
+  due?: number; over?: boolean; sorry?: boolean
+  /** (item 2008) of those told it's over: come in to sit down and eat, in the last hour; they'd have theirs to take with them instead (`wants`), and they've said so (`asked`: Roasting takes
+   * their order, theirs from then on a takeaway like any other) */
+  seat?: boolean; wants?: boolean; asked?: boolean }
 

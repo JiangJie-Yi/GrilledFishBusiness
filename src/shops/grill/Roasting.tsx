@@ -100,7 +100,7 @@ import { appetite, likes, worthTo } from '@/game/guests/tastes'
 import { OWN_SAT, ownPool, soberly } from '@/game/guests/ownTalk'
 import { BENTO_BOX, boxMissing, takeawayUses } from '@/game/stock/consumables'
 import { TAKEOUT_MAX, takeoutGap, takeoutSize, type OrderBy, type TakeoutOrder } from '@/game/guests/takeout'
-import { dinersFirst, eachMin, EACH_OF, FED_LATE, gapOf, lateFate, takesOrder, TURNED_MOST, wantedOf } from '@/game/guests/lastOrders'
+import { dinersFirst, eachMin, EACH_OF, FED_LATE, gapOf, lateFate, SEATS_GAP, SEATS_TAKE, SEATS_TOLD, takesOrder, TURNED_MOST, wantedOf } from '@/game/guests/lastOrders'
 import { allPacked, BOX_CELL, boxFor, boxSize, cedarPlan, packOf, SET_CROWD_LEAST, setCellOf, settleTiers, TAKEOUT_FOOD } from '@/game/guests/takeoutPack'
 import { hasCome, orderBy, PREP_MIN, readyIn, SENT_S, stateAs, type Names } from '@/game/guests/phoneOrders'
 import { platformOf } from '@/data/platforms'
@@ -108,7 +108,7 @@ import { phoneList, phoneMark, phonePaused, phoneRung } from '@/ui/kit/phoneStor
 import { ticketCross, ticketDown, ticketDraft, ticketIn, ticketKeep, ticketSend } from '@/ui/kit/ticketStore'
 import { PHONE } from '@/shops/grill/till/phoneState'
 import { tabTotal } from '@/game/money/till'
-import { CLOSE_AT, LATE_TAKE_MIN, OPEN_AT, lastCall as inLast } from '@/game/world/hours'
+import { CLOSE_AT, onlyAway, OPEN_AT, takesAway } from '@/game/world/hours'
 import { hhmm } from '@/game/world/clock'
 import { DISHES, type Seasoning, PULL_LEAST } from '@/data/menu'
 import { findItem, partName, type Seasoning as Dab } from '@/data/recipes'
@@ -3233,11 +3233,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const rate = keptRate(heatOf())
       return parts.map((pt) => (pt.id === 'MisoSoup' ? 0 : KITCHEN_IDS.has(pt.id) ? cookSeconds(pt.id) : (roast.times[pt.id] ?? 0) / rate))
     }
-    const toClosing = () => (CLOSE_AT - getClock().minute + 1440) % 1440
+    /** how long there is till closing for an order to take away to be done in (item 2008: none at all from the last half hour on, whichever way it's asked for) */
+    const toClosing = () => { const m = getClock().minute; return takesAway(m) ? (CLOSE_AT - m + 1440) % 1440 : -Infinity }
     /** (item 1403) how many skewers are waiting their turn for the fire, anyone's */
     const queued = () => pieces.current.reduce((n, p) => (p.staged && present(p) && !p.eaten ? n + 1 : n), 0)
     // (item 1837: the night's takeaways, afresh each night)
-    if (TAKEOUT_NIGHT.day !== SHOP.day) { TAKEOUT_NIGHT.day = SHOP.day; TAKEOUT_NIGHT.gaps = []; TAKEOUT_NIGHT.turned = 0; TAKEOUT_NIGHT.ask = null }
+    if (TAKEOUT_NIGHT.day !== SHOP.day) { TAKEOUT_NIGHT.day = SHOP.day; TAKEOUT_NIGHT.gaps = []; TAKEOUT_NIGHT.turned = 0; TAKEOUT_NIGHT.seats = 0; TAKEOUT_NIGHT.ask = null }
     /** (item 1837, game/guests/lastOrders) how long each skewer waiting takes to get on the fire as the kitchen goes tonight, the one ordered first of them waited for so far */
     const eachNow = () => {
       let first = Infinity
@@ -3559,6 +3560,29 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       for (const [k, n] of Object.entries(takeawayUses(orders, { grilled: pk.grilled, set: pk.set && !oldBox, pulp: pk.pulp }))) SUPPLIES.use(k, n)
       TAKEOUT.orders.push({ id, ...more, r: Math.random(), items: pk.grilled, ...(pk.set && !oldBox ? { set: true } : {}), plan: oldBox ? cedarPlan(orders) : pk.plan, ...(pk.pulp ? { pulp: pk.pulp } : {}), packed: 0, ready: false, taken: false, handed: false, gone: false })
     }
+    // (item 2008, the owner's 「營業結束前1H會禁止內用，如果還有客人進來，櫃台會提醒」: one come in for a stool in the last hour, told at the till it's over for tonight (GuestBar3D's toldNo), who'll
+    // have theirs to take with them instead: ordered now, theirs a takeaway like any other from here on; nothing to be done in time after all, off they go)
+    const late1 = TAKEOUT_NIGHT.ask
+    if (late1?.asked && !late1.gone && onOrder) {
+      const { orders, said, lines, told } = placeOrders(late1.id, 1, 'walk')
+      if (orders.length) {
+        toTake(late1.id, orders, { rider: false, by: 'walk', due: minutesNow() + told })
+        ticketDraft(late1.id, 'walk', 0, lines, getClock().minute, performance.now() + WALK_SEND_MS)
+        onSay?.('chef', L().takeoutOrder(said))
+        TAKEOUT_NIGHT.ask = null
+      } else late1.gone = true
+    }
+    if (onOrder && bar && LAST_CALL.on && !SHOP.closing && !TAKEOUT_NIGHT.ask && TAKEOUT_NIGHT.seats < SEATS_TOLD && comesIn(mood)
+      && TAKEOUT.orders.filter((o) => !o.gone).length + (PHONE.ring || PHONE.take ? 1 : 0) < TAKEOUT_MAX && guestClock.current > SEATS_GAP * crowd * (0.6 + Math.random() * 0.8)) {
+      guestClock.current = 0
+      const minute = getClock().minute, ahead = queued(), each = eachNow()
+      let id = guestSeq.current + 1
+      while (!comesAlone(id, minute) && id < guestSeq.current + 400) id++
+      guestSeq.current = id
+      TAKEOUT_NIGHT.seats++
+      TAKEOUT_NIGHT.ask = { id, rider: false, by: 'walk', items: 0, packed: 0, ready: false, taken: false, handed: false, gone: false, over: true, seat: true,
+        wants: Math.random() < SEATS_TAKE && (!entries || entries.some((e) => takesOrder(cookMin(e.parts), toClosing(), onTheFire(e.parts) ? ahead : 0, each))) }
+    }
     // (item 1403, the owner's 「新增手機，用來接外送訂單+外帶」「收銀員還有任務就是接電話外帶及外送平台的訂單。」: one taken on the phone (till/phoneState) put through here,
     // the kitchen at it at once; whoever fetches it comes about when they were told, or once it's packed (game/guests/phoneOrders))
     if (PHONE.take && onOrder) {
@@ -3586,7 +3610,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (item 1837: one come in too late for one, told so at the till, counted till they're out again: no more than two stood in the genkan)
     if (onOrder && bar && !SHOP.closing && comesIn(mood) && TAKEOUT.orders.filter((o) => !o.gone).length + (PHONE.ring || PHONE.take ? 1 : 0) + (TAKEOUT_NIGHT.ask ? 1 : 0) < TAKEOUT_MAX &&
       // (item 1707: more of them while a thunderstorm's on, those kept in by it ringing or on the apps)
-      (takeoutClock.current > takeoutGap(inLast(getClock().minute, LATE_TAKE_MIN), crowd) * stormTakeaway(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) * (0.6 + Math.random() * 0.8)
+      (takeoutClock.current > takeoutGap(onlyAway(getClock().minute), crowd) * stormTakeaway(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) * (0.6 + Math.random() * 0.8)
         || (import.meta.env.DEV && TAKEOUT_NEXT_DEV.dishes.length > 0 && takeoutClock.current > 3))) {
       takeoutClock.current = 0
       // (through an app, rung in or walked in for; nothing on the menu to be made in time any more, they walk in)

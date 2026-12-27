@@ -113,6 +113,12 @@ const ZH = {
   // (item 1837: come in for a takeaway that can't be made in time any more: told so at the till; one taken and not done in time after closing: told sorry for it
   // (theirs isn't paid for till they've got it, a rider's is given back by the platform), and in the kitchen's log; and what they say to it)
   takeoutOver: '不好意思，今天收單了！現在點的來不及做。' as string,
+  // (item 2008, the owner's 「營業結束前1H會禁止內用，如果還有客人進來，櫃台會提醒」: one come in for a stool in the last hour, what they're told, theirs to take with them then; the last half hour, neither)
+  seatsHi: (id: number): string => pick(id, ['請問還有位子嗎？', '一位，還可以內用嗎？', '還來得及坐下來吃嗎？']),
+  seatsOver: '不好意思，內用已經收了，外帶還可以點喔！' as string,
+  seatsTake: (id: number): string => pick(id, ['那我外帶回去吃好了！', '好，那幫我外帶～', '那就外帶一份！']),
+  allOver: '不好意思，今天內用、外帶都收單了，明天請早一點來！' as string,
+  lastTake: '外帶、外送也收單囉！做完手上的就準備打烊。' as string,
   takeoutLate: (rider: boolean): string => rider ? '真的很抱歉，這張單來不及出餐，我們這邊退單！' : '真的很抱歉，您的外帶來不及做好，今天不跟您收錢！',
   takeoutGivenUp: (app: string): string => app ? `${app} 的外送單沒趕上，退單退錢。` : '外帶沒趕上，跟客人道歉、退錢。',
   takeoutNoBack: (id: number, rider: boolean): string => rider ? pick(id, ['好，那我回報平台。', '了解，我跟平台說一聲。']) : pick(id, ['這樣啊，那我改天早點來～', '沒關係，下次早點來！', '好吧，辛苦了，晚安～']),
@@ -126,9 +132,8 @@ const ZH = {
     dinner: '晚餐時間，下班的上班族和一家大小坐滿了吧台。',
     evening: '九點了，小朋友都回家了。接下來是大人下班喝一杯的時間。',
     midnight: '十一點半，錯過末班車的、收工的廚師、剛下台的樂團進來了。',
-    deep: '一點半，休息的計程車司機、工地夜班、下班的護理師，還有暴走族。',
-    dawn: '三點半，魚市場的人趕在拍賣前來吃一頓。',
-  } as Record<'afterSchool' | 'dinner' | 'evening' | 'midnight' | 'deep' | 'dawn', string>,
+    deep: '十二點半，休息的計程車司機、工地夜班、下班的護理師、趕去上工的魚市場師傅，還有暴走族。',
+  } as Record<'afterSchool' | 'dinner' | 'evening' | 'midnight' | 'deep', string>,
   orphanAgain: (n: string) => `運氣太好了！這份熱騰騰的${n}剛好有客人點，直接送上！`,
 
   // 客人點餐與反應（移除前置編號 #ID）
@@ -340,6 +345,11 @@ const JA: typeof ZH = {
     : rang ? pick(id, ['こんばんは、持ち帰りを取りに来ました～', 'さっき電話した持ち帰りです～', '電話で頼んだ持ち帰り、受け取りに来ました！']) : pick(id, ['こんばんは、持ち帰りをお願いします～', 'お持ち帰りの者です、お願いします！', '持ち帰りでいくつか頼みたいです～']),
   takeoutHiBack: (rider: boolean) => rider ? 'はい、すぐお持ちします、少々お待ちください！' : 'はい、少々お待ちくださいね～',
   takeoutOver: '申し訳ありません、本日は受付終了です！今からだと間に合わなくて…',
+  seatsHi: (id: number) => pick(id, ['まだ座れますか？', '一人ですけど、店内まだいけます？', '今からでも食べていけますか？']),
+  seatsOver: '申し訳ありません、店内は終了しました。お持ち帰りならまだ承れます！',
+  seatsTake: (id: number) => pick(id, ['じゃあ持ち帰りで！', 'それなら持ち帰りにします～', 'では、持ち帰りを一つ！']),
+  allOver: '申し訳ありません、店内もお持ち帰りも受付終了です。明日はお早めにどうぞ！',
+  lastTake: 'お持ち帰りも配達も受付終了です！今の分が終わったら店じまい。',
   takeoutLate: (rider: boolean) => rider ? '本当にすみません、間に合いませんでした。こちらでキャンセルします！' : '本当にすみません、間に合いませんでした。お代は結構です！',
   takeoutGivenUp: (app: string) => app ? `${app}の注文が間に合わず、キャンセルして返金しました。` : 'お持ち帰りが間に合わず、お詫びして返金しました。',
   takeoutNoBack: (id: number, rider: boolean) => rider ? pick(id, ['はい、アプリに連絡しておきます。', '了解です、報告しておきます。']) : pick(id, ['そうですか、また早めに来ます～', '大丈夫です、次は早く来ますね！', 'わかりました、おやすみなさい～']),
@@ -351,8 +361,7 @@ const JA: typeof ZH = {
     dinner: '夕食どき。仕事帰りの会社員と家族連れでカウンターが埋まってきた。',
     evening: '九時。子どもたちは帰った。ここからは大人が一杯やる時間。',
     midnight: '十一時半。終電を逃した人、仕事帰りの板前、ライブ帰りのバンドマンがやって来た。',
-    deep: '一時半。休憩のタクシー運転手、夜間工事の職人、夜勤明けの看護師、そして暴走族。',
-    dawn: '三時半。市場の人がセリの前に腹ごしらえに来る。',
+    deep: '零時半。休憩のタクシー運転手、夜間工事の職人、準夜勤明けの看護師、出勤前の市場の人、そして暴走族。',
   },
   orphanAgain: (n: string) => `ツイてる！${n}の注文がちょうど入った、出来立てをそのまま出そう！`,
 
@@ -540,6 +549,11 @@ const EN: typeof ZH = {
     : rang ? pick(id, ['Hi, I am here for my takeaway~', 'I rang about a takeaway~', 'Here for the takeaway I rang in!']) : pick(id, ['Hi, a takeaway please~', 'Takeaway, please!', 'I would like a takeaway~']),
   takeoutHiBack: (rider: boolean) => rider ? 'Sure, it will be right out, one moment!' : 'Sure, just a moment~',
   takeoutOver: 'So sorry, orders are over for today! We could not make it in time.',
+  seatsHi: (id: number) => pick(id, ['Any seats left?', 'Just me, can I still eat in?', 'Am I too late to sit down?']),
+  seatsOver: 'Sorry, no more eating in tonight, but takeaway is still on!',
+  seatsTake: (id: number) => pick(id, ['Takeaway it is then!', 'I will take it home then~', 'OK, one to take away!']),
+  allOver: 'So sorry, we are done for tonight, takeaway too. Do come earlier tomorrow!',
+  lastTake: 'Takeaway and delivery are closed now too! We finish these and shut.',
   takeoutLate: (rider: boolean) => rider ? 'We are so sorry, this one did not make it. We will cancel it!' : 'We are so sorry, yours did not make it. No charge today!',
   takeoutGivenUp: (app: string) => app ? `${app}'s order did not make it in time: cancelled and refunded.` : 'A takeaway did not make it in time: apologised and refunded.',
   takeoutNoBack: (id: number, rider: boolean) => rider ? pick(id, ['OK, I will tell the app.', 'Got it, I will report it.']) : pick(id, ['I see, I will come earlier next time~', 'No problem, another day then!', 'All right, good night~']),
@@ -551,8 +565,7 @@ const EN: typeof ZH = {
     dinner: 'Dinner time: the offices let out, and families fill the counter.',
     evening: "Nine o'clock: the children have gone home. Now it's the grown-ups' time for a drink after work.",
     midnight: 'Half past eleven: those who missed the last train, cooks off their shift, a band off the stage.',
-    deep: 'Half past one: taxi drivers on their break, the night road crews, nurses off the late shift, and the bikers.',
-    dawn: "Half past three: the fish market's hands come in for a meal before the auction.",
+    deep: 'Half past midnight: taxi drivers on their break, the night road crews, nurses off the late shift, market hands on their way to work, and the bikers.',
   },
   orphanAgain: (n: string) => `What luck! An order just rolled in for ${n}—send it out piping hot!`,
 

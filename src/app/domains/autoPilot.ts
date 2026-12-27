@@ -573,7 +573,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
         return
       }
     }
-    // (opened only in the shop's hours (16:30 to 04:30, the owner's): ready before, it waits for them)
+    // (opened only in the shop's hours (16:30 to 02:30, the owner's): ready before, it waits for them)
     if (mix.ok && sellable(d) && inHours(getClock().minute)) {
       // (item 1187: with the customers' order table empty, as by hand)
       openFresh()

@@ -181,16 +181,16 @@ feature('二樓的日常', () => {
 
   scenario('電燈一起關：最後一個人上樓、洗好澡，再坐一會兒，大家才一起睡', ({ then, and }) => {
     const up = (here: boolean, bath: [number, number] | null = null) => ({ here, bath: bath ? { from: bath[0], to: bath[1] } : null })
-    then('不到睡覺的時間（凌晨四點前、上午十一點後）燈一直亮著', () => { expect(lightsOut(3 * 60, 0, [up(true)])).toBe(false); expect(lightsOut(12 * 60, 0, [up(true)])).toBe(false) })
+    then('不到睡覺的時間（凌晨兩點前、上午十一點後）燈一直亮著', () => { expect(lightsOut(1 * 60, 0, [up(true)])).toBe(false); expect(lightsOut(12 * 60, 0, [up(true)])).toBe(false) })
     and('有人還沒上來、有人還要洗澡，燈就還亮著', () => {
-      expect(lightsOut(5 * 60, 300, [up(true), up(false)])).toBe(false)
-      expect(lightsOut(5 * 60, 300, [up(true), up(true, [310, 330])])).toBe(false)
+      expect(lightsOut(3 * 60, 300, [up(true), up(false)])).toBe(false)
+      expect(lightsOut(3 * 60, 300, [up(true), up(true, [310, 330])])).toBe(false)
     })
     and('最後一個洗好後再十分鐘就熄燈', () => {
-      expect(lightsOut(5 * 60, 330 + SIT_UP - 1, [up(true), up(true, [310, 330])])).toBe(false)
-      expect(lightsOut(5 * 60, 330 + SIT_UP + 1, [up(true), up(true, [310, 330])])).toBe(true)
+      expect(lightsOut(3 * 60, 330 + SIT_UP - 1, [up(true), up(true, [310, 330])])).toBe(false)
+      expect(lightsOut(3 * 60, 330 + SIT_UP + 1, [up(true), up(true, [310, 330])])).toBe(true)
     })
-    and('再晚也不超過早上六點半', () => { expect(lightsOut(LAST_LIGHT, 390, [up(true), up(false)])).toBe(true) })
+    and('再晚也不超過清晨四點半', () => { expect(lightsOut(LAST_LIGHT, 390, [up(true), up(false)])).toBe(true) })
   })
 
   scenario('四個人都在（連老闆）：各有各的坐墊，丟垃圾、拿東西要排隊，不擠到別人身上', ({ given, when, then, and }) => {

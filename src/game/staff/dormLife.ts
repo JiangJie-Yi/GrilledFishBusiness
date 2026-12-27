@@ -2,8 +2,8 @@
 // their way up the stair and down it, beat by beat. Pure rules; the room (shops/grill/DormRoom) draws them, the shop's walks (Roasting's
 // crew) say when they set foot on the stair.
 
-/** asleep from four in the morning (the shop shuts at half past four: in bed as soon as they're up) till eleven; the rest of the day at rest */
-export const SLEEP_FROM = 4 * 60
+/** asleep from two in the morning (the shop shuts at half past two: in bed as soon as they're up) till eleven; the rest of the day at rest */
+export const SLEEP_FROM = 2 * 60
 export const SLEEP_TO = 11 * 60
 export type DormDoing = 'sleep' | 'rest'
 export function dormDoing(minute: number): DormDoing {
@@ -51,7 +51,7 @@ export function upstairs(open: boolean, walkingOut: boolean, downFor: number | n
 /** how long after the last bath (the clock's minutes) */
 export const SIT_UP = 10
 /** the light's out by then (the clock's minute of the day), whoever's still to come */
-export const LAST_LIGHT = 6 * 60 + 30
+export const LAST_LIGHT = 4 * 60 + 30
 /** one living in, of a night: up there now (at work or on their way: not yet), their turn in the bath tonight */
 export type SitsUp = { here: boolean; bath: { from: number; to: number } | null }
 /** when the light goes out tonight (the clock's minutes from day 0), null while somebody's yet to come up (`minute` the clock's minute of the day, `now` its minutes from day 0; `sit` how

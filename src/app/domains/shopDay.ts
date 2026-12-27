@@ -88,11 +88,12 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   useEffect(() => { if (!ai) SHOP.counted = false }, [ai])
   // (open again: the night upstairs over with (item 637); the owner, wanted, comes down for it if he's still up there)
   useEffect(() => { if (ai) NIGHT_WITH.id = null }, [ai])
-  /** the last half hour begun: said in the kitchen's log (the current language and shop: the clock's timer is made once) */
-  const lastCallSay = useRef(() => {})
+  /** the last hour begun, no one more sat down (`take`, item 2008: the last half hour, nothing more taken to go either): said in the kitchen's log (the current language and shop: the clock's
+   * timer is made once) */
+  const lastCallSay = useRef((_take?: boolean) => {})
   // (into the day's log, where the shop's going on is told (talk): it went into the chat with the second cook (addTalk), unseen while the shop's
-  // open, and the last half hour began without a word (the owner's item 39, a whole day's log: only the owner's closing words at 04:30))
-  lastCallSay.current = () => talk('chef', LINES[lang].lastCall)
+  // open, and the last half hour began without a word (the owner's item 39, a whole day's log: only the owner's closing words at 02:30))
+  lastCallSay.current = (take = false) => talk('chef', take ? LINES[lang].lastTake : LINES[lang].lastCall)
   /** a new part of the night begun while the shop's open: who's coming in now, said in the day's log (item 377, data/guests' crowdPart) */
   const crowdSay = useRef((_p: CrowdPart) => {})
   crowdSay.current = (p) => talk('chef', LINES[lang].crowd[p])
