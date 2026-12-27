@@ -5,11 +5,11 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import type { Look, Role } from '@/data/staff'
 import { commuteOf, unit } from '@/game/staff/commute'
-import { CLIMB_S, SLEEP_TO, WAKE_SPREAD, WALK_MPS, dormDoing, stepped, upstairs, type SitsUp } from '@/game/staff/dormLife'
+import { CLIMB_S, SLEEP_TO, WAKE_SPREAD, WALK_MPS, dormDoing, upstairs, type SitsUp } from '@/game/staff/dormLife'
 import { BACK, BELLY, homePose, newPose, type PoseIn } from '@/game/staff/dormPoses'
 import { OWNER_AT_HOME, UP_S, callAway, canTalk, enterHome, leaveHome, onlyThose, wakeHome, wantsTv, wayOut, type HomePerson } from '@/game/staff/dormHome'
 import { FACES, wallsAway } from '@/game/staff/dormView'
-import { STAIR_TOP, footOver, lengthOfWay, stepAlong, wayBetween, type Pt } from '@/game/staff/dormPlaces'
+import { SLEEP, STAIR_TOP, footOver, lengthOfWay, onStair, stepAlong, wayBetween, type Pt } from '@/game/staff/dormPlaces'
 import { UP_FUTONS } from '@/game/staff/bossBedUp'
 import { bedFit } from '@/game/staff/nightTogether'
 import { TV_FREE, nextChannel, tvNow, tvSwitched, type DormDoing, type TvHold } from '@/game/staff/dormTv'
@@ -24,8 +24,6 @@ import { BATH_BEAT, OWNER_BATH, afterBath, bathBeat, bathDoor as doorBeat, bathO
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { Steam } from '@/scene/effects/Steam'
 import { UP_LAMP, toDorm } from '@/scene/props/floors'
-import { inkModel } from '@/scene/render/inkHull'
-import { mergeByMaterial } from '@/scene/render/StaticBatch'
 import { setTip } from '@/scene/interact/hoverTip'
 import { openSafe, safeHeld, safeNow, safeOpened, shutSafe } from '@/ui/kit/safeStore'
 import { heard } from '@/scene/interact/sfx'
@@ -53,11 +51,10 @@ import { SLEEP_TALK, TOSS, faceTurn, heaveAt, rollAt, talkOn, tossOn, tossStart,
 import { BOSS_RESTLESS, RESTLESS_TOSS, SIGH, WORRY, elbowsPose, restlessFace, sighBreath } from '@/game/staff/bossWorry'
 import { typeTimes } from '@/game/world/speechPace'
 import { coolerDoorSound, knockSound, latchSound, plipSound, safeDialSound, slideDoorSound, tvChannelSound, tvMurmur, tvSwitchSound, washSplash } from '@/shops/grill/sounds/restroomSound'
-import type { GameId } from '@/data/dormGames'
-import { gameSound, heardNone, heardOf } from '@/shops/grill/sounds/gameSound'
+import { gameSound, heardOf } from '@/shops/grill/sounds/gameSound'
 import { consoleGo, consoleNext, consoleTip } from './dorm/gameConsole'
 import { GAME_FPS, GAME_GLOWS, drawGame } from './dorm/gamePics'
-import { TV_FPS, TV_GLOWS, TV_H, TV_PIX, TV_W, drawTv, tvBusy, type TvPicture } from './dormTvShows'
+import { TV_FPS, TV_GLOWS, drawTv, tvBusy, type TvPicture } from './dormTvShows'
 import { doorAlong } from '@/shops/grill/kitchen/ServeCounter'
 import { getEdit } from '@/shops/grill/edit'
 import { makeAlleyView, type AlleySky } from '@/scene/props/alleyView'
@@ -65,17 +62,20 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { FLASH_NOW } from '@/scene/effects/lightning'
 import { money } from '@/data/currency'
 import { askView } from './askView'
-import { LIFE_URL, lifeOf, spareCushion, type Life } from './dorm/life'
+import { BIN_WIRE, HALO_H, HALO_W, buildRoom, type Marks, type SafeNodes } from './dorm/build'
+import { LIFE_URL, type Life } from './dorm/life'
 import { makeHeld } from './dorm/held'
 import { AT_HOME, HOME_CTX, stepAtHome, walkerAt, type HomeJob } from './dorm/homeNow'
 import { Balcony } from './dorm/Balcony'
 import { LooseThings } from './dorm/LooseThings'
+import { drawThings, type RoomNow } from './dorm/things'
 import { OwnerVisit } from './dorm/OwnerVisit'
 
 /**
  * The staff room upstairs (二樓員工休息室兼宿舍, blender/dorm.py; item 325, the owner's, 2026-11-18: 「然後捏個2F小房間，會切換場景，可以上樓
  * 去」; remade, and those living in it shown there, for item 339: 「2樓有點太隨便，員工上樓也得呈現」): four and a half mats over the shop and a
- * strip of board floor where the stair comes up from the staff door. A scene of its own, set well off from the shop (out of every view of it,
+ * strip of board floor where the stair comes up from the staff door; item 2031, the owner's 「二樓需大改造，紅空這節不要」: a whole house's upstairs, the bedroom behind the tea room, the owner's
+ * desk and the shop's first brazier by the window, a kitchen along the wall; the stair a hole in its floor. A scene of its own, set well off from the shop (out of every view of it,
  * so it costs nothing while they're looked at), in the dining room's scale (its metres twice the world's units); the view 二樓 looks at it.
  *
  * Those who live in (the cooks: game/commute's 'dorm') are up here while the shop's shut: through the staff door at the day's end, up the
@@ -91,7 +91,7 @@ const ALLEY = makeAlleyView()
 // view goes up (App's setDorm), and the first time that was mid-business, the window's view, a hand-written shader nothing else uses, was
 // compiled then, a program linked in business)
 if (ALLEY) warmLater(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), ALLEY.mat))
-const ALLEY_AT ={ x: -0.575, y: 1.22, z: -1.4375, w: 1.15, h: 0.88 }
+const ALLEY_AT ={ x: -0.91, y: 1.22, z: -3.3375, w: 1.15, h: 0.88 }
 const ALLEY_CAM = new THREE.Vector3()
 /** the window's view to the part of the day (the page's data-sky) */
 function alleyTo() {
@@ -116,11 +116,11 @@ const DORM_URL = import.meta.env.BASE_URL + 'models/dorm.glb'
 // drawn again as our own (blender/roomTrashCan.py, a steel-mesh cone between two rolled rims), fetched with the room as the room is)
 const BIN_URL = import.meta.env.BASE_URL + 'models/roomTrashCan.glb'
 // (item 1639, the owner's 「下班後老闆會把錢都收走不會留...都會把錢拿到2樓保險箱儲(紅框位置)」: the safe in the corner between the chest of
-// drawers and the window (blender/dormsafe.py, built in the room's own frame), fetched with the room)
+// drawers and the window (blender/dormsafe.py, built in the room's own frame), fetched with the room; item 2031: by the owner's desk now)
 const SAFE_URL = import.meta.env.BASE_URL + 'models/dormSafe.glb'
-/** the safe's box in the room's frame (blender/dormsafe.py: x -1.18..-0.76, its front at z -0.95, 50 cm tall off the mats), a little round
+/** the safe's box in the room's frame (blender/dormsafe.py: x -2.56..-2.14, its front at z 1.67, 50 cm tall off the floor), a little round
  * it: pointed at, what's in it */
-const SAFE_BOX = { at: [-0.97, 0.31, -1.13], size: [0.46, 0.54, 0.44] } as const
+const SAFE_BOX = { at: [-2.35, 0.31, 1.485], size: [0.46, 0.54, 0.44] } as const
 // (item 1639: what's in it (game/money/safeBox: what he's put in of the shop's cash, never more than that cash), and the money in his bag
 // on its way up)
 // (item 2013, the owner's 「保險箱要做的跟藏寶箱一樣」: and that a click opens it (ui/panels/SafeBox); when the money goes in is said in there)
@@ -132,11 +132,7 @@ const safeTip = () => {
     : l.startsWith('en') ? { title: 'Safe', hint: bag ? `${money(n)} in it. The owner's bringing up ${money(bag)}` : `${money(n)} in it. Click to open` }
       : { title: '保險箱', hint: bag ? `裡面 ${money(n)}・老闆正拿著 ${money(bag)} 上樓` : `裡面 ${money(n)}・點一下打開` }
 }
-/** where it stands if the room's model hasn't its mark (blender/dorm.py's DormBinSpot: on the mats, 20 cm in from their right and front) */
-const BIN_SPOT = new THREE.Vector3(0.7, 0.055, 1.15)
-/** its mesh's toon: drawn both sides (the far side's wires seen through the near side's) and blended, writing no depth; its program made
- * with the shop's as the page loads (none made going up the stair) */
-const BIN_WIRE = { transparent: true, depthWrite: false, side: THREE.DoubleSide } as const
+// (its mesh's program made with the shop's as the page loads: none made going up the stair)
 if (typeof document !== 'undefined') {
   const w = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshToonMaterial({ map: new THREE.Texture(), emissive: new THREE.Color('#2a1f14'), ...BIN_WIRE }))
   w.receiveShadow = true
@@ -148,8 +144,8 @@ const BIN_TIP = nameOver('網狀垃圾桶', '房間的垃圾丟這裡；滿了�
  * GRILL_OFFSET; -1.16 it was written, the floor's level till item 1085 brought the floors up 0.22 with the lowered bar) */
 export const DORM_AT = new THREE.Vector3(60, GRILL_OFFSET.y, -1.69)
 export const DORM_SCALE = 2
-/** the stair's well in the room's frame (blender/dorm.py: the board strip's front, 0.84 by 1.45), to be clicked */
-const STAIR = { x: 1.35, z: 0.625, w: 0.8, d: 1.4 }
+/** the stair's opening in the floor, in the room's frame (game/staff/dormPlaces' STAIR), to be clicked */
+const STAIR_BOX = { x: 1.355, z: 0.625, w: 0.8, d: 1.45 }
 /** the bathroom's door (item 427, blender/dorm.py's DormBathDoor): the doorway's middle and size (the room's metres), how far the door
  * slides left into the wall's pocket, and how long it takes */
 const BATH = { x: 1.36, y: 1.01, z: -1.4, w: 0.72, h: 1.68, slide: 0.7, s: 0.5 }
@@ -185,12 +181,12 @@ const YU_ROD = new THREE.MeshToonMaterial({ color: '#d9b884' })
 const YU_BRACKET = new THREE.MeshToonMaterial({ color: '#3a2416' })
 /** (dev) the bathroom's door worked by hand */
 const BATH_STATE = { open: false, t0: -1, from: 0, cur: 0 }
-/** where the owner's clothes are kept, in the room's frame (blender/dorm.py): the closet's sliding doors (its front at the left wall,
- * x = -1.8, from z -0.6 to 1.2, 1.8 high) and the chest of drawers in the back left corner (x -1.78 to -1.22, z -1.33 to -0.91, 0.95
+/** where the owner's clothes are kept, in the room's frame (blender/dorm.py): the closet's sliding doors (the bedroom's left side,
+ * x = -2.12, from z -3.25 to -1.44, 1.8 high) and the chest of drawers at the bedroom's front (x -2.58 to -2.02, z -1.40 to -0.98, 0.97
  * high), each a box a little round it; pointed at, named; clicked, his clothes to choose (item 376) */
 const WARDROBE = [
-  { at: [-1.8 + 0.03, 0.92, 0.3], size: [0.06, 1.7, 1.76], zh: '押入（壁櫥）', ja: '押入れ', en: 'Closet' },
-  { at: [-1.5, 0.5, -1.11], size: [0.6, 0.94, 0.48], zh: '衣櫃', ja: '箪笥', en: 'Chest of drawers' },
+  { at: [-2.12, 0.92, -2.35], size: [0.07, 1.7, 1.8], zh: '押入（壁櫥）', ja: '押入れ', en: 'Closet' },
+  { at: [-2.3, 0.5, -1.19], size: [0.6, 0.96, 0.46], zh: '衣櫃', ja: '箪笥', en: 'Chest of drawers' },
 ] as const
 const wardrobeTip = (w: (typeof WARDROBE)[number]) => {
   const l = typeof document === 'undefined' ? 'zh' : document.documentElement.lang
@@ -230,8 +226,6 @@ function roomThing(tip: () => Parameters<typeof setTip>[0], go: () => void, alt?
 }
 /** a cook's figure here as big as in the shop (measured there: 1.646 of the world) */
 const FIG_SCALE = 1.646 / DORM_SCALE
-/** the pieces shown or put away by what's going on: the table and its tea, the table folded away, each futon laid */
-const PIECES = /^Dorm(Table|TableAway|Bedding\d)$/
 const CAM_IN = new THREE.Vector3(), AWAY = wallsAway(0, 0)
 /** (item 1640) pointed at only while the back wall it's on is there (three's ray goes through what's hidden): behind the room, that wall
  * taken away, the stair and the room's things are pointed at through where the bathroom's door was */
@@ -240,19 +234,8 @@ function rayWithWall(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Interse
 }
 
 type Living = { id: string; role: Role; look: Look }
-/** the room's marks (blender/dorm.py's empties), in its own frame */
-// (item 1960: the seats round the table are game/staff/dormPlaces' now)
-type Marks = { beds: THREE.Vector3[]; top: THREE.Vector3; foot: THREE.Vector3
-  /** the television's screen's middle (items 612, 613) */
-  tv: THREE.Vector3 }
-
-/** (item 1244) the way to the futons from the stair's head (or the bathroom's door): onto the tatami's strip between the cushions and the
- * stair's well (its middle, their hands 31 cm out either side), down it as far as short of the bin in the front corner (turning, their
- * hands come round 31 cm toward it), and across in front of the cushions onto the futons' feet, 34 cm clear of the bin's round side;
- * along the futons' feet (past where those lying in them have their feet) to the one they're going to. Its points on the floor */
-const STRIP_X = 0.72, OFF_Z = 0.5, ONTO = { x: 0.2, z: 0.95 }
-const toFutons = (top: THREE.Vector3) => [new THREE.Vector3(STRIP_X, top.y, top.z), new THREE.Vector3(STRIP_X, top.y, OFF_Z),
-  new THREE.Vector3(ONTO.x, top.y, ONTO.z)]
+/** (item 2031) the way across the floor from one place to another, round all that stands there (game/staff/dormPlaces), for those walking by points of their own (the owner): on the floor */
+const wayOn = (from: THREE.Vector3, x: number, z: number) => wayBetween({ x: from.x, z: from.z }, { x, z }).map((p) => new THREE.Vector3(p.x, from.y, p.z))
 /** (item 1244) a futon laid out, from its pillow's end mark (blender/dorm.py's DormBed, on the mattress's top): item 1674, the owner's set
  * (roasting/bossBed's, laid as UP_FUTON has it: its foot 1.057 along from the mark): its quilt folded at its foot (a third of its 0.74, 0.78
  * across, 12 cm over the mark as folded), its mattress from 0.193 back of the mark to its foot, 0.62 across. (The room's own were 1.0 by 2.0,
@@ -360,19 +343,17 @@ const NO_OTHERS: readonly Other[] = []
  * they face side on in the changing room (SIDE_ON's either way), the stair's `foot` and `top` for the owner's climb (and his way `back`
  * from the door to it) */
 const BEAT = { yaw: 0, moving: false, shown: true, soak: false, bob: 0 }
-function bathPlace(b: BathNow, there: THREE.Vector3[], tubY: number, at: THREE.Vector3, dir: THREE.Vector3, side: number, stair?: { top: THREE.Vector3; foot: THREE.Vector3 }) {
+/** (item 2031) which way one faces going up the stair (away from the room's open front), and down it */
+const UP_YAW = Math.PI, DOWN_YAW = 0
+function bathPlace(b: BathNow, there: THREE.Vector3[], tubY: number, at: THREE.Vector3, dir: THREE.Vector3, side: number, top?: THREE.Vector3) {
   const k = b.k, A = BATH_AT
   BEAT.moving = false; BEAT.shown = true; BEAT.soak = false; BEAT.bob = 0
   switch (b.phase) {
     case 'rise': at.copy(there[0]); BEAT.yaw = NaN; break
     case 'climb': case 'down': {
       // (up the stair from its foot to its head a step at a time, or down it)
-      const s = stair!, c = b.phase === 'climb' ? k : 1 - k
-      at.copy(s.foot).lerp(s.top, c)
-      at.y = s.foot.y + (s.top.y - s.foot.y) * stepped(c)
-      dir.copy(s.top).sub(s.foot)
-      if (b.phase === 'down') dir.negate()
-      BEAT.yaw = Math.atan2(dir.x, dir.z); BEAT.moving = true
+      onStair(b.phase === 'climb' ? k : 1 - k, at)
+      BEAT.yaw = b.phase === 'climb' ? UP_YAW : DOWN_YAW; BEAT.moving = true
       break
     }
     case 'walk': along(there, k, at, dir); BEAT.yaw = Math.atan2(dir.x, dir.z); BEAT.moving = true; break
@@ -401,8 +382,7 @@ function bathPlace(b: BathNow, there: THREE.Vector3[], tubY: number, at: THREE.V
     // (turned to it on the landing, sliding it shut; then round to go)
     case 'reshut': at.copy(A.front); BEAT.yaw = turnFrom(Math.PI, 0, (k - 0.6) / 0.4); break
     case 'back': {
-      const s = stair!
-      at.copy(A.front).lerp(s.top, k); dir.copy(s.top).sub(A.front); BEAT.yaw = Math.atan2(dir.x, dir.z); BEAT.moving = true
+      at.copy(A.front).lerp(top!, k); dir.copy(top!).sub(A.front); BEAT.yaw = Math.atan2(dir.x, dir.z); BEAT.moving = true
       break
     }
     default: at.copy(A.front); BEAT.yaw = 0; BEAT.shown = false
@@ -411,11 +391,8 @@ function bathPlace(b: BathNow, there: THREE.Vector3[], tubY: number, at: THREE.V
 /** (the owner's figure up here for his bath, walking: OwnerBeside leaves him to it till he's lain down by her (item 637)) */
 const OWNER_UP = { walking: false }
 
-/** (item 1373) the quilts over those asleep, the blue and the pink: each its print and its collar's white; item 1674: their print on the owner's set's quilt (FutonSet) */
-const quiltsOf = (byName: (n: string) => THREE.Material | null) => ['DormFutonBlue', 'DormFutonPink'].map((n) => {
-  const print = byName(n), white = byName('DormSheet')
-  return print && white ? [print, white] : null
-})
+/** (item 2031) about in the room (the tea room or the bedroom), not in the bathroom: for those going round each other */
+const inRoom = (p: THREE.Vector3) => p.z > -1.3 || p.x < SLEEP.x1
 /** (item 1960) set off down to work, up here this much longer at the most (s): up off whatever they were at, across and down the stair */
 const GONE_S = 12
 /** whether one living in is up here now (game/dormLife's upstairs), and how long since they came up the stair (null: up since before, or not) */
@@ -470,57 +447,6 @@ function tvNext() {
 }
 const TV_TIP = () => (DORM_TV.on && AT_HOME.match ? { title: '電視', hint: '打電動中｜左鍵關掉' } : DORM_TV.on ? { title: '電視', hint: `第 ${DORM_TV.ch + 1} 台：${TV_LIST[DORM_TV.ch].name.zh}｜左鍵關掉、右鍵換台` } : { title: '電視', hint: '關著｜左鍵打開、右鍵換台' })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __dormTv: DORM_TV, __dormTvToggle: tvToggle, __dormTvNext: tvNext })
-/** a box's UVs laid flat along its x and y (the screen's face: 0 to 1 across, 0 to 1 up) */
-function planar(geo: THREE.BufferGeometry) {
-  geo.computeBoundingBox()
-  const b = geo.boundingBox!, p = geo.attributes.position, uv = new Float32Array(p.count * 2)
-  const w = b.max.x - b.min.x || 1, h = b.max.y - b.min.y || 1
-  for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) - b.min.x) / w; uv[i * 2 + 1] = (p.getY(i) - b.min.y) / h }
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
-}
-/** (item 2015) the light lying across the balcony's glass door, added over what's seen through it (a halo's kind of material, its program): next to nothing all over, a broad streak and a thin one slanting down it */
-function sheenTexture() {
-  const c = document.createElement('canvas')
-  c.width = c.height = 64
-  const g = c.getContext('2d')!
-  g.fillStyle = '#15191c'; g.fillRect(0, 0, 64, 64)
-  g.translate(32, 32); g.rotate(0.62)
-  for (const [x, w, a] of [[-11, 17, 0.75], [7, 5, 0.5]] as const) {
-    const s = g.createLinearGradient(x - w / 2, 0, x + w / 2, 0)
-    s.addColorStop(0, 'rgba(226,238,244,0)'); s.addColorStop(0.35, `rgba(226,238,244,${a})`); s.addColorStop(0.75, `rgba(226,238,244,${a * 0.8})`); s.addColorStop(1, 'rgba(226,238,244,0)')
-    g.fillStyle = s; g.fillRect(x - w / 2, -64, w, 128)
-  }
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-}
-/** its two leaves, each laid out for that by its z and its y */
-function glassUv(geo: THREE.BufferGeometry) {
-  geo.computeBoundingBox()
-  const b = geo.boundingBox!, p = geo.attributes.position, uv = new Float32Array(p.count * 2)
-  for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getZ(i) - b.min.z) / (b.max.z - b.min.z || 1); uv[i * 2 + 1] = (p.getY(i) - b.min.y) / (b.max.y - b.min.y || 1) }
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
-}
-/** the glow round the set as its picture's lit (its plane this much the screen's width and height) */
-const HALO_W = 1.7, HALO_H = 1.9
-/** that glow's picture: a soft rim out from the screen's edge, clear over the screen itself (the picture not washed over), white (its
- * material's colour the picture's) */
-function haloTexture() {
-  const c = document.createElement('canvas')
-  c.width = 128; c.height = 80
-  const g = c.getContext('2d')!
-  const w = c.width / HALO_W, h = c.height / HALO_H, x = (c.width - w) / 2, y = (c.height - h) / 2
-  // (laid three times over: the rim's light strongest at the frame, gone a hand's breadth out)
-  g.shadowColor = '#ffffff'; g.shadowBlur = 13
-  g.fillStyle = '#ffffff'
-  for (let i = 0; i < 3; i++) g.fillRect(x, y, w, h)
-  g.globalCompositeOperation = 'destination-out'
-  g.shadowBlur = 0
-  g.fillRect(x, y, w, h)
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-}
 const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 /** the glow's strength by the part of the day (the page's data-sky): faint against the day's light in the room, strongest by night */
 const SKY_GLOW: Record<string, number> = { dawn: 1, day: 0.6, dusk: 1, night: 1.35 }
@@ -541,8 +467,8 @@ function poseOf(was: Pose, moving: boolean, asleep: boolean, playing: boolean, d
  * a figure each, 1 those off today, 2 (item 1993) those only here for a few hours (no bath of theirs); `going`, those on their way out who live in no more */
 const HomeDriver = memo(function HomeDriver({ living, open, offs, going }: { living: readonly Living[]; open: boolean; offs: string; going: readonly Living[] }) {
   const all = useMemo<SitsUp[]>(() => living.map(() => ({ here: false, bath: null })), [living]), off = useMemo(() => living.map(() => ({ from: 0, to: 0 })), [living])
-  // (the room looked at anew: the table out till a futon's found laid)
-  useLayoutEffect(() => { AT_HOME.table = !DORM_FUTONS.on; AT_HOME.asleep = false }, [])
+  // (the room looked at anew)
+  useLayoutEffect(() => { AT_HOME.table = true; AT_HOME.asleep = false }, [])
   const ids = useMemo(() => new Set<string>([OWNER_AT_HOME, ...living.map((m) => m.id), ...going.map((m) => m.id)]), [living, going])
   useFrame((_, dt) => {
     const nowS = smoothMinutes(), ck = getClock(), now = performance.now(), V = HOME_VISIT
@@ -663,7 +589,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
     // them (`spread`), rolled up again in the morning (`fold`))
     const fb = bedG.current, fs = RES_BED[k].parts
     let laid = false
-    const layAt = (cv: number, spread = 1, fold = 0, widen = 1, shift = 0, reach = 1) => {
+    const layAt = (cv: number, spread = 1, fold = 0, widen = BEDS_NOW.snug && NIGHT_WITH.id !== m.id ? BEDS_NOW.k : 1, shift = 0, reach = 1) => {
       if (!fb || !fs) return
       laid = true
       fb.position.set(spot.x, spot.y + UP_FUTON.y, spot.z + UP_FUTON.z)
@@ -707,11 +633,8 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
           else { enterHome(H, m.id, k, STAIR_TOP, HOME_CTX).yaw = s.yaw; go('home') }
           c = 1
         }
-        AT.copy(marks.foot).lerp(marks.top, c)
-        o.position.set(AT.x, marks.foot.y + (marks.top.y - marks.foot.y) * stepped(c), AT.z)
-        DIR.copy(marks.top).sub(marks.foot)
-        if (leaving) DIR.negate()
-        s.yaw = Math.atan2(DIR.x, DIR.z)
+        onStair(c, o.position)
+        s.yaw = leaving ? DOWN_YAW : UP_YAW
         o.rotation.set(0, s.yaw, 0, 'YXZ')
         moving = true; doing = leaving ? 'down' : 'up'
         break
@@ -819,7 +742,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
     LAIN[k] = s.mode === 'bed'
     A.here[k] = shown
     if (o.visible !== shown) o.visible = shown
-    if (shown && s.mode !== 'home' && o.position.z > -1.3) walkerAt(m.id, o.position.x, o.position.z)
+    if (shown && s.mode !== 'home' && inRoom(o.position)) walkerAt(m.id, o.position.x, o.position.z)
     // (item 1684: awake and near enough for a word, since when (app/domains/dormTalk has two of them talk); item 1960: whatever they're at, but on their way or at the vacuum)
     if (person && canTalk(person)) { if (!DORM_SAT.has(m.id)) DORM_SAT.set(m.id, performance.now()) } else DORM_SAT.delete(m.id)
     held.draw(person, job.home, job.homeBody, k)
@@ -892,22 +815,27 @@ const HEART_GEO = (() => {
 })()
 const HEART_MATS = [0, 1, 2].map(() => new THREE.MeshBasicMaterial({ color: '#ff7a96', transparent: true, opacity: 0, depthWrite: false }))
 const HEART_EVERY = 2.6, HEART_RISE = 1.9
-/** (item 1960) three of them living in: their futons side by side, a hand's breadth apart, a little further out from the television's stand; hers the last, by the stair's
- * well, the night the owner's with her (as much room beside it as there is); two or fewer, where the room's marks have them */
-const THREE_BEDS = { x: [-1.38, -0.575, 0.23], z: -0.5 }, TWO_BEDS = { x: [-1.12, 0.02, 0.23], z: -0.55 }
+/** (item 2031) a mat to each of them in the bedroom, their futons' middles where the room's marks have them; the night the owner's with one of them (item 637), hers with room beside it for
+ * him: the last, by the bathroom's wall, the other two over to the closet and their quilts drawn in a little (`snug`, `k`), of three living in; of two, out in the middle, the other's where it
+ * was; on her own, her own place. `screens`: the little ones between the pillows that aren't in the way of that */
+const BEDS_X = [-1.717, -0.91, -0.103] as const, WITH_HER = { x3: [-1.717, -0.985, -0.17], x2: [-1.717, -0.51], x1: -0.91 } as const
+const BEDS_NOW = { snug: false, k: 0.9, screens: [true, true] }
 function layBeds(marks: Marks, living: readonly Living[]) {
-  const by = living.length > 2 ? THREE_BEDS : TWO_BEDS, her = living.length > 2 ? living.findIndex((m) => m.id === NIGHT_WITH.id) : -1
-  for (let k = 0; k < marks.beds.length; k++) {
-    const at = her >= 0 ? (k === her ? 2 : k === 2 ? her : k) : k
-    marks.beds[k].x = by.x[at]; marks.beds[k].z = by.z
-  }
+  const n = living.length, her = NIGHT_WITH.id ? living.findIndex((m) => m.id === NIGHT_WITH.id) : -1, S = BEDS_NOW.screens
+  for (let k = 0; k < marks.beds.length; k++) marks.beds[k].x = BEDS_X[k]
+  BEDS_NOW.snug = her >= 0 && n > 2
+  S[0] = !(her >= 0 && n === 1); S[1] = !(her >= 0 && n < 3)
+  if (her < 0) return
+  if (n === 1) { marks.beds[her].x = WITH_HER.x1; return }
+  const by = n > 2 ? WITH_HER.x3 : WITH_HER.x2
+  for (let k = 0, j = 0; k < n && k < by.length; k++) marks.beds[k].x = by[k === her ? by.length - 1 : j++]
 }
 /** the room's own warmth (its toon materials' glow) and the lamp's shade, by day and on the night he's up here (item 637) */
 const ROOM_GLOW = new THREE.Color('#2a1f14'), ROOM_GLOW_TWO = new THREE.Color('#42261f')
 const SHADE = new THREE.Color('#ffe6b8'), SHADE_TWO = new THREE.Color('#ffc9a0')
 /** (item 1960) the shade with no light in it, by the part of the day */
 const SHADE_OFF: Record<string, THREE.Color> = { dawn: new THREE.Color('#a9998a'), day: new THREE.Color('#e9dcc0'), dusk: new THREE.Color('#9c8468'), night: new THREE.Color('#4b4238') }
-const OwnerBeside = memo(function OwnerBeside({ living, marks, mats, wallX }: { living: readonly Living[]; marks: Marks; mats: THREE.Material[]; wallX: number }) {
+const OwnerBeside = memo(function OwnerBeside({ living, marks, mats }: { living: readonly Living[]; marks: Marks; mats: THREE.Material[] }) {
   const g = useRef<THREE.Group>(null), hearts = useRef<THREE.Group>(null)
   const st = useRef({ k: 0, shown: false, warm: -1 })
   useFrame(({ camera }, dt) => {
@@ -931,10 +859,10 @@ const OwnerBeside = memo(function OwnerBeside({ living, marks, mats, wallX }: { 
       }
     }
     if (!shown || k < 0) return
-    // (which side of her he's on, and how much the quilt can be let out that way: the room either side of her futon, short of the wall
-    // (the closet's shell), the stair's well, and the next futon if it's laid)
+    // (which side of her he's on, and how much the quilt can be let out that way: the room either side of her futon, short of the closet's
+    // doors, the bathroom's wall, and the next futon if it's laid)
     const spot = marks.beds[k]
-    Object.assign(TWO, bedFit(spot.x, KAKE_W * UP_FUTON.scale / 2, wallX, STAIR.x - STAIR.w / 2, marks.beds.filter((_, j) => j !== k).map((b, j) => ({ x: b.x, laid: BEDS_LAID[j >= k ? j + 1 : j] })),
+    Object.assign(TWO, bedFit(spot.x, KAKE_W * UP_FUTON.scale / 2, SLEEP.x0, SLEEP.x1, marks.beds.filter((_, j) => j !== k).map((b, j) => ({ x: b.x, laid: BEDS_LAID[j >= k ? j + 1 : j] })),
       { most: TWO_EXTRA, her: TWO_EXTRA_HER, side: TWO_SIDE }))
     // (on her futon's other half, lying as she does, turned a little to her; as he comes in under the quilt, a little low, rising to it)
     const len = 0.95 * BOSS_FIG / 0.823
@@ -971,9 +899,7 @@ const OwnerBeside = memo(function OwnerBeside({ living, marks, mats, wallX }: { 
 /** the owner's figure up here: the residents' (FIG_SCALE), as much again as he's drawn beside a server (GuestBar3D's OWNER_IN_STAFF) */
 const BOSS_FIG = FIG_SCALE * 1.021
 
-/** (item 1244) where he stands at her futon's foot come across from his bath, before he lies back onto it (from the pillow's end; past the
- * quilt over her, which ends at 1.5, on the flat quilt to its foot, which runs to 1.78): come to along the futons' feet (toFutons; along
- * the room's front past them at 1.29, as he was first, he went through the bin by the stair's well) */
+/** (item 1244) where he stands at her futon's foot come across from his bath, before he lies back onto it (from the pillow's end) */
 // (item 1674: off the foot of the owner's set (at 1.057: UP_FUTON's z), 18 cm out on the floor, clear of its folded quilt (overFutons'
 // step up onto it begins 16 cm out); 1.6 it was, on the room's quilt, which ran to 1.78)
 const TWO_STAND = 1.24
@@ -992,7 +918,7 @@ const STEPS_S = 0.8 / 0.28
  * for OwnerBeside to lay him down by her once she's lain down herself. Where he is is the clock's, so the room gone up to again has him where
  * he'd be. His waddle as he walks, as downstairs (up at each step, rocking, leaning in a little); in the tub, his eyes half shut
  */
-const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: readonly Living[]; marks: Marks; wallX: number }) {
+const OwnerBath = memo(function OwnerBath({ living, marks }: { living: readonly Living[]; marks: Marks }) {
   const g = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null)
   const [soak, setSoak] = useState(false)
   const st = useRef({ ph: 0, key: '', way: [] as THREE.Vector3[], len: 0, endYaw: Math.PI })
@@ -1000,7 +926,7 @@ const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: re
   // (his ways up here: from the stair's head to the bathroom's door (and back from it, to bed downstairs); up the stair and down it)
   const ways = useMemo(() => {
     const there = [marks.top, BATH_AT.front], len = lengthOf(there)
-    return { there, stair: { top: marks.top, foot: marks.foot }, bed: { from: 'stair', walk: len, back: len } as BathWay, her: { from: 'stair', walk: len } as BathWay }
+    return { there, bed: { from: 'stair', walk: len, back: len } as BathWay, her: { from: 'stair', walk: len } as BathWay }
   }, [marks])
   useFrame((_, dt) => {
     const o = g.current, b = body.current, bt = BATHERS[OWNER_K]
@@ -1014,7 +940,7 @@ const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: re
       const from = Math.min(BOSS_BATH.upMin, nowS)
       // (item 1557: to a futon up here after it, hers or the free one (OwnerAlone's): out of its door as to hers, not back to the stair)
       const beat = bathBeat(nowS - from, slot.to - from, BOSS_BATH.then === 'bed' ? ways.bed : ways.her, bt.b)
-      bathPlace(beat, ways.there, WATER_Y + CHIN_OVER - BOSS_CHIN * BOSS_FIG, AT, DIR, SIDE_ON, ways.stair)
+      bathPlace(beat, ways.there, WATER_Y + CHIN_OVER - BOSS_CHIN * BOSS_FIG, AT, DIR, SIDE_ON, marks.top)
       o.position.copy(AT)
       yaw = Number.isNaN(BEAT.yaw) ? 0 : BEAT.yaw
       shown = BEAT.shown; moving = BEAT.moving; soaking = BEAT.soak; bob = BEAT.bob
@@ -1030,12 +956,11 @@ const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: re
       if (k >= 0) {
         const s = st.current, key = alone ? `up:${DORM_FUTONS.at}:${k}` : `${NIGHT_WITH.day}:${k}`, spot = marks.beds[k]
         if (s.key !== key) {
-          // (his side of her futon as OwnerBeside will have it, worked out once as he sets off: round past the stair's head, along past the
-          // futons' feet, and up to its foot)
-          const fit = alone ? null : bedFit(spot.x, KAKE_W * UP_FUTON.scale / 2, wallX, STAIR.x - STAIR.w / 2, marks.beds.filter((_, j) => j !== k).map((bd, j) => ({ x: bd.x, laid: BEDS_LAID[j >= k ? j + 1 : j] })),
+          // (his side of her futon as OwnerBeside will have it, worked out once as he sets off: across the tea room, in under the bedroom's
+          // curtain and along the futons' feet to its own)
+          const fit = alone ? null : bedFit(spot.x, KAKE_W * UP_FUTON.scale / 2, SLEEP.x0, SLEEP.x1, marks.beds.filter((_, j) => j !== k).map((bd, j) => ({ x: bd.x, laid: BEDS_LAID[j >= k ? j + 1 : j] })),
             { most: TWO_EXTRA, her: TWO_EXTRA_HER, side: TWO_SIDE })
-          const x = fit ? spot.x + fit.sd * fit.side : spot.x, y = marks.top.y
-          s.way = [BATH_AT.front, ...toFutons(marks.top), new THREE.Vector3(x, y, spot.z + TWO_STAND)]
+          s.way = wayOn(BATH_AT.front, fit ? spot.x + fit.sd * fit.side : spot.x, spot.z + TWO_STAND)
           s.len = lengthOf(s.way); s.key = key
           // (the way he faces as he comes to it, turned round from that)
           const n = s.way.length
@@ -1058,7 +983,7 @@ const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: re
     }
     if (o.visible !== shown) o.visible = shown
     // (item 1960: those about in the room go round him)
-    if (shown && o.position.z > -1.3) walkerAt('owner-bath', o.position.x, o.position.z)
+    if (shown && inRoom(o.position)) walkerAt('owner-bath', o.position.x, o.position.z)
     o.rotation.set(0, yaw, 0)
     // (his waddle: up at each step, rocking, leaning in a little; sideways in the bathroom's doorway, a shuffle. The frame's step is the
     // scene's, at the game's speed already, as his way along is the clock's)
@@ -1079,58 +1004,40 @@ const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: re
 /**
  * (item 1639, the owner's 「下班後老闆會把錢都收走不會留，這邊要做改動，都會把錢拿到2樓保險箱」) the owner up here with the night's money: Boss
  * walked him home from the till and through the staff's door (bar's SAFE_TRIP, `t` from his foot on the stair): up it with his bank bag in
- * his right hand, along behind the futons' heads to the safe's front corner, turned to it; down on his haunches before it (bent at his waist,
+ * his right hand, across the tea room to the safe by his desk, turned to it; down on his haunches before it (bent at his waist,
  * his hips folded under him, as by the cat downstairs), the dial spun to its number and the door pulled open, the bag put in and let go
  * of inside, the door pushed to and the dial spun off; up, and back the way he came and down the stair (game/staff/safeTrip's beats). The
  * books' place for the money moves as he lets go of the bag (Boss's: TILL_CASH.box); nothing's booked by it.
  */
-// (his way to it, measured (tests/e2e/_safe1639pose.mjs outside git): the television's stand x 0.12 to 0.82 out to z -0.95, the futons' (the
-// owner's set) from z -0.743 (their pillows to -0.494), the cushion behind the table x -0.70 to -0.16, z -0.91 to -0.33, 7 cm high. With the
-// right-hand futon put away, straight across the tatami from the stair's head clear of the stand and the table's cushions, to kneel on that
-// cushion off the safe's front right corner, turned to its door; with it laid, round by the futons' feet as those living in go (toFutons)
-// and up between the two)
+// (item 2031: the safe's by his desk now, its door to the room's front: his way across by the floor (game/staff/dormPlaces), to off its front right corner, the door's swing 20 cm clear of him, his
+// own cushion and his desk as far behind)
 const SAFE_AT = {
-  /** where he kneels (the room's frame: on the cushion's middle left, his body clear of the left futon's mattress) and the safe's door's
-   * middle he's turned to */
-  stand: new THREE.Vector3(-0.5, 0.055, -0.7), face: new THREE.Vector3(-0.97, 0.055, -0.95),
-  /** how far its door swings open (rad, about its hinge): out over the mats; or, the futon before it laid, short of its pillow (whose
-   * corner the door's edge meets at 1.0) */
-  open: 1.7, openLaid: 0.85,
+  /** where he kneels (the room's frame) and the safe's door's middle he's turned to */
+  stand: new THREE.Vector3(-2.02, 0.055, 2.0), face: new THREE.Vector3(-2.35, 0.055, 1.67),
+  /** how far its door swings open (rad, about its hinge): out over the floor, short of the wall */
+  open: 1.5,
   /** (item 2013) how far its lever's turned over as it's thrown (rad) */
   lever: 0.95,
   /** his lean at his waist and how much of his hips' height he gives up, down on his haunches (as by the cat: CAT_LEAN, CAT_SQUAT) */
   lean: 0.42, squat: 0.3,
   /** where his mittens go (the room's frame; their middles, off the steel by half a mitten): the dial, the handle (the door's own frame,
    * from its hinge: it moves with it), into the safe past its door's line with the bag (its dark), and the bag held before his belly */
-  dial: new THREE.Vector3(-0.97, 0.45, -0.86), handle: new THREE.Vector3(0.275, -0.05, 0.075), into: new THREE.Vector3(-0.97, 0.3, -0.99),
+  dial: new THREE.Vector3(-2.35, 0.45, 1.76), handle: new THREE.Vector3(0.275, -0.05, 0.075), into: new THREE.Vector3(-2.35, 0.3, 1.63),
 }
-/** the cushion he kneels on (blender/dorm.py's DormZabuton2), its top */
-const SAFE_CUSHION = { x0: -0.7, x1: -0.16, z0: -0.91, z1: -0.33, top: 0.07 }
-const onCushion = (x: number, z: number) => SAFE_CUSHION.top * THREE.MathUtils.smoothstep(Math.min(x - SAFE_CUSHION.x0, SAFE_CUSHION.x1 - x, z - SAFE_CUSHION.z0, SAFE_CUSHION.z1 - z), -0.16, -0.06)
 const SAFE_NOW: SafeNow = { phase: 'climb', k: 0 }
 /** the bag's middle from his mitten's (his figure's units): under it, a little out before it */
 const SAFE_BAG = new THREE.Vector3(0, -0.07, 0.03)
 const SAFE_W = new THREE.Vector3(), SAFE_T = new THREE.Vector3(), SAFE_U = new THREE.Vector3(), SAFE_V = new THREE.Vector3()
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __safeAt: SAFE_AT })
 type SafeParts = { hr?: THREE.Object3D; hl?: THREE.Object3D; hips?: THREE.Object3D; hr0: THREE.Vector3; hl0: THREE.Vector3; hipJ: THREE.Vector3 }
-/** the safe's own parts that move or come and go (blender/dormsafe.py's nodes) */
-type SafeNodes = { door: THREE.Object3D | null; dial: THREE.Object3D | null; lever: THREE.Object3D | null; cash: THREE.Object3D | null }
 /** (item 2013) opened by a click to look into: how long since (s), counted back as it's shut */
 const SAFE_LOOK = { t: 0 }, SAFE_SHUT = lookAt(0)
 const OwnerSafe = memo(function OwnerSafe({ marks, safe: { door, dial, lever, cash } }: { marks: Marks; safe: SafeNodes }) {
   const g = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), bag = useRef<THREE.Group>(null)
-  const st = useRef({ ph: 0, parts: null as SafeParts | null, was: '' as string, latched: false, round: false })
-  const ways = useMemo(() => {
-    const top = marks.top, y = top.y, at = SAFE_AT.stand
-    const mk = (pts: THREE.Vector3[]) => {
-      const w = [top, ...pts, at], n = w.length
-      return { w, back: w.slice().reverse(), len: lengthOf(w), walkYaw: Math.atan2(w[n - 1].x - w[n - 2].x, w[n - 1].z - w[n - 2].z) }
-    }
-    return {
-      straight: mk([new THREE.Vector3(0.45, y, -0.55)]),
-      round: mk([...toFutons(top), new THREE.Vector3(-0.55, y, ONTO.z), new THREE.Vector3(-0.55, y, -0.3)]),
-      faceYaw: Math.atan2(SAFE_AT.face.x - at.x, SAFE_AT.face.z - at.z),
-    }
+  const st = useRef({ ph: 0, parts: null as SafeParts | null, was: '' as string })
+  const way = useMemo(() => {
+    const at = SAFE_AT.stand, w = wayOn(marks.top, at.x, at.z), n = w.length
+    return { w, back: w.slice().reverse(), len: lengthOf(w), walkYaw: Math.atan2(w[n - 1].x - w[n - 2].x, w[n - 1].z - w[n - 2].z), faceYaw: Math.atan2(SAFE_AT.face.x - at.x, SAFE_AT.face.z - at.z) }
   }, [marks])
   // (gone down from with it open: shut)
   useEffect(() => () => { shutSafe(); SAFE_LOOK.t = 0 }, [])
@@ -1138,10 +1045,7 @@ const OwnerSafe = memo(function OwnerSafe({ marks, safe: { door, dial, lever, ca
     const o = g.current, b = body.current, bg = bag.current, s = st.current, room = o?.parent
     if (!o || !b || !bg || !room) return
     const on = SAFE_TRIP.on && performance.now() - SAFE_TRIP.at < 2000
-    // (his way chosen as he sets foot on the stair, by whether the right-hand futon's laid then; how far it is, for Boss's beats)
-    if (on && !s.latched) { s.latched = true; s.round = BEDS_LAID[1] }
-    if (!on) s.latched = false
-    const way = s.round ? ways.round : ways.straight
+    // (how far his way is, for Boss's beats)
     if (on) SAFE_TRIP.walk = way.len
     const bt = on ? safeBeat(SAFE_TRIP.t, way.len, SAFE_NOW) : null
     const shown = !!bt && bt.phase !== 'done'
@@ -1161,7 +1065,7 @@ const OwnerSafe = memo(function OwnerSafe({ marks, safe: { door, dial, lever, ca
     }
     const peek = lk.t > 0 ? lookAt(lk.t) : SAFE_SHUT
     // (the door and the dial as they are: shut, its number off, with nobody at it)
-    const ajar = Math.max(peek.door, bt ? doorOf(bt) : 0), open = ajar * (BEDS_LAID[0] ? SAFE_AT.openLaid : SAFE_AT.open)
+    const ajar = Math.max(peek.door, bt ? doorOf(bt) : 0), open = ajar * SAFE_AT.open
     if (door && door.rotation.y !== -open) { door.rotation.y = -open; door.updateWorldMatrix(false, true) }
     const turn = (his ? dialOf(bt!) : peek.dial) * Math.PI * 2
     if (dial && dial.rotation.z !== -turn) dial.rotation.z = -turn
@@ -1193,26 +1097,22 @@ const OwnerSafe = memo(function OwnerSafe({ marks, safe: { door, dial, lever, ca
       if (hr) { hr.add(bg); bg.position.copy(HAND_HANG_R).add(SAFE_BAG) }
       return { hr, hl, hips, hipJ, hr0: hr ? hr.position.clone() : new THREE.Vector3(), hl0: hl ? hl.position.clone() : new THREE.Vector3() }
     })()
-    let yaw = ways.faceYaw, moving = false
+    let yaw = way.faceYaw, moving = false
     const k = bt.k
     switch (bt.phase) {
       case 'climb': case 'down': {
-        const c = bt.phase === 'climb' ? k : 1 - k
-        AT.copy(marks.foot).lerp(marks.top, c)
-        AT.y = marks.foot.y + (marks.top.y - marks.foot.y) * stepped(c)
-        DIR.copy(marks.top).sub(marks.foot)
-        if (bt.phase === 'down') DIR.negate()
-        yaw = Math.atan2(DIR.x, DIR.z); moving = true
+        onStair(bt.phase === 'climb' ? k : 1 - k, AT)
+        yaw = bt.phase === 'climb' ? UP_YAW : DOWN_YAW; moving = true
         break
       }
       case 'walk': along(way.w, k, AT, DIR); yaw = Math.atan2(DIR.x, DIR.z); moving = true; break
       // (turned round from the safe as he sets off back)
-      case 'back': along(way.back, k, AT, DIR); yaw = turnFrom(ways.faceYaw + Math.PI, Math.atan2(DIR.x, DIR.z), Math.min(1, k * 6) * 0.999 + 0.001); moving = true; break
-      case 'turn': AT.copy(SAFE_AT.stand); yaw = turnFrom(way.walkYaw, ways.faceYaw, k); break
+      case 'back': along(way.back, k, AT, DIR); yaw = turnFrom(way.faceYaw, Math.atan2(DIR.x, DIR.z), (k * way.len) / 0.5); moving = true; break
+      case 'turn': AT.copy(SAFE_AT.stand); yaw = turnFrom(way.walkYaw, way.faceYaw, k); break
       default: AT.copy(SAFE_AT.stand)
     }
-    // (on the floor, up onto a futon's quilt where his way's over one laid out, and onto the cushion he kneels on)
-    if (bt.phase !== 'climb' && bt.phase !== 'down') AT.y = marks.top.y + Math.max(overFutons(marks.beds, marks.top.y, AT.x, AT.z), onCushion(AT.x, AT.z))
+    // (on the floor, up over a cushion's edge if his way's by one)
+    if (bt.phase !== 'climb' && bt.phase !== 'down') AT.y = marks.top.y + footOver(AT.x, AT.z)
     o.position.copy(AT)
     walkerAt('owner-safe', AT.x, AT.z)
     o.rotation.set(0, yaw, 0)
@@ -1235,7 +1135,7 @@ const OwnerSafe = memo(function OwnerSafe({ marks, safe: { door, dial, lever, ca
     pr.hr?.position.copy(pr.hr0).add(SAFE_U.set(0, 0, sw))
     pr.hl?.position.copy(pr.hl0).add(SAFE_U.set(0, 0, -sw))
     o.updateMatrixWorld(true)
-    const handle = (v: THREE.Vector3) => (door ? door.localToWorld(v.copy(SAFE_AT.handle)) : room.localToWorld(v.set(-0.86, 0.27, -0.84)))
+    const handle = (v: THREE.Vector3) => (door ? door.localToWorld(v.copy(SAFE_AT.handle)) : room.localToWorld(v.set(-2.275, 0.26, 1.745)))
     const dialW = (v: THREE.Vector3) => room.localToWorld(v.copy(SAFE_AT.dial).setX(SAFE_AT.dial.x + Math.sin(turn) * 0.012))
     // (a hand's node is at his middle, its mitten HAND_HANG out from it: the node put where the mitten's middle comes to the point)
     const toward = (h: THREE.Object3D | undefined, w: number, at: (v: THREE.Vector3) => THREE.Vector3) => {
@@ -1281,7 +1181,9 @@ const OwnerSafe = memo(function OwnerSafe({ marks, safe: { door, dial, lever, ca
  * bath, OwnerBath walks him there); back onto it, his head to its pillow, the quilt drawn up over him from his feet (the owner's 「棉被要蓋住
  * 嘴巴」: over his mouth, his nose and eyes out: ALONE_QUILT_UP); asleep, his breath under it, till Boss has him up and off down the stair.
  */
-const ALONE = { turn: 0.5, lie: 1.1, cover: 0.9 }
+const ALONE = { turn: 0.5, lie: 1.1, cover: 0.9,
+  /** (item 2031) his futon rolled up as he's off it, as those living in do theirs (s; not when he's called for) */
+  roll: 1.1 }
 /**
  * (item 1674, the owner's 「老闆的寢具是固定的，在二樓也得一樣」) his bed up here his own, as downstairs (roasting/bossBed's: blender/futon.py's
  * mattress, pillow and quilt, its quilt drawn up over him and down off him as downstairs, game/staff/sleepQuilt), laid in place of the room's
@@ -1400,7 +1302,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
       // now, not up the stair again)
       s.key = key; s.t = (performance.now() - DORM_FUTONS.at) / 1000; s.first = true
       s.bath = BOSS_BATH.up && BOSS_BATH.then === 'up'
-      s.way = [marks.top.clone(), ...toFutons(marks.top), new THREE.Vector3(spot.x, marks.top.y, spot.z + TWO_STAND)]
+      s.way = wayOn(marks.top, spot.x, spot.z + TWO_STAND)
       s.len = lengthOf(s.way)
       s.back = [...s.way].reverse()
       const n = s.way.length
@@ -1419,10 +1321,12 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
     if (s.first && s.bath) s.t = s.t > 5 ? 99 : 0
     s.first = false
     s.t += dt
-    const walkT = s.bath ? 0 : s.len / WALK_MPS
-    let lie = 0, f = 0, moving = false, yaw = 0
-    if (s.t < walkT) {
-      along(s.way, s.t / walkT, ALONE_AT, ALONE_DIR)
+    // (item 2031: up out of the stair's opening first, as anyone comes up it: he was there at its head all at once)
+    const climbT = s.bath ? 0 : CLIMB_S, walkT = s.bath ? 0 : climbT + s.len / WALK_MPS
+    let lie = 0, f = 0, moving = false, yaw = 0, rolled = 0
+    if (s.t < climbT) { onStair(s.t / climbT, ALONE_AT); yaw = UP_YAW; moving = true }
+    else if (s.t < walkT) {
+      along(s.way, (s.t - climbT) / (walkT - climbT), ALONE_AT, ALONE_DIR)
       ALONE_AT.y = marks.top.y + overFutons(marks.beds, marks.top.y, ALONE_AT.x, ALONE_AT.z)
       yaw = Math.atan2(ALONE_DIR.x, ALONE_DIR.z); moving = true
     } else {
@@ -1436,7 +1340,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
     // (item 1568, the owner's 「起床瞬間要有合適的動畫」: woken (Boss's), as far along getting up as he is by now: his eyes, sat up, a stretch;
     // stood off its foot, turned and back across to the stair; there, Boss has him down it)
     const woke = DORM_FUTONS.wake > DORM_FUTONS.at ? (performance.now() - DORM_FUTONS.wake) / 1000 : -1
-    let sat = -1, standK = -1, squash = 0, reach = 0, push = 0, face: CrewFace = 'idle', specsOn = true
+    let sat = -1, standK = -1, squash = 0, reach = 0, push = 0, stoop = 0, face: CrewFace = 'idle', specsOn = true
     if (woke >= 0) {
       // (on his side as he woke: eased back onto his back as his eyes open)
       if (s.toss) { s.wakeRoll = rollAt(s.toss.from, s.toss.to, s.toss.t); s.toss = null }
@@ -1459,18 +1363,20 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
         const u = woke - W, backT = s.len / WALK_MPS
         face = 'tired'
         if (u < ALONE_UP.stand) { standK = u / ALONE_UP.stand; f = ALONE_UP.lap + (ALONE_UP.foot - ALONE_UP.lap) * THREE.MathUtils.smoothstep(standK, 0, 0.6) }
-        else if (u < ALONE_UP.stand + ALONE.turn + backT) {
-          const v = u - ALONE_UP.stand
+        else if (u < ALONE_UP.stand + (DORM_FUTONS.rush ? 0 : ALONE.turn + ALONE.roll) + ALONE.turn + backT + CLIMB_S) {
+          // (item 2031: turned to it and rolled up, put away; then back the way he came and down the stair, out of sight under the floor)
+          const put = DORM_FUTONS.rush ? 0 : ALONE.turn + ALONE.roll, v = u - ALONE_UP.stand, w = v - put, go = Math.atan2(s.back[1].x - s.back[0].x, s.back[1].z - s.back[0].z)
           lie = 0; f = ALONE_UP.foot; face = 'idle'
-          if (v < ALONE.turn) {
+          rolled = put ? THREE.MathUtils.smoothstep(v, ALONE.turn + 0.15 * ALONE.roll, ALONE.turn + 0.85 * ALONE.roll) : 0
+          if (w < ALONE.turn) {
             ALONE_AT.copy(s.back[0]); ALONE_AT.y = marks.top.y + overFutons(marks.beds, marks.top.y, ALONE_AT.x, ALONE_AT.z)
-            yaw = turnFrom(0, Math.atan2(s.back[1].x - s.back[0].x, s.back[1].z - s.back[0].z), v / ALONE.turn)
-          }
-          else {
-            along(s.back, (v - ALONE.turn) / backT, ALONE_AT, ALONE_DIR)
+            yaw = w < 0 ? turnFrom(0, Math.PI, v / ALONE.turn) : turnFrom(put ? Math.PI : 0, go, w / ALONE.turn)
+            if (w < 0) stoop = Math.sin(Math.PI * THREE.MathUtils.clamp((v - ALONE.turn) / ALONE.roll, 0, 1))
+          } else if (w < ALONE.turn + backT) {
+            along(s.back, (w - ALONE.turn) / backT, ALONE_AT, ALONE_DIR)
             ALONE_AT.y = marks.top.y + overFutons(marks.beds, marks.top.y, ALONE_AT.x, ALONE_AT.z)
             yaw = Math.atan2(ALONE_DIR.x, ALONE_DIR.z); moving = true
-          }
+          } else { onStair(1 - (w - ALONE.turn - backT) / CLIMB_S, ALONE_AT); yaw = DOWN_YAW; moving = true }
         } else {
           // (at the stair: Boss's from here, down it)
           DORM_FUTONS.left = DORM_FUTONS.wake
@@ -1483,7 +1389,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
       }
     }
     // (the futon laid as he comes within 30 cm of it, and as long as he's up here after he's off it)
-    BEDS_LAID[on] = woke >= 0 || !moving || Math.max(intoQuilt(spot, ALONE_AT.x, ALONE_AT.z), intoMattress(spot, ALONE_AT.x, ALONE_AT.z)) > -0.3
+    BEDS_LAID[on] = rolled >= 1 ? false : woke >= 0 || !moving || Math.max(intoQuilt(spot, ALONE_AT.x, ALONE_AT.z), intoMattress(spot, ALONE_AT.x, ALONE_AT.z)) > -0.3
     // (item 1569, the owner's 「然後老闆睡眠時，會翻身說夢話。」: asleep under it, now and then over onto his side and back (his round body
     // rolled about its length, his face round on its pillow), heaved up a little as he goes over, the quilt with him; a few words in his
     // sleep where his Zz rise (game/staff/sleepTurn))
@@ -1564,7 +1470,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
     if (moving) s.ph += dt * STEPS_S
     const t = performance.now() / 1000
     b.position.y = moving ? Math.abs(Math.sin(s.ph * Math.PI)) * 0.035 : 0
-    b.rotation.set(moving ? 0.09 : 0, 0, moving ? Math.sin(s.ph * Math.PI) * 0.09 : 0)
+    b.rotation.set(moving ? 0.09 : 0.36 * stoop, 0, moving ? Math.sin(s.ph * Math.PI) * 0.09 : 0)
     // (his breath eased in as he's under it asleep and out as he wakes, as downstairs (item 1475): put straight in and out it popped)
     // (item 1635: lying awake, a waking man's lighter breath, and his sighs' (Boss's AWAKE_BREATH, SIGH, up here ALONE_BREATH of it))
     s.breathK += ((rs ? AWAKE_BREATH : woke < 0 && f > 0.99 ? 1 : 0) - s.breathK) * Math.min(1, dt * 3)
@@ -1591,6 +1497,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
     const flatK = sat >= 0 ? 1 - sat : standK >= 0 || lie <= 0 ? 0 : lie
     const out = HAND_LIE.out * THREE.MathUtils.smoothstep(flatK, 0, 0.5), back = HAND_LIE.back * flatK
     R.x += out; L.x -= out; R.z -= back; L.z -= back
+    if (stoop > 0) { R.z += 0.12 * stoop; L.z += 0.12 * stoop; R.x += 0.05 * stoop; L.x -= 0.05 * stoop }
     if (push > 0) { R.x += 0.03 * push; L.x -= 0.03 * push; R.y -= 0.05 * push; L.y -= 0.05 * push }
     const sway = Math.sin(t * 2.4) * 0.03 * reach, S = ALONE_UP.stretch
     R.x += -S.inX * reach + sway; R.y += S.upY * reach; R.z += S.back * reach
@@ -1610,7 +1517,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
         q.rotation.set(0, Math.PI, 0)
         q.scale.setScalar(UP_FUTON.scale)
         UP_UNDER.breath = woke < 0 ? br : 0; UP_UNDER.stir = 0
-        drawFuton(fp, { fold: 0, unroll: spread, cover: f, pillow: spread }, UP_UNDER)
+        drawFuton(fp, { fold: rolled, unroll: spread, cover: f, pillow: spread * (1 - rolled) }, UP_UNDER)
       } else s.laidAt = -1
     }
     // (item 1675 up here (item 1674): his glasses off as he lies back, put down by his pillow on his own futon, his eyes a 3 each while they're
@@ -1658,6 +1565,9 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
     </>
   )
 })
+/** (item 2031) what the room's things are drawn by this frame (rooms/dorm/things) */
+const ROOM_NOW: RoomNow = { living: [], dark: false, up: false, laid: BEDS_LAID, lain: LAIN, screens: BEDS_NOW.screens }
+const NOW_IN = (living: readonly Living[], dark: boolean, up: boolean) => { ROOM_NOW.living = living; ROOM_NOW.dark = dark; ROOM_NOW.up = up; return ROOM_NOW }
 /** (item 1244) where the bath is heard from: its door's middle and the tub's water, in the world (the room's frame's, each frame) */
 const DOOR_W = new THREE.Vector3(), TUB_W = new THREE.Vector3(), LAMP_W = new THREE.Vector3()
 /** the tub's lid's back board and the one laid on it (blender/dorm.py's DormTubLid), off the tub onto its front board while someone's in
@@ -1692,133 +1602,9 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
   // (item 1244: the yukatas they're in after their bath, loaded with the room (none fetched as the first of them comes out of the tub))
   useGLTF(YUKATA_URLS[0])
   useGLTF(YUKATA_URLS[1])
-  const { root, look, marks, pieces, quilts, cuts, leftX, balconyDoor, glass, bathDoor, bathX, faces, bathWin, mats, tv, led, binAt, lid: tubLid, safe, life, lifeMat, shade, lampAt } = useMemo(() => {
-    const r = (gltf.scene.getObjectByName('DormRoot') ?? gltf.scene).clone(true)
-    r.position.set(0, 0, 0)
-    // (the wastebasket (item 1163): its own model stood on the room's mark, one of the room's things from here on: its toon with the room's
-    // glow, its line, merged with the rest)
-    const binAt = r.getObjectByName('DormBinSpot')?.position.clone() ?? BIN_SPOT.clone()
-    const bin = binGltf.scene.clone(true)
-    bin.position.copy(binAt)
-    r.add(bin)
-    // (item 1639: the safe, built where it stands in the room's frame; the room's toon, its line, merged with the rest but its door, the dial and
-    // the lever on it, which the owner opens and turns (OwnerSafe), and the money on its shelf (item 2013), there while it's any)
-    r.add(safeGltf.scene.clone(true))
-    const safeDoor = r.getObjectByName('DormSafeDoor') ?? null, safeDial = r.getObjectByName('DormSafeDial') ?? null
-    const safeLever = r.getObjectByName('DormSafeHandle') ?? null, safeCash = r.getObjectByName('DormSafeCash') ?? null
-    // (item 1960: what those living up here have about them (blender/dormlife.py, built in the room's own frame): what stands there one of the room's things, merged with
-    // them; the rest taken up and put back (rooms/dorm). The cushions with the table, put away with it as the futons are laid, and a fourth, the spare one)
-    const life = lifeOf(lifeGltf.scene)
-    for (const p of life.stands) r.add(p)
-    const table = r.getObjectByName('DormTable')
-    if (table) {
-      const spare = spareCushion(r), theirs: THREE.Object3D[] = []
-      r.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && /^DormZabuton/.test((m.material as THREE.Material).name)) theirs.push(m) })
-      for (const c of theirs) table.attach(c)
-      if (spare) table.add(spare)
-    }
-    const made = new Map<THREE.Material, THREE.Material>()
-    // (the television's screen (items 612, 613): its own small canvas, what's on drawn into it (dormTvShows); unlit, as the drink fridges'
-    // thermostats' displays are (the one shader for both, made with theirs as the shop loads: none made going up the stair))
-    const tvCanvas = document.createElement('canvas')
-    tvCanvas.width = TV_W * TV_PIX; tvCanvas.height = TV_H * TV_PIX
-    tvCanvas.getContext('2d')!.scale(TV_PIX, TV_PIX)
-    const tvTex = new THREE.CanvasTexture(tvCanvas)
-    tvTex.colorSpace = THREE.SRGBColorSpace
-    let screen: THREE.Mesh | null = null
-    // (item 1960: where the lamp's light comes from: the foot of its shade)
-    const lampAt = new THREE.Vector3(-0.45, 1.5, 0), led = new THREE.MeshBasicMaterial({ color: '#3a4048' })
-    led.name = 'LifeLed'
-    r.traverse((o) => {
-      const m = o as THREE.Mesh
-      if (!m.isMesh) return
-      const src = m.material as THREE.MeshStandardMaterial
-      if (src.name === 'DormLampShade') { const b = new THREE.Box3().setFromObject(m); b.getCenter(lampAt); lampAt.y = b.min.y }
-      let t = made.get(src)
-      if (!t) {
-        // (the lamp's shade a warm glow of its own (unlit); the model's painted night in the window not drawn (the view's its own pane now,
-        // item 452); the rest the room's toon, a little of the lamp's warmth on it (it's off the shop's lamps and its shadows: by night it
-        // went near black))
-        // (item 1960: the game console's lamp, lit while it's on: a material of its own, the sheet's picture)
-      if (/ConsoleLight/.test(m.name)) { led.map = src.map ?? null; m.material = led; m.castShadow = false; return }
-      // (item 1736: the set's and the tuner box's power lights lit as the shade is)
-        t = src.name === 'DormLampShade' ? new THREE.MeshBasicMaterial({ color: '#ffe6b8' })
-          : src.name === 'DormLed' ? new THREE.MeshBasicMaterial({ color: '#8affb4' })
-          : src.name === 'DormNightView' ? new THREE.MeshBasicMaterial({ visible: false })
-            : src.name === 'DormScreen' ? new THREE.MeshBasicMaterial({ map: tvTex, toneMapped: false })
-              // (item 2015: the balcony's glass door: only the light on it, over what's out there)
-              : src.name === 'DormGlass' ? new THREE.MeshBasicMaterial({ map: sheenTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.36, toneMapped: false })
-              : src.name === 'TrashCanMesh' ? new THREE.MeshToonMaterial({ map: src.map ?? null, emissive: new THREE.Color('#2a1f14'), emissiveIntensity: 1, ...BIN_WIRE })
-                : new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null, emissive: new THREE.Color('#2a1f14'), emissiveIntensity: 1 })
-        t.name = src.name
-        made.set(src, t)
-      }
-      m.material = t
-      if (src.name === 'DormScreen') {
-        // (the picture across the screen's face: its own copy of the box (the loader's kept as it came), laid out by its x and y)
-        m.geometry = m.geometry.clone()
-        planar(m.geometry)
-        screen = m
-      }
-      if (src.name === 'DormGlass') { m.geometry = m.geometry.clone(); glassUv(m.geometry) }
-      m.castShadow = src.name !== 'DormLampShade' && src.name !== 'DormNightView' && src.name !== 'TrashCanMesh' && src.name !== 'DormLed' && src.name !== 'DormGlass'
-      m.receiveShadow = src.name !== 'DormScreen' && src.name !== 'DormGlass'
-    })
-    // (the room's line, in its own metres: the dining room's 0.0016 a metre; none round the glow, the night, the screen)
-    // (nor round the bathroom's water, its mirror, its frosted panes (items 427, 456), nor the wastebasket's mesh (item 1163: its rims are))
-    inkModel(r, (m) => /DormLampShade|DormNightView|DormScreen|DormLed|DormStbFace|DormTvMark|DormBathWater|DormMirror|DormFrosted|DormBathWindow|DormGlass|TrashCanMesh|LifeLed/.test((m.material as THREE.Material).name), { width: 0.0016, weld: true })
-    // (the left wall, its trims and the closet's shell, a piece of their own (blender/dorm.py's DormLeftCut), not merged: the view turned round
-    // to that side (item 426), they're taken away as a doll's house's near wall is, the closet's floor, shelf and what's in it left; the
-    // wall's inner face's x (the piece's furthest in less its trims' 2.2 cm))
-    const leftCut = r.getObjectByName('DormLeftCut') ?? new THREE.Group()
-    const leftX = new THREE.Box3().setFromObject(leftCut).max.x - 0.022
-    // (and the bathroom's door, which slides (item 427); and the bathroom's right wall, its cap and what hangs on it, and the wall between
-    // its toilet and its bath with all on that (its DormBathCut, item 447), taken away as the left wall is while the view's turned round
-    // past it: the bathroom looked into from that side as one, not a blank wall as tall as the room; the right wall's inner face's x (the
-    // piece's furthest out less the wall's 10 cm and its cap's 4 mm over))
-    const bathDoor = r.getObjectByName('DormBathDoor') ?? null
-    const bathCut = r.getObjectByName('DormBathCut') ?? new THREE.Group()
-    const bathCutX = new THREE.Box3().setFromObject(bathCut).max.x - 0.104
-    // (item 1640, the owner's 「2樓也能全視角轉」: and the back wall with all on it, and the bathroom's back and left walls with all on theirs
-    // (its DormBackCut), taken away while the view's turned round behind the room, the room looked into from there as from its open front;
-    // the back wall's inner face's z (the model's DormBackFace))
-    const backCut = r.getObjectByName('DormBackCut') ?? new THREE.Group()
-    const backZ = r.getObjectByName('DormBackFace')?.position.z ?? -1.35
-    // (item 1244: and the tub's lid's two back boards, taken off it while someone's in it)
-    const tubLid = r.getObjectByName('DormTubLid') ?? null
-    // (item 2016, the owner's 「然後2樓視角要跟一樓一樣可以360度轉。」: and the low right wall, and the front one, there with the view on any other side of the room: blender/dorm.py's DormRightCut and
-    // DormFrontCut)
-    const rightCut = r.getObjectByName('DormRightCut') ?? new THREE.Group(), frontCut = r.getObjectByName('DormFrontCut') ?? new THREE.Group()
-    const cuts = { left: leftCut, right: rightCut, back: backCut, front: frontCut, bath: bathCut }, walls = Object.values(cuts)
-    // (item 2015, the owner's 「且要曬衣服，二樓得有個陽台吧!」: and the leaf of the balcony's glass door in it, which slides (dorm/Balcony))
-    const balconyDoor = r.getObjectByName('DormBalconyDoor') ?? null
-    mergeByMaterial(r, (o) => PIECES.test(o.name) || walls.includes(o) || o === balconyDoor || o === bathDoor || o === tubLid || o === safeDoor || o === safeCash)
-    // (item 1640: each cut piece's ink lines one draw, not one for each of its materials (its meshes by material are one each already))
-    // (item 1960: and the table's, with the cushions)
-    for (const cut of [...walls, ...(balconyDoor ? [balconyDoor] : []), ...(table ? [table] : []), ...(safeCash ? [safeCash] : [])]) mergeByMaterial(cut)
-    // (the screen, alone in its material, left as it was by the merge: where it is, how big)
-    const tvBox = screen ? new THREE.Box3().setFromObject(screen) : null
-    const at = (n: string, d: THREE.Vector3) => r.getObjectByName(n)?.position.clone() ?? d
-    const mk: Marks = {
-      // (item 1960: a third, for when three live in: layBeds has them side by side then)
-      beds: [0, 1, 2].map((k) => at(`DormBed${k}`, new THREE.Vector3(-1.12 + k * 1.14, 0.125, -0.55))),
-      top: at('DormStairTop', new THREE.Vector3(1.35, 0.055, -0.35)),
-      foot: at('DormStairFoot', new THREE.Vector3(1.35, -1.145, 1.22)),
-      tv: tvBox ? tvBox.getCenter(new THREE.Vector3()) : new THREE.Vector3(0.47, 0.7, -1.13),
-    }
-    const ps: Record<string, THREE.Object3D | undefined> = {}
-    for (const n of ['DormTable', 'DormTableAway', 'DormBedding0', 'DormBedding1']) ps[n] = r.getObjectByName(n)
-    const byName = (n: string) => [...made.values()].find((x) => x.name === n) ?? null
-    const lk = r.getObjectByName('DormLook')
-    // (the glow round the set (its colour and how strong set each frame), let go with the room's own materials)
-    const halo = new THREE.MeshBasicMaterial({ map: haloTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false })
-    return { root: r, look: lk ? lk.position.clone() : new THREE.Vector3(0.15, 0.6, 0.1), marks: mk, pieces: ps, quilts: quiltsOf(byName),
-      cuts, leftX, balconyDoor, glass: byName('DormGlass'), bathDoor, bathX: bathDoor?.position.x ?? 0, faces: { ...FACES, left: leftX, back: backZ, bath: bathCutX }, bathWin: byName('DormBathWindow') as THREE.MeshToonMaterial | null,
-      mats: [...made.values(), halo, led],
-      tv: { g: tvCanvas.getContext('2d')!, tex: tvTex, box: tvBox, halo, last: -1, dark: false, left: 0, game: null as GameId | null, heard: heardNone() }, led, binAt,
-      lid: tubLid ? { o: tubLid, at: tubLid.position.clone() } : null, safe: { door: safeDoor, dial: safeDial, lever: safeLever, cash: safeCash } satisfies SafeNodes,
-      life, lifeMat: byName('LifeSheet') ?? new THREE.MeshToonMaterial(), shade: byName('DormLampShade') as THREE.MeshBasicMaterial | null, lampAt }
-  }, [gltf, binGltf, safeGltf, lifeGltf])
+  // (item 2031: put together from its models in rooms/dorm/build)
+  const room = useMemo(() => buildRoom(gltf.scene, binGltf.scene, safeGltf.scene, lifeGltf.scene), [gltf, binGltf, safeGltf, lifeGltf])
+  const { root, look, marks, quilts, cuts, balconyDoor, glass, bathDoor, bathX, bathWin, warmed, tv, led, binAt, safe, life, lifeMat, shade, lampAt } = room
   // (what's on the television heard low across the room while it's on (items 612, 613), let go as the room's gone down from)
   const hum = useMemo(() => tvMurmur(), []), gameHum = useMemo(() => gameSound(), [])
   useEffect(() => {
@@ -1882,22 +1668,13 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
   const outer = useRef<THREE.Group>(null)
   const layered = useRef(0)
   useLayoutEffect(() => { if (outer.current) toDorm(outer.current) })
-  // (gone down from, the room let go of the GPU (item 457: the shop alone loaded downstairs): every geometry in it (the model's, kept by the
-  // loader, sent up again as it's next gone up to; its ink lines' and its merges', made again) and its own materials and their pictures; not
-  // the ink's one material, nor anything the shop shares)
-  useEffect(() => () => {
-    root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry?.dispose() })
-    for (const mat of mats) {
-      for (const v of Object.values(mat)) if ((v as THREE.Texture | null)?.isTexture) (v as THREE.Texture).dispose()
-      mat.dispose()
-    }
-    life.dispose()
-  }, [root, mats, life])
+  // (gone down from, the room let go of the GPU (item 457: the shop alone loaded downstairs); the loader's own shapes sent up again as it's next gone up to)
+  useEffect(() => () => room.dispose(), [room])
   useEffect(() => {
     if (wasOpen.current && !open) for (const m of living) if (DORM_LIFE.downAt.has(m.id) && !DORM_LIFE.upAt.has(m.id)) { DORM_LIFE.upAt.set(m.id, performance.now()); DORM_LIFE.downAt.delete(m.id) }
     wasOpen.current = open
   }, [open, living])
-  // (asleep: the table folded away, each sleeper's futon laid; else the table out, the futons in the closet)
+  // (the room as it is now: which walls stand, whose futons are laid, the lamp, and all that moves of itself (dorm/things.ts))
   useFrame(({ camera }, dt) => {
     if (++layered.current % 20 === 0 && outer.current) toDorm(outer.current)
     // (each of its walls away while the camera's out past it, back as it comes round (game/staff/dormView's wallsAway): the left one and the closet's shell (item 426), the back one and the bathroom's
@@ -1905,9 +1682,9 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     // 2016: the low right one, and the front one, there only with the view on some other side)
     CAM_IN.copy(camera.position)
     root.worldToLocal(CAM_IN)
-    const away = wallsAway(CAM_IN.x, CAM_IN.z, faces, AWAY)
+    const away = wallsAway(CAM_IN.x, CAM_IN.z, FACES, AWAY)
     const stand = (o: THREE.Object3D | null, on: boolean) => { if (o && o.visible !== on) o.visible = on }
-    stand(cuts.left, !away.left); stand(cuts.right, !away.right); stand(cuts.back, !away.back); stand(cuts.front, !away.front); stand(cuts.bath, !away.bath)
+    stand(cuts.left, !away.left); stand(cuts.right, !away.right); stand(cuts.back, !away.back); stand(cuts.front, !away.front); stand(cuts.bath, !away.bath); stand(cuts.closet, !away.closet)
     stand(bathDoor, !away.back); stand(backHung.current, !away.back); stand(alley.current, !away.back); stand(balconyDoor, !away.right)
     // (the bathroom's door sliding (item 427): a little pull the other way first, along into the wall's pocket, a few millimetres past and
     // back as it stops)
@@ -1955,10 +1732,8 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     // (the lid's two back boards lifted forward onto its front one, and back: by the beat while one's in their turn (off before they're in the
     // tub, on again after they're out), eased back on once none is (the clock jumped past it); the tub's water steaming as it's uncovered)
     lidOff.current = held ? lid : lidOff.current + (lid - lidOff.current) * Math.min(1, dt * 2.5)
-    if (tubLid) {
-      const t = THREE.MathUtils.smoothstep(lidOff.current, 0.02, 0.98)
-      tubLid.o.position.set(tubLid.at.x, tubLid.at.y + LID_ON.y * t + LID_ON.lift * Math.sin(Math.PI * t), tubLid.at.z + LID_ON.z * t)
-    }
+    const tubLid = room.moving.get('DormTubLid'), lidT = THREE.MathUtils.smoothstep(lidOff.current, 0.02, 0.98)
+    tubLid?.at.set(0, LID_ON.y * lidT + LID_ON.lift * Math.sin(Math.PI * lidT), LID_ON.z * lidT)
     steamTub.current = lidOff.current
     steamMat.current = puff
     steamOut.current += (billow * 0.8 - steamOut.current) * Math.min(1, dt * (billow * 0.8 > steamOut.current ? 4 : 0.7))
@@ -1974,28 +1749,13 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     }
     alleyTo()
     windowTo(bathWin, cloudNow(ALLEY ? ALLEY.mat.uniforms.uRain.value : 0))
+    // (whether any futon's laid just now: where they go is only settled with none of them out)
     let anyone = false
-    living.forEach((_, k) => {
-      // (laid while they lie in it, and while they're getting up out of it (item 474): the futon's put away, and the table brought out, once
-      // they're up, not the moment the clock turns with them still under the quilt)
-      const laid = BEDS_LAID[k]
-      // (item 1674: their own set laid by Resident, the owner's standard, not the room's)
-      const bed = pieces[`DormBedding${k}`]
-      if (bed) bed.visible = false
-      anyone ||= laid
-    })
-    // (item 1557: the free ones put away, but the owner's while he's up here on it (OwnerAlone lays it))
-    for (let k = living.length; k <= UP_FUTONS; k++) {
-      const bed = pieces[`DormBedding${k}`], his = DORM_FUTONS.on && DORM_FUTONS.k === k && BEDS_LAID[k]
-      // (item 1674: his own futon laid there by OwnerAlone, not the room's)
-      if (bed) bed.visible = false
-      anyone ||= his
-    }
-    if (pieces.DormTable) pieces.DormTable.visible = !anyone
-    if (pieces.DormTableAway) pieces.DormTableAway.visible = anyone
+    for (let k = 0; k < Math.max(living.length, UP_FUTONS); k++) anyone ||= BEDS_LAID[k]
     // (item 1960: what those up here ask of the room: the table out, somebody asleep, the television held off; three living in, their futons side by side, set out as none's
     // laid; the lamp lit while anybody's up and it's dark out, eased up and down)
-    AT_HOME.table = !anyone
+    // (item 2031: the table's always out: they sleep in a room of their own behind it)
+    AT_HOME.table = true
     AT_HOME.asleep = LAIN.some((l, k) => l && k < living.length) || DORM_FUTONS.on
     for (let k = 0; k < living.length; k++) AT_HOME.abed[k] = !!LAIN[k]
     AT_HOME.tvOff = DORM_TV.hold.manual === false
@@ -2003,6 +1763,7 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     const up = AT_HOME.h.who.size > 0 || living.some((m, k) => !LAIN[k] && AT_HOME.walkers.has(m.id)) || (OWNER_UP.walking || SAFE_TRIP.on)
     const dark = document.documentElement.dataset.sky !== 'day'
     AT_HOME.lamp += ((up && dark ? 1 : 0) - AT_HOME.lamp) * Math.min(1, dt * 5)
+    drawThings(room, dt, away, NOW_IN(residents.length ? residents : living, dark, up))
     if (shade) shade.color.copy(SHADE_OFF[document.documentElement.dataset.sky ?? 'day'] ?? SHADE_OFF.day).lerp(TV_GLOW.copy(SHADE).lerp(SHADE_TWO, TWO.k), AT_HOME.lamp)
     // (and the light it gives, one of the shop's lent to it (scene/props/floors' UP_LAMP): out from the foot of its shade)
     root.localToWorld(LAMP_W.copy(lampAt))
@@ -2074,15 +1835,15 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
       {/* (item 1960: what each of those living in is at, worked out before any of them's drawn) */}
       <HomeDriver living={living} open={open} offs={living.map((m) => (isGuest(m.id) ? 2 : offToday(m.id) ? 1 : 0)).join('')} going={going} />
       {/* (and the owner, up to see them: his frame after the director's, before what lies about the room is drawn as it is now) */}
-      <OwnerVisit top={marks.top} foot={marks.foot} living={living.length} fig={BOSS_FIG} life={life} lifeMat={lifeMat} />
+      <OwnerVisit top={marks.top} living={living.length} fig={BOSS_FIG} life={life} lifeMat={lifeMat} />
       {[...living, ...going].slice(0, LIVE_IN).map((m, k) => <Resident key={m.id} m={m} k={k} marks={marks} open={open} quilt={quilts[k % 2]} off={offToday(m.id) || isGuest(m.id)} guest={isGuest(m.id)} life={life} lifeMat={lifeMat} out={k >= living.length ? goneDown : undefined} />)}
       <LooseThings life={life} mat={lifeMat} living={living} />
       {/* (item 2015: the balcony off the landing, its door, the washing out on it) */}
       <Balcony life={life} mat={lifeMat} door={balconyDoor} glass={glass} view={ALLEY?.mat ?? null} thing={roomThing} />
       {/* (the owner's turn in the bath up here, and across to her after it (item 1244): before OwnerBeside, which takes him from there) */}
-      <OwnerBath living={living} marks={marks} wallX={leftX} />
+      <OwnerBath living={living} marks={marks} />
       {/* (the night the owner's up here with one of them (item 637)) */}
-      <OwnerBeside living={living} marks={marks} mats={mats} wallX={leftX} />
+      <OwnerBeside living={living} marks={marks} mats={warmed} />
       {/* (item 1557: the owner up here alone, on the free futon) */}
       <OwnerAlone living={living} marks={marks} />
       {/* (item 1639: the owner up here with the night's money, putting it in the safe) */}
@@ -2105,8 +1866,8 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
         <planeGeometry args={[ALLEY_AT.w, ALLEY_AT.h]} />
       </mesh>}
       {/* (the stair's well: pointed at, it says where it goes; clicked, down to the shop) */}
-      <mesh position={[STAIR.x, 0.08, STAIR.z]} visible={false} {...things.stair}>
-        <boxGeometry args={[STAIR.w, 0.16, STAIR.d]} />
+      <mesh position={[STAIR_BOX.x, 0.08, STAIR_BOX.z]} visible={false} {...things.stair}>
+        <boxGeometry args={[STAIR_BOX.w, 0.16, STAIR_BOX.d]} />
       </mesh>
       {/* (the television (items 612, 613): pointed at, what's on; a left click on or off, a right click the next channel; the glow round it
           while it's on, added over its frame and the wall about it) */}

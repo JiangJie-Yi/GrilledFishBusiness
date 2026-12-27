@@ -26,7 +26,10 @@ feature('二樓的人不面著牆壁（第 2014 項）', () => {
     then('坐墊、墊子上、樓梯口都看得到房間裡', () => {
       for (const s of ALL) if (!AT_A_WALL.has(s) && !/^lie/.test(s)) expect(wallAhead(spotAt(s), spotAt(s).yaw), s).toBeGreaterThan(WALL_NEAR)
     })
-    and('在牆邊做事的只有這些：拿書、收吸塵器、摺衣服、晾毛巾、丟垃圾', () => { expect([...AT_A_WALL].sort()).toEqual(['bin', 'dock', 'fold', 'rack', 'shelf', 'shelfL']) })
+    // (item 2031: the kitchen along the left wall, each one's own shelf, the closet, the board, the calendar, the owner's radio, the washing machine and the plant by the window with them)
+    and('在牆邊做事的只有這些：拿書、收吸塵器、摺衣服、晾毛巾、丟垃圾，廚房、自己的架子、壁櫥、值日表、月曆、收音機、洗衣機、澆花、取暖', () => {
+      expect([...AT_A_WALL].sort()).toEqual(['bin', 'calendar', 'closet', 'dock', 'duty', 'fold', 'fridge', 'kettle', 'own0', 'own1', 'own2', 'plant', 'rack', 'radio', 'shelf', 'shelfL', 'sink', 'warm', 'washer'])
+    })
   })
 
   scenario('兩個人、三個人在一起的每一種畫面，每個人眼前都有七十公分以上，或看著對方', ({ then, and }) => {
@@ -35,7 +38,7 @@ feature('二樓的人不面著牆壁（第 2014 項）', () => {
     and('站的地方不碰到家具，也不出房間', () => {
       for (const { act, way, ps } of all) for (const p of ps) {
         expect(clearAt(p.x, p.z), `${act} ${way ?? ''} (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`).toBeGreaterThan(0.19)
-        expect(Math.max(Math.abs(p.x) - ROOM.x1, Math.abs(p.z) - ROOM.z1)).toBeLessThan(-0.2)
+        expect(Math.max(ROOM.x0 - p.x, p.x - ROOM.x1, ROOM.z0 - p.z, p.z - ROOM.z1)).toBeLessThan(-0.2)
       }
     })
     and('並肩坐的兩個人還是並肩（五十六到六十公分、朝同一邊），面對面的還是面對面', () => {
@@ -88,7 +91,7 @@ feature('二樓的人不面著牆壁（第 2014 項）', () => {
       const turnTo = (act: HomeAct, other: string | null) => {
         const ctx = ctxOf(), h = newHome(5); newDay(h, 3, ctx.minute)
         for (const [k, id] of ['a', 'b'].entries()) enterHome(h, id, k, null, ctx)
-        setAct(h, 'a', act, other, ctx); run(h, ctx, 3, () => {})
+        setAct(h, 'a', act, other, ctx); run(h, ctx, 2, () => {})
         return h
       }
       const tv = turnTo('tv', null).who.get('a')!

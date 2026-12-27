@@ -4,9 +4,9 @@
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { CLIMB_S, WALK_MPS, stepped } from '@/game/staff/dormLife'
+import { CLIMB_S, WALK_MPS } from '@/game/staff/dormLife'
 import { OWNER_AT_HOME, UP_S, askScene, askToGame, callAway, canTalk, enterHome, leaveHome, wayOut, type HomePerson } from '@/game/staff/dormHome'
-import { STAIR_TOP, footOver, lengthOfWay, stepAlong, type Pt } from '@/game/staff/dormPlaces'
+import { STAIR_TOP, footOver, lengthOfWay, onStair as stairAt, stepAlong, type Pt } from '@/game/staff/dormPlaces'
 import type { HandLie } from '@/game/staff/dormPoses'
 import { visitSeat } from '@/game/staff/ownerVisit'
 import { DORM_SAT } from '@/game/world/dormNow'
@@ -24,7 +24,7 @@ const ID = OWNER_AT_HOME
 const HEAD_TOP = 1.09
 /** the longest he's waited for to put by what he has (s); how quick his steps are, how far they lift him and rock him */
 const PUT_BY_S = 11, STEPS_S = 0.8 / 0.28, BOB = 0.035, ROCK = 0.09
-const AT = new THREE.Vector3(), DIR = new THREE.Vector3(), UNDO = new THREE.Matrix4(), P = new THREE.Vector3(), P2 = new THREE.Vector3(), HANG = new THREE.Vector3()
+const UNDO = new THREE.Matrix4(), P = new THREE.Vector3(), P2 = new THREE.Vector3(), HANG = new THREE.Vector3()
 const STEP: Pt & { yaw: number } = { x: 0, z: 0, yaw: 0 }
 const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 /** a hand of his where the pose has it, in his own frame, some of it (`on`) kept to where he sits as he leans (`undo`); his hands' parts rest at nothing, the mittens where they
@@ -38,9 +38,9 @@ function handTo(o: THREE.Object3D | undefined, h: HandLie, hang: THREE.Vector3, 
   o.position.copy(P).sub(HANG.copy(hang).applyEuler(o.rotation))
 }
 
-export const OwnerVisit = memo(function OwnerVisit({ top, foot, living, fig, life, lifeMat }: {
-  /** the stair's head and its foot out of sight down the well; how many live in; his figure's size in the room */
-  top: THREE.Vector3; foot: THREE.Vector3; living: number; fig: number; life: Life; lifeMat: THREE.Material }) {
+export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lifeMat }: {
+  /** the stair's head; how many live in; his figure's size in the room */
+  top: THREE.Vector3; living: number; fig: number; life: Life; lifeMat: THREE.Material }) {
   const g = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null)
   const job = useMemo<HomeJob>(() => ({ home: null }), []), held = useMemo(() => makeHeld(life, lifeMat), [life, lifeMat])
   const acting = useMemo(() => () => job.home?.a ?? null, [job]), faceOf = useMemo(() => () => job.face as CrewFace | undefined, [job])
@@ -71,11 +71,8 @@ export const OwnerVisit = memo(function OwnerVisit({ top, foot, living, fig, lif
     const place = (x: number, z: number, low: number) => { const k = low * low * (3 - 2 * low); o.position.set(x, floor + (AT_HOME.table ? footOver(x, z) : 0) - 0.03 * k, z) }
     /** on the stair, `c` of the way up it */
     const onStair = (c: number, down: boolean) => {
-      AT.copy(foot).lerp(top, c)
-      o.position.set(AT.x, foot.y + (top.y - foot.y) * stepped(c), AT.z)
-      DIR.copy(top).sub(foot)
-      if (down) DIR.negate()
-      s.yaw = Math.atan2(DIR.x, DIR.z)
+      stairAt(c, o.position)
+      s.yaw = down ? 0 : Math.PI
       moving = true
     }
     if (s.mode === 'climb') {

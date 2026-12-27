@@ -273,6 +273,8 @@ S.box((X0 - 0.012, TOP - 0.018, Z0), (X1 + 0.012, TOP, Z1 + 0.012), ch=0.004, ba
 S.box((X0 + 0.022, 0.232, Z0), (X1 - 0.022, 0.247, Z1 - 0.004), left="none", right="none", back="none")
 S.box((X0 + 0.022, 0.072, Z0), (X1 - 0.022, 0.086, Z1 - 0.004), left="none", right="none", back="none", under="none")
 S.box((X0 + 0.022, FLOOR, Z1 - 0.02), (X1 - 0.022, 0.072, Z1 - 0.014), "wood2", left="none", right="none", back="none", under="none", top="none")
+# (its back a panel, item 2031: it stands free, seen from where they sleep behind it)
+S.box((X0, FLOOR, Z0 - 0.008), (X1, TOP - 0.018, Z0 + 0.002), left="wood1", right="wood1", front="dark", under="none", top="none")
 S.face([(X0 + 0.022, 0.086, Z0 + 0.004), (X1 - 0.022, 0.086, Z0 + 0.004), (X1 - 0.022, TOP - 0.018, Z0 + 0.004), (X0 + 0.022, TOP - 0.018, Z0 + 0.004)], "dark")
 # (the comics: three runs of them, each pushed in a little more or less, one pulled half out)
 RM = 0.56 / 512
@@ -292,6 +294,13 @@ for i, (a, b, t) in enumerate(json.load(open(os.path.join(ART, "row.json")))):
 S.m = turn(-0.012, 0.247, -1.15, rx=-0.16, ry=-0.25)
 S.box((-0.055, 0, -0.006), (0.055, 0.084, 0.006), "wood2", ch=0.003, front=("photo", (0, 0, 1, 1)), under="none")
 S.m = Matrix.Identity(4)
+# (item 2031: a low stool at the shelf's end, a blanket folded on it, the fish (HeldFish) asleep on that: it lay on the safe, that stood there)
+for x_ in (-0.932, -0.758):
+    S.box((x_, FLOOR, -1.318), (x_ + 0.016, 0.326, -1.004), "wood1", under="none", top="none")
+S.box((-0.916, 0.12, -1.17), (-0.758, 0.135, -1.15), "wood2", left="none", right="none")
+S.box((-0.938, 0.326, -1.325), (-0.736, 0.342, -0.997), "wood1", ch=0.004)
+S.box((-0.93, 0.342, -1.315), (-0.744, 0.361, -1.007), "teal", ch=0.007, under="none")
+S.box((-0.928, 0.361, -1.312), (-0.747, 0.379, -1.011), "teal", ch=0.007, under="none")
 # (the snack basket: wicker, a bag of crisps, noodles, rice crackers, gummies stood up in it)
 BX0, BX1, BZ0, BZ1, BH = -0.665, -0.455, -1.3, -1.145, 0.075
 low = [(BX0 + 0.012, TOP, BZ1 - 0.01), (BX1 - 0.012, TOP, BZ1 - 0.01), (BX1 - 0.012, TOP, BZ0 + 0.01), (BX0 + 0.012, TOP, BZ0 + 0.01)]
@@ -457,9 +466,10 @@ for i, (x_, col) in enumerate(((-0.334, "pink"), (-0.24, "teal"), (-0.146, "yell
     q.box((-0.053, -0.10525, -0.00675), (0.053, 0.10525, 0.00675), col, ch=0.0045, front=("phone",))
     made.append(q.make())
 
-# ---------------------------------------------------------------- the towels' rack and the washing, in the front corner
+# ---------------------------------------------------------------- the towels' rack along the low right wall by the washing machine (item 2031: it stood in the front left corner); the washing
 RX0, RX1, RZ, BAR = -1.765, -1.355, 1.26, 0.6
 R_ = Shape("LifeRack")
+R_.m = turn(1.72, 0, 2.19, ry=math.pi / 2) @ turn(-(RX0 + RX1) / 2, 0, -RZ)
 for x_ in (RX0, RX1):
     R_.tube([(x_, FLOOR + 0.02, RZ), (x_, BAR + 0.03, RZ)], 0.011, "wood1", n=8)
     R_.box((x_ - 0.014, FLOOR, RZ - 0.075), (x_ + 0.014, FLOOR + 0.024, RZ + 0.075), ch=0.004, under="none")
@@ -467,19 +477,15 @@ for y_ in (BAR, 0.34):
     R_.tube([(RX0, y_, RZ), (RX1, y_, RZ)], 0.008, "bamboo", n=8, close=False)
 # (the basket of washing: wicker, turned; its rim)
 n = 16
-keep = R_.m
+keep = Matrix.Identity(4)
 R_.m = turn(-0.86, FLOOR, 1.17)
 R_.turned([(0.118, 0), (0.146, 0.185), (0.152, 0.188), (0.152, 0.2), (0.14, 0.2), (0.108, 0.02)], n, [("wicker", 0, 1, 4), "wood2", "wood1", "wood2", ("wicker", 0, 1, 4)], close=("wood2", False))
 R_.cap([(0.108 * math.cos(2 * math.pi * i / n), 0.02, -0.108 * math.sin(2 * math.pi * i / n)) for i in range(n)], "wood2", True)
 R_.m = keep
-# (the vacuum's dock by the closet: a foot and a post to hang it on)
-R_.box((-1.785, FLOOR, -0.84), (-1.655, FLOOR + 0.018, -0.68), "pale", ch=0.005, under="none")
-R_.box((-1.785, FLOOR + 0.018, -0.785), (-1.765, FLOOR + 0.5, -0.735), "pale", ch=0.004, under="none")
-# (the cleaning rota on the wall over the chest of drawers, two pins to it; a magazine left out by the television's stand)
-R_.m = turn(-1.5, 1.3, -1.345, rz=0.03)
-R_.box((-0.15, -0.1, 0), (0.15, 0.1, 0.003), "paper", front=("rota",), back="none")
-for x_ in (-0.14, 0.14):
-    R_.box((x_ - 0.006, 0.085, 0.003), (x_ + 0.006, 0.097, 0.01), "red", ch=0.002, back="none")
+# (the vacuum's dock on the left wall between the chest of drawers and the fridge: a foot and a post to hang it on)
+R_.box((-2.585, FLOOR, -0.84), (-2.455, FLOOR + 0.018, -0.68), "pale", ch=0.005, under="none")
+R_.box((-2.585, FLOOR + 0.018, -0.785), (-2.565, FLOOR + 0.5, -0.735), "pale", ch=0.004, under="none")
+# (the cleaning rota's a board of its own now, over the chest of drawers (item 2031, blender/dorm.py's TgDuty); a magazine left out by the television's stand)
 R_.m = turn(0.7, FLOOR, -0.78, ry=0.35)
 R_.box((-0.075, 0, -0.1), (0.075, 0.008, 0.1), "page", top=("mag",), under="none")
 R_.m = turn(0.71, FLOOR + 0.008, -0.79, ry=-0.15)

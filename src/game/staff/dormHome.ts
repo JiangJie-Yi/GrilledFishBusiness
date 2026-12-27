@@ -219,7 +219,7 @@ const QUEUE_MOST = 32, BIN_MOST = 45
 
 const nameOf = (p: HomePerson, b: Beat): SpotId | 'scene' | null => (b.at === undefined ? null : b.at === 'seat' ? (`seat${Math.max(0, p.seat)}` as SpotId) : b.at === 'shelf' && p.goal === 'shelfL' ? 'shelfL' : b.at)
 const spotOf = (p: HomePerson, b: Beat): (Pt & { yaw: number }) | null => { const n = nameOf(p, b); return n === 'scene' ? p.pair?.places?.[p.side] ?? null : n ? spotAt(n) : null }
-/** what's only at the shelf's right end: the pads on their dock; only at its left: the fish, lying on the safe */
+/** what's only at the shelf's right end: the pads on their dock; only at its left: the fish, lying on the stool there */
 const RIGHT_END: ReadonlySet<HoldId> = new Set<HoldId>(['pad']), LEFT_END: ReadonlySet<HoldId> = new Set<HoldId>(['fish'])
 /** the place they'd go to for this: the shelf's nearer end that's free, for what's to be had at either; null, someone's at it (or going to it) */
 function goalFor(h: Home, p: HomePerson, b: Beat): SpotId | 'scene' | null {
