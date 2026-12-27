@@ -8,7 +8,7 @@ import { isSpecial, SPECIAL_FISH, SPECIAL_IDS, type SpecialId } from '@/data/spe
 import { counted, readSpecial, SPECIAL_KEY, specialEntry, type DaySpecial } from '@/game/kitchen/daySpecial'
 import { readBook, type Eaten, type RubbingBook } from '@/game/play/fishRubbings'
 import { readVigor } from '@/game/staff/bossVigor'
-import { emptyBox, readBox, whenOf, whyNot, type IceBox, type NoUse, type ShopThen, type Use } from '@/game/stock/specialCatch'
+import { emptyBox, fishDay, fishMinute, readBox, whenOf, whyNot, type IceBox, type NoUse, type ShopThen, type Use } from '@/game/stock/specialCatch'
 import type { NoTrip, Offer, Picks } from '@/game/stock/marketStalls'
 import type { Catch } from '@/game/stock/marketTrip'
 import { keep } from '@/game/system/hotKeep'
@@ -19,6 +19,7 @@ import { hhmm } from '@/game/world/clock'
 import { marketCards } from '@/data/marketText'
 import { OPEN_AT } from '@/game/world/hours'
 import { ON_DUTY, SHOP } from '@/game/world/shopState'
+import { GAME_SPEED } from '@/scene/kit/speed'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { keptText } from '@/ui/kit/saveStore'
 import { callBack, MARKET } from './marketNow'
@@ -61,8 +62,8 @@ export const SPECIAL = keep(import.meta.hot, 'SPECIAL', {
   ask: null as Ask | null, card: null as Card | null, meal: null as Meal | null,
   /** wanted open with him still on the road: open as he's in */
   opens: false,
-  /** a rare fish just put down: its card's to open of itself, once */
-  shows: false,
+  /** a rare fish just put down: when its card's to open of itself, once (ms; 0, none to) */
+  shows: 0,
   app: null as AppSide | null,
   /** the last frame its 3D was drawn (ms): the meal's moved on by what's seen to be done, not by the clock */
   seenAt: -Infinity,
@@ -94,7 +95,9 @@ export function keeps(next: Partial<Kept>) {
   SPECIAL.kept = { ...SPECIAL.kept, ...next }
   tellSpecial()
 }
-export const today = () => { const c = getClock(); return businessDay(c.day, c.minute) }
+export const today = () => { const c = getClock(); return fishDay(c.day, c.minute) }
+/** the sky out there now (its day turns over at noon, a morning's the day's before: game/world/weather) */
+export const skyNow = () => { const c = getClock(); return weatherOf(businessDay(c.day, c.minute)) }
 /** anything left from another day put away (a game gone on with, the time skipped over) */
 export function tidy() {
   const { box, up } = SPECIAL.kept, d = today()
@@ -140,7 +143,7 @@ export const crewIn = () => [...ON_DUTY.in.keys()].filter((id) => !ON_DUTY.out.h
 export function shopThen(): ShopThen {
   const c = getClock()
   // (past midnight, after closing: tonight's opening is hours off still, but not for eating it by)
-  return { open: SHOP.open, minute: c.minute < 720 ? c.minute + 1440 : c.minute, opensAt: OPEN_AT, crew: crewIn().length, treated: SPECIAL.kept.fedOn === today() }
+  return { open: SHOP.open, minute: fishMinute(c.minute), opensAt: OPEN_AT, crew: crewIn().length, treated: SPECIAL.kept.fedOn === today() }
 }
 /** (up on the wall and the shop open: it's being sold) */
 export const canUse = (use: Use): NoUse | 'selling' | null => (SPECIAL.kept.up && SHOP.open && use !== 'special' ? 'selling' : whyNot(SPECIAL.kept.box, use, shopThen()))
@@ -176,6 +179,8 @@ export const fishName = (id: string, lang: Lang) => (isSpecial(id) ? SPECIAL_FIS
 // ---- the meal
 /** the longest each part of it may take by the clock (minutes), seen to be done: past it, it's moved on all the same (nobody left waiting for a way that isn't there) */
 export const MEAL_MOST: Readonly<Record<Exclude<MealStep, 'done'>, number>> = { fetch: 60, grill: 90, carry: 40, eat: 60 }
+/** (and for his coals to catch, that many more of them for each time over the clock runs: they catch in the world's own time) */
+const COALS_CATCH = 32
 /** the night's last customer gone (autoPilot's closing): what's to be eaten after it begun; whether the crew stay for it, and till they're back from the bar */
 export function mealAfter() {
   SPECIAL.app?.lastOut()
@@ -214,7 +219,7 @@ export function mealTick(skipped = false) {
   for (let i = 0; i < 4; i++) {
     const m = SPECIAL.meal, now = minutesNow()
     if (!m || m.step === 'done') return
-    const seen = !skipped && performance.now() - SPECIAL.seenAt < 4000, most = seen ? MEAL_MOST[m.step] : BY_CLOCK[m.step]
+    const seen = !skipped && performance.now() - SPECIAL.seenAt < 4000, most = seen ? MEAL_MOST[m.step] + (m.step === 'grill' ? COALS_CATCH * Math.max(1, GAME_SPEED.value) : 0) : BY_CLOCK[m.step]
     if (now < m.since + most) return
     mealOn(m.step, NEXT[m.step], skipped ? m.since + most : now)
   }
@@ -224,7 +229,7 @@ export type { Eaten }
 /** what's said over the scooter as the pointer's on it (guestbar/scooterNow's): what a click does, or why there's no going */
 export function scooterTip(lang: Lang) {
   const c = getClock(), t = MARKET.trip, why = t.phase !== 'home' ? 'away' : SPECIAL.app?.why() ?? null, says = marketCards(lang)
-  return why ? says.no(why, rainAt(weatherOf(today()), c.minute) > 0, hhmm((t.due + MOST.coming) % 1440)) : says.tip
+  return why ? says.no(why, rainAt(skyNow(), c.minute) > 0, hhmm((t.due + MOST.coming) % 1440)) : says.tip
 }
 
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __special: { SPECIAL, keeps, openCard, openScooterCard, openBoxCard, canUse, mealOn } })

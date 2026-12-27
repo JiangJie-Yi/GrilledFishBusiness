@@ -121,7 +121,7 @@ export const marketCards = (lang: Lang) => {
   return {
     scooter: t('機車', 'バイク', 'Scooter'), close: t('關閉', '閉じる', 'Close'),
     go: t('現在去市集', '今から市場へ', 'To the market now'),
-    self: t('好天氣他自己會去，大約隔天一次', '晴れた日は自分で行く、だいたい一日おき', 'On fine days he goes by himself, every other day or so'),
+    self: t('好天氣他自己會去，大約隔天一次', '晴れた日は、一日おきに自分で', 'On fine days he goes by himself'),
     /** why he can't just now (game/stock/marketStalls' NoTrip); `wet`: it's raining already */
     no: (why: 'open' | 'away' | 'been' | 'rain' | 'early' | 'shut' | 'tired' | 'busy', wet: boolean, back: string) => ({
       open: t('營業中，老闆走不開', '営業中は離れられない', 'The shop’s open: he can’t leave it'),
@@ -138,7 +138,7 @@ export const marketCards = (lang: Lang) => {
     photo: t('市集傳來的照片', '市場からの写真', 'From the market'),
     have: (n: number) => t(`店裡 ${n}`, `店に ${n}`, `${n} in`),
     off: (p: number) => t(`便宜 ${p}%`, `${p}%安い`, `${p}% off`),
-    rare: t('特殊', '珍魚', 'Rare'), whole: (kg: string, n: number) => t(`${kg}・${n} 份`, `${kg}・${n}食`, `${kg}, ${n} portions`),
+    rare: t('特殊', '珍魚', 'Rare'), whole: (kg: string, n: number) => t(`${kg}・${n} 份`, `${kg}・${n}食`, `${kg}, serves ${n}`),
     take: t('買', '買う', 'Buy'), taken: t('要買', '買う', 'Buying'),
     dear: t('錢不夠，買不起', 'この魚には予算不足', 'Too dear for today'),
     crate: t('箱子', '箱', 'Crate'), least: t('少一份', '一つ減らす', 'One less'), more: t('多一份', '一つ増やす', 'One more'),
@@ -150,7 +150,7 @@ export const marketCards = (lang: Lang) => {
     use: { self: t('自己吃', '自分で食べる', 'For himself'), treat: t('犒賞員工', 'みんなに', 'For the crew'), special: t('當日限定', '本日限定', 'Today’s special') },
     does: {
       self: (was: number, now: number) => (now > was ? t(`最大精神 ${was} → ${now}`, `気力上限 ${was} → ${now}`, `Most energy ${was} → ${now}`) : t(`最大精神已滿 ${now}`, `気力上限は最大 ${now}`, `Most energy: ${now}`)),
-      treat: (bond: number, pair: number) => t(`好感 +${bond}，彼此 +${pair}`, `好感度 +${bond}、互いに +${pair}`, `Fonder +${bond}, each other +${pair}`),
+      treat: (bond: number, pair: number) => t(`好感 +${bond}，彼此 +${pair}`, `好感度 +${bond}、互いに +${pair}`, `Bond +${bond}, crew +${pair}`),
       special: (n: number, price: string) => t(`${n} 份，一份 ${price}`, `${n}食、一食 ${price}`, `${n} at ${price} each`),
     },
     when: { now: t('現在烤', '今焼く', 'Now'), after: t('收店後烤', '閉店後に', 'After closing'), wall: t('馬上掛出去', 'すぐ掲示', 'Up at once') },

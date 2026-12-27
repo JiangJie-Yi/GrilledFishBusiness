@@ -15,7 +15,7 @@ import { GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/g
 import { setOffPace } from '@/game/staff/setOff'
 import { keep } from '@/game/system/hotKeep'
 import { OWNER_AT, SHOP, STAFF_SAY } from '@/game/world/shopState'
-import { BOSS_BED, CAT_FEED, GRILL_SCALE, OWNER_GRILL, OWNER_OUT, bossAway, ownerAway, ownerReady, ownerWaited, type Seat } from '@/shops/grill/bar'
+import { ALONG, BOSS_BED, CAT_FEED, GRILL_SCALE, LAY, OWNER_GRILL, OWNER_OUT, bossAway, ownerAway, ownerReady, ownerWaited, type Seat } from '@/shops/grill/bar'
 import { cleared, MEAL, settingOf } from '@/shops/grill/kitchen/mealNow'
 import { gulpSound, tasteHeard } from '@/shops/grill/sounds/chewSound'
 import { clapSound, plateClink } from '@/shops/grill/sounds/restroomSound'
@@ -33,8 +33,9 @@ import { FISH_HALF } from './catFish'
 import { rareK } from './rareFish'
 import { SPEED } from './walking'
 
-/** where the platter's put out on the cook table (its corner by the aisle, behind the tasting dish) and where he stands to it (the bar's frame): his belly clear of the table's edge */
-const TABLE = { x: -2.285, z: 0.53, stand: -2.675 } as const
+/** where the platter's put out on the cook table (its corner by the aisle, behind the tasting dish) and where he stands to it, on the fire's own lines (ALONG and LAY in roasting's frame: his
+ * figure's is the way in's, turned another way): his belly clear of the table's edge */
+const TABLE = { along: 2.022, lay: 1.828, stand: 2.608 } as const
 /** where he has it in his hands (the bar's metres): on before him clear of his belly, up off his feet; his palms at its ends, under its rim */
 const HOLD = { out: 0.365, up: 0.42, half: 0.2, under: 0.016 } as const
 /** taken up, set down (s); looked at whether he may set out so often (ms); no longer out than this (s, the game's) */
@@ -52,6 +53,8 @@ type Trip = {
   pts: THREE.Vector3[]; cum: number[]
   /** his ways out: to the table's corner, and on from there to his stool */
   first: THREE.Vector3[]; then: THREE.Vector3[]
+  /** where the platter stands on his table (the world's), and the way he faces to it */
+  rest: THREE.Vector3; tableYaw: number
   course: Course; beat: string; took: number
 }
 const TRIP = keep(import.meta.hot, 'ownerMeal', { current: null as Trip | null, last: -1 })
@@ -82,13 +85,22 @@ export function dropOwnerMeal(o?: THREE.Object3D) {
   ownerAway('meal', false)
 }
 
+const DIR = new THREE.Vector3(), PQ = new THREE.Quaternion()
+/** a way in `from`'s frame (x, z) as a turn about the upright in his figure's (`par`) */
+function yawIn(par: THREE.Object3D, from: THREE.Object3D, x: number, z: number) {
+  DIR.set(x, 0, z).transformDirection(from.matrixWorld).applyQuaternion(par.getWorldQuaternion(PQ).invert())
+  return Math.atan2(DIR.x, DIR.z)
+}
+/** by his table so far out from the fire (roasting's frame) */
+const byTable = (lay: number, out: THREE.Vector3) => out.set(0, 0, 0).addScaledVector(ALONG, TABLE.along).addScaledVector(LAY, lay)
+
 /** the platter out on his table for the fish to come off the fire onto */
 function putOut(par: THREE.Object3D) {
-  const p = MEAL.plate
-  if (p.on && !MEAL.over) return
-  par.updateWorldMatrix(true, false)
-  par.localToWorld(p.at.set(TABLE.x, 0, TABLE.z)).y = OWNER_GRILL.top
-  faced(Math.PI / 2, par, p.q)
+  const p = MEAL.plate, fr = BOSS_BED.frame
+  if (!fr || (p.on && !MEAL.over)) return
+  fr.updateWorldMatrix(true, false); par.updateWorldMatrix(true, false)
+  fr.localToWorld(byTable(TABLE.lay, p.at)).y = OWNER_GRILL.top
+  faced(yawIn(par, fr, -LAY.x, -LAY.z), par, p.q)
   p.on = true; p.k = 1
   MEAL.over = false; MEAL.fish = null; MEAL.had = 0; MEAL.r = 0
   plateClink(p.at)
@@ -100,7 +112,7 @@ function seatFor(seats: readonly Seat[]) {
   for (let n = 0; n < seats.length; n++) if (seats[n].counter === 0 && freeSeat(n) && (best < 0 || Math.abs(n - HIS_SEAT) < Math.abs(best - HIS_SEAT))) best = n
   return best
 }
-/** the fish done, whether he may set off with it now, and does: his ways laid (in `par`'s frame) */
+/** the fish done, whether he may set off with it now, and does: his ways laid (in `par`'s frame; the seats are in the bar's, his table in the fire's) */
 function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THREE.Object3D): boolean {
   if (now - tried < TRY_MS) { if (waits) ownerWaited('meal'); return false }
   tried = now
@@ -110,11 +122,11 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THRE
   if (OWNER_OUT.by !== null || bossAway() || BOSS_TASTE.at || BOSS_DRINK.at || now - OWNER_AT.hereAt > 600 || HOOD_DUTY.wait || CAT_FEED.coming) return false
   const boss = scene.getObjectByName('BossFollow'), seat = seatFor(bar.seats)
   if (!boss || seat < 0) return false
-  fr.updateWorldMatrix(true, false); par.updateWorldMatrix(true, false); boss.updateWorldMatrix(true, false)
+  fr.updateWorldMatrix(true, false); par.updateWorldMatrix(true, false); boss.updateWorldMatrix(true, false); bar.frame.updateWorldMatrix(true, false)
   const at = boss.getWorldPosition(new THREE.Vector3()), homeAt = fr.worldToLocal(at.clone())
   // (his ways home, the other way about: from the table's corner to his place, from his stool to the table's corner)
-  const spot = fr.worldToLocal(par.localToWorld(new THREE.Vector3(TABLE.stand, par.worldToLocal(at.clone()).y, TABLE.z)))
-  const stool = fr.worldToLocal(par.localToWorld(standAt(bar.seats, seat, par, new THREE.Vector3())))
+  const spot = byTable(TABLE.stand, new THREE.Vector3()).setY(homeAt.y)
+  const stool = fr.worldToLocal(bar.frame.localToWorld(standAt(bar.seats, seat, bar.frame, new THREE.Vector3())))
   const a = home(spot.clone(), homeAt.clone()), b = home(stool.clone(), spot.clone())
   if (!a || a.length < 2 || !b || b.length < 2) return false
   a[0].y = a[1].y; a[a.length - 1].y = homeAt.y
@@ -126,7 +138,8 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THRE
   MEAL.fish ??= m.fish.id as SpecialId
   MEAL.t = -1
   TRIP.last = m.began
-  TRIP.current = { phase: 'toTable', meal: m.began, crew, seat, t: 0, age: 0, d: 0, yaw: homeYaw, homeYaw, turned: 0, pts: first, cum: runOf(first), first, then, course: hisCourse(), beat: '', took: 0 }
+  TRIP.current = { phase: 'toTable', meal: m.began, crew, seat, t: 0, age: 0, d: 0, yaw: homeYaw, homeYaw, turned: 0, pts: first, cum: runOf(first), first, then, rest: MEAL.plate.at.clone(),
+    tableYaw: yawIn(par, fr, -LAY.x, -LAY.z), course: hisCourse(), beat: '', took: 0 }
   ownerAway('meal', true)
   STONE_CANDLE.holdFire = SHOP.open
   o.position.copy(first[0])
@@ -186,7 +199,7 @@ const onBar = (o: THREE.Object3D, out: THREE.Vector3) => { const y = OWNER_GRILL
 function between(rests: THREE.Vector3, k: number) { MEAL.plate.at.lerpVectors(rests, HELD, k).y += 0.05 * Math.sin(Math.PI * k) }
 const REST = new THREE.Vector3()
 
-/** his meal this frame (`o` lanternRound's figure of him, `par` the bar's frame): true while he's out with it */
+/** his meal this frame (`o` lanternRound's figure of him, `par` the frame that's in: the way in's): true while he's out with it */
 export function ownerMeal(o: THREE.Object3D, par: THREE.Object3D, dt: number, now: number, scene: THREE.Object3D, shade: THREE.Object3D | null): boolean {
   let r = TRIP.current
   const m = SPECIAL.meal
@@ -221,14 +234,14 @@ export function ownerMeal(o: THREE.Object3D, par: THREE.Object3D, dt: number, no
     }
     case 'take': case 'put': {
       // ---- at his table's corner, turned to it: the platter up off it before him, or down on it again
-      r.yaw = turnEase(r.yaw, Math.PI / 2, dt, 7)
+      r.yaw = turnEase(r.yaw, r.tableYaw, dt, 7)
       o.rotation.set(0, r.yaw, 0)
       before(o)
-      par.localToWorld(REST.set(TABLE.x, 0, TABLE.z)).y = OWNER_GRILL.top
+      REST.copy(r.rest)
       const taking = r.phase === 'take', s = taking ? TAKE_S : SET_S, u = r.t / s
       const reach = taking ? span(u, 0.06, 0.42) : 1, up = taking ? span(u, 0.48, 1) : 1 - span(u, 0, 0.6), off = taking ? 0 : span(u, 0.68, 1)
       between(REST, up)
-      faced(r.yaw * up + (Math.PI / 2) * (1 - up), par, MEAL.plate.q)
+      faced(r.tableYaw + Math.atan2(Math.sin(r.yaw - r.tableYaw), Math.cos(r.yaw - r.tableYaw)) * up, par, MEAL.plate.q)
       const bend = 0.2 * Math.max(0, reach - up - off)
       ud.stoop = bend > 0.02 ? { bend, squat: 0, back: 0, nod: -0.05 } : false
       if (off < 1) hold(o, taking ? reach : 1 - off); else ud.holdR = ud.holdL = undefined
@@ -252,8 +265,10 @@ export function ownerMeal(o: THREE.Object3D, par: THREE.Object3D, dt: number, no
     }
     case 'pull': case 'step': case 'slide': case 'slideOut': case 'stepDown': case 'push': {
       // ---- onto his stool with it in his hands (the stool drawn out with his foot), or down off it
-      r.yaw = turnEase(r.yaw, barYaw(bar.seats[r.seat]), dt, 7)
-      const done = onStool(bar.seats, r.seat, r.phase, r.t, par, o.position)
+      const to = barYaw(bar.seats[r.seat])
+      r.yaw = turnEase(r.yaw, yawIn(par, bar.frame, Math.sin(to), Math.cos(to)), dt, 7)
+      const done = onStool(bar.seats, r.seat, r.phase, r.t, bar.frame, o.position)
+      par.worldToLocal(bar.frame.localToWorld(o.position))
       o.rotation.set(0, r.yaw, 0)
       if (shade) { shade.position.y = -o.position.y / STAFF_SCALE; shade.scale.setScalar(shadeSize(Math.max(0, o.position.y))) }
       before(o)

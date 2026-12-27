@@ -18,7 +18,7 @@ import { mealBond, mealPairs, MEAL_BOND, type CrewMeal } from '@/game/staff/crew
 import { CANDIDATES } from '@/game/staff/hiring'
 import { natureOf } from '@/game/staff/nature'
 import {
-  ANSWER, CASH_LEAST, cheapDay, crateOf, freshWants, goesAt, hisPicks, LATEST, LOW_KINDS, missesAfter, offerOf, PETROL, picksCost, picksSave, rideable, spendMost, wantsToGo, whyNoTrip,
+  ANSWER, CASH_LEAST, cheapDay, crateOf, freshWants, goesAt, hisPicks, LATEST, LOW_KINDS, missesAfter, offerOf, PETROL, picksCost, picksSave, rideable, spendMost, TRIP, wantsToGo, whyNoTrip,
   type Picks,
 } from '@/game/stock/marketStalls'
 import { MOST, STAY, type Crate } from '@/game/stock/marketTrip'
@@ -26,11 +26,11 @@ import { afterClosing, boxed, chosen, emptyBox, whenOf, type Use } from '@/game/
 import { dateAt, hhmm } from '@/game/world/clock'
 import { SHOP } from '@/game/world/shopState'
 import { businessDay, weatherOf } from '@/game/world/weather'
-import { paused } from '@/scene/kit/speed'
+import { GAME_SPEED, paused } from '@/scene/kit/speed'
 import { CAT_FEED, OWNER_OUT, PANTRY, SELF_GRILL } from '@/shops/grill/bar'
 import { atMarket, MARKET, sendOff, gone } from '@/shops/grill/stock/marketNow'
 import { goodsSaid, ON_ORDER, withOrders } from '@/shops/grill/stock/onOrder'
-import { answer, canUse, crewIn, fishName, keeps, leftNow, mealHurried, mealTick, openBoxCard, shopThen, SPECIAL, tellSpecial, tidy, today, type Meal } from '@/shops/grill/stock/specialNow'
+import { answer, canUse, crewIn, fishName, keeps, leftNow, mealHurried, mealTick, openBoxCard, shopThen, skyNow, SPECIAL, tellSpecial, tidy, today, type Meal } from '@/shops/grill/stock/specialNow'
 import { getClock, minutesNow, onClock } from '@/ui/kit/clockStore'
 import { boxesSound, joySound, tabSound } from '@/ui/kit/uiSound'
 import { PREP_AT } from '@/app/timing'
@@ -46,6 +46,11 @@ import type { StockPart } from './stock'
 const PHOTO_AT = 8, LANDED = 5, LANDED_MOST = 10
 /** its card's up this long at the least, by the wall's clock (ms: at x4 five of the game's minutes are gone in a second) */
 const CARD_LEAST = 7000
+/** the box's card comes up once he's tipped the crate out into the ice (ms, his own time) */
+const TIPS_IN = 2000
+/** the shop waits so long to open for the rare fish's card to be answered (s) */
+const HELD_MOST = 30
+const NOON = 12 * 60
 /** the clock gone on by this much at once: the time skipped over */
 const SKIP = 20
 /** bought at the port that noon, not out of a van that came by the wholesaler's: a day fresher than what the vans bring */
@@ -72,8 +77,10 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     // ---- off to the market
     const busy = () => BOSS_BODY.bed !== 'off' || SELF_GRILL.on || !!CAT_FEED.call || OWNER_OUT.on || SPECIAL.meal !== null
     const why = () => {
-      const c = getClock()
-      return whyNoTrip({ minute: c.minute, weather: weatherOf(today()), open: SHOP.open, away: atMarket(), been: MARKET.trip.day >= c.day, fatigue: BOSS_BODY.fatigue, busy: busy() })
+      const c = getClock(), past = c.minute + TRIP - NOON
+      const no = whyNoTrip({ minute: c.minute, weather: skyNow(), open: SHOP.open, away: atMarket(), been: MARKET.trip.day >= c.day, fatigue: BOSS_BODY.fatigue, busy: busy() })
+      // (home past noon, off before it: the afternoon's sky as well, the sky's day turning over then)
+      return !no && c.minute < NOON && past > 0 && !rideable(weatherOf(c.day), NOON, past) ? 'rain' : no
     }
     /** `landed`: at the stalls already, as the time's been skipped over to the next opening */
     const goes = (landed = false) => {
@@ -124,7 +131,7 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       log(says.boxed(name))
       if (print) log(print === 'new' ? says.print(name, pagesOf(next)) : says.bigger(name, weightSaid(fish.kg), unitOf(fish.id)))
       if (isFull(next) && !kept.flag) { keeps({ flag: true }); log(says.full); joySound() }
-      SPECIAL.shows = !now.current.auto
+      SPECIAL.shows = now.current.auto ? 0 : performance.now() + TIPS_IN / Math.max(1, GAME_SPEED.value)
       tellSpecial()
     }
 
@@ -196,7 +203,7 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
         keeps({ vigor, had: first ? [...kept.had, id] : kept.had, book: bookNow })
         log(says.vigor(name, 100 + kept.vigor, 100 + vigor))
         if (kept.vigor < VIGOR_MOST) joySound()
-        speak(M.ATE_SELF, id)
+        if (BOSS_BODY.bed === 'off') speak(M.ATE_SELF, id)
         return
       }
       // (everyone who had it with him, that bit fonder of him, and of each other)
@@ -215,16 +222,26 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       joySound()
     }
 
-    /** another day's put away: a special of it off the stock with it */
-    const tidies = () => { if (SPECIAL.kept.up && SPECIAL.kept.up.day !== today()) down(); tidy() }
+    /** another day's put away: a special of it off the stock with it. One in its ice still, the shop never opened that night: he's had it himself, not thrown out */
+    const tidies = () => {
+      const { box, up } = SPECIAL.kept, d = today()
+      if (up && up.day !== d) down()
+      else if (box.fish && !up && box.day < d && !SPECIAL.meal) {
+        const fish = box.fish, at = minutesNow()
+        keeps({ box: emptyBox() })
+        eaten({ kind: 'self', fish, n: 0, night: true, step: 'done', since: at, began: at, who: [] })
+      }
+      tidy()
+    }
     SPECIAL.app = { why, send: () => { if (!why()) goes() }, use, lastOut, eaten, cooks }
     tidies()
 
     // ---- every second: off he goes, the picture comes, he makes up his own mind, the shop opens with him in
+    let held = 0
     const tick = window.setInterval(() => {
       if (paused()) return
       const c = getClock(), at = minutesNow(), trip = MARKET.trip, ask = SPECIAL.ask
-      if (SHOP.open) mealHurried()
+      if (SHOP.open) mealHurried(); else if (!SPECIAL.meal) tidies()
       mealTick()
       if (trip.phase === 'home' && c.minute >= goesAt(c.day) && c.minute <= LATEST && !SHOP.open && !SPECIAL.opens && MARKET.trip.day < c.day && goesToday(c.day) && !why()) goes()
       if (ask && trip.phase === 'away' && at >= ask.at) {
@@ -237,10 +254,14 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
         } else if (!ask.shut && at >= ask.until && (performance.now() - ask.shown > CARD_LEAST || at >= ask.most)) answer('these')
         else if (ask.shut && at >= ask.until) answer('these')
       }
-      if (SPECIAL.shows) { SPECIAL.shows = false; if (SPECIAL.kept.box.fish && !SPECIAL.kept.box.use && !SHOP.open) openBoxCard() }
+      if (SPECIAL.shows && performance.now() >= SPECIAL.shows) { SPECIAL.shows = 0; if (SPECIAL.kept.box.fish && !SPECIAL.kept.box.use && !SHOP.open) openBoxCard() }
       // (left to run itself, the shop has it up as the day's special)
       if (now.current.auto && SPECIAL.kept.box.fish && !SPECIAL.kept.box.use && !SHOP.open && !SPECIAL.meal && !atMarket()) use('special')
       if (SPECIAL.opens && !atMarket()) {
+        // (a rare fish home with him: the shop waits to hear what's to be done with it, or its card put away; the day's special can't go up once it's open. Not for ever)
+        held = (SPECIAL.card === 'box' || SPECIAL.shows) && SPECIAL.kept.box.fish && !SPECIAL.kept.box.use ? held + 1 : 0
+        if (held > 0 && held < HELD_MOST) return
+        held = 0
         SPECIAL.opens = false
         tellSpecial()
         if (!now.current.ai && now.current.sellable(now.current.dish)) { now.current.openFresh(); now.current.setAi(true) }

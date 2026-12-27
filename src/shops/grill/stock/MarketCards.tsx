@@ -12,7 +12,7 @@ import { SPECIAL_FISH, weightSaid } from '@/data/specialFish'
 import { allOf, picksCost, picksRoom, ROOM, spendMost, withGood, withRare, type Picks } from '@/game/stock/marketStalls'
 import { MOST } from '@/game/stock/marketTrip'
 import { pagesOf } from '@/game/play/fishRubbings'
-import { rainAt, weatherOf } from '@/game/world/weather'
+import { rainAt } from '@/game/world/weather'
 import { hhmm } from '@/game/world/clock'
 import { FitLine } from '@/ui/kit/FitLine'
 import { FoodArt } from '@/ui/art/FoodArt'
@@ -21,7 +21,7 @@ import { useClock } from '@/ui/kit/clockStore'
 import { useEsc } from '@/ui/kit/useEsc'
 import { tabSound, usePanelSound } from '@/ui/kit/uiSound'
 import { useTrip } from './marketNow'
-import { answer, heed, openCard, SPECIAL, today, useSpecial, type Ask } from './specialNow'
+import { answer, heed, openCard, skyNow, SPECIAL, useSpecial, type Ask } from './specialNow'
 
 const STORE = DISHES[0].id
 export const nameOf = (id: string, lang: Lang) => { const it = findItem(DISHES[0], id); return it ? ingredientName(it, lang) : id }
@@ -83,7 +83,7 @@ function Scooter({ lang }: { lang: Lang }) {
     <section className="mkt-card mkt-scooter" aria-label={w.scooter}>
       <CardHead title={w.scooter} close={w.close} onClose={() => openCard(null)} />
       <button type="button" className="mkt-go" disabled={!!why} onClick={() => { SPECIAL.app?.send(); openCard(null) }}><FitLine min={11}>{w.go}</FitLine></button>
-      <p>{why ? w.no(why, rainAt(weatherOf(today()), minute) > 0, hhmm((trip.due + MOST.coming) % 1440)) : w.self}</p>
+      <p>{why ? w.no(why, rainAt(skyNow(), minute) > 0, hhmm((trip.due + MOST.coming) % 1440)) : w.self}</p>
       <button type="button" className="mkt-book" onClick={() => openCard('book')}><Glyph id="fish" size={14} />{w.book}<b>{pages}/8</b></button>
     </section>
   )

@@ -2711,8 +2711,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       return
     }
     // (never left at it: two of the game's hours on, whatever it's come to, he's done; what there is of it into the bin (on to the next day with it over the fire, it lay there raw, nobody's, and
-    // he'd neither grill another nor go for the cat's))
-    if (mins - G.began > 120) {
+    // he'd neither grill another nor go for the cat's). Item 2032: a rare fish for a meal has its own (specialNow's MEAL_MOST), and never the bin)
+    if (!G.meal && mins - G.began > 120) {
       const q = G.key !== null ? pieceByKey(pieces.current, G.key) : undefined
       if (q && present(q) && !q.eaten && q.trash < 0 && !q.collected) binHis(q, now)
       endSelfGrill()

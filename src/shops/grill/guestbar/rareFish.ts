@@ -81,15 +81,20 @@ export function makeRareFish(look: RareLook, name: string): RareFish {
   }
   return f
 }
-/** how much of the one on the platter's been had (0 whole .. 1 all but its head): a chunk at a time off its tail's end on, each broken off with the chopsticks */
+/** what's left of it in the end, of its length: a whole fish its head, the collar its fin; the roe and the opened eel, nothing */
+const LEAVES: Partial<Record<SpecialId, number>> = { Karasumi: 0, Unagi: 0 }
+const leaves = (id: SpecialId) => LEAVES[id] ?? 0.32
+/** had to the last of it: a clean platter */
+export const allGone = (id: SpecialId, eaten: number) => eaten >= 1 && leaves(id) === 0
+/** how much of the one on the platter's been had (0 whole .. 1 all but what's left of it): a chunk at a time off its tail's end on, each broken off with the chopsticks */
 export function eatRare(scene: THREE.Object3D, id: SpecialId, eaten: number) {
   const p = partsOf(scene, id, 'done')
   if (!p) return
   const e = Math.min(1, Math.max(0, eaten)), n = MAX_BITES
   p.bites.uBiteCount.value = e > 0 ? 1 : 0
   if (e <= 0) return
-  // (in steps, as each mouthful's taken; its head's left)
-  const step = Math.ceil(e * n) / n, x = -FISH_HALF + step * 1.36 * FISH_HALF
+  // (in steps, as each mouthful's taken)
+  const step = Math.ceil(e * n) / n, x = -FISH_HALF + step * 2 * (1 - leaves(id)) * FISH_HALF
   p.bites.uBites.value[0].set(x - 0.9 * 0.3, 0.02 * Math.sin(step * 19), 0, 0.3)
   p.bites.uBiteTo.value[0].set(1, 0, 0, 0)
   p.bites.uBiteUp.value[0].set(0, 0, 1, 1)

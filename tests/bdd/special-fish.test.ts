@@ -5,9 +5,9 @@ import { DISHES } from '@/data/menu'
 import { yen } from '@/data/osaka'
 import { inSeason, isSpecial, portionsOf, priceWhole, SPECIAL_FISH, SPECIAL_IDS, specialItem, weightSaid } from '@/data/specialFish'
 import { eatenSo, isFull, pagesOf, readBook, rubbed, type RubbingBook } from '@/game/play/fishRubbings'
-import { afterClosing, boxed, chosen, emptyBox, NEEDS, portionsIn, readBox, takenOut, whenOf, whyNot, type ShopThen } from '@/game/stock/specialCatch'
+import { afterClosing, boxed, chosen, emptyBox, fishDay, fishMinute, NEEDS, portionsIn, readBox, takenOut, whenOf, whyNot, type ShopThen } from '@/game/stock/specialCatch'
 
-const AFTERNOON: ShopThen = { open: false, minute: 14 * 60 + 30, opensAt: 16 * 60 + 30, crew: 3, treated: false }
+const AFTERNOON: ShopThen = { open: false, minute: 14 * 60, opensAt: 16 * 60 + 30, crew: 3, treated: false }
 
 feature('特殊的魚：八種、各有季節、帶回來之後怎麼用（第 2032 項）', () => {
   scenario('八種，跟店裡原本賣的都不重複，每一種該有的都有', ({ then, and }) => {
@@ -53,12 +53,12 @@ feature('特殊的魚：八種、各有季節、帶回來之後怎麼用（第 2
   })
 
   scenario('放進冰盒，三種用法：做得到就做，做不到說得出原因', ({ given, when, then, and }) => {
-    given('下午三點十五分，冰盒裡一尾一公斤的午仔魚', (w) => { w.box = boxed({ id: 'Threadfin', kg: 1 }, 9) })
+    given('下午兩點，冰盒裡一尾一公斤的午仔魚', (w) => { w.box = boxed({ id: 'Threadfin', kg: 1 }, 9) })
     then('三份，三種用法都可以', (w) => {
       expect(portionsIn(w.box)).toBe(3)
       for (const u of ['self', 'treat', 'special'] as const) expect(whyNot(w.box, u, AFTERNOON)).toBeNull()
     })
-    and('離開店還有兩小時：自己吃、犒賞員工現在就做', () => { expect(whenOf('self', AFTERNOON)).toBe('now'); expect(whenOf('treat', AFTERNOON)).toBe('now') })
+    and('離開店還有兩個半小時，烤和吃都來得及：自己吃、犒賞員工現在就做', () => { expect(whenOf('self', AFTERNOON)).toBe('now'); expect(whenOf('treat', AFTERNOON)).toBe('now') })
     and('四點十分才回來，趕不及：收店後再吃；掛牌現在就掛', () => {
       const late = { ...AFTERNOON, minute: 16 * 60 + 10 }
       expect(late.opensAt - late.minute).toBeLessThan(NEEDS.self)
@@ -83,6 +83,11 @@ feature('特殊的魚：八種、各有季節、帶回來之後怎麼用（第 2
     given('冰盒裡有魚，沒有交代', (w) => { w.box = boxed({ id: 'Amadai', kg: 1.2 }, 9) })
     then('收店後是員工的宵夜', (w) => { expect(afterClosing(w.box)).toBe('crew') })
     and('掛牌賣的，剩下的另外算，不再從冰盒拿', (w) => { expect(afterClosing(chosen(w.box, 'special', AFTERNOON))).toBeNull() })
+    and('它的一天到天亮才換：早上買回來的、收店後半夜吃的，都算同一天', () => {
+      expect([fishDay(9, 11 * 60), fishDay(9, 15 * 60), fishDay(10, 3 * 60), fishDay(10, 7 * 60)]).toEqual([9, 9, 9, 10])
+      expect(whenOf('self', { ...AFTERNOON, minute: fishMinute(11 * 60) })).toBe('now')
+      expect(whenOf('self', { ...AFTERNOON, minute: fishMinute(3 * 60) })).toBe('after')
+    })
     and('空的冰盒什麼都沒有', () => { expect(afterClosing(emptyBox())).toBeNull(); expect(whyNot(emptyBox(), 'self', AFTERNOON)).toBe('gone') })
     and('存檔讀回來：同一天的還在（正要烤的放回冰上）；昨天的、看不懂的就是空的', (w) => {
       const kept = JSON.parse(JSON.stringify(takenOut(chosen(w.box, 'treat', AFTERNOON), 'treat')))

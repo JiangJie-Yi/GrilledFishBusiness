@@ -13,8 +13,8 @@ export const emptyBox = (): IceBox => ({ fish: null, day: -1, use: null, eating:
 /** put down in the shop, in its ice */
 export const boxed = (fish: Catch, day: number): IceBox => ({ fish, day, use: null, eating: null })
 
-/** the time he wants for it before opening (minutes): himself, or the crew round him (off the ice, over the fire, round to the bar with it, had, and back: about eighty of them) */
-export const NEEDS: Readonly<Record<'self' | 'treat', number>> = { self: 90, treat: 95 }
+/** the time he wants for it before opening (minutes): himself, or the crew round him (off the ice, the coals lit and caught, over the fire, round to the bar with it, had, and back: measured) */
+export const NEEDS: Readonly<Record<'self' | 'treat', number>> = { self: 130, treat: 140 }
 /** the shop as it bears on what may be done: `open` its customers in (or being seen out), `minute` the clock's, `opensAt` when it opens, `crew` how many of the staff are in,
  * `treated` they've been treated today already */
 export type ShopThen = { open: boolean; minute: number; opensAt: number; crew: number; treated: boolean }
@@ -41,6 +41,11 @@ export function afterClosing(box: IceBox): Use | 'crew' | null {
 }
 /** he's taken it out to grill it */
 export const takenOut = (box: IceBox, by: Use | 'crew'): IceBox => (box.fish && !box.eating ? { ...box, eating: by } : box)
+/** its day turns over at first light (its minutes): brought home of a morning it's that day's, and still the same day's once the shop's shut in the small hours, and as they're having it */
+const FIRST_LIGHT = 6 * 60
+export const fishDay = (day: number, minute: number) => (minute < FIRST_LIGHT ? day - 1 : day)
+/** the clock against that day's opening: the small hours after closing past midnight still */
+export const fishMinute = (minute: number) => (minute < FIRST_LIGHT ? minute + 1440 : minute)
 /** the ice melted and the box put away: nothing of it kept for tomorrow */
 export const putAway = (): IceBox => emptyBox()
 

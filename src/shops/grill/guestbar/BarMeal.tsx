@@ -18,7 +18,7 @@ import { SPECIAL } from '@/shops/grill/stock/specialNow'
 import { CHOPS_LONG } from './barSeat'
 import { FISH_URL } from './catFish'
 import { placeIn } from './catPlate'
-import { eatRare, LAID, makeRareFish, rareBody, rareK, type RareFish } from './rareFish'
+import { allGone, eatRare, LAID, makeRareFish, rareBody, rareK, type RareFish } from './rareFish'
 
 /** how high the platter's flat middle is over its foot (its own units) */
 const PLATTER_FLOOR = 0.0098
@@ -86,7 +86,7 @@ export const BarMeal = memo(function BarMeal({ seats }: { seats: readonly Seat[]
       lie.at.copy(plate.at).addScaledVector(UP, PLATTER_FLOOR * GRILL_SCALE + half * 0.96)
       lie.q.copy(plate.q).multiply(LAID)
     }
-    const fish = lie.on && !!id && kit.fish.dress(scene, id)
+    const fish = lie.on && !!id && !allGone(id, MEAL.had) && kit.fish.dress(scene, id)
     kit.fish.g.visible = fish
     if (fish) { placeIn(kit.fish.g, kit.root, lie.at, lie.q, rareK(id!), rareK(id!), rareK(id!)); eatRare(scene, id!, MEAL.had) }
     steam.current = fish ? Math.max(0, 1 - MEAL.had * 1.2) : 0
