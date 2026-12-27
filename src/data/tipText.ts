@@ -583,7 +583,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下打開蓋子: ['クリックでふたを開ける', 'Click to open the lid'],
   '閒人勿進・禁止進入': ['関係者以外立入禁止', 'Staff only · no entry'],
   '衛生紙與清潔用品・點一下看耗材': ['ティッシュと掃除用品・クリックで消耗品を見る', 'Tissues and cleaning supplies · click for supplies'],
-  點一下供清酒: ['クリックで御神酒を供える', 'Click to offer sake'],
+  '清酒沒有了，點一下去補貨': ['日本酒が切れています。クリックで補充へ', 'Out of sake: click to restock'],
+  '已經供上了，祝福還在': ['お供え済み、ご加護が続いています', 'Already offered: the blessing is on'],
   點一下看常溫區的庫存: ['クリックで常温の在庫', 'Click for the larder'],
   點一下看常溫區的清酒: ['クリックで常温の日本酒', 'Click for the sake in the larder'],
   麻袋空了: ['麻袋は空', 'The sack’s empty'],
@@ -985,6 +986,8 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^一般垃圾滿了 (\d+)%，等倉儲來倒$/, (m) => `燃えるゴミが一杯 ${m[1]}%、倉庫係を待つ`, (m) => `Rubbish full ${m[1]}%: waiting for the stock keeper`],
   [/^資源回收 (\d+)%（寶特瓶 (\d+)、空罐 (\d+)、玻璃瓶 (\d+)）$/, (m) => `資源ごみ ${m[1]}%（ペット ${m[2]}・缶 ${m[3]}・びん ${m[4]}）`, (m) => `Recycling ${m[1]}% (${m[2]} PET, ${m[3]} cans, ${m[4]} glass)`],
   [/^資源回收滿了 (\d+)%，等倉儲來倒$/, (m) => `びん・かんが一杯 ${m[1]}%、倉庫係を待つ`, (m) => `Recycling full ${m[1]}%: waiting for the stock keeper`],
+  // (the shrine's flask (item 2027): how many bottles of sake there are to offer)
+  [/^點一下供清酒（用 1 瓶，剩 (\d+) 瓶）$/, (m) => `クリックで日本酒を供える（1本使用、残り ${m[1]} 本）`, (m) => `Click to offer sake (uses 1 bottle, ${m[1]} left)`],
   [/^點抽屜推回去$/, () => '引き出しをクリックで戻す', () => 'Click the drawer to push it in'],
   [/^煮飯中⋯⋯還要 (\d+) 秒$/, (m) => `炊飯中……あと ${m[1]} 秒`, (m) => `Cooking… ${m[1]} s to go`],
   [/^保溫中，還有 (\d+)\/(\d+) 份飯$/, (m) => `保温中、残り ${m[1]}/${m[2]} 人前`, (m) => `Keeping warm: ${m[1]} of ${m[2]} portions left`],

@@ -29,7 +29,7 @@ export const AREAS: Record<string, readonly string[]> = {
 /** each thing's area (its view's id) */
 export const AREA_OF: Record<string, string> = Object.fromEntries(Object.entries(AREAS).flatMap(([view, ids]) => ids.map((id) => [id, view])))
 /** the pieces listed under the piece they're on, not in an area of their own accord: the front's, the shrine's shelf's */
-export const ON_OTHERS: readonly string[] = ['doorcam', 'binflood', 'fishlantern', 'shrine', 'ebisu', 'shinkyo', 'shrinelamp-1', 'shrinelamp1', 'vase-1', 'vase1', 'shrinecups', 'sutra', 'flask', 'oranges', 'oranges2']
+export const ON_OTHERS: readonly string[] = ['doorcam', 'binflood', 'fishlantern', 'shrine', 'ebisu', 'shinkyo', 'shrinelamp-1', 'shrinelamp1', 'vase-1', 'vase1', 'shrinecups', 'sutra', 'flask', 'offerbottle', 'oranges', 'oranges2']
 /** things in the order the table has them (any it hasn't, last, as they were) */
 export function inOrder(ids: readonly string[]) {
   const at = (id: string) => { const i = AREAS[AREA_OF[id]]?.indexOf(id) ?? -1; return i < 0 ? 1e6 : i }

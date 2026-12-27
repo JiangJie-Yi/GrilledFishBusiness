@@ -468,6 +468,9 @@ PIECES_EN['門口菜單看板'] = 'Menu board'
 // (item 1786: the cardboard box on the gravel by the way in's steps, a stray kitten's to play in)
 PIECES_JA['紙箱'] = '段ボール箱'
 PIECES_EN['紙箱'] = 'Cardboard box'
+// (item 2027: the bottle of sake offered at the shrine, by its flask while the offering stands)
+PIECES_JA['供酒的清酒瓶'] = 'お供えの日本酒'
+PIECES_EN['供酒的清酒瓶'] = 'Offered sake bottle'
 /** a piece's name in the panel's language */
 export function pieceName(zh: string, lang: Lang) {
   if (lang === 'en') {

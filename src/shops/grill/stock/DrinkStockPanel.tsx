@@ -146,7 +146,7 @@ export function DrinkStockBody({ lang }: { lang: Lang }) {
                 const out = c.have <= 0
                 const cost = caseCost(id)
                 return (
-                  <div key={id} className={`chiller-bin drink-bin${out ? ' is-out' : ''}`}
+                  <div key={id} data-id={id} className={`chiller-bin drink-bin${out ? ' is-out' : ''}`}
                     aria-label={`${name}：${tl(lang, '櫃中', '庫内', 'in the fridge')} ${c.have}/${c.places}，${tl(lang, '後場', 'バック', 'in the back')} ${back}`}>
                     <span className="chiller-bin-head"><DrinkIcon d={d} /><FitLine className="chiller-bin-name">{name}</FitLine></span>
                     <span className="drink-bin-sub">{tl(lang, `一箱 ${CASE_SIZE[id]} 瓶`, `1ケース ${CASE_SIZE[id]}本`, `${CASE_SIZE[id]} a case`)}</span>

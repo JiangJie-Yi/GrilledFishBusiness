@@ -499,6 +499,8 @@
 .crowd-row-mark { flex: none; }
 .crowd-row-pct { font-variant-numeric: tabular-nums; opacity: 0.85; text-align: right; }
 .crowd-row-how { opacity: 0.82; }
+.crowd-row-does { grid-column: 2 / -1; display: flex; gap: 5px; margin: -2px 0 1px; }
+.crowd-row-does i { padding: 2px 6px; border-radius: 4px; background: rgb(255 255 255 / 0.12); font-style: normal; font-size: 11px; line-height: 1.2; white-space: nowrap; }
 @keyframes game-clock-next-in {
   from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: none; }
