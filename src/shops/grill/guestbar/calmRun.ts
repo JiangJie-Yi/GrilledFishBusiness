@@ -72,13 +72,13 @@ export const CALM_FLOOR = keep(import.meta.hot, 'CALM_FLOOR', {
 
 /** the owner, from where he stands at his fire: a hand up and a nod to them (`greet`), or a bow (`sorry`), from when (performance.now()'s) and where they are (the world's). staff/Boss moves him by it */
 export const OWNER_CALM = keep(import.meta.hot, 'OWNER_CALM', { kind: null as 'greet' | 'sorry' | null, guest: -1, at: -1e9, x: 0, z: 0 })
-/** (s) round to them before he bows; how long a hand's up to them */
-export const OWNER_TURN_S = 0.35, OWNER_GREET_S = 1.5
+/** (s) round to them before he bows; in to his fire again after; how long a hand's up to them */
+export const OWNER_TURN_S = 0.35, OWNER_IN_S = 0.35, OWNER_GREET_S = 1.5
 /** how far into it he is (s), -1 not at one */
 export const ownerCalmT = (kind: 'greet' | 'sorry', now = performance.now()) => {
   if (OWNER_CALM.kind !== kind) return -1
   const t = (now - OWNER_CALM.at) / 1000
-  return t >= 0 && t < (kind === 'greet' ? OWNER_GREET_S : OWNER_TURN_S + BOW_LEN) ? t : -1
+  return t >= 0 && t < (kind === 'greet' ? OWNER_GREET_S : OWNER_TURN_S + BOW_LEN + OWNER_IN_S) ? t : -1
 }
 
 /** (ms) seen somewhere this lately, one of the shop's is there; a word said, heard, and the patience back; one done stays told of this long; a customer's answer after what's said to them */
@@ -117,7 +117,8 @@ function calls(id: number, by: string, pool: Pool, now: number) {
   if (by === 'owner') { if (ownerIn(now)) Object.assign(OWNER_CALM, { kind: 'greet', guest: id, at: now, x: p.x, z: p.z }) }
   else {
     const free = CALM_FLOOR.free(by)
-    CREW_NOD.set(by, free ? { at: now, wave: true, over: true } : { at: now, wave: true, hand: true })
+    // (sat at the till, a hand lifted: a wave's for one on their feet)
+    CREW_NOD.set(by, free && CREW_ROLES.get(by) !== 'cashier' ? { at: now, wave: true, over: true } : { at: now, wave: true, hand: true })
     STAFF_GAZE.set(by, { x: p.x, z: p.z, from: now, until: now + 2200, works: !free })
   }
   if (at) GAZE.set(id, { x: at.x, z: at.z, from: now + 200, until: now + 2400, nod: true })

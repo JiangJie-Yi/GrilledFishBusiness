@@ -126,7 +126,7 @@ import { onPhone } from '@/shops/grill/till/phoneState'
 import { ownerLook } from './closedTalk'
 import { OWNER_TURN_S, ownerCalmT } from '@/shops/grill/guestbar/calmRun'
 import { BOW_LEN } from '@/game/staff/bow'
-import { bowBody, bowHands, bowsFace, hailHand, hailHead, toThem } from './ownerBow'
+import { bowBody, bowHands, bowsFace, bowStep, hailHand, hailHead, toThem } from './ownerBow'
 import { keepBook, LEDGER, nibAt, PEN_LEN } from './bossLedger'
 import { makeBossPhone, paintBossPhone, showBossPhone } from './bossPhone'
 import { cellHands, cellHead, cellPlace, cellUndo, newBossCell } from './bossCell'
@@ -5703,8 +5703,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       const runIx = ROUNDS.findIndex((x) => x.act === 'run')
       s.phase = runIx >= 0 ? runIx : 0
     } else if (bows >= 0) {
-      // (item 2023: round to them, then the bow (below); back to his fire after)
+      // (item 2023: round to them and half a step back, then the bow (below); round and in to his fire again after)
       turnTo(s, bows < BOW_LEN + OWNER_TURN_S - 0.25 ? toThem(m, s.x, s.z) : 0, dt, 8)
+      if (aisle) bowStep(s, aisle.mouth, bows, dt)
       s.t = Math.max(0, s.t - dt)
       act = 'bow'
     } else if (grill && OWNER_GRILL.on && m.parent) {
@@ -6216,7 +6217,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       }
     }
     // (item 2023: bowing to a customer kept waiting; or his head round to one as he says a word to them, a nod with it)
-    if (act === 'bow') nod = bowBody(b, parts.hips, hipJ, bows)
+    if (act === 'bow') nod = bowBody(b, parts.hips, hipJ, bows, Math.hypot(s.x, s.z))
     else if (hails >= 0 && !moving) { const h = hailHead(hails, toThem(m, s.x, s.z) - s.yaw); nod += h.nod; turn += h.turn }
     // (item 1827, the owner's 「3D 人物，表情變化不太明顯，請做得活潑一點」: what's come over him acted out (game/staff/moodCues' bossCue,
     // data/moodActs), the whole of him with his face, as his staff's is: glad of the money in, cross telling one of them off, in a flurry as a customer

@@ -290,7 +290,7 @@ import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { COUNTER, Register } from './guestbar/register'
 import { SOUND_AT, LAY, ALONG, SPEED, RAKE_S, SERVER_SPEED, rampedAlong, STOCKER_KEY, LANE_TAKEN, ownerInLane, BOSS_KEY, BOSS_AT, SITTER_KEY, crewKey, visitorKey, onWay, wayOf } from './guestbar/walking'
 import { firstThrough, offDoor, offWall, roomAtDoor, staffThrough } from './guestbar/crowd'
-import { type WallKeep, WALL_PAST, measureWall, SERVER_HALF, BESIDE_IN, BESIDE_LEAST, BESIDE_MOST, aisleShort, aisleSqueeze, squeezeBy, squeezeOf, squeezePath, wallClear } from './guestbar/aisle'
+import { type WallKeep, WALL_PAST, measureWall, SERVER_HALF, BESIDE_IN, BESIDE_LEAST, BESIDE_MOST, BOW_ALONG, BOW_IN, aisleShort, aisleSqueeze, squeezeBy, squeezeOf, squeezePath, wallClear } from './guestbar/aisle'
 import { Part } from './guestbar/part'
 import { SQUEEZE_ROOM, PassSqueeze, passTurn, passUp, TRAY_PASS_UP } from './guestbar/passSqueeze'
 import { FloorGrid } from '@/shops/grill/editor/FloorGrid'
@@ -1264,6 +1264,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const st = seats[n]
     return st.aisle.clone().lerp(st.stool, BESIDE_IN).addScaledVector(st.along, besideAlong[n] ?? BESIDE_LEAST)
   }
+  /** (item 2023) and out on the aisle, further along, to bow to them */
+  const bowSpot = (n: number) => seats[n].aisle.clone().lerp(seats[n].stool, BOW_IN).addScaledVector(seats[n].along, ((besideAlong[n] ?? 1) < 0 ? -1 : 1) * BOW_ALONG)
   /** the place on the aisle square behind where a server stands beside a customer: in from there, straight (from the customer's own place
    * on the aisle, the way in went past the side of their stool) */
   const aisleBeside = (n: number) => seats[n].aisle.clone().addScaledVector(seats[n].along, besideAlong[n] ?? BESIDE_LEAST)
@@ -12884,7 +12886,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           sorryTake(r, by)
           w.seat = seat
           w.sorry = r.id
-          go(outWay(wi, w.pos, seat), 'sorryGo')
+          go([...outWay(wi, w.pos, seat).slice(0, -2), bowSpot(seat)], 'sorryGo')
           return true
         }
         return !!STATION_OBJ.group && treatOut() && takeBowls()
@@ -13359,7 +13361,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (w.phase === 'sorryAt') {
         const by = serverId(wi), on = w.sorry !== undefined && guestSits(w.sorry, w.seat)
         if (on && by) sorryBow(w.sorry!, by, w.t)
-        if (!on || w.t >= BOW_LEN) { w.sorry = undefined; go(backPath(wi, w.seat).slice(0, -1).concat(w.pos.clone()), 'back') }
+        if (!on || w.t >= BOW_LEN) { w.sorry = undefined; go(backPath(wi, w.seat).slice(0, -2).concat(w.pos.clone()), 'back') }
       }
       // ---- ringing up at the till with no cashier (item 203): behind it facing the customer, the register theirs till the customer's paid
       else if (w.phase === 'tillGo') walk(() => {

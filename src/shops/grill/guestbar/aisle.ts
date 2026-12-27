@@ -104,6 +104,9 @@ export const SERVER_HALF = 0.22
 export const BESIDE_LEAST = 0.24, BESIDE_MOST = 0.45
 /** ... and how far in from the aisle's line toward the stools' (0..1) */
 export const BESIDE_IN = 0.25
+/** (item 2023) where one stands to bow to a customer kept waiting: as far in (0..1), and as far along from the customer's middle. Bent to thirty degrees their head comes 0.2 forward: from beside
+ * them (0.52 off their middle) it was 0.15 into the customer's side; from here (0.70) it's 4 cm clear of them, and of the next one along */
+export const BOW_IN = 0.04, BOW_ALONG = 0.52
 /** how far along the aisle one comes in toward the counter before what stands out from its wall, and goes back out after it */
 const SQUEEZE_RAMP = 0.35
 type Squeeze = { a0: number; a1: number; lay: number }
