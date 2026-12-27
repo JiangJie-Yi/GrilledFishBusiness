@@ -415,7 +415,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       const drawn = energyOver(k * 60, on)
       // (item 1970: the gas: the main cock open or shut, the fryer's oil kept hot by its thermostat, and what the soup's burner, the fryer's and the pan stove have burnt over the tick)
       const early = prepRef.current && PREP_CREW.came.size > 0
-      GAS.main = mainOpen({ open: aiRef.current.ai, leaving: SHOP.leaving, crew: early, used: soupWants() || STOVE.on })
+      GAS.main = mainOpen({ open: aiRef.current.ai, leaving: SHOP.leaving, crew: early, used: (GAS.tap && soupWants()) || STOVE.on })
       GAS.fryer = GAS.main && (fryerOn({ open: aiRef.current.ai, closing: SHOP.closing, minute: getClock().minute, crew: early, covered: CARE.covered }) || FRYER.down > 0.05)
       // (come back to a game with the shop open already: the oil hot, as it would be)
       if (!gasSeen.current) { gasSeen.current = true; if (aiRef.current.ai && !SHOP.closing) GAS.oil = { at: OIL_SET, lit: false } }
