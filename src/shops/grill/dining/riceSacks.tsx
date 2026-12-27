@@ -45,7 +45,7 @@ type Life = {
 const newLife = (): Life => ({ at: new THREE.Vector3(), turn: new THREE.Quaternion(), shape: newSackShape(), was: '', place: -1, full: -1, up: 0, give: 0, gives: 0,
   from: new THREE.Vector3(), fromTurn: new THREE.Quaternion(), on: false, heard: 0, t: -1, hung: 0, trade: -1, over: false, slid: false, still: false })
 
-const AT = new THREE.Vector3(), TURN = new THREE.Quaternion(), HEARD = new THREE.Vector3(), OPENS = newSackOpen()
+const AT = new THREE.Vector3(), TURN = new THREE.Quaternion(), HEARD = new THREE.Vector3(), OPENS = newSackOpen(), FLAT = new THREE.PlaneGeometry(1, 1)
 const part = (x: number, a: number, b: number) => Math.min(1, Math.max(0, (x - a) / (b - a)))
 /** how high over the pile a new one's let go of; how long two take to change places (s), one's slid over the mat */
 const DROPS = 0.3, TRADES_S = 0.95, SLIDES_S = 0.6
@@ -93,8 +93,8 @@ export const RiceSacks = memo(function RiceSacks({ c }: { c: Counter }) {
   useSacks()
   const gltf = useGLTF(RICE_URL) as unknown as { scene: THREE.Group }
   const made = sackCloth(gltf.scene)
-  // (none there as the shop loads: the first one that comes in isn't what makes its program)
-  useEffect(() => { warmLater(new THREE.Mesh((gltf.scene.getObjectByName('RiceSack') as THREE.Mesh).geometry, made.mat)) }, [gltf, made])
+  // (none there as the shop loads: the first one that comes in isn't what makes its program. Not the model's own cloth, which has its shapes with it: that'd be a program nothing's drawn with)
+  useEffect(() => { warmLater(new THREE.Mesh(FLAT, made.mat)) }, [made])
   const lives = useRef(new Map<number, Life>()), sizes = useRef({ of: null as readonly Bag[] | null, are: [] as SackSize[] })
 
   /** one that lies there: over its place on the pile, or falling onto it */
