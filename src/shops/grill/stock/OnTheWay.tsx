@@ -1,10 +1,11 @@
 // (item 1977) What's on its way, as it's seen in the stock panel and on the button that opens it: the three suppliers side by side under the tabs, each with its van's place on
-// its road to the shop, when it's at the door and how long that is, and, once it's there, how many of its boxes have been carried in. Always the same height, with an order or
-// without: a row that came and went moved the cards' buttons from under the pointer.
+// its road to the shop, when it's at the door and how long that is, and, once it's there, how many of its boxes have been carried in. Before that, what's been handed over to be ordered of
+// it: the manager counting, then on the phone. Always the same height, with an order or without: a row that came and went moved the cards' buttons from under the pointer.
 import { money } from '@/data/currency'
 import { deliverySays, inLang, VAN_BRINGS, VAN_NAME } from '@/data/deliveryText'
 import { tl, type Lang } from '@/data/i18n'
-import { boxesLeft, goodsOfOrder, LOADS, VANS, type Order, type Orders, type Van } from '@/game/stock/deliveries'
+import { boxesLeft, goodsOfOrder, LOADS, VANS, type Asked, type Order, type Orders, type Van } from '@/game/stock/deliveries'
+import { partOf, vansOf } from '@/game/stock/stockTake'
 import { hhmm } from '@/game/world/clock'
 import { setTip } from '@/scene/interact/hoverTip'
 import { VanArt } from '@/ui/art/VanArt'
@@ -16,37 +17,40 @@ import { comingSaid, dueSaid, goodsSaid, useOrders, useStages } from './onOrder'
 /** the game's minutes from day 0, whole ones (drawn again once a minute) */
 const useMinute = () => useClock((c) => c.day * 1440 + Math.floor(c.minute))
 
-function Tile({ lang, van, list, now }: { lang: Lang; van: Van; list: readonly Order[]; now: number }) {
+function Tile({ lang, van, list, asked, now }: { lang: Lang; van: Van; list: readonly Order[]; /** what's handed over to be ordered, some of it of theirs */ asked: Asked | null; now: number }) {
   const says = deliverySays(lang), o = list[0], name = inLang(VAN_NAME[van], lang), stageOf = useStages()
   // (in English its first word: with what it sells after it, it ran out over the next one's card)
   const called = lang === 'en' ? name.split(' ')[0] : name
   const stage = o ? stageOf(o, now) : null, all = o?.boxes.length ?? 0, done = o ? all - boxesLeft(o) : 0
   // (its road's the last stretch, from when it's loaded up; till then it stands at its own end; nearly here, a little short of the shop)
   const along = !o || stage === 'ordered' ? 0 : stage === 'door' ? 1 : stage === 'soon' ? 0.92 : Math.min(0.92, 1 - Math.max(0, o.due - now) / LOADS)
-  const tag = stage === 'door' ? says.door(done, all) : stage === 'soon' ? says.soon : stage === 'road' ? says.road : stage === 'ordered' ? says.ordered : null
-  const tip = o && {
+  const tag = asked ? (asked.call !== null ? says.calling : says.counting) : stage === 'door' ? says.door(done, all) : stage === 'soon' ? says.soon : stage === 'road' ? says.road : stage === 'ordered' ? says.ordered : null
+  const wants = asked && partOf(asked.goods, van)
+  const tip = asked && wants ? { title: `${name}：${goodsSaid(wants, lang, 5)}`, hint: says.handedTip(asked.by, money(asked.cost)) } : o && {
     title: `${name}：${dueSaid(o.due, lang, now)}`,
     hint: `${goodsSaid(goodsOfOrder(o, true), lang, 5)}，${says.paid(money(o.paid))}${list.length > 1 ? `。${says.next(dueSaid(list[1].due, lang, now))}` : ''}`,
   }
+  // (how many more are on their way behind the one drawn)
+  const more = !asked && list.length > 1
   return (
-    <li className={`way-van is-${van}${stage ? ` is-${stage}` : ''}`} onPointerEnter={tip ? () => setTip(tip) : undefined} onPointerLeave={tip ? () => setTip(null) : undefined}>
-      <span className="way-head"><FitLine className="way-name">{called}</FitLine>{tag && <i>{tag}{list.length > 1 && <b>+{list.length - 1}</b>}</i>}</span>
+    <li className={`way-van is-${van}${stage ? ` is-${stage}` : ''}${asked ? ' is-asked' : ''}`} onPointerEnter={tip ? () => setTip(tip) : undefined} onPointerLeave={tip ? () => setTip(null) : undefined}>
+      <span className="way-head"><FitLine className="way-name">{called}</FitLine>{tag && <i>{asked && <Glyph id={asked.call !== null ? 'call' : 'clipboard'} size={11} />}{tag}{more && <b>+{list.length - 1}</b>}</i>}</span>
       <span className="way-road" aria-hidden="true">
         <span className="way-line"><i style={{ width: `${along * 100}%` }} /></span>
         <span className="way-truck" style={{ transform: `translateX(calc(${(along * 100).toFixed(1)}% - ${(along * 38).toFixed(1)}px))` }}><VanArt van={van} /></span>
         <Glyph id="home" size={13} className="way-shop" />
       </span>
-      <FitLine className="way-when" min={9}>{!o ? inLang(VAN_BRINGS[van], lang) : stage === 'door' ? says.carrying(all - done) : <><b>{dueSaid(o.due, lang, now)}</b>{stage !== 'soon' && ` ${says.left(o.due - now)}`}</>}</FitLine>
+      <FitLine className="way-when" min={9}>{!o ? (wants ? goodsSaid(wants, lang, 2) : inLang(VAN_BRINGS[van], lang)) : stage === 'door' ? says.carrying(all - done) : <><b>{dueSaid(o.due, lang, now)}</b>{stage !== 'soon' && ` ${says.left(o.due - now)}`}</>}</FitLine>
     </li>
   )
 }
 
 /** the strip: what each of the three has on its way */
 export function OnTheWay({ lang }: { lang: Lang }) {
-  const orders = useOrders(), now = useMinute()
+  const orders = useOrders(), now = useMinute(), of = orders.asked ? vansOf(orders.asked.goods) : []
   return (
     <ul className="way" aria-label={deliverySays(lang).title}>
-      {VANS.map((van) => <Tile key={van} lang={lang} van={van} list={orders.list.filter((o) => o.van === van)} now={now} />)}
+      {VANS.map((van) => <Tile key={van} lang={lang} van={van} list={orders.list.filter((o) => o.van === van)} asked={of.includes(van) ? orders.asked! : null} now={now} />)}
     </ul>
   )
 }
@@ -54,20 +58,26 @@ export function OnTheWay({ lang }: { lang: Lang }) {
 /** on a card, under its stock's bar: how many more are ordered and when they're at the door */
 export function OnOrderLine({ lang, orders, id, n }: { lang: Lang; orders: Orders; id: string; n: number }) {
   if (!n) return null
-  const due = orders.list.find((o) => o.boxes.some((b) => !b.in && (b.goods[id] ?? 0) > 0))?.due
+  const due = orders.list.find((o) => o.boxes.some((b) => !b.in && (b.goods[id] ?? 0) > 0))?.due, says = deliverySays(lang)
   return (
     <span className="chiller-way" title={comingSaid(orders, id, n, lang)}>
-      <Glyph id="truck" size={12} /><FitLine min={8}>{deliverySays(lang).coming(n)}{due !== undefined && <em>{dueSaid(due, lang)}</em>}</FitLine>
+      <Glyph id={due === undefined ? 'clipboard' : 'truck'} size={12} /><FitLine min={8}>{due === undefined ? says.handed(n) : <>{says.coming(n)}<em>{dueSaid(due, lang)}</em></>}</FitLine>
     </span>
   )
 }
 
-/** on the button that opens the stock: the next van, how long till it's here (the panel shut: it can still be seen that something's coming) */
+/** on the button that opens the stock: the next van, how long till it's here (the panel shut: it can still be seen that something's coming); or that it's being seen to, before it's ordered */
 export function NextVan({ lang }: { lang: Lang }) {
   const orders = useOrders(), now = useMinute(), stageOf = useStages()
-  const o = orders.list.reduce<Order | null>((a, b) => (!a || b.due < a.due ? b : a), null)
+  const o = orders.list.reduce<Order | null>((a, b) => (!a || b.due < a.due ? b : a), null), a = orders.asked, says = deliverySays(lang)
+  // (handed over to be ordered: that first, for the moment it takes)
+  if (a) return (
+    <span className={`way-next is-asked is-${vansOf(a.goods)[0]}`} title={says.handedTip(a.by, money(a.cost))}>
+      <Glyph id={a.call !== null ? 'call' : 'clipboard'} size={12} />{a.call !== null ? says.calling : says.counting}
+    </span>
+  )
   if (!o) return null
-  const says = deliverySays(lang), stage = stageOf(o, now), door = stage === 'door', left = Math.max(0, o.due - now), all = o.boxes.length
+  const stage = stageOf(o, now), door = stage === 'door', left = Math.max(0, o.due - now), all = o.boxes.length
   return (
     <span className={`way-next is-${o.van}${door ? ' is-door' : ''}`} title={`${inLang(VAN_NAME[o.van], lang)}：${door ? says.door(all - boxesLeft(o), all) : `${dueSaid(o.due, lang, now)}（${stage === 'soon' ? says.soon : says.left(left)}）`}`}>
       <Glyph id="truck" size={13} />{door ? `${all - boxesLeft(o)}/${all}` : stage === 'soon' ? says.soon : left >= 60 ? hhmm(o.due % 1440) : tl(lang, `${left} 分`, `${left}分`, `${left} min`)}

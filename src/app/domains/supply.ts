@@ -17,7 +17,7 @@ const PACE_EVERY = 30
 
 export function useSupply(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore: KitchenCore) {
   const { lang, talk } = chatCore
-  const { menuBy } = moneyCore
+  const { book, menuBy } = moneyCore
   const { active, shiftStockRef, stockRef } = kitchenCore
   const now = useRef({ lang, talk, menu: menuBy[DISHES[active].id] ?? [] })
   now.current = { lang, talk, menu: menuBy[DISHES[active].id] ?? [] }
@@ -26,6 +26,13 @@ export function useSupply(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     ON_ORDER.came = (van, goods) => { const { lang, talk } = now.current; talk('stock', deliverySays(lang).came(van, goodsSaid(goods, lang, 6))) }
     return () => { ON_ORDER.stockIn = () => {}; ON_ORDER.came = () => {} }
   }, [shiftStockRef])
+  // (and what's ordered paid for: as it's bought, or as whoever rang it in hangs up)
+  const books = useRef(book)
+  books.current = book
+  useEffect(() => {
+    ON_ORDER.pay = (cost, fuel) => { if (cost > fuel) books.current('bought', cost - fuel); if (fuel > 0) books.current('fuel', fuel) }
+    return () => { ON_ORDER.pay = () => {} }
+  }, [])
   // (what's gone since the last look, a second ago; those thrown out aren't used (chef's tossFood puts them down in `tossed`))
   const seen = useRef<Record<string, number> | null>(null), used = useRef<Record<string, number>>({}), from = useRef(minutesNow())
   useEffect(() => {

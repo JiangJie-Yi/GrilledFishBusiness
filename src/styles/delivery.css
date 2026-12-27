@@ -28,7 +28,7 @@
 :root[data-theme='dark'] .way-van { --van: #6fc79a; }
 :root[data-theme='dark'] .way-van.is-drinks { --van: #8fb3ea; }
 :root[data-theme='dark'] .way-van.is-goods { --van: #e9b45c; }
-.way-van:is(.is-ordered, .is-road, .is-soon, .is-door) { border-color: color-mix(in srgb, var(--van) 55%, transparent); cursor: help; }
+.way-van:is(.is-ordered, .is-road, .is-soon, .is-door, .is-asked) { border-color: color-mix(in srgb, var(--van) 55%, transparent); cursor: help; }
 .way-head { display: flex; align-items: center; gap: 6px; height: 18px; }
 .way-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; line-height: 18px; }
 .way-head > i {
@@ -41,6 +41,9 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* (handed over to be ordered, somebody at it: a clipboard or a handset before the words, the tag's own colour filled in) */
+.way-van.is-asked .way-head > i { display: inline-flex; align-items: center; gap: 4px; background: color-mix(in srgb, var(--van) 82%, #000); color: #fff; --icon-cut: color-mix(in srgb, var(--van) 82%, #000); }
+:root[data-theme='dark'] .way-van.is-asked .way-head > i { background: var(--van); color: #14181a; --icon-cut: var(--van); }
 .way-head > i b { margin-left: 4px; font-weight: 700; opacity: 0.75; }
 /* (the road: a line on the ground, what's been driven of it in the van's colour, the shop at its end) */
 .way-road { position: relative; display: block; height: 21px; margin-right: 17px; }
@@ -98,4 +101,5 @@
 }
 .way-next.is-drinks { --van: #345a94; }
 .way-next.is-goods { --van: #96601a; }
+.way-next.is-asked { --icon-cut: var(--van); }
 .way-next.is-door { animation: way-lights 0.9s steps(2, jump-none) infinite; }

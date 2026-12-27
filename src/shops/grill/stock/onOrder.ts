@@ -7,10 +7,12 @@ import { DISHES } from '@/data/menu'
 import { ingredientName } from '@/data/storage'
 import { deliverySays } from '@/data/deliveryText'
 import type { Lang } from '@/data/i18n'
-import { costOf, goodsOf } from '@/game/money/economy'
+import { costOf, goodsOf, stockBudget } from '@/game/money/economy'
 import {
-  carryIn, drinkGoods, drinkIn, goodsOfOrder, nextOf, noOrders, ordersText, overdue, place, readOrders, skippedTo, stageOf, withComing, type Goods, type Order, type Orders, type Stage, type Van,
+  carryIn, drinkGoods, drinkIn, goodsOfOrder, nextOf, noOrders, ordersText, overdue, place, readOrders, skippedTo, stageOf, vanOf, withComing, type Goods, type Order, type Orders, type Stage,
+  type Van,
 } from '@/game/stock/deliveries'
+import { handOver, ringing, rungIn, TAKE_MOST, throughAt } from '@/game/stock/stockTake'
 import { CASE_SIZE, caseCost, unitCost } from '@/game/stock/drinkStock'
 import { GARNISH_GOODS, SEASON_GOODS, supplyName } from '@/game/stock/supplies'
 import { supplyRow } from '@/game/stock/supplyTable'
@@ -22,6 +24,7 @@ import { SHOP } from '@/game/world/shopState'
 import { replaces } from '@/scene/kit/hot'
 import { minutesNow, onClock } from '@/ui/kit/clockStore'
 import { keptText } from '@/ui/kit/saveStore'
+import { spendSound } from '@/ui/kit/uiSound'
 import { DRINK_BACK, DRINKS } from '@/shops/grill/bar'
 
 /** where they're kept (a key of its own: a game from before it has nothing on its way) */
@@ -30,6 +33,8 @@ export const ON_ORDER = keep(import.meta.hot, 'ON_ORDER', {
   orders: noOrders(), pace: {} as Pace, read: false, subs: new Set<() => void>(),
   /** a box's goods into the shop's stock (the app's: app/domains/supply); an order all in, for the log */
   stockIn: (goods: Goods) => { void goods }, came: (van: Van, goods: Goods) => { void van; void goods },
+  /** what's ordered paid for, in the books (the app's too): `cost` in all, `fuel` of it charcoal */
+  pay: (cost: number, fuel: number) => { void cost; void fuel },
   /** the last order in, for whoever's in to say a word about (`n` counts them) */
   last: { n: 0, van: 'food' as Van, goods: {} as Goods },
   /** the last frame the van's place was drawn (ms): while it is, it's the driver who carries the boxes in; whose van's stood at the door there (an order's id; null: none's) */
@@ -68,9 +73,9 @@ export function useStages() {
   }
 }
 /** a stock with what's coming in it: what more to order goes by it, and what there's room for */
-export const withOrders = (stock: Goods) => (ON_ORDER.orders.list.length ? withComing(stock, ON_ORDER.orders) : (stock as Record<string, number>))
-/** whether any food's on its way (the shop waits for it rather than shutting for want of it) */
-export const foodComing = () => ON_ORDER.orders.list.some((o) => o.van === 'food')
+export const withOrders = (stock: Goods) => (ON_ORDER.orders.list.length || ON_ORDER.orders.asked ? withComing(stock, ON_ORDER.orders) : (stock as Record<string, number>))
+/** whether any food's on its way, or about to be ordered (the shop waits for it rather than shutting for want of it) */
+export const foodComing = () => ON_ORDER.orders.list.some((o) => o.van === 'food') || Object.keys(ON_ORDER.orders.asked?.goods ?? {}).some((id) => vanOf(id) === 'food')
 /** the soonest any food is at the door (absolute minutes; null: none's coming) */
 export const foodDue = () => ON_ORDER.orders.list.find((o) => o.van === 'food')?.due ?? null
 
@@ -91,12 +96,57 @@ export function orderIn(buy: Goods, paid: number, closing = false): Order[] {
   if (r.placed.length) tell()
   return r.placed
 }
+
+// ---- handed over, and rung in (its second stage, the owner's 「老闆會利用白天時，掌櫃在的時候會將任務交辦掌櫃點貨、叫貨」)
+/** who's there to see to an order, each frame they are: the manager sat at the counter with nothing to do (roasting/stockRound), the owner awake with his hands free (staff/Boss); and the last
+ * frame either was seen at one (while they are, it goes through as they hang up, not by the clock) */
+export const TAKING = keep(import.meta.hot, 'TAKING', { manager: '', managerAt: -Infinity, owner: -Infinity, seen: -Infinity })
+/** a frame ago, or a few: whoever last said so still is */
+const lately = (at: number) => performance.now() - at < 800
+/** the manager, if he'd be the one to see to it now; the owner, if he would; else nobody: it's put through at once */
+const taker = () => (!SHOP.open && lately(TAKING.managerAt) ? 'manager' as const : lately(TAKING.owner) ? 'owner' as const : null)
+/**
+ * What the player buys (and the auto-run, by day), `cost` in all, `fuel` of it charcoal: handed over to the manager to look over and ring in, with none in to the owner's phone, and paid for as
+ * it's rung in; nobody free to, or the shop's first order of all: ordered and paid for there and then. The orders it was put on, or that it's been handed over
+ */
+export function askFor(buy: Goods, cost: number, fuel = 0): Order[] | 'asked' {
+  const was = ON_ORDER.orders.asked, by = was?.by ?? (ON_ORDER.orders.next === 1 ? null : taker())
+  if (!by) {
+    ON_ORDER.pay(cost, fuel)
+    return orderIn(buy, cost, SHOP.closing)
+  }
+  ON_ORDER.orders = handOver(ON_ORDER.orders, buy, cost, fuel, by, minutesNow())
+  tell()
+  return 'asked'
+}
+/** whoever's at it is on the phone */
+export function ringUp() {
+  const r = ringing(ON_ORDER.orders, minutesNow())
+  if (r === ON_ORDER.orders) return
+  ON_ORDER.orders = r
+  tell()
+}
+/** and has hung up: ordered, paid for, its vans on their way */
+export function hangUp(at = minutesNow()): Order[] {
+  const r = rungIn(ON_ORDER.orders, at, { open: SHOP.open, wanted: wantedFrom(at, SHOP.closing), worth: worthOf })
+  if (r.orders === ON_ORDER.orders) return []
+  ON_ORDER.orders = r.orders
+  ON_ORDER.pay(r.cost, r.fuel)
+  spendSound()
+  tell()
+  return r.placed
+}
+/** what may be spent on stock with `savings` (game/money/economy's stockBudget), what's been handed over and is still to be paid for held back; as it's drawn, and there and then */
+const owed = () => ON_ORDER.orders.asked?.cost ?? 0
+export const useBudget = (savings: number) => Math.max(0, stockBudget(savings) - useSyncExternalStore(subscribe, owed))
+export const budgetNow = (savings: number) => Math.max(0, stockBudget(savings) - owed())
 /** `n` cases of a drink ordered for the back (paid for by whoever calls this) */
 export const orderDrink = (id: string, n = 1, closing = false) => orderIn({ [drinkGoods(id)]: n * (CASE_SIZE[id] ?? 24) }, n * caseCost(id), closing)
 /** the drinks on their way as the back counts them (the stock keeper's and the panel's) */
 export const drinksComing = (orders: Orders = ON_ORDER.orders) => {
   const all: Record<string, number> = {}
-  for (const o of orders.list) if (o.van === 'drinks') for (const [id, n] of Object.entries(goodsOfOrder(o, true))) { const d = drinkIn(id); if (d) all[d] = (all[d] ?? 0) + n }
+  for (const goods of [orders.asked?.goods ?? {}, ...orders.list.filter((o) => o.van === 'drinks').map((o) => goodsOfOrder(o, true))])
+    for (const [id, n] of Object.entries(goods)) { const d = drinkIn(id); if (d) all[d] = (all[d] ?? 0) + n }
   return all
 }
 
@@ -131,8 +181,13 @@ function settled(r: { orders: Orders; goods: Record<string, number>; vans: Van[]
   for (const o of gone) allOf(o)
   tell()
 }
-/** a van that's been and gone with nobody there to see it, or stood far too long: its boxes in (once a second, the app's) */
-export const lookOver = () => settled(overdue(ON_ORDER.orders, minutesNow(), performance.now() - ON_ORDER.seenAt < SEEN_MS))
+/** a van that's been and gone with nobody there to see it, or stood far too long: its boxes in; what was handed over and nobody's seen at, or that's taken as long as it may: put through (once a
+ * second, the app's) */
+export function lookOver() {
+  const a = ON_ORDER.orders.asked, now = minutesNow()
+  if (a && now >= (performance.now() - TAKING.seen < SEEN_MS ? a.at + TAKE_MOST : throughAt(a))) hangUp()
+  settled(overdue(ON_ORDER.orders, now, performance.now() - ON_ORDER.seenAt < SEEN_MS))
+}
 /** the van's place not drawn for so long: nobody's seeing to its boxes */
 const SEEN_MS = 4000
 /** everything ordered brought in at once (dev and the tests) */
@@ -144,7 +199,10 @@ let was = minutesNow()
 const off = onClock(() => {
   const now = minutesNow(), by = now - was
   was = now
-  if (by > SKIP) settled(skippedTo(ON_ORDER.orders, now))
+  if (by <= SKIP) return
+  // (what was handed over rung in as it would have been, and its vans been too if there was time for them)
+  if (ON_ORDER.orders.asked) hangUp(Math.min(now, throughAt(ON_ORDER.orders.asked)))
+  settled(skippedTo(ON_ORDER.orders, now))
 })
 replaces(import.meta.hot, off)
 
@@ -169,6 +227,10 @@ export function goodsSaid(goods: Goods, lang: Lang, most = 3) {
 /** when an order's at the door, said: 「15:00 到」, tomorrow's said so */
 export const dueSaid = (due: number, lang: Lang, now = minutesNow()) => deliverySays(lang).at(hhmm(due % 1440), Math.floor(due / 1440) > Math.floor(now / 1440))
 /** `n` of a good on their way, and when the first of them comes: a card's tip */
-export const comingSaid = (orders: Orders, id: string, n: number, lang: Lang) => deliverySays(lang).comingTip(n, dueSaid(nextOf(orders, id) ?? minutesNow(), lang))
+export function comingSaid(orders: Orders, id: string, n: number, lang: Lang) {
+  const due = nextOf(orders, id)
+  // (none of it ordered yet, only handed over to be)
+  return due === null ? deliverySays(lang).handedHint(n) : deliverySays(lang).comingTip(n, dueSaid(due, lang))
+}
 
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __supply: { ON_ORDER, orderIn, boxIn, allIn, lookOver } })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __supply: { ON_ORDER, TAKING, orderIn, askFor, ringUp, hangUp, boxIn, allIn, lookOver } })

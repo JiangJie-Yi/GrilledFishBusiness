@@ -1,7 +1,8 @@
 // (item 1140: out of App.tsx) the welcome and the owner asked his name, the open shop's menu board, the character viewer, the editor's
 // frame, the stock panel
 import { Welcome } from '@/ui/screens/Welcome'
-import { CAPITAL, SHOP_COST, costOf, stockBudget } from '@/game/money/economy'
+import { CAPITAL, SHOP_COST, costOf } from '@/game/money/economy'
+import { useBudget } from '@/shops/grill/stock/onOrder'
 import { tl, nameIn, UI } from '@/data/i18n'
 import { Suspense } from 'react'
 import { MenuM, CharacterViewer, EditorShell, StockPanel } from '@/app/lazyPanels'
@@ -28,7 +29,7 @@ export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsP
   const { lang, say } = chatCore
   const { book, cash, days, entryCount, savings } = moneyCore
   /** (item 1645) what may be spent on stock (game/money/economy's stockBudget): the buttons by it, past nought on credit; the cash shown as it is */
-  const budget = stockBudget(savings)
+  const budget = useBudget(savings)
   const { ai } = shopCore
   const { changeQty, dish, fresh, lots, orders, stock } = kitchenCore
   const { editOn, fridgeOpen, hand, setFridgeOpen, setStockTab, stockFocus, stockTab } = panelsPart

@@ -89,13 +89,13 @@ type Props = {
   onRemove: (id: string) => void
   onClear: () => void
   /** (item 1737: each buy says what it paid, nought if nothing was bought: the button's float of the sum, or its shake) */
-  onBuy: (id: string, n: number) => number | void
+  onBuy: (id: string, n: number) => number | 'asked' | void
   /** a food's spoiled portions thrown out (item 203) */
   onToss?: (id: string) => void
-  onRestock: (how: Restock) => number | void
+  onRestock: (how: Restock) => number | 'asked' | void
   restockCost: Record<Restock, number>
   /** (item 1973) packs of any of the supplies bought (game/stock/supplyTable): eight of these there were, one a kind */
-  onBuySupply: (id: string, packs: number) => number | void
+  onBuySupply: (id: string, packs: number) => number | 'asked' | void
   onClose: () => void
 }
 

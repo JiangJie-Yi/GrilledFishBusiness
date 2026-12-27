@@ -1,7 +1,7 @@
 // (item 1140: out of App.tsx) the chef: cooking, the menu he makes, his talk; buying in and restocking
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
 import { type Seasoning, findItem, signature, recipeKey, MENU_MIN, MENU_MAX, partName, SEASON_NAME } from '@/data/recipes'
-import { takesOf, partCost, menuPrice, goodsOf, roomFor, costOf, averageOrder, eachOrder, topUpOrder, hasFood, takeNeed, stockBudget } from '@/game/money/economy'
+import { takesOf, partCost, menuPrice, goodsOf, roomFor, costOf, averageOrder, eachOrder, topUpOrder, hasFood, takeNeed } from '@/game/money/economy'
 import { dishName, understand, bestDabs, expectedTaste, cookable } from '@/game/kitchen/chefChat'
 import { nameIn, tl } from '@/data/i18n'
 import { ingredientName } from '@/data/storage'
@@ -20,7 +20,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { SEASON_GOODS, GARNISH_GOODS } from '@/game/stock/supplies'
 import { tossSpoiled } from '@/game/stock/lots'
 import type { Restock } from '@/ui/panels/Menu'
-import { ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
+import { askFor, ON_ORDER, useBudget, withOrders } from '@/shops/grill/stock/onOrder'
 import { JUG } from '@/game/stock/jugStock'
 import { packsOf } from '@/game/stock/supplyTable'
 import { rackFits } from '@/game/stock/jugRack'
@@ -36,7 +36,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   const { lang } = chatCore
   const { book, entriesOf, savings, setMenuBy } = moneyCore
   /** (item 1645) what may be spent on the stock: the cash, and past nought the suppliers' credit, down to the line where it closes */
-  const budget = stockBudget(savings)
+  const budget = useBudget(savings)
   const { ai, hired, staffOf } = shopCore
   const { active, dish, orders, setLots, setOrders, setStock, shiftStockRef, stock } = kitchenCore
   const { notes, setNotes } = tastingPart
@@ -264,17 +264,16 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     window.setTimeout(() => addTalk(d.id, 'chef', reply), 350 + Math.random() * 300)
   }
   /** buy in n of something (paid from the cash in hand, at the day's market price (item 1737, game/money/market)); what was paid, nought
-   * if nothing was bought (the stock panel's float of what it cost, or its button's shake). (Item 1977) Ordered: stock once its van's come and it's carried in */
-  const buyIn = (d: DishInfo, id: string, want: number): number => {
+   * if nothing was bought (the stock panel's float of what it cost, or its button's shake). (Item 1977) Ordered: stock once its van's come and it's carried in; or handed over to the
+   * manager to ring in (shops/grill/stock/onOrder's askFor), paid for as it is */
+  const buyIn = (d: DishInfo, id: string, want: number): number | 'asked' => {
     const it = ALL_ITEMS.get(id) ?? d.bases.find((b) => b.id === id) ?? SEASON_GOODS.find((g) => g.id === id) ?? GARNISH_GOODS.find((g) => g.id === id)
     // (no more than there's room for (economy's STOCK_CAP): the rest isn't bought)
     const n = Math.min(want, roomFor(id, withOrders(stock)[id] ?? 0))
     if (n <= 0) return 0
     const cost = dayPrice(it ?? { price: 0 }, marketDay(getClock())) * n
     if (cost > budget) return 0
-    book('bought', cost)
-    orderIn({ [id]: n }, cost)
-    return cost
+    return askFor({ [id]: n }, cost) === 'asked' ? 'asked' : cost
   }
   /** a food's portions gone off past eating thrown out (item 203: spoiled stock couldn't be got rid of; it was counted as stock, never
    * reordered, and used first): out of the stock and its lots together (the dish next made not taken for made of them), what they cost
@@ -316,23 +315,19 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     }
     setOrders((all) => ({ ...all, [dish.id]: {} }))
   }
-  const restock = (d: DishInfo, how: Restock): number => {
+  const restock = (d: DishInfo, how: Restock): number | 'asked' => {
     const { buy, cost } = restockOf(d, how)
     if (!cost || cost > budget) return 0
-    book('bought', cost)
-    orderIn(buy, cost)
-    return cost
+    return askFor(buy, cost) === 'asked' ? 'asked' : cost
   }
   /**
    * (item 1973) `packs` packs of any of the supplies bought in, by the one list of them (game/stock/supplyTable: what's in a pack and what it costs), paid as stock bought, the
    * charcoal as fuel; the water's bottles no more than the stock room's rack holds (item 1810). What it paid: nought, nothing bought. (Eight of these there were, one a kind)
    */
-  const buySupply = (id: string, packs: number): number => {
+  const buySupply = (id: string, packs: number): number | 'asked' => {
     const o = packsOf(id, packs)
     if (!o || o.cost > budget || (id === JUG && !rackFits(withOrders(stock)[JUG] ?? 0, packs))) return 0
-    book(o.fuel ? 'fuel' : 'bought', o.cost)
-    orderIn({ [id]: o.n }, o.cost)
-    return o.cost
+    return askFor({ [id]: o.n }, o.cost, o.fuel ? o.cost : 0) === 'asked' ? 'asked' : o.cost
   }
   return { addTalk, buyIn, buySupply, chefChat, cooksNow, makeMenu, putAllBack, restock, talkBy, tossFood, tossRef }
 }

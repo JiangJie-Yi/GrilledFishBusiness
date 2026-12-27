@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { tl, type Lang } from '@/data/i18n'
 import { caseCost, CASE_SIZE, drinkCounts } from '@/game/stock/drinkStock'
 import { drinkGoods } from '@/game/stock/deliveries'
-import { comingSaid, drinksComing, orderDrink, useOrders } from './onOrder'
+import { askFor, comingSaid, drinksComing, useOrders } from './onOrder'
 import { askCovers } from '@/game/stock/drinkAsk'
 import { FitLine } from '@/ui/kit/FitLine'
+import { askedSound, spendSound } from '@/ui/kit/uiSound'
 import { setTip } from '@/scene/interact/hoverTip'
 import { askDrinks, askedLeft, DRINK_ASK, DRINK_BACK, DRINK_FRIDGE_TEMP, DRINKS, FRIDGE_STOCK, FRIDGE_UNITS, placesOf, pressDrinkTemp, SHOP_PURSE, type DrinkId } from '@/shops/grill/bar'
 import { DRINK_MAX, DRINK_MIN, servedWarm } from '@/game/stock/fridgeTemp'
@@ -115,8 +116,9 @@ export function DrinkStockBody({ lang }: { lang: Lang }) {
   const orders = useOrders(), due = drinksComing(orders)
   const buy = (id: DrinkId) => {
     if (SHOP_PURSE.budget() < caseCost(id)) return
-    SHOP_PURSE.spend(caseCost(id))
-    orderDrink(id)
+    // (handed over with the rest, with the manager in to ring it in: ./onOrder's askFor; the owner's 「掌櫃在的時候會將任務交辦掌櫃點貨、叫貨」)
+    if (askFor({ [drinkGoods(id)]: CASE_SIZE[id] ?? 24 }, caseCost(id)) === 'asked') askedSound()
+    else spendSound()
     changed()
   }
   // (item 1814, the owner's 「我點補滿後，冷藏櫃瞬間補滿? 應該需要由後場來補」: only asked for (bar's DRINK_ASK); pressed again, called off)

@@ -185,6 +185,24 @@ feature('開店前員工陸續進店（第 1117 項：「再還未營業前員�
       }
     })
   })
+  // (item 1977, the owner's 「老闆會利用白天時，掌櫃在的時候會將任務交辦掌櫃點貨、叫貨」: somebody in by day to hand it to)
+  scenario('有掌櫃的日子，收銀台的人最先到：開店前半小時就能交辦點貨', ({ then, and }) => {
+    const floor = new Set(['server-d', 'server-e']), cook = new Set(['chef-a']), all = [...crew, 'cashier-x', 'manager-y'], till = ['cashier-x', 'manager-y']
+    const by = (day: number) => [...arrivalsOf(all, day, floor, cook, till)].sort((a, b) => a[1] - b[1])
+    then('坐椅子的先、坐矮凳的後，15:46 以前就都到了', () => {
+      for (let day = 1; day < 31; day++) { expect(by(day).slice(0, 2).map(([id]) => id), `第 ${day} 天`).toEqual(till); expect(by(day)[1][1]).toBeLessThan(15 * 60 + 46) }
+    })
+    and('外場還是 16:00 以前、廚師 16:05 以前到，其他人開店前到', () => {
+      for (let day = 1; day < 31; day++) {
+        const t = arrivalsOf(all, day, floor, cook, till)
+        for (const id of floor) expect(t.get(id)!).toBeLessThan(16 * 60)
+        expect(t.get('chef-a')!).toBeLessThan(FIRST_BY)
+        expect(Math.max(...t.values())).toBeLessThanOrEqual(ARRIVE_TO); expect(Math.min(...t.values())).toBeGreaterThanOrEqual(ARRIVE_FROM)
+      }
+    })
+    and('還是一個接一個進門', () => { for (let day = 1; day < 31; day++) { const t = by(day).map(([, m]) => m); for (let k = 1; k < t.length; k++) expect(t[k] - t[k - 1]).toBeGreaterThan(2) } })
+    and('沒有掌櫃的日子跟以前一樣', () => { for (let day = 1; day < 31; day++) expect([...arrivalsOf(crew, day, floor, cook, [])]).toEqual([...arrivalsOf(crew, day, floor, cook)]) })
+  })
   // (item 1965: one server and one cook on the early shift: the cook came in at the very minute the doors opened, the counter still to be set out and the soup to be made)
   scenario('準備廚房的那位廚師跟在外場後面到：早班只有一位外場、一位廚師時也一樣', ({ then, and }) => {
     const floor = new Set(['server-d']), cook = new Set(['chef-a'])

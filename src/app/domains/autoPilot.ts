@@ -1,6 +1,6 @@
 // (item 1140: out of App.tsx) running the shop on its own, and going bust
 import { useState, useRef, useEffect } from 'react'
-import { BANKRUPT_AT, warningsDue, bankrupt, restockOrder, autoOpeningOrder, fairPrice, hasFood, stockBudget } from '@/game/money/economy'
+import { BANKRUPT_AT, warningsDue, bankrupt, restockOrder, autoOpeningOrder, fairPrice, hasFood } from '@/game/money/economy'
 import { marketDay, pricesOn } from '@/game/money/market'
 import { tl, UI, type Lang } from '@/data/i18n'
 import { rotaDay } from '@/app/core/rotaDay'
@@ -8,7 +8,7 @@ import { dutyDay, SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW, SENT_HOME, workedTo
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { buyPlan } from '@/game/stock/usePace'
 import { deliverySays } from '@/data/deliveryText'
-import { dueSaid, foodComing, ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
+import { askFor, budgetNow, dueSaid, foodComing, ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
 import { LAST_ORDER, CLOSE_HOME, CLOSE_DORM, NIGHT_OFF_CALL } from '@/data/commuteLines'
 import { gameMinutes, CLOSE_HURRY } from '@/app/timing'
 import { staysOn } from '@/game/guests/lastOrders'
@@ -468,7 +468,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
         // (item 1645: past nought, on the suppliers' credit down to the line where it closes)
         // (item 1977: put down with the suppliers, by how fast each good goes: only what won't last till a van could come, or at the last call tomorrow's)
         const plan = buyPlan(c.minute)
-        const { buy, cost, fuel } = plan ? restockOrder(d, entriesOf(d.id), withOrders(stock), stockBudget(savings), 60, undefined, pricesOn(marketDay(c)), { ...plan, pace: ON_ORDER.pace })
+        const { buy, cost, fuel } = plan ? restockOrder(d, entriesOf(d.id), withOrders(stock), budgetNow(savings), 60, undefined, pricesOn(marketDay(c)), { ...plan, pace: ON_ORDER.pace })
           : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
         if (cost || fuel) {
           book('bought', cost)
@@ -533,14 +533,14 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     // (item 1645: past nought, on the suppliers' credit down to the line where it closes (economy's stockBudget))
     // (item 1977: put down with the suppliers from after lunch, what's wanting for the night (most of it ordered as it closed, last night), in at three; with what's on
     // its way counted, so nothing's ordered twice while it waits)
-    const budget = stockBudget(savings), plan = buyPlan(clk.minute), due = withOrders(stock)
+    const budget = budgetNow(savings), plan = buyPlan(clk.minute), due = withOrders(stock)
     const order = plan ? autoOpeningOrder(d, entriesOf(d.id), due, budget, mix.ok, pricesOn(marketDay(clk)), { ...plan, phase: 'day', pace: ON_ORDER.pace })
       : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
     if (order.cost + order.fuel > 0) {
-      book('bought', order.cost)
-      if (order.fuel) book('fuel', order.fuel)
-      const vans = orderIn(order.buy, order.cost + order.fuel)
-      say(T.autoRestock(order.cost + order.fuel, autoK(), who) + (vans.length ? deliverySays(lang).due(dueSaid(vans[0].due, lang)) : ''))
+      // (its second stage: handed over to the manager with him in, to look over and ring in, or rung in by the owner)
+      const cost = order.cost + order.fuel, vans = askFor(order.buy, cost, order.fuel), by = ON_ORDER.orders.asked?.by
+      say(vans === 'asked' ? T.autoHanded(by ?? 'owner', cost, who)
+        : T.autoRestock(cost, autoK(), who) + (vans.length ? deliverySays(lang).due(dueSaid(vans[0].due, lang)) : ''))
       return
     }
     // (item 1645, the owner's 「這邊有bug，事件就是當營運資金已經見底了，員工都會瞎等? 老闆還是再說一樣的話。這邊要怎安排?」: they came in

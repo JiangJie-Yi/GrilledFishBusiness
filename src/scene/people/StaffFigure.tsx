@@ -607,7 +607,7 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part; inked?: boolean 
 // (a yukata built once for each face it's worn with (their job's: `look`), nothing in its hands)
 function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVariant = v as CrewVariant): Built {
   // (item 1842: a cook's tray too, the third cook lending the floor a hand: what he carried out, and what he cleared, was drawn on nothing before his hands)
-  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'courier' ? ['clip'] : v === 'chef' || v === 'chefF' ? ['fan', 'knife', 'tray', 'sticks'] : v === 'stock' || v === 'stockF' ? ['clip', 'roll', 'tissue'] : ['tray']
+  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'courier' ? ['clip'] : v === 'chef' || v === 'chefF' ? ['fan', 'knife', 'tray', 'sticks'] : v === 'stock' || v === 'stockF' ? ['clip', 'roll', 'tissue'] : v === 'manager' || v === 'managerF' ? ['tray', 'clip'] : ['tray']
   const s = scene.clone(true)
   // (a cook's uchiwa the shop's own (item 511): the fan from its holder by the seasonings (scene/uchiwa), its size there, for the little
   // round of plain paper on a stick boss.py made: that one out of their one mesh, the shop's put on the fan's node once it's made (below);
@@ -1438,6 +1438,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       handsDown?: boolean
       /** (item 1977) a supplier's driver's delivery note on its board in his hands, to be signed */
       note?: boolean
+      /** (item 1977) the manager's board, out in his hands as he goes round the stock (0 .. 1: roasting/stockRound) */
+      clip?: number
       /** (item 676) the hand on that side up against something as they go by it: drawn in to their side (0 .. 1) */
       tuckL?: number; tuckR?: number
       /** (items 1828, 1829) the motion they're in, if their job has one for it (game/staff/crewActs' Said): how far on, how big, how free their hands are
@@ -1841,7 +1843,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (the stock keeper's hands out before him, his clipboard or what he carries (`carry`: a case, a roll, a box, a bag) in them, but where
     // whoever moves him puts them down (`handsDown`, item 854: held out holding nothing, they went into the stock room's cartons as he came
     // up to them))
-    const carrying = !offDuty && (trays || (role === 'stock' && !job?.handsDown) || !!job?.carry)
+    // (item 1977: the manager's, his board out as he goes round the stock with it (roasting/stockRound's `clip`, 0 .. 1))
+    const board = role === 'manager' && !offDuty ? job?.clip ?? 0 : 0
+    const carrying = !offDuty && (trays || (role === 'stock' && !job?.handsDown) || !!job?.carry || board > 0.5)
     const holdWant = carrying ? (trays && job?.trayDown && !job?.holding ? 0 : 1) : (role === 'cashier' || role === 'manager') && !offDuty ? 0.6 : 0
     // (eased back from what they held as it was held: a cook's hands, done carrying, went by the cashier's place on their way down)
     if (holdWant > 0) heldAs.current = carrying
@@ -2230,7 +2234,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     cell.tuck += ((phoning && cell.stow < 0 && !home ? 1 : 0) - cell.tuck) * Math.min(1, dt * PHONE_TUCK)
     if (cell.tuck < 0.002) cell.tuck = 0
     if (fig.handR && fig.handL && fig.phone && fig.point) {
-      if (phoning) phoneHands(cell, cell.e?.stance ?? (satK < 1 ? 'stand' : job?.counter ? 'counter' : 'sit'), fig.handR, fig.handL, fig.phone, fig.point, fig.head, t, (trays && holder && !job?.trayDown) || role === 'stock' ? UNDER_HAND : null)
+      if (phoning) phoneHands(cell, cell.e?.stance ?? (satK < 1 ? 'stand' : job?.counter ? 'counter' : 'sit'), fig.handR, fig.handL, fig.phone, fig.point, fig.head, t, (trays && holder && !job?.trayDown) || role === 'stock' || board > 0.5 ? UNDER_HAND : null)
       else phoneAway(cell, fig.phone, fig.point)
     }
     // (item 689: no hand across more than HAND_SPEED of their own frame a second (the game's): a pose put on at once (the scrub at the sink,
@@ -2314,7 +2318,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (the stock keeper's clipboard, held up while they stand; item 1820: not with something else in their hands, or their hands at it: stood still at
     // the water bottles' rack, it came out before him, in the bottle he'd just taken in his arms)
     // (item 1977: a driver's, his delivery note, only as he has it signed)
-    fig.clip?.scale.setScalar(role === 'stock' && !offDuty && !going && !slack && !reach && !job?.carry && (!isCourier || !!job?.note) ? 1 : 0)
+    fig.clip?.scale.setScalar(role === 'stock' && !offDuty && !going && !slack && !reach && !job?.carry && (!isCourier || !!job?.note) ? 1 : smooth01(board))
     // (item 1951: tucked under his arm while he's at his phone)
     if (fig.clip && (cell.tuck > 0 || fig.clip.userData.under)) {
       const k = smooth01(cell.tuck)

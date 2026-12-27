@@ -190,6 +190,27 @@ export function spendSound() {
   bell(a, t + 0.012, 1975.5, 0.02, 0.14)
   bell(a, t + 0.075, 1480, 0.018, 0.2)
 }
+/** (item 1977) something put down on a list for somebody to see to, nothing paid for it yet: a pencil's two short strokes on paper, the second longer */
+let askedAt = -1
+export function askedSound() {
+  const a = ctx()
+  if (!a) return
+  const t = a.currentTime
+  if (t - askedAt < 0.07) return
+  askedAt = t
+  for (const [at, dur, f0, f1] of [[0, 0.055, 2600, 3300], [0.085, 0.11, 3400, 2300]] as const) {
+    const n = Math.max(1, Math.floor(a.sampleRate * dur))
+    const buf = a.createBuffer(1, n, a.sampleRate)
+    const d = buf.getChannelData(0)
+    // (the grain of the paper under it: the noise coming and going some four hundred times a second)
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((Math.PI * i) / n) * (0.55 + 0.45 * Math.sin((2 * Math.PI * 420 * i) / a.sampleRate))
+    const s = a.createBufferSource(); s.buffer = buf
+    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.1
+    f.frequency.setValueAtTime(f0, t + at); f.frequency.linearRampToValueAtTime(f1, t + at + dur)
+    const g = a.createGain(); g.gain.value = 0.11
+    s.connect(f).connect(g).connect(a.destination); s.start(t + at)
+  }
+}
 /** today's target for the takings passed (item 175, ui/DayGoal): four bells running up an octave, quick and bright, once a day */
 let goalAt = -1
 export function goalSound() {

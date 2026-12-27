@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DORM_LIFE, SEEN, bathAfterWork } from '@/shops/grill/bar'
+import { beforeHours, dropRound, newStockRound, stockRound, type RoundOf } from './stockRound'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -311,11 +312,9 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     o.rotation.y = turnToward(o.rotation.y, there ? here.current.yaw : Math.atan2(to.x - from.x, to.z - from.z) + (asked ? 0 : Math.PI), tick(dt))
     return true
   }
-  /** (item 1409) moved up to the other seat at the counter: up off theirs, over behind the two of them, to be sat on the other; whether they're at it */
-  const goOver = (o: THREE.Group, dt: number) => {
+  /** up off their seat and down onto the floor by it, their hands their own; whether they're still at it */
+  const getDown = (o: THREE.Group, dt: number) => {
     const h = here.current
-    if (h.seat === seat) { h.at = at; h.yaw = yaw; return false }
-    if (seat === 'cashier-seat') overNow()
     if (h.seat === 'helper-seat') atStool(o, false); else if (h.seat === 'cashier-seat') atTill(o, false)
     if (sat.current > 0 && seatAt.current) {
       sat.current = Math.max(0, sat.current - tick(dt) / sitS())
@@ -323,7 +322,14 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       return true
     }
     // (item 1546: off the stool for the chair, the stool pushed back in first: the chair's got onto from beside it)
-    if (h.seat === 'helper-seat' && stoolHand(o, dt, false)) return true
+    return h.seat === 'helper-seat' && stoolHand(o, dt, false)
+  }
+  /** (item 1409) moved up to the other seat at the counter: up off theirs, over behind the two of them, to be sat on the other; whether they're at it */
+  const goOver = (o: THREE.Group, dt: number) => {
+    const h = here.current
+    if (h.seat === seat) { h.at = at; h.yaw = yaw; return false }
+    if (seat === 'cashier-seat') overNow()
+    if (getDown(o, dt)) return true
     // (back from the stool's side to the line behind the two seats first, then along it)
     const way = (over.current ??= (() => {
       const from = o.position.clone(), back = LAY.dot(at.clone().sub(from)) / LAY.lengthSq()
@@ -641,6 +647,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
   /** (item 1391) the way's point a step before the staff door where they nod to the room going out, on the way wayOf gave last (none, not
    * by the stair) */
   const wayStair = useRef<number | undefined>(undefined)
+  /** (item 1977) the manager's round before the doors open, handed an order (./stockRound), and what it has of him */
+  const take = useRef(newStockRound()), roundHas = useRef<RoundOf | null>(null)
   /** (item 1391) how far behind the staff door's pane they are this frame, on their way up the stair behind it or down it (the door's units);
    * not on it: none */
   const stairBack = useRef(-Infinity)
@@ -650,7 +658,9 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     KITCHEN_FOLK.add(o)
     FIGURES.set(o, role === 'sous' ? 'sous' : 'other')
     CREW_OWN.set(id, o)
-    return () => { KITCHEN_FOLK.delete(o); FIGURES.delete(o); SHOP.walking.delete(id); COMMUTERS.delete(id); if (CREW_OWN.get(id) === o) CREW_OWN.delete(id) }
+    // (item 1977: his round of the stock given up with him)
+    const round = take.current
+    return () => { KITCHEN_FOLK.delete(o); FIGURES.delete(o); SHOP.walking.delete(id); COMMUTERS.delete(id); if (CREW_OWN.get(id) === o) CREW_OWN.delete(id); dropRound(round, o, id) }
   }, [id, role])
   // (item 1409: one of tonight's at the counter, whose seat's whose (till/paying), till they're off the list)
   useEffect(() => {
@@ -693,6 +703,34 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     // (on out through the sliding door's open way and down its steps (item 410: a step past the door, through its shut middle))
     return [...w, ...doorOutOf(GRILL_COUNTERS).map((v) => floor(fromBar(v)))]
   }
+  /** stood on the floor `d` along a way of theirs, as high as it is there, their shadow under them */
+  const standOn = (o: THREE.Object3D, w: readonly THREE.Vector3[], d: number, s: number) => {
+    // (down on the genkan's stone as they cross it, in or out by the front door (item 203: a step's height over it, in their shoes), and over the door's
+    // steps, clear of them (item 1431: guestbar/doorStand, in the bar's frame))
+    // (item 1457: on the floor's level, the customers' or the kitchen's dais's, up onto the dais and down off it as their round bottom has them, none of it
+    // in its edge (guestbar/doorStand's), its top as much higher as they're still on its boards at their place: their way's height it was, straight from a
+    // point on the one to the next on the other, their front into its edge)
+    const st = staffStand(o), at = toBar(o.position), atX = at.x, atZ = at.z
+    const lv = wayLevel(w, d, DAIS_LEVELS.floor, DAIS_LEVELS.top, DAIS_LEVELS.boards)
+    const up = standAt(GRILL_COUNTERS, at, o.rotation.y, st, s, o.userData.tilt, 0, undefined, lv >= 0 ? lv / GRILL_SCALE : false) * GRILL_SCALE
+    o.position.y = (lv >= 0 ? DAIS_LEVELS.floor : o.position.y) + up
+    o.position.x += (at.x - atX) * GRILL_SCALE; o.position.z += (at.z - atZ) * GRILL_SCALE
+    shadeUnder(o, st, o.scale.x / GRILL_SCALE)
+  }
+  /** (item 1977) a frame of the manager's round with the stock's list, off his seat and back up on it */
+  const rounds = (o: THREE.Group, dt: number) => {
+    if (take.current.leg === 'none' && !beforeHours()) return false
+    let w = roundHas.current
+    if (!w?.bar.parent) {
+      const bar = scene.getObjectByName('bar-frame')
+      if (!bar) return false
+      w = roundHas.current = { id, scene, bar, free: false, down: () => false, home: placeOf(), yaw: 0, stand: standOn }
+    }
+    const at = here.current.seat === 'helper-seat' ? 'stool' : 'chair'
+    w.free = sat.current >= 1 && beforeHours() && !onPhone(at) && !bagOf(at) && !STAFF_DOZE.has(id)
+    w.down = (quick) => getDown(o, dt * quick); w.home = placeOf(); w.yaw = here.current.yaw; w.stand = standOn
+    return stockRound(take.current, o, tick(dt), w)
+  }
   /** a step along their walk: where they stand and face, how much of them shows, their stretch and nod; the stair's door slid open
    * for them as they near it; whether it's done */
   const stepCommute = (o: THREE.Group, dt: number) => {
@@ -701,17 +739,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     if (pose.door) DOOR_BOUND.add(o); else DOOR_BOUND.delete(o)
     o.position.copy(pose.p)
     if (pose.yaw !== null) o.rotation.y = turnToward(o.rotation.y, pose.yaw, tick(dt))
-    // (down on the genkan's stone as they cross it, in or out by the front door (item 203: a step's height over it, in their shoes), and over the door's
-    // steps, clear of them (item 1431: guestbar/doorStand, in the bar's frame))
-    // (item 1457: on the floor's level, the customers' or the kitchen's dais's, up onto the dais and down off it as their round bottom has them, none of it
-    // in its edge (guestbar/doorStand's), its top as much higher as they're still on its boards at their place: their way's height it was, straight from a
-    // point on the one to the next on the other, their front into its edge)
-    const st = staffStand(o), at = toBar(o.position), atX = at.x, atZ = at.z
-    const lv = wayLevel(tr.way, tr.d, DAIS_LEVELS.floor, DAIS_LEVELS.top, DAIS_LEVELS.boards)
-    const up = standAt(GRILL_COUNTERS, at, o.rotation.y, st, tick(dt), o.userData.tilt, 0, undefined, lv >= 0 ? lv / GRILL_SCALE : false) * GRILL_SCALE
-    o.position.y = (lv >= 0 ? DAIS_LEVELS.floor : o.position.y) + up
-    o.position.x += (at.x - atX) * GRILL_SCALE; o.position.z += (at.z - atZ) * GRILL_SCALE
-    shadeUnder(o, st, o.scale.x / GRILL_SCALE)
+    standOn(o, tr.way, tr.d, tick(dt))
     // (item 1391: up the stair behind the staff's door or down it: as high as they stand there, a hop a tread (as the owner, with their own
     // bottom's gait), and how far behind its pane they are)
     const door = tr.stair !== undefined && o.parent ? staffDoorOf(o) : null
@@ -734,6 +762,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
   /** (item 1393) off today, whether they go now: set off already; or done with what they were at (a round of the orders, out with plates or
    * for the floor, a customer's money or their bag at the till); on their way in still, turned back the way they came */
   const offNow = () => {
+    if (take.current.leg !== 'none') return false
     const tr = commute.current
     if (tr?.dir === 'out') return true
     if (!arrived.current) {
@@ -776,7 +805,10 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     const stays = SHOP.leaving && ((!!helper && HELPER_OUT.stays) || (!seat && careKeeps(id))) && arrived.current && !commute.current
     if (!SHOP.leaving) stayed.current = false
     else if (stays) { stayed.current = true; SHOP.walking.add(id) }
-    if ((!SHOP.leaving || stays) && !(off && offNow())) {
+    // (item 1977: nor on his round with the stock's list, off home once he's back from it)
+    const listing = take.current.leg !== 'none'
+    if (listing && SHOP.leaving) SHOP.walking.add(id)
+    if ((!SHOP.leaving || stays || listing) && !(off && offNow())) {
       gone.current = 0
       path.current = null
       // (off fetching plates for the plating place: GuestBar3D walks them meanwhile; or out carrying for the floor, item 845. Item 1843: put away and shown as
@@ -824,6 +856,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
         const busy = !SHOP.open && arrived.current && readying(id)
         if (busy || o.userData.readying) { o.userData.prep = busy; o.userData.readying = busy; o.userData.prepTop = -o.position.y / CHEF_SCALE }
       }
+      if (seat && role === 'manager' && rounds(o, dt)) return
       if (seat && (letBy(o, dt) || goOver(o, dt))) return
       if (seat && o.parent) {
         if (!mark.current?.parent) mark.current = scene.getObjectByName(seat) ?? null

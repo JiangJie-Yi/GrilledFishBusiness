@@ -19,7 +19,13 @@ export type BoxKind = 'foam' | 'carton' | 'crate' | 'coal' | 'jug'
 export type Box = { kind: BoxKind; goods: Record<string, number>; in?: true }
 /** one van's load: what it cost (paid already), when it was ordered and when it's to be at the door */
 export type Order = { id: number; van: Van; boxes: Box[]; paid: number; at: number; due: number }
-export type Orders = { next: number; list: Order[] }
+/** (its second stage, the owner's 「掌櫃在的時候會將任務交辦掌櫃點貨、叫貨」) where a good's looked at before it's ordered: the freezer, the fridge under the cook table, what's kept at room
+ * temperature, the drinks fridges, the stock room */
+export type Stop = 'frozen' | 'chilled' | 'ambient' | 'drinks' | 'store'
+/** what's been handed over to be ordered and isn't yet (./stockTake has its times): the manager's to go round and count before he rings it in, or the owner's to ring in at once. Its
+ * cost's owed, not paid, till the call's hung up; `fuel`, how much of that's charcoal; `at`, when it was first asked for; `call`, on the phone since then (null: still counting) */
+export type Asked = { by: 'manager' | 'owner'; goods: Record<string, number>; cost: number; fuel: number; at: number; stops: Stop[]; call: number | null }
+export type Orders = { next: number; list: Order[]; asked?: Asked }
 export const noOrders = (): Orders => ({ next: 1, list: [] })
 
 /** a drink's id in an order, and back again (null: it isn't one) */
@@ -105,16 +111,16 @@ export function shared(sum: number, weights: readonly number[]) {
 /**
  * Bought at `now` for `paid`: put down with whoever brings it, one order to a van; along with what's already ordered of the same supplier if it hasn't been
  * loaded yet (and isn't tomorrow's, unless this is too), else a van of its own, no nearer than APART to any other. `worth`: what one of a good's worth, to say
- * what each van's load cost.
+ * what each van's load cost; `asked`: when it was asked for, if somebody counted the stock before ringing it in: it comes no later for that.
  */
-export function place(orders: Orders, buy: Goods, paid: number, now: number, how: { open?: boolean; first?: boolean; wanted?: number; worth?: (id: string) => number } = {}): { orders: Orders; placed: Order[] } {
+export function place(orders: Orders, buy: Goods, paid: number, now: number, how: { open?: boolean; first?: boolean; wanted?: number; asked?: number; worth?: (id: string) => number } = {}): { orders: Orders; placed: Order[] } {
   const by = VANS.map((van) => ({ van, goods: Object.fromEntries(Object.entries(buy).filter(([id, n]) => n > 0 && vanOf(id) === van)) })).filter((l) => Object.keys(l.goods).length)
   if (!by.length) return { orders, placed: [] }
   const worth = how.worth ?? (() => 1), costs = shared(paid, by.map((l) => Object.entries(l.goods).reduce((t, [id, n]) => t + worth(id) * n, 0)))
   let { next } = orders
   const list = [...orders.list], placed: Order[] = []
   by.forEach(({ van, goods }, i) => {
-    const soon = dueAt(next, now, how)
+    const soon = dueAt(next, how.asked ?? now, how)
     const k = list.findIndex((o) => o.van === van && o.due - now > LOADS && o.due <= soon + LOADS && o.due >= (how.wanted ?? 0))
     if (k >= 0) {
       const all = goodsOfOrder(list[k])
@@ -127,7 +133,7 @@ export function place(orders: Orders, buy: Goods, paid: number, now: number, how
     list.push(o)
     placed.push(o)
   })
-  return { orders: { next, list: list.sort((a, b) => a.due - b.due || a.id - b.id) }, placed }
+  return { orders: { ...orders, next, list: list.sort((a, b) => a.due - b.due || a.id - b.id) }, placed }
 }
 /** the first minute from `due` on with no other van within APART of it */
 function clearOf(list: readonly Order[], due: number) {
@@ -137,9 +143,9 @@ function clearOf(list: readonly Order[], due: number) {
 }
 
 // ---- on its way, and in
-/** what's ordered and not in yet, all together: what ordering more of it, and what there's room for, goes by (drinks by their own ids, `drink:...`) */
+/** what's ordered and not in yet, all together, what's handed over to be ordered with it: what ordering more of it, and what there's room for, goes by (drinks by their own ids, `drink:...`) */
 export function coming(orders: Orders): Record<string, number> {
-  const all: Record<string, number> = {}
+  const all: Record<string, number> = { ...orders.asked?.goods }
   for (const o of orders.list) for (const b of o.boxes) if (!b.in) for (const [id, n] of Object.entries(b.goods)) all[id] = (all[id] ?? 0) + n
   return all
 }
@@ -182,11 +188,11 @@ export function skippedTo(orders: Orders, now: number): { orders: Orders; goods:
 }
 
 // ---- what's kept of them between visits
-export const ordersText = (orders: Orders) => JSON.stringify({ v: 1, next: orders.next, list: orders.list })
+export const ordersText = (orders: Orders) => JSON.stringify({ v: 1, next: orders.next, list: orders.list, asked: orders.asked })
 /** as they were kept; anything that isn't an order left out, an unreadable text no orders at all */
 export function readOrders(text: string | null): Orders {
   const none = noOrders()
-  let d: { next?: unknown; list?: unknown } | null
+  let d: { next?: unknown; list?: unknown; asked?: unknown } | null
   try { d = JSON.parse(text ?? 'null') } catch { return none }
   if (!d || typeof d !== 'object' || !Array.isArray(d.list)) return none
   const num = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
@@ -200,5 +206,18 @@ export function readOrders(text: string | null): Orders {
     }
     if (boxes.some((b) => !b.in)) list.push({ id: raw.id, van: raw.van!, boxes, paid: num(raw.paid) ? raw.paid : 0, at: num(raw.at) ? raw.at : raw.due, due: raw.due })
   }
-  return { next: Math.max(num(d.next) ? d.next : 1, ...list.map((o) => o.id + 1)), list: list.sort((a, b) => a.due - b.due || a.id - b.id) }
+  const asked = readAsked(d.asked)
+  return { next: Math.max(num(d.next) ? d.next : 1, ...list.map((o) => o.id + 1)), list: list.sort((a, b) => a.due - b.due || a.id - b.id), ...(asked ? { asked } : {}) }
 }
+/** what was handed over and not rung in yet (a game kept before there was any: none) */
+function readAsked(raw: unknown): Asked | null {
+  const a = raw as Partial<Asked> | null | undefined, num = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
+  if (!a || typeof a !== 'object' || !num(a.at)) return null
+  const goods = Object.fromEntries(Object.entries(a.goods ?? {}).filter(([, n]) => num(n) && n > 0))
+  if (!Object.keys(goods).length) return null
+  const cost = num(a.cost) ? Math.max(0, a.cost) : 0
+  return { by: a.by === 'manager' ? 'manager' : 'owner', goods, cost, fuel: num(a.fuel) ? Math.min(cost, Math.max(0, a.fuel)) : 0, at: a.at,
+    stops: (Array.isArray(a.stops) ? a.stops : []).filter((s): s is Stop => STOPS.includes(s)), call: num(a.call) ? a.call : null }
+}
+/** in the order they're gone round: the kitchen's, then the floor's */
+export const STOPS: readonly Stop[] = ['frozen', 'chilled', 'ambient', 'drinks', 'store']
