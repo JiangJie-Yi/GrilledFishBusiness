@@ -161,7 +161,7 @@ feature('一起把門口的貨搬進倉庫（第 1999 項）', () => {
         const came = T ? T.at.clone() : null, fig = new THREE.Group()
         let up = 0, seconds = 0
         for (let i = 0; T && i < 60 * 40; i++) { const t = clock(1000 / 60); seconds += 1 / 60; HANDS(t, true, false); if (!portStep(T, fig, 1 / 60, t)) T = null; else { drawn(frame, fig, T.at); if (T.load?.up) up ||= T.at.z } }
-        return { came, up, seconds, left: ON_ORDER.orders.list.length, lots }
+        return { came, up, seconds, left: ON_ORDER.orders.list.length, lots, shoved: DOOR_LOG.rows.find((x) => x.what.startsWith('open'))?.what }
       })
     }
     then('他從人行道走過來，先到貨堆，一路抱進倉庫；剩下的接著搬完', () => {
@@ -169,6 +169,7 @@ feature('一起把門口的貨搬進倉庫（第 1999 項）', () => {
       expect(r.came!.z).toBeGreaterThan(4.6); expect(r.came!.x).toBeGreaterThan(2); expect(r.up).toBeGreaterThan(4.6)
       expect(r.left).toBe(0); expect(r.seconds).toBeLessThan(32)
     })
+    and('門還關著，他兩手抱著箱子：用箱子前緣頂開，不是門自己開（第 2026 項）', () => { expect(comes({ signed: true, open: false }).shoved).toBe('open in hand'); expect([LEAF.nobody, LEAF.into]).toEqual([0, 0]) })
     and('還沒簽收、或已經開店，就照平常進店上班', () => { expect(comes({ signed: false, open: false }).came).toBeNull(); expect(comes({ signed: true, open: true }).came).toBeNull() })
   })
   scenario('老闆空著手要出來搬，送貨員請他簽名：先去簽', ({ then, and }) => {
