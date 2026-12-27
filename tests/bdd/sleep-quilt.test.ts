@@ -11,7 +11,7 @@ import { PEOPLE_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 // @ts-expect-error (a plain script, no types of its own)
 import { quiltFlat } from '../../scripts/quilt-flat.mjs'
 
-// (item 2030, the owner's 「棉被會蓋到鬍子以上一點，會比較有可愛感。」「這邊怪怪的，應該會看到身體。」「搖醒老闆的時候，棉被被拉動的樣子很怪。」) in place of item
+// (item 2030, the owner's 「棉被會蓋到鬍子以上一點，會比較有可愛感。」「這邊怪怪，應該會看到身體。」「搖醒老闆的時候，棉被被拉動的樣子很怪。」) in place of item
 // 1398's (to his chin) and item 1675's (his moustache out)
 
 // ---- measured in the game, in the futon's own units (his bones' places, tests/e2e/_q2030.mjs outside git)

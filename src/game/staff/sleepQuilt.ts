@@ -1,5 +1,5 @@
 /**
- * (item 2030, the owner's 「棉被會蓋到鬍子以上一點，會比較有可愛感。」「這邊怪怪的，應該會看到身體。」「搖醒老闆的時候，棉被被拉動的樣子很怪。」) the quilt
+ * (item 2030, the owner's 「棉被會蓋到鬍子以上一點，會比較有可愛感。」「這邊怪怪，應該會看到身體。」「搖醒老闆的時候，棉被被拉動的樣子很怪。」) the quilt
  * over the owner asleep on his futon, and over the staff on theirs: a cloth, not a block (roasting/quiltCloth bends blender/futon.py's by this).
  *
  * What it was: a solid slab, its head's end a white wall 0.4 high before his chin, his moustache lying across the top of that wall (items 1557,
@@ -60,14 +60,15 @@ function fell(ratio: number, t: number, snug: number) {
 
 // ---- along it: over what's under it
 /** who's under it, lying on their back: the line its middle lies along over them ([along from the futon's foot, up]), how far along it reaches drawn all
- * the way up (just under their nose), how much higher it is over their mouth with their face straight up, and where they bend as they sit up */
+ * the way up (just under their nose), how much higher it is over their mouth with their face straight up (less than nothing: lower), and where they bend as they sit up */
 export type QuiltOver = { line: readonly (readonly [number, number])[]; edge: number; nose: number; waist: readonly [number, number] }
 /** the owner, lying as he does (staff/Boss's, game/staff/layFromHead's): over his round belly and his chest, down into his neck a little and up over
- * his chin and his moustache (half way between a breath in and out) */
+ * his chin and his moustache (half way between a breath in and out); his face straight up, lower over his mouth than over his cheek, his nose up out of it: as high as that, its edge hid
+ * his nose from his feet */
 export const OVER_OWNER: QuiltOver = {
   line: [[0, 0.085], [0.05, 0.096], [0.12, 0.155], [0.2, 0.285], [0.28, 0.42], [0.36, 0.503], [0.46, 0.547], [0.56, 0.555], [0.66, 0.546], [0.74, 0.522],
     [0.8, 0.547], [0.845, 0.577], [0.875, 0.587], [0.93, 0.592]],
-  edge: 0.875, nose: 0.028, waist: [0.483, 0.282],
+  edge: 0.875, nose: -0.012, waist: [0.483, 0.282],
 }
 /** one of those living in, slimmer than he is and none of a moustache to them: over their front and up over their chin, to just under their nose as well */
 export const OVER_STAFF: QuiltOver = {
@@ -148,7 +149,7 @@ const LZ = new Float64Array(STEPS + 1), LY = new Float64Array(STEPS + 1), LS = n
 const SNUG = [0.6, 0.82] as const, MOUTH = [0.76, 0.86] as const
 /** his face turned so far (rad) it's off his nose and his mouth and over his cheek */
 const ASIDE = 0.5
-/** higher as he breathes in, and over his mouth as he turns his face up, it's drawn up over him from its foot: by so much of what it's higher (it stays under his nose) */
+/** higher as he breathes in, it's drawn up over him from its foot by so much of that (it stays under his nose) */
 const DRAWN = 0.6
 let drawn = 0
 /** (the crease at his lap, eased round over this many steps either side of it) */
@@ -157,7 +158,7 @@ let steps = STEPS
 function layLine(o: QuiltOver, p: QuiltPose, open: number) {
   const L = lainOver(o).up, [wz, wy] = o.waist, c = Math.cos(p.sit), s = Math.sin(p.sit), low = 1 - LAP.low * smooth(0, LAP.sat, p.sit)
   const nose = o.nose * (1 - smooth(0, ASIDE, Math.abs(p.face)))
-  drawn = DRAWN * (p.heave + nose) * open * (1 - smooth(0, 0.3, p.sit))
+  drawn = DRAWN * p.heave * open * (1 - smooth(0, 0.3, p.sit))
   const over = (m: number) => L[m] + p.heave * smooth(0.25, 0.5, stepZ(m)) + nose * smooth(MOUTH[0], MOUTH[1], stepZ(m)), lap = (m: number) => QUILT.rest + (over(m) - QUILT.rest) * low
   // (sat up: over his feet as far as where his belly comes up out of it, his upper half's line turned up about his waist from there)
   let from = STEPS + 1, meet = 0
