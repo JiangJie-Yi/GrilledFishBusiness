@@ -101,6 +101,7 @@ import { CAT_BOX } from './catBox'
 // (item 1851: its back's joint, each coat's way of going, over on its back, a stretch: guestbar/catMoves)
 import { BACK, MANNER, SPINE, STRETCH_S, backWalk, overPose, overTurn, splitSpine, squint, stretchPose, type Manner, type Rubbed } from './catMoves'
 import { boxPat, boxScratch, boxThump } from '@/shops/grill/sounds/cardboardSound'
+import { alongScooter } from './scooterNow'
 import { VAN_NOW, alongVan } from './vanNow'
 
 export const CAT_URL = import.meta.env.BASE_URL + 'models/strayCat.glb'
@@ -3139,6 +3140,7 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
       }
       // (item 1977: and a truck coming in: as many people stood along it)
       alongVan((x, z) => people.current.push({ x, z }))
+      alongScooter((x, z) => people.current.push({ x, z }))
     }
     // (item 1367: up on the dumpster's lids, or in the air to or from them: through that first, minding no one and nothing else (off the lids
     // at once: perchOn); item 1615: so too a hop up or down the steps, gathered to it and landed)

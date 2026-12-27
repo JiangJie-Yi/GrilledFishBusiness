@@ -166,7 +166,9 @@ const STEPS: CatSteps = { x: [0.422, 1.655], back: 3.729, mid: 3.9255, foot: 4.1
 /** what stands before the shop between the bins and the steps (floors' catStreet, measured): the plinth's foot, the recycling cart's end (and
  * 0.12 on), the menu board (an A-frame), the stone lantern's base, the bamboo's pot */
 const FRONT: CatFront = { wall: 3.8155, from: -2.198, board: { x: -0.4676, z: 4.172, turn: 0.35, feet: [0.219, 0.216], foot: 0.022 },
-  lantern: { x: [0.045, 0.374], z: [3.851, 4.18] }, pot: { x: [1.775, 2.022], z: [3.7655, 4.0585] } }
+  lantern: { x: [0.045, 0.374], z: [3.851, 4.18] }, pot: { x: [1.775, 2.022], z: [3.7655, 4.0585] }, bike: -1.01 }
+/** (item 2032) the owner's scooter on its stand before the board, up to a cat's height (its own triangles): its front wheel, and the rest of it to its tail */
+const BIKE = [{ x: [-1.93, -1.6], z: [4.099, 4.24] }, { x: [-1.6, -1.01], z: [4.029, 4.309] }] as const
 /** (with item 1664) where the customers go up and down the steps: the middle of the sliding door's open way (bar's DOOR_LANE.x in the
  * doorway's frame, in the floor's: guestbar/floors' doorWay), half its open way across (its two leaves' open way 0.56, item 415): slid open on
  * its north side (DOOR_LANE.x 0.149, the steps' right half from the street), on its south side (item 1664's, -0.431, the left half) */
@@ -236,7 +238,7 @@ const onGround = (w: CatWay) =>
 function clearOf(p: { x: number; z: number }) {
   const front = p.x > SHOP.sideX[0] + SHOP.round && p.x < SHOP.sideX[1] - SHOP.round
   const things = Math.min(...FEET.map((f) => Math.hypot(p.x - f.x, p.z - f.z) - (HALF_W + FRONT.board.foot)),
-    offBox(p, FRONT.lantern) - HALF_W, offBox(p, CART) - HALF_W, offBox(p, STONE) - HALF_W, offBox(p, FRONT.pot) - HALF_W)
+    offBox(p, FRONT.lantern) - HALF_W, offBox(p, CART) - HALF_W, offBox(p, STONE) - HALF_W, offBox(p, FRONT.pot) - HALF_W, ...BIKE.map((b) => offBox(p, b) - HALF_W))
   return { things, wall: front ? p.z - (FRONT.wall + HALF_W) : Infinity }
 }
 /** clear of what stands on the gravel by 3 cm and more, of the plinth's foot by 1 cm (its face leaning back from there) */
@@ -518,8 +520,9 @@ feature('貓咪躲雨跑到階梯上，沿著邊邊走（第 1615 項）', () =>
       for (const c of w.ways) for (const { nose, rump, tail } of trotted(c)) {
         n++
         if (front(nose)) expect(nose.z - (FRONT.wall - FACE_IN)).toBeGreaterThan(0.01)
-        for (const b of [CART, FRONT.lantern, FRONT.pot]) expect(offBox(nose, b)).toBeGreaterThan(0.01)
-        for (const b of [CART, FRONT.lantern, FRONT.pot, STONE]) expect(offBox(rump, b) - HALF_W).toBeGreaterThan(0.01)
+        for (const b of [CART, FRONT.lantern, FRONT.pot, ...BIKE]) expect(offBox(nose, b)).toBeGreaterThan(0.01)
+        for (const b of [CART, FRONT.lantern, FRONT.pot, STONE, ...BIKE]) expect(offBox(rump, b) - HALF_W).toBeGreaterThan(0.01)
+        for (const b of BIKE) expect(offBox(tail, b)).toBeGreaterThan(0.02)
         for (const f of FEET) expect(Math.hypot(rump.x - f.x, rump.z - f.z) - FRONT.board.foot - HALF_W).toBeGreaterThan(0.01)
         for (const f of [...FEET, ...LEGS]) expect(Math.hypot(tail.x - f.x, tail.z - f.z) - FRONT.board.foot).toBeGreaterThan(0.02)
       }
@@ -758,13 +761,14 @@ feature('下雨時，貓除了階梯，也會鑽到菜單看板下（第 1974 �
         expect(Math.abs(Math.atan2(Math.sin(d), Math.cos(d)))).toBeLessThan(0.02)
       }
     })
-    but('一路上不碰看板的腳、石燈籠、回收車、踏石、竹子的盆', (w) => {
+    but('一路上不碰看板的腳、石燈籠、回收車、踏石、竹子的盆，和停在看板旁的機車（第 2032 項：從車尾和看板中間過）', (w) => {
       let least = Infinity, tails = Infinity
       for (const c of w.ways) {
         for (const p of onGround(c)) least = Math.min(least, clearOf(p).things)
         for (const { nose, rump, tail } of trotted(c.hops.length ? { ...c, pts: c.pts.slice(2), hops: [] } : c)) {
-          for (const b of [CART, FRONT.lantern, FRONT.pot]) expect(offBox(nose, b)).toBeGreaterThan(0.01)
-          for (const b of [CART, FRONT.lantern, FRONT.pot, STONE]) expect(offBox(rump, b) - HALF_W).toBeGreaterThan(0)
+          for (const b of [CART, FRONT.lantern, FRONT.pot, ...BIKE]) expect(offBox(nose, b)).toBeGreaterThan(0.01)
+          for (const b of [CART, FRONT.lantern, FRONT.pot, STONE, ...BIKE]) expect(offBox(rump, b) - HALF_W).toBeGreaterThan(0)
+          for (const b of BIKE) expect(offBox(tail, b)).toBeGreaterThan(0.02)
           for (const f of FEET) expect(Math.hypot(rump.x - f.x, rump.z - f.z) - FRONT.board.foot - HALF_W).toBeGreaterThan(0)
           for (const f of [...FEET, ...LEGS]) tails = Math.min(tails, Math.hypot(tail.x - f.x, tail.z - f.z) - FRONT.board.foot)
         }
@@ -782,9 +786,10 @@ feature('下雨時，貓除了階梯，也會鑽到菜單看板下（第 1974 �
         expect(Math.sign(b.x - a.x)).toBe(d.face)
       }
     })
-    and('走到路上再離開，不穿過看板的腳和石燈籠', (w) => {
+    and('走到路上再離開，不穿過看板的腳、石燈籠和機車', (w) => {
       for (const { out, off } of w.lain) for (const c of [out, ...off]) {
         for (const p of onGround(c)) expect(clearOf(p).things).toBeGreaterThan(0.02)
+        for (const { nose, rump } of trotted(c)) for (const b of BIKE) expect(Math.min(offBox(nose, b), offBox(rump, b) - HALF_W)).toBeGreaterThan(0.02)
         const end = c.pts[c.pts.length - 1]
         expect(Math.min(...SHOP.sideX.map((x) => Math.abs(end.x - x)))).toBeLessThan(1e-6)
       }

@@ -1,0 +1,167 @@
+// (item 2032, the owner's 「門口的機車，老闆騎車出門與回來」) The owner's scooter before the shop, as far as it's worked out without a picture: how it stands beside the menu board, how
+// he takes it out to the road and brings it in again without touching the board, a delivery's truck or anyone crossing before the door, how its wheels go over the bed's curb, and how
+// long each thing he does with it takes. Drawn in guestbar/scooter, ridden in guestbar/marketRide.
+//
+// The room floor's frame (x along the front, +x toward the door; z out to the street) and its units. Where the scooter is, is the ground under its rear axle; `yaw` as three turns a model
+// that faces +z: the way it goes is (sin yaw, cos yaw), its left (cos yaw, -sin yaw). In its own frame: `along` it from that axle, `left` of its middle, `up` off the ground.
+//
+// It stands nose to the shop's far end (-x), so its stand's on the street's side, and so's he: he never goes between it and the wall. Out: wheeled round about him till it looks down the
+// road to the right, got on, and off to that end. In: from that end again along the shop's side of the road, leant in to the kerb so the front wheel's up on the gravel at its place, and,
+// got off, its tail swung round after it by hand in two heaves, as anyone parks one here.
+import type { Rect } from '@/game/world/groundLayout'
+import { smooth } from './vanRun'
+
+/** the model's own measures (blender/scooter.py): its wheels, from axle to axle, how far it reaches before its rear axle and behind it (`low`: up to a cat's height only, 0.3), half as wide as
+ * it is over its grips */
+export const BIKE = { r: 0.145, base: 0.6, nose: 0.745, tail: 0.348, low: 0.174, half: 0.203 } as const
+/** what it takes up, looked at from above: along it from where to where, and how far either side (its wheels and frame, its shield and pegs, its bars, the box behind the seat) */
+export const OUTLINE: readonly (readonly [from: number, to: number, half: number])[] = [[-0.195, 0.745, 0.04], [0.2, 0.46, 0.133], [0.355, 0.425, 0.203], [-0.348, -0.133, 0.167]]
+/** how far it's leant on its stand, to its left (radians); how far off the middle of its place it stands: its wheels in toward the wall (leant out to the street, the helmet hung on its bars
+ * reaches no further than the bed's curb, and those who walk by out there go by it), and on a little from the menu board, room to swing its tail round by it */
+export const LEANT = 0.15, STANDS = { in: 0.13, on: 0.04 } as const
+/** what it takes up stood there, its helmet on: along it from its rear axle, and to its left (the wall's side less than nothing) */
+export const STOOD = { along: [-0.348, 0.745], left: [-0.112, 0.458] } as const
+
+export type Pose = { x: number; z: number; yaw: number }
+export const newPose = (p?: Readonly<Pose>): Pose => ({ x: p?.x ?? 0, z: p?.z ?? 0, yaw: p?.yaw ?? 0 })
+/** a place in its own frame, on the floor: [x, z] */
+export function onBike(p: Readonly<Pose>, along: number, left: number): [number, number] {
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw)
+  return [p.x + s * along + c * left, p.z + c * along - s * left]
+}
+/** a stretch of its way: so long, turning so much to its left a unit (radians; 0 straight on) */
+export type Arc = { len: number; k: number }
+export const lengthOf = (way: readonly Arc[]) => way.reduce((n, a) => n + a.len, 0)
+/** where it is `s` along a way that starts at `from` (past its end: at it); how much the way turns there */
+export function follow(from: Readonly<Pose>, way: readonly Arc[], s: number, out: Pose): number {
+  let { x, z, yaw } = from, left = Math.max(0, s), k = 0
+  for (const a of way) {
+    const d = Math.min(left, a.len)
+    k = a.k
+    if (Math.abs(k) < 1e-6) { x += Math.sin(yaw) * d; z += Math.cos(yaw) * d } else {
+      const to = yaw + k * d
+      x += (Math.cos(yaw) - Math.cos(to)) / k; z += (Math.sin(to) - Math.sin(yaw)) / k
+      yaw = to
+    }
+    left -= d
+    if (left <= 1e-9) break
+  }
+  out.x = x; out.z = z; out.yaw = yaw
+  return k
+}
+
+/** wheeled out: turned about him this tightly, this far round; then the line it takes along the road (from the curb's street side), and past the ground's end this far before it's gone from sight;
+ * in again nearer the shop, turned in to the kerb on this wide a curve, this far round, its front wheel then at its place on the gravel */
+export const TURN = { out: 0.36, round: 0.75 * Math.PI, road: 0.92, off: 0.5, in: 1.4, slant: (48 * Math.PI) / 180 } as const
+/** short of the crossing before the door by this much for those on it, `half` of it either side of the door's middle (as game/stock/vanRun's KEEPS) */
+export const CROSS = { half: 0.58, short: 0.12 } as const
+/** in its two heaves its tail goes round about its front wheel; how high it's lifted in one */
+export const HEAVES = 2, HEAVED = 0.075
+
+/** every way it goes, once the shop's front is laid: on its stand; wheeled round from there (`push`), and off from the end of that (`ride`: `hold` how far it goes to stand short of the crossing,
+ * `past` where its tail's off it, `gone` where none of it's over the ground any more); in from the road's end (`home`, the same, and `coast` where he shuts it off), and round after that
+ * about `pivot`, where its front wheel stands */
+export type Ways = {
+  stand: Readonly<Pose>; push: Arc[]
+  off: Pose; ride: Arc[]; hold: number; past: number; gone: number
+  from: Pose; home: Arc[]; homeHold: number; homePast: number; coast: number; pivot: readonly [number, number]; slewed: Pose
+}
+/** on its stand in `bay`, its place (game/world/yard's parking); and that place as the way in has it (its own frame, game/world/doorGround's), where it's mounted: [x, z] */
+export const standIn = (bay: Rect): Pose => ({ x: (bay[0] + bay[2]) / 2 + (BIKE.nose - BIKE.tail) / 2 - STANDS.on, z: (bay[1] + bay[3]) / 2 - STANDS.in, yaw: -Math.PI / 2 })
+export const STAND_AT = [-2.3365, 0.8792] as const
+/** `stand` where it stands, `curb` the bed's curb's street side, `ends` the ground's two ends along the front, `door` the way in's middle */
+export function waysOf(stand: Pose, curb: number, ends: readonly [number, number], door: number): Ways {
+  const push: Arc[] = [{ len: TURN.out * TURN.round, k: 1 / TURN.out }]
+  const off = newPose()
+  follow(stand, push, Infinity, off)
+  // (on round to the road's line, as wide a curve as that takes)
+  const left = Math.PI / 2 - off.yaw, wide = (curb + TURN.road - off.z) / (1 - Math.cos(left))
+  const lane = off.x + wide * Math.sin(left), end = ends[1] + BIKE.tail + TURN.off
+  const ride: Arc[] = [{ len: wide * left, k: 1 / wide }, { len: Math.max(0, end - lane), k: 0 }]
+  // (how far along that its nose, or its tail, is at `x`: on the curve by halves)
+  const sAt = (x: number, reach: number) => {
+    let lo = 0, hi = lengthOf(ride)
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2, p = newPose()
+      follow(off, ride, mid, p)
+      if (onBike(p, reach, 0)[0] < x) lo = mid; else hi = mid
+    }
+    return (lo + hi) / 2
+  }
+  const c0 = door - CROSS.half, c1 = door + CROSS.half
+  // (home: its front wheel at its place, the way there turned back from it)
+  const pivot = onBike(stand, BIKE.base, 0), slewed: Pose = { x: 0, z: 0, yaw: -Math.PI / 2 - TURN.slant }
+  slewed.x = pivot[0] - Math.sin(slewed.yaw) * BIKE.base; slewed.z = pivot[1] - Math.cos(slewed.yaw) * BIKE.base
+  const bend = { x: slewed.x + TURN.in * Math.sin(TURN.slant), z: slewed.z + TURN.in * (1 - Math.cos(TURN.slant)) }
+  const from: Pose = { x: end - BIKE.tail + BIKE.nose, z: bend.z, yaw: -Math.PI / 2 }
+  const home: Arc[] = [{ len: from.x - bend.x, k: 0 }, { len: TURN.in * TURN.slant, k: -1 / TURN.in }]
+  return {
+    stand, push, off, ride, hold: sAt(c0 - CROSS.short, BIKE.nose), past: sAt(c1, -BIKE.tail), gone: lengthOf(ride),
+    from, home, homeHold: Math.max(0, from.x - BIKE.nose - (c1 + CROSS.short)), homePast: from.x - (c0 - BIKE.tail), coast: from.x - (c0 - 0.15), pivot, slewed,
+  }
+}
+/** its tail swung round, `k` of the way (0 as it came in .. 1 at its place): where it is; how high its rear wheel's lifted */
+export function heave(w: Ways, k: number, out: Pose): number {
+  const n = Math.min(HEAVES - 1e-9, Math.max(0, k) * HEAVES), i = Math.floor(n), f = n - i
+  // (each: a moment's gathering, up and round, set down)
+  const g = Math.min(1, Math.max(0, (f - 0.22) / 0.6)), at = (i + smooth(g)) / HEAVES
+  out.yaw = w.slewed.yaw + (w.stand.yaw - w.slewed.yaw) * at
+  out.x = w.pivot[0] - Math.sin(out.yaw) * BIKE.base; out.z = w.pivot[1] - Math.cos(out.yaw) * BIKE.base
+  return HEAVED * Math.sin(Math.PI * g)
+}
+
+// ---- how it goes
+/** ridden along the road, wheeled by hand, in the bend at the kerb; how it picks up speed, brakes, and rolls to a stop with its engine off (the floor's units a second, a second) */
+export const RIDE = { road: 2.5, hand: 0.62, bend: 1.35, up: 1.35, brake: 2.4, roll: 0.75 } as const
+/** how far along its way, how fast, and how hard it's picking up speed (+) or slowing (-) just now */
+export type Roll = { s: number; v: number; a: number }
+/** a frame of going on to `to` along its way, no faster than `top`: up to speed and down again to stand right there (`brake`: how hard it slows); true once it does */
+export function rollTo(r: Roll, to: number, top: number, dt: number, up: number = RIDE.up, brake: number = RIDE.brake): boolean {
+  // (the same however long the frame: in steps of a sixtieth)
+  for (let left = Math.min(dt, 0.5); left > 1e-6; left -= 1 / 60) {
+    const h = Math.min(left, 1 / 60), far = to - r.s
+    if (far < 2e-3) { r.s = Math.max(r.s, to); r.v = 0; r.a = 0; return true }
+    const most = Math.min(top, Math.sqrt(2 * brake * 0.8 * far)), v = r.v < most ? Math.min(most, r.v + up * h) : Math.max(most, r.v - brake * 1.5 * h)
+    r.a = (v - r.v) / h
+    r.v = Math.max(v, 0.03)
+    r.s += Math.min(far, r.v * h)
+  }
+  return false
+}
+/** how far it leans into a turn (radians, to its left +): the harder the faster and tighter it goes, as one leans on it, more than the laws of it ask at this size */
+export const leanOf = (v: number, k: number) => Math.max(-0.3, Math.min(0.3, Math.atan((v * v * k) / 9)))
+/** how far its bars are turned (radians, to its left +) for a way that turns so much; no further than they go */
+export const steerOf = (k: number) => Math.max(-0.8, Math.min(0.8, Math.atan(BIKE.base * k)))
+/** its nose up as it pulls away, down as it brakes (radians, + up) */
+export const nodOf = (a: number) => Math.max(-0.05, Math.min(0.075, a * (a > 0 ? 0.034 : 0.02)))
+
+/** how high a wheel stands: over ground as high as `top` says at each place, on a curb's edge before it's right over it (`sin`, `cos`: the way it goes) */
+export function wheelUp(top: (x: number, z: number) => number, x: number, z: number, sin: number, cos: number): number {
+  let up = -Infinity
+  for (let i = -16; i <= 16; i++) {
+    const d = (i / 16) * BIKE.r * 0.96
+    up = Math.max(up, top(x + sin * d, z + cos * d) + Math.sqrt(BIKE.r * BIKE.r - d * d) - BIKE.r)
+  }
+  return up
+}
+
+// ---- him with it (its own frame)
+/** where he stands to wheel it, and to its box; sat on it (his round bottom in the seat: so high his own ground is) */
+export const BESIDE = { along: 0.2, left: 0.42 } as const
+export const AT_BOX = { along: -0.24, left: 0.45 } as const
+export const SAT = { along: 0.1, up: 0.3 } as const
+/** where his hands are on it: its near grip (and either grip as he rides: `left` mirrored) and the seat's near edge, to wheel it; the helmet's rim on its mirror; its box's lid's hind corner; its lock */
+export const HOLDS = {
+  grip: { along: 0.39, left: 0.155, up: 0.607 }, seat: { along: 0.02, left: 0.075, up: 0.372 }, lid: { along: -0.335, left: 0.165, up: 0.605 }, key: { along: 0.395, left: -0.036, up: 0.61 },
+} as const
+
+// ---- what he does, one thing after another, and how long each takes (s; wheeling and riding as far as they go: RIDE)
+export const OUT_S = { helmet: 1.5, upright: 0.7, mount: 0.7, key: 0.45, kick: 0.46, catch: 0.55, look: 1.0 } as const
+/** the kicks it takes to start it: the first one never does */
+export const KICKS = 2
+export const HOME_S = { settle: 0.25, off: 0.6, heave: 1.15, stand: 0.55, helmet: 1.5, lid: 0.55, lift: 0.95, shut: 0.5 } as const
+/** he waits for whoever's in his way so long (s), then comes on by, slowly */
+export const WAITS = { cross: 9, road: 12, van: 14 } as const
+
+/** a small see-saw that dies away: `t` s after a jolt (the engine catching, the stand taking its weight), `hz` a second, gone in about `s` */
+export const jolt = (t: number, hz: number, s: number) => (t < 0 || t > s * 3 ? 0 : Math.exp((-3 * t) / s) * Math.sin(2 * Math.PI * hz * t))

@@ -465,6 +465,9 @@ PIECES_EN['石燈籠'] = 'Stone lantern'
 // (item 1498: the menu board out before the door, a roofed A-frame chalkboard)
 PIECES_JA['門口菜單看板'] = '店先のメニュー看板'
 PIECES_EN['門口菜單看板'] = 'Menu board'
+// (item 2032: the owner's scooter on the gravel beside the menu board)
+PIECES_JA['機車'] = 'バイク'
+PIECES_EN['機車'] = 'Scooter'
 // (item 1786: the cardboard box on the gravel by the way in's steps, a stray kitten's to play in)
 PIECES_JA['紙箱'] = '段ボール箱'
 PIECES_EN['紙箱'] = 'Cardboard box'

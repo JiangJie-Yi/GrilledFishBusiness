@@ -15,7 +15,7 @@ export const AREAS: Record<string, readonly string[]> = {
   till: ['grp-till', 'till-omamori', 'till-box-bags', 'till-box-napkins', 'till-box-rolls', 'till-box-coasters', 'till-box-chopsticks', 'takeoutstand', 'willow'],
   // (the way in, the wall and the benches of those who wait, and all that's out of doors at the front)
   genkan: ['facade', 'genkandoor', 'noren', 'doortv', 'exitsign', 'lightswitch-room', 'lightswitch-door', 'shoecab', 'kasatate', 'coatrack', 'grp-signboard', 'grp-corkboard', 'outingphoto', 'wallfan',
-    'menutags', 'bench', 'bench2', 'paystep', 'doorbamboo', 'stonelantern', 'menuboard', 'catbox', 'frontgarden'],
+    'menutags', 'bench', 'bench2', 'paystep', 'doorbamboo', 'stonelantern', 'menuboard', 'scooter', 'catbox', 'frontgarden'],
   altar: ['grp-altar', 'art-4.5_-2.43', 'staffdoor'],
   window: ['art-4.5_-1.07', 'grp-doorcats', 'grp-kabuto', 'catclock', 'digiclock'],
   drinks: ['drinkfridge0', 'drinkfridge1', 'waterdisp', 'cuptube', 'cupbin'],

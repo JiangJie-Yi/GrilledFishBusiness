@@ -36,12 +36,13 @@ export const CLOTH: Readonly<Record<Van, string>> = { food: '#3c8a63', drinks: '
 
 /** the livery's part of the picture: up to here across it, each firm's this far under the last one's (blender/keitruck.py) */
 const LIVERY = { u: 736 / 1024, down: 341 / 1024 } as const
-function roadPaint(map: THREE.Texture | null) {
+/** (item 2032: and the owner's scooter's (guestbar/scooterModel), the same program: `name` what it's painted on, `firm` whose paint: the van's, unless given its own) */
+export function roadPaint(map: THREE.Texture | null, name = 'KeiTruck', firm: { value: number } = ROAD_AT.uFirm) {
   const m = paintable(airbrush(new THREE.MeshToonMaterial({ color: '#ffffff', map, vertexColors: true, gradientMap, alphaHash: true })))
   const before = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m)
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r)
-    Object.assign(sh.uniforms, ROAD_AT)
+    Object.assign(sh.uniforms, ROAD_AT, { uFirm: firm })
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uRoad;\nuniform float uFirm;\nvarying float vRoad;')
       .replace('#include <uv_vertex>', `#include <uv_vertex>\n#ifdef USE_MAP\nif ( vMapUv.x < ${LIVERY.u.toFixed(5)} ) vMapUv.y -= uFirm * ${LIVERY.down.toFixed(7)};\n#endif`)
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvRoad = dot( uRoad, modelMatrix * vec4( transformed, 1.0 ) );')
@@ -49,12 +50,12 @@ function roadPaint(map: THREE.Texture | null) {
       .replace('#include <alphahash_fragment>', 'diffuseColor.a *= onGround();\n#include <alphahash_fragment>')
   }
   m.customProgramCacheKey = () => `${key()}|road`
-  m.name = 'KeiTruck'
+  m.name = name
   return m
 }
 /** its ink: the figures' (rigidSkin's skinHull), gone where the ground is */
 const INKS = new Map<number, THREE.ShaderMaterial>()
-function roadInk(width: number) {
+export function roadInk(width: number) {
   let m = INKS.get(width)
   if (!m) {
     m = new THREE.ShaderMaterial({
@@ -121,7 +122,7 @@ const MANY: readonly BoxKind[] = ['foam', 'carton', 'crate'], ONE: readonly BoxK
 const UP = 0.45
 
 /** its colours as three numbers each, as every figure's are (the model's four made another program of it) */
-function threeColours(geo: THREE.BufferGeometry) {
+export function threeColours(geo: THREE.BufferGeometry) {
   const c = geo.attributes.color as THREE.BufferAttribute | undefined
   if (!c || (c.itemSize === 3 && c.array instanceof Float32Array)) return geo
   const out = new Float32Array(c.count * 3)

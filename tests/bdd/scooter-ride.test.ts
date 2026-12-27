@@ -1,0 +1,227 @@
+// (item 2032, the owner's 「這邊新增一台摩托車(紅框)，好天氣時，老闆會騎著機車外出採買生鮮食」) the scooter before the shop: where it stands, how it's taken out and brought in
+import { expect } from 'vitest'
+import { feature, scenario } from './bdd'
+import { groundTop } from '@/game/world/doorGround'
+import { parking } from '@/game/world/yard'
+import { KEEPS, PACE, roadOf, TRUCK } from '@/game/stock/vanRun'
+import {
+  AT_BOX, BESIDE, BIKE, CROSS, HEAVED, HEAVES, HOLDS, OUTLINE, RIDE, SAT, STAND_AT, STOOD, TURN, follow, heave, leanOf, lengthOf, newPose, nodOf, onBike, rollTo, standIn, steerOf, waysOf, wheelUp,
+  type Pose, type Roll, type Ways,
+} from '@/game/stock/scooterRide'
+
+// (as the shop's front lies in the room floor's frame: tests/e2e/_2032pos.mjs)
+const FRONT = 3.9164, CURB = 4.7964, ENDS = [-5, 2.9] as const, DOOR = 1.3014
+const PARK = parking({ left: ENDS[0], front: FRONT, curb: CURB, board: -0.6876 })
+/** the menu board: its middle, its turn, half as wide and half as deep as its feet stand */
+const BOARD = { x: -0.4676, z: 4.3722, turn: 0.35, w: 0.24, d: 0.235 }
+/** the way in's own frame starts here in it (game/world/doorGround's) */
+const IN = [1.1524, 3.4572] as const
+const top = (x: number, z: number) => groundTop(x - IN[0], z - IN[1])
+const ways = () => waysOf(standIn(PARK.scooter), CURB, ENDS, DOOR)
+
+/** points round what it takes up, every so often along it, from above */
+function rim(p: Pose): [number, number][] {
+  const out: [number, number][] = []
+  for (const [a, b, h] of OUTLINE) {
+    for (let i = 0; i <= 12; i++) for (const s of [-h, h]) out.push(onBike(p, a + ((b - a) * i) / 12, s))
+    for (let i = 1; i < 8; i++) for (const e of [a, b]) out.push(onBike(p, e, h * (i / 4 - 1)))
+  }
+  return out
+}
+const inRect = (x: number, z: number, r: readonly number[]) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - z, 0, z - r[3]))
+const toBoard = (x: number, z: number) => {
+  const c = Math.cos(BOARD.turn), s = Math.sin(BOARD.turn), dx = x - BOARD.x, dz = z - BOARD.z
+  return Math.hypot(Math.max(0, Math.abs(c * dx - s * dz) - BOARD.w), Math.max(0, Math.abs(s * dx + c * dz) - BOARD.d))
+}
+const nearest = (poses: Pose[], far: (x: number, z: number) => number) => Math.min(...poses.flatMap((p) => rim(p).map(([x, z]) => far(x, z))))
+const along = (w: Ways, which: 'push' | 'ride' | 'home', to = Infinity) => {
+  const from = which === 'push' ? w.stand : which === 'ride' ? w.off : w.from, way = w[which], n = 120, len = Math.min(to, lengthOf(way))
+  return Array.from({ length: n + 1 }, (_, i) => { const p = newPose(); follow(from, way, (len * i) / n, p); return p })
+}
+const heaved = (w: Ways) => Array.from({ length: 81 }, (_, i) => { const p = newPose(); heave(w, i / 80, p); return p })
+/** how far his hand has to go to it from its shoulder, stood in the bike's frame facing it (`lean`: so far forward, radians) */
+const SHOULDER = { side: 0.126, up: 0.46 }
+const reach = (at: { along: number; left: number }, hand: 1 | -1, to: { along: number; left: number; up: number }, lean: number) => {
+  // (facing the bike from its left, his left hand's toward its front)
+  const s = [at.along + hand * SHOULDER.side, at.left - Math.sin(lean) * SHOULDER.up, SHOULDER.up * Math.cos(lean)]
+  return Math.hypot(to.along - s[0], to.left - s[1], to.up - s[2])
+}
+
+feature('門口的機車：停著、牽出去、騎回來（第 2032 項）', () => {
+  scenario('停在菜單板旁的紅框裡，不碰到菜單板、牆和人行道外的車', ({ given, then, and }) => {
+    given('機車停好', (w) => { w.w = ways() })
+    then('車身在停車格裡，只有車頭往左多出一點，讓開菜單板', (w) => {
+      const b = PARK.scooter
+      expect(inRect(...onBike(w.w.stand, STOOD.along[0], 0), b)).toBe(0)
+      expect(inRect(...onBike(w.w.stand, STOOD.along[1], 0), b)).toBeLessThan(0.07)
+      // (and it's mounted right there)
+      expect(w.w.stand.x - IN[0]).toBeCloseTo(STAND_AT[0], 2); expect(w.w.stand.z - IN[1]).toBeCloseTo(STAND_AT[1], 2)
+    })
+    and('斜著停、掛上安全帽，也不伸出緣石外：路邊的人從旁邊走得過去', (w) => {
+      const [, out] = onBike(w.w.stand, 0, STOOD.left[1]), [, back] = onBike(w.w.stand, 0, STOOD.left[0])
+      expect(out).toBeLessThanOrEqual(CURB)
+      expect(back).toBeGreaterThan(PARK.scooter[1])
+    })
+    and('離菜單板至少 5 公分（實際大小），離牆留得下一隻貓走', (w) => {
+      expect(nearest([w.w.stand], toBoard)).toBeGreaterThan(0.03)
+      expect(onBike(w.w.stand, 0, STOOD.left[0])[1] - FRONT).toBeGreaterThan(0.3)
+    })
+  })
+
+  scenario('牽出去、騎走：小貨車停在旁邊也過得去', ({ given, when, then, and }) => {
+    given('小貨車停在它的位置卸貨', (w) => { w.w = ways(); w.van = PARK.truck })
+    when('老闆把車牽下碎石地、騎到路口', (w) => { w.out = [...along(w.w, 'push'), ...along(w.w, 'ride')] })
+    then('車身離貨車、菜單板、牆都有空隙', (w) => {
+      expect(nearest(w.out, (x, z) => inRect(x, z, w.van))).toBeGreaterThan(0.08)
+      expect(nearest(w.out, toBoard)).toBeGreaterThan(0.03)
+      expect(Math.min(...w.out.flatMap((p: Pose) => rim(p).map(([, z]) => z)))).toBeGreaterThan(FRONT + 0.14)
+    })
+    and('最後順著路往右，整台出了畫面才算離開', (w) => {
+      const end = newPose()
+      follow(w.w.off, w.w.ride, w.w.gone, end)
+      expect(end.yaw).toBeCloseTo(Math.PI / 2, 5)
+      expect(end.z).toBeCloseTo(CURB + TURN.road, 5)
+      expect(onBike(end, -BIKE.tail, 0)[0]).toBeGreaterThan(ENDS[1] + 0.3)
+    })
+    and('整條路接得起來，沒有一格跳開或突然轉向', (w) => {
+      const all: Pose[] = w.out
+      for (let i = 1; i < all.length; i++) {
+        expect(Math.hypot(all[i].x - all[i - 1].x, all[i].z - all[i - 1].z)).toBeLessThan(0.06)
+        expect(Math.abs(all[i].yaw - all[i - 1].yaw)).toBeLessThan(0.05)
+      }
+    })
+  })
+
+  scenario('騎回來：靠店這邊進來、車頭停上碎石地，再把車尾提兩下擺正', ({ given, when, then, and }) => {
+    given('他從路口騎進來，小貨車停在旁邊', (w) => { w.w = ways(); w.van = PARK.truck })
+    when('騎到門口，下車把車尾甩正', (w) => { w.home = [...along(w.w, 'home'), ...heaved(w.w)] })
+    then('車身離貨車、菜單板、牆都有空隙', (w) => {
+      expect(nearest(w.home, (x, z) => inRect(x, z, w.van))).toBeGreaterThan(0.08)
+      expect(nearest(w.home, toBoard)).toBeGreaterThan(0.03)
+      expect(Math.min(...w.home.flatMap((p: Pose) => rim(p).map(([, z]) => z)))).toBeGreaterThan(FRONT + 0.2)
+    })
+    and('最後就停在原來的位置，一點都不差', (w) => {
+      const p = newPose(), up = heave(w.w, 1, p)
+      expect(p.x).toBeCloseTo(w.w.stand.x, 6); expect(p.z).toBeCloseTo(w.w.stand.z, 6); expect(p.yaw).toBeCloseTo(w.w.stand.yaw, 6)
+      expect(up).toBeCloseTo(0, 6)
+    })
+    and('甩車尾時前輪不動，車尾提得比緣石高，第一下就過緣石', (w) => {
+      const q = newPose()
+      let most = 0
+      for (let i = 0; i <= 200; i++) {
+        most = Math.max(most, heave(w.w, i / 200, q))
+        const [fx, fz] = onBike(q, BIKE.base, 0)
+        expect(fx).toBeCloseTo(w.w.pivot[0], 6); expect(fz).toBeCloseTo(w.w.pivot[1], 6)
+      }
+      expect(most).toBeCloseTo(HEAVED, 3)
+      expect(HEAVED).toBeGreaterThan(-0.418 - -0.462)
+      heave(w.w, 1 / HEAVES, q)
+      expect(q.z).toBeLessThan(CURB - 0.05)
+    })
+  })
+
+  scenario('門前有人過路：車頭停在線外等，兩個方向都一樣', ({ given, then, and }) => {
+    given('門口的路', (w) => { w.w = ways() })
+    then('出門時停在左邊的線外', (w) => {
+      const p = newPose()
+      follow(w.w.off, w.w.ride, w.w.hold, p)
+      expect(Math.max(...rim(p).map(([x]) => x))).toBeLessThan(DOOR - CROSS.half)
+      follow(w.w.off, w.w.ride, w.w.past, p)
+      expect(Math.min(...rim(p).map(([x]) => x))).toBeGreaterThan(DOOR + CROSS.half - 0.01)
+    })
+    and('回來時停在右邊的線外，熄火也在過了門口以後', (w) => {
+      const p = newPose()
+      follow(w.w.from, w.w.home, w.w.homeHold, p)
+      expect(Math.min(...rim(p).map(([x]) => x))).toBeGreaterThan(DOOR + CROSS.half)
+      follow(w.w.from, w.w.home, w.w.homePast, p)
+      expect(Math.max(...rim(p).map(([x]) => x))).toBeLessThan(DOOR - CROSS.half + 0.01)
+      expect(w.w.coast).toBeGreaterThan(w.w.homeHold)
+    })
+    and('小貨車等人的那條線跟機車的一樣寬', () => {
+      expect(CROSS.half).toBe(KEEPS.half)
+      expect(roadOf([ENDS[0], ENDS[1]], [PARK.truck[0], PARK.truck[2]], DOOR).cross).toEqual([DOOR - CROSS.half, DOOR + CROSS.half])
+      expect(TRUCK.half).toBeGreaterThan(BIKE.half)
+      expect(PACE.road).toBeGreaterThan(RIDE.road)
+    })
+  })
+
+  scenario('輪子過緣石：不陷進去，也不會浮起來', ({ given, then, and }) => {
+    given('碎石地 −0.45、緣石頂 −0.418、路邊的土 −0.462', (w) => { w.w = ways() })
+    then('一路上輪子的每一點都不低於地面，最低的一點剛好碰到地', (w) => {
+      for (const p of [...along(w.w, 'push'), ...along(w.w, 'home')]) for (const at of [0, BIKE.base]) {
+        const [x, z] = onBike(p, at, 0), sin = Math.sin(p.yaw), cos = Math.cos(p.yaw), up = wheelUp(top, x, z, sin, cos)
+        let low = Infinity
+        for (let i = -20; i <= 20; i++) {
+          const d = (i / 20) * BIKE.r * 0.96
+          low = Math.min(low, up + BIKE.r - Math.sqrt(BIKE.r ** 2 - d * d) - top(x + sin * d, z + cos * d))
+        }
+        expect(low).toBeGreaterThan(-0.008)
+        expect(low).toBeLessThan(0.004)
+      }
+    })
+    and('在平地上就是地面的高度', () => { expect(wheelUp(() => -0.462, 0, 6, 0, 1)).toBeCloseTo(-0.462, 9) })
+  })
+
+  scenario('老闆站在街這一側，手短也搆得到把手、座墊和袋蓋', ({ given, then, and }) => {
+    given('手往前最多 0.336、往旁邊最多 0.25', (w) => { w.most = 0.345 })
+    then('牽車時一手把手、一手座墊，身體只微微前傾', (w) => {
+      expect(reach(BESIDE, 1, HOLDS.grip, 0.09)).toBeLessThan(w.most)
+      expect(reach(BESIDE, -1, HOLDS.seat, 0.09)).toBeLessThan(w.most)
+    })
+    and('站到車尾掀得到袋蓋', (w) => { expect(reach(AT_BOX, -1, HOLDS.lid, 0.09)).toBeLessThan(w.most) })
+    and('坐上去，兩手搭得到兩邊的把手', (w) => {
+      const s = [SHOULDER.side, SAT.up + SHOULDER.up, SAT.along]
+      expect(Math.hypot(HOLDS.grip.left - s[0], HOLDS.grip.up - s[1], HOLDS.grip.along - s[2])).toBeLessThan(w.most)
+    })
+    and('他不會站進車裡，也不會站到緣石外的車道上', (w) => {
+      const v = ways()
+      w.v = v
+      for (const spot of [BESIDE, AT_BOX]) {
+        const [, z] = onBike(v.stand, spot.along, spot.left)
+        expect(z).toBeLessThan(PARK.truck[1] - 0.2)
+        const hits = OUTLINE.filter(([a, b]) => spot.along > a - 0.1 && spot.along < b + 0.1).map(([, , h]) => spot.left - h)
+        expect(Math.min(...hits)).toBeGreaterThan(0.2)
+      }
+    })
+  })
+
+  scenario('騎起來：×1、×3、一格很長，都停在同一個地方，不會衝過頭', ({ given, when, then, and }) => {
+    given('從停的地方騎到線外', (w) => { w.w = ways() })
+    when('用三種長短的格子走', (w) => {
+      w.ends = [1 / 60, 3 / 60, 0.25].map((dt) => {
+        const r: Roll = { s: 0, v: 0, a: 0 }
+        let t = 0, top_ = 0
+        while (!rollTo(r, w.w.hold, RIDE.road, dt) && t < 60) { t += dt; top_ = Math.max(top_, r.v); expect(r.s).toBeLessThanOrEqual(w.w.hold + 1e-6) }
+        return { s: r.s, t, top: top_ }
+      })
+    })
+    then('都停在線外同一點', (w) => { for (const e of w.ends) expect(e.s).toBeCloseTo(w.w.hold, 2) })
+    and('花的時間差不多，速度不超過騎車的速度', (w) => {
+      expect(Math.abs(w.ends[0].t - w.ends[2].t)).toBeLessThan(0.4)
+      for (const e of w.ends) expect(e.top).toBeLessThanOrEqual(RIDE.road + 1e-6)
+    })
+    and('出門從牽車到看不見、回來從路口到停下，各不到八秒', (w) => {
+      const run = (len: number, top_: number) => { const r: Roll = { s: 0, v: 0, a: 0 }; let t = 0; while (!rollTo(r, len, top_, 1 / 60) && t < 60) t += 1 / 60; return t }
+      expect(run(lengthOf(w.w.push), RIDE.hand) + run(w.w.gone, RIDE.road)).toBeLessThan(8)
+      expect(run(lengthOf(w.w.home), RIDE.road)).toBeLessThan(8)
+    })
+  })
+
+  scenario('過彎往裡面傾，起步車頭微抬，煞車車頭微沉', ({ then, and }) => {
+    then('左彎往左傾、右彎往右傾，直線不傾；越快傾越多', () => {
+      expect(leanOf(2, 0.5)).toBeGreaterThan(0)
+      expect(leanOf(2, -0.5)).toBeLessThan(0)
+      expect(leanOf(2, 0)).toBe(0)
+      expect(leanOf(2, 0.5)).toBeGreaterThan(leanOf(1, 0.5))
+    })
+    and('把手轉的方向跟彎的方向一樣，再緊也不會轉過頭', () => {
+      expect(steerOf(0.5)).toBeGreaterThan(0)
+      expect(Math.abs(steerOf(10))).toBeLessThanOrEqual(0.8)
+    })
+    and('車頭只抬一點點', () => {
+      expect(nodOf(RIDE.up)).toBeGreaterThan(0.02)
+      expect(nodOf(RIDE.up)).toBeLessThan(0.08)
+      expect(nodOf(-RIDE.brake)).toBeLessThan(0)
+    })
+  })
+})
