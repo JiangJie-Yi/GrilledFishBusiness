@@ -37,6 +37,8 @@ export const SETTING = {
   drink: [0.262, 0.07] as const,
   /** from the drink: further out along, lay */
   cup: [0.08, -0.01] as const,
+  /** (item 1947) where a bottle's held before its customer as they open it, over the bar this side of their chopsticks: along (on the soup's side), lay */
+  open: [0.04, -0.23] as const,
   /** along (on the soy's side), lay; and its cup from it */
   sake: [0.262, 0.07] as const,
   sakeCup: [0, -0.085] as const,
