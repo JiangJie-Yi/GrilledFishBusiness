@@ -484,6 +484,7 @@ const HomeDriver = memo(function HomeDriver({ living, open, offs, going }: { liv
     }
     // (item 2015: anybody up here for the day, their washing out till the evening)
     AT_HOME.stays = offs.includes('1')
+    AT_HOME.lodged = AT_HOME.stays || offs.includes('0')
     stepAtHome(dt, nowS, all, NIGHT_WITH.id ? 0 : undefined)
   })
   return null

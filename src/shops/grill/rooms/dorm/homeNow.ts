@@ -54,7 +54,7 @@ export const AT_HOME = keep(import.meta.hot, 'AT_HOME_2015', {
   /** those at their phone just now: the call it is, if it's one, and how far app/domains/dormTalk's got with what's said at it (the beat, the line) */
   phones: new Map<string, { call: CallScript | null; beat: number; line: number }>(), calls: newPack(),
   /** (item 2015) somebody's off today, up here till the evening; the washing's hours for the day (game/staff/dormWash), and which day that is */
-  stays: false, wash: null as WashPlan | null, washOf: -1,
+  stays: false, lodged: true, wash: null as WashPlan | null, washOf: -1,
   /** the light's out for the night; and how much of the lamp is lit just now (0..1, eased) */
   out: false, lamp: 1,
   /** told as a comic gets a laugh out of one of them, and as one at the game by themselves has won it or lost it (app/domains/dormTalk has it said) */
@@ -192,7 +192,7 @@ export function stepAtHome(dt: number, nowS: number, all: readonly SitsUp[], sit
   // (a day up here from ten to ten: the washing and the sweeping done again each)
   // (item 2015: and by its weather the washing's hours out on the balcony)
   const day = Math.floor((nowS - 600) / 1440)
-  if (A.washOf !== day) { A.washOf = day; A.wash = washDay(day) }
+  if (A.washOf !== day) { A.washOf = day; A.wash = washDay(day, undefined, A.lodged) }
   newDay(h, day, ck.minute, A.wash, A.stays)
   const c = HOME_CTX
   c.minute = ck.minute; c.tvOff = A.tvOff; c.table = A.table; c.asleep = A.asleep; c.stays = A.stays
