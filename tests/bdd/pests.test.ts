@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { dirtyPlaces, GRIME_OK, grimeOf, legLift, legSwing, pestsOf, pestStep, yardRat, type Mess } from '@/game/world/pests'
+import { dirtyPlaces, GRIME_OK, grimeOf, legLift, legSwing, pestsOf, pestStep, RAT_UP_FROM, ratStop, yardRat, type Mess } from '@/game/world/pests'
 import { GRIPE_COST, satisfaction, type Visit } from '@/game/guests/reputation'
 
 // (item 1181, the owner's, 2026-12-05: 「增加一些要素，如果環境太髒亂可以會有蟑螂+老鼠，會影響評價。」)
@@ -65,6 +65,22 @@ feature('店裡太髒亂會有蟑螂與老鼠，客人看到會扣評價（第 1
       for (const a of w.at) for (const three of [0, 1]) if (legLift(a, three) > 1e-3) expect(legSwing(a + d, three)).toBeGreaterThan(legSwing(a - d, three))
     })
     and('一組在最前面的時候，另一組在最後面', (w) => { for (const a of w.at) expect(legSwing(a, 0)).toBeCloseTo(-legSwing(a, 1), 6) })
+  })
+  // (item 1997, the owner's 「老鼠模型太過簡陋」)
+  scenario('老鼠停下來會低頭聞地上，停得久的會用後腳站起來嗅，離開前四隻腳都回到地上', ({ given, then, and }) => {
+    const all = (stop: number) => Array.from({ length: 301 }, (_, k) => ratStop((k / 300) * stop, stop))
+    given('停一下子的，和停得久的', (w) => { w.short = all(0.7); w.long = all(2.4) })
+    then('停一下子的只低頭聞，沒有站起來', (w) => {
+      expect(Math.max(...w.short.map((q: { sniff: number }) => q.sniff))).toBeGreaterThan(0.9)
+      expect(Math.max(...w.short.map((q: { up: number }) => q.up))).toBe(0)
+    })
+    and('停得久的先聞，再整個站起來', (w) => {
+      expect(w.long[45].sniff).toBeGreaterThan(0.9)
+      expect(Math.max(...w.long.map((q: { up: number }) => q.up))).toBe(1)
+      expect(2.4).toBeGreaterThan(RAT_UP_FROM)
+    })
+    and('開始停、要再跑的那一刻都是四隻腳在地上', (w) => { for (const l of [w.short, w.long]) for (const q of [l[0], l[300]]) expect(q).toEqual({ sniff: 0, up: 0 }) })
+    and('動作連著，沒有一格跳過去的', (w) => { for (let k = 1; k <= 300; k++) expect(Math.abs(w.long[k].up - w.long[k - 1].up)).toBeLessThan(0.05) })
   })
   scenario('客人看到會扣評價，比廁所髒還嚴重', ({ given, then, and }) => {
     const visit = (gripes: Visit['gripes']): Visit => ({ id: 1, taste: 80, waited: 30, walkedOut: false, gripes })
