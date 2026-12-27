@@ -47,7 +47,6 @@ const tell = (key: string, left: number) => { if (LEFT.get(key) !== left) LEFT.s
 
 /** a frame on (`dt`, the shop's seconds; `clock`, its clock), in the bar's `frame` */
 export function eatingFrame(shown: readonly Shown[], dt: number, clock: number, frame: THREE.Object3D | null) {
-  const nowMs = performance.now()
   for (const s of shown) {
     const sat = s.phase === 'sit'
     let m = MEALS.get(s.id)
@@ -59,7 +58,7 @@ export function eatingFrame(shown: readonly Shown[], dt: number, clock: number, 
     const down = soupLips(s, clock)
     if (s.soupSipAt !== undefined && down >= 1 && m.supAt !== s.soupSipAt) { m.supAt = s.soupSipAt; supped(m) }
     // (their hands free of all else, and what they eat with in them; out of the hand, that hand itself: a rice ball went up to the mouth of one still at their phone)
-    const free = sat && s.sipAt === undefined && s.soupSipAt === undefined && !s.wipeAt && !s.leaving && !DASHING.has(s.id) && !gasshoOn(s.gassho, nowMs)
+    const free = sat && s.sipAt === undefined && s.soupSipAt === undefined && !s.wipeAt && !s.leaving && !DASHING.has(s.id) && !gasshoOn(s.gassho, clock * 1000)
     TABLE.wait = hushed(m, !!tips?.talking, dt) || DRINK_DUE.has(s.id)
     TABLE.hurry = !!SHOP.hurry
     const act = m.of ?? nextOf(m, TABLE.hurry)

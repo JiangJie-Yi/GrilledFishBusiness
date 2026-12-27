@@ -134,10 +134,10 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   talkFree?: number
   /** (item 1842) the speed the talk at the till goes by for them (game/money/payTalk's talkSpeed) */
   talkSpeed?: number
-  /** (item 1526) their food come, when their hands go together for it (ms, performance.now(): game/guests/pairTalk's saysItadaki); -1 they
+  /** (item 1526) their food come, when their hands go together for it (ms, the shop's clock: game/guests/pairTalk's saysItadaki); -1 they
    * don't; unset, not yet come */
   gassho?: number
-  /** (item 1526) when their food was first seen come (ms), and whether their 開動了 has been said */
+  /** (item 1526) when their food was first seen come (ms, the shop's clock), and whether their 開動了 has been said */
   fedAt?: number; gasshoSaid?: boolean
   /** (coming in) how long they've waited for the genkan's step, someone else on it (item 414) */
   stepHold?: number

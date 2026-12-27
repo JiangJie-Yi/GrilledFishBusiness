@@ -135,7 +135,7 @@ export function dashTurn(s: Shown, now: number, orders: readonly string[] | unde
   if (!fed && !sides) return false
   if (import.meta.env?.DEV && !C.used.ate.includes(s.id)) C.used.ate.push(s.id)
   const p = s.dash
-  if (!p || s.wipeAt || SHOP.hurry || s.sipAt !== undefined || s.soupSipAt !== undefined || s.toast || (HANDS_BUSY.get(s.id) ?? 0) > 0 || gasshoOn(s.gassho, performance.now())) return false
+  if (!p || s.wipeAt || SHOP.hurry || s.sipAt !== undefined || s.soupSipAt !== undefined || s.toast || (HANDS_BUSY.get(s.id) ?? 0) > 0 || gasshoOn(s.gassho, now * 1000)) return false
   if (fed ? (EAT_PHASE.get(s.id) ?? 0) < p.at : (s.sideAt ??= now) + 1.2 > now) return false
   const shelf = shelfOf(s.seat), key = heldKey(shelf, p.kind), frame = C.shelf.get(shelf)
   if (!frame || C.held.has(key)) return false

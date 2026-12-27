@@ -56,7 +56,7 @@ export function openTurn(s: Shown, now: number, done: boolean, toast: boolean, b
   if (done || s.leaving || s.wipeAt || !capShut(s)) return false
   HANDS_DUE.add(s.id)
   if (chopsOut(CHOP_HOLDS.get(s.id)) || s.t < 4) DRINK_DUE.add(s.id)
-  if (s.t < UNCAP_AFTER || s.sipAt !== undefined || s.soupSipAt !== undefined || s.toast || (HANDS_BUSY.get(s.id) ?? 0) > 0 || chopsOut(CHOP_HOLDS.get(s.id)) || !handEmpty(s.id) || gasshoOn(s.gassho, performance.now())) return true
+  if (s.t < UNCAP_AFTER || s.sipAt !== undefined || s.soupSipAt !== undefined || s.toast || (HANDS_BUSY.get(s.id) ?? 0) > 0 || chopsOut(CHOP_HOLDS.get(s.id)) || !handEmpty(s.id) || gasshoOn(s.gassho, now * 1000)) return true
   s.capAt = now
   s.capDone = s.capBack = s.capHeard = false
   DASHING.add(s.id)

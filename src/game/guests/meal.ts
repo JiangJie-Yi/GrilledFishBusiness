@@ -36,12 +36,12 @@ export function mouthfuls(n: number, cuts = CUTS): readonly number[] {
   return p
 }
 const planOf = (m: Pick<Meal, 'chunks' | 'cuts'>) => mouthfuls(m.chunks, m.cuts)
-/** how long a mouthful takes (s): a portion in five a little less for each; their rice and what's in their small dishes less again. (Seven seconds of it to a
- * portion: with a mouthful of rice, a sip and a word between them, it's gone in the ten or so it always took) */
-export const mouthfulS = (count: number) => (count >= 5 ? 1.45 : 1.75)
-export const SMALL_S = 1.4
+/** how long a mouthful takes (s): a portion in five a little less for each; their rice and what's in their small dishes less again. (Six seconds and a bit of it
+ * to a portion: with their rice, a sip and a word between them, their dinner's over about when it always was) */
+export const mouthfulS = (count: number) => (count >= 5 ? 1.3 : 1.55)
+export const SMALL_S = 1.25
 /** (one of two bites a little longer; a whole hand roll longer still) */
-const sideS = (id: string) => (id === 'HandRoll' ? 2.4 : TWO_BITES.has(id) ? 1.7 : SMALL_S)
+const sideS = (id: string) => (id === 'HandRoll' ? 2.2 : TWO_BITES.has(id) ? 1.55 : SMALL_S)
 
 /** what's in the tips, of a portion's pieces in the order they're eaten: from the `from`th to before the `to`th (alike: none), `gone` of them eaten so far (in
  * pieces) */

@@ -1812,7 +1812,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
   chops?: () => THREE.Matrix4 | null
   /** (item 1526) the one they came with (Roasting's `partner`): they listen, turned to them, as that one says something */
   partner?: number
-  /** (item 1526) when their hands go together for their food (ms, performance.now(); below 0 none): game/guests/pairTalk's GASSHO_MS of it */
+  /** (item 1526) when their hands go together for their food (ms, the shop's clock; below 0 none): game/guests/pairTalk's GASSHO_MS of it */
   gassho?: () => number
   /** (item 1529) how far through a toast with the one they came with they are (0 to 1; below 0, not): their first sip of their drinks
    * together, paused as the drink's up for it (game/guests/motionCues' toastK); the one they came with `partner` */
@@ -2255,10 +2255,10 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     const theirs = partner !== undefined ? GUEST_SAYING.get(partner) : undefined, hearing = !saying && !!theirs && theirs.until > performance.now()
     const turnTalk = !!talk && talk * Math.sin(t * 0.9 + (Math.min(id, partner ?? id) % 7)) > 0.3
     // (item 1526: their food come, their hands together for it a moment (`gk` through it), a small bow over them, before the chopsticks)
-    const gs = gassho?.() ?? -1, gk = gs >= 0 ? (performance.now() - gs) / GASSHO_MS : -1
+    const gs = gassho?.() ?? -1, gk = gs >= 0 ? (t * 1000 - gs) / GASSHO_MS : -1
     // (their phone or book put away for it, from the beat before (GASSHO_LEAD) on: a book had been held between their hands as they were put
     // together, the shop's word of their food (FED) come a moment before they were drawn eating)
-    const praying = gasshoOn(gs, performance.now())
+    const praying = gasshoOn(gs, t * 1000)
     // (item 1565: their wipe begun once their chopsticks are down on the rest (`wipeT`: how far into it, ms; below 0 not begun); done with it,
     // the tissue put down, their hands their own again while they wait to go (`poseNow`: the pose as it's played). Their hands held up at the
     // mouth with nothing in them all the while they sat on for the till read as sucking a thumb)

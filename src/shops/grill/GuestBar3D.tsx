@@ -7480,7 +7480,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // their ids sees to it for both)
         const mate = guestsRef.current.find((x) => x.id === s.id)?.partner
         if (mate !== undefined && s.id < mate && s.phase === 'sit' && !s.toasted && !s.toast) {
-          const o = shownRef.current.find((x) => x.id === mate), nowMs = performance.now()
+          const o = shownRef.current.find((x) => x.id === mate), nowMs = clock.current * 1000
           if (o && toastsNow(toastSide(TOAST_A, s, nowMs), toastSide(TOAST_B, o, nowMs))) {
             // (item 1565: either eating, their chopsticks laid down on the rest first; the glasses up together once both are)
             if (chopsOut(CHOP_HOLDS.get(s.id)) || chopsOut(CHOP_HOLDS.get(mate)) || !handEmpty(s.id) || !handEmpty(mate)) { DRINK_DUE.add(s.id); DRINK_DUE.add(mate) }
@@ -7534,7 +7534,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (water) { water.left = sipWater(water.left); redraw() }
             s.sipNext = now + SIP_GAP * gulp * (0.75 + ((s.id * 7 + Math.round(now)) % 6) / 10)
           // (item 1947: between two mouthfuls, with something eaten to wash down: guestbar/eating)
-          } else if (s.sipAt === undefined && s.soupSipAt === undefined && !dashing && !capShut(s) && now >= s.sipNext && sipFits(s.id) && (HANDS_BUSY.get(s.id) ?? 0) < 2 && !gasshoOn(s.gassho, performance.now())) {
+          } else if (s.sipAt === undefined && s.soupSipAt === undefined && !dashing && !capShut(s) && now >= s.sipNext && sipFits(s.id) && (HANDS_BUSY.get(s.id) ?? 0) < 2 && !gasshoOn(s.gassho, now * 1000)) {
             // (item 1565: their chopsticks in hand (they're eating), laid down on the rest first (FolkFigure, told by DRINK_DUE): the drink
             // taken up once they're down, the right hand free; picked up again after)
             if (chopsOut(CHOP_HOLDS.get(s.id))) DRINK_DUE.add(s.id)
@@ -7554,7 +7554,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (s.soupSipAt !== undefined && now - s.soupSipAt >= SOUP_SIP_S) { s.soupSipAt = undefined; s.soupNext = now + 5 + ((s.id * 5 + Math.round(now)) % 4) }
           if (s.soupSipAt === undefined && s.soupNext > now + SOUP_AGAIN_S && onlySoup(s.id)) s.soupNext = now + SOUP_AGAIN_S
           // (item 1332: and not while they've their phone or something they're reading in hand (the soup's in both): once it's put away)
-          if (s.soupSipAt === undefined && s.sipAt === undefined && !dashing && now >= s.soupNext && soupFits(s.id) && !HANDS_BUSY.get(s.id) && !gasshoOn(s.gassho, performance.now())) {
+          if (s.soupSipAt === undefined && s.sipAt === undefined && !dashing && now >= s.soupNext && soupFits(s.id) && !HANDS_BUSY.get(s.id) && !gasshoOn(s.gassho, now * 1000)) {
             // (item 1565: the bowl's in both hands: their chopsticks down first, as for a sip)
             if (chopsOut(CHOP_HOLDS.get(s.id))) DRINK_DUE.add(s.id)
             else s.soupSipAt = now
@@ -8540,7 +8540,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     eatingFrame(shown, tick(dt), clock.current, frame.current)
     // (item 1526: their food first come, sat: some put their hands together for it, a beat after its hop, once their hands are free (no drink
     // at their mouth, no phone or book going away; still full after GASSHO_WAIT, none), and say so (開動了) as their hands meet)
-    const nowG = performance.now()
+    const nowG = clock.current * 1000
     for (const s of shown) {
       if (s.gassho !== undefined) {
         if (s.gassho >= 0 && !s.gasshoSaid && nowG >= s.gassho + GASSHO_SAY) { s.gasshoSaid = true; onSay?.('guest', sayNow(ITADAKI[lang]), s.id) }
