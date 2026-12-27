@@ -46,6 +46,7 @@ import { CATS_OUT, CAT_SCALE, CAT_TIP_TITLE, CAT_URL, COAT_NAME, CREEP_STRIDE, D
 import { RAIN_NOW } from './shopFront'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
 import { frightAt } from '@/game/world/catFright'
+import { VAN_NOW, alongVan } from './vanNow'
 
 /** its pace stalking the other (the street's units a second), and how far a stalk's whole round of steps carries it */
 const STALK = WALK * 0.55, STALK_STRIDE = STRIDE * 0.8
@@ -482,7 +483,8 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
     wet.current = catWet(RAIN_NOW.k, wet.current)
     let f = fight.current
     if (!f) {
-      if (now < nextAt.current || !fightsNow(ck.minute, wet.current) || CATS_OUT.visit) return
+      // (item 1977: nor with a delivery's truck stood where they'd be at it)
+      if (now < nextAt.current || !fightsNow(ck.minute, wet.current) || CATS_OUT.visit || VAN_NOW.on) return
       f = start()
     }
     const par = figs[0].root.parent
@@ -504,6 +506,7 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
         q.x = tmp.v.x; q.z = tmp.v.z
         people.current.push(q)
       }
+      alongVan((x, z) => { const q = (tmp.pool[people.current.length] ??= { x: 0, z: 0 }); q.x = x; q.z = z; people.current.push(q) })
     }
     const c0 = f.cats[0], c1 = f.cats[1]
     // (item 1720: a near clap of thunder while they're out: both jump at it, a moment after the crack)

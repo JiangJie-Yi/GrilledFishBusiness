@@ -1007,7 +1007,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 // (item 1052: its window open or shut (the player's click) and how far it's slid open (0 shut .. 1), eased (storeRoom's StoreWindow))
 // (item 1304: `walk` and `walkDir` the same for one of the floor's staff going through for the sweeping things (GuestBar3D's, set each
 // frame as the stocker sets his))
-// (item 1811: `owner` and `ownerDir` for the owner going through it for a candle: when he was last in it (performance.now(), lanternRound's))
+// (item 1811: `owner` and `ownerDir` for the owner going through it for a candle: when he was last in it (performance.now(), lanternRound's);
+// item 1977: and for a supplier's driver with his boxes (guestbar/delivery's))
 export const STORE_STATE = { passing: 0, push: 0, dir: 1, win: false, winK: 0, walk: 0, walkDir: 1, owner: -1e9, ownerDir: 1 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __storeState?: typeof STORE_STATE }).__storeState = STORE_STATE
 /**

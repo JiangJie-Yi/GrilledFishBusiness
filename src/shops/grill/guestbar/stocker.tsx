@@ -31,6 +31,7 @@ import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { DOOR_BOUND } from './shopFront'
 import { WINDING } from './closing'
 import { LANE_TAKEN, ownerInLane } from './walking'
+import { backDoorClear } from './vanNow'
 import { onBreak } from '@/game/staff/mealBreak'
 import { laneClearOf, laneWaits } from '@/game/staff/storeLane'
 import { HOME_FREE, SETS_OFF, TURN_FIRST, setOffPace } from '@/game/staff/setOff'
@@ -2018,7 +2019,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         const cupsUp = !SHOP.leaving && !who.off && !SHOP.closing
         const cupNeed = PAPER_CUPS.tube && cupsUp ? tubeWants(PAPER_CUPS.cups, SUPPLIES.has(CUPS)) : null
         if (cupNeed === 'restock' && SHOP.open && PAPER_CUPS.saidLow !== PAPER_CUPS.feeds) { PAPER_CUPS.saidLow = PAPER_CUPS.feeds; STAFF_SAY.say(who.id, CUPS_NO_SPARE) }
-        const next: StockChore = closeBinK ? { kind: 'bin', which: closeBinK } : SHOP.leaving || who.off || SHOP.closing ? null : stockerChore({
+        // (item 1977: not out by the back door while a delivery's boxes stand before it, or its driver's putting them there)
+        const backWayOut = backDoorClear()
+        const next: StockChore = closeBinK ? (backWayOut ? { kind: 'bin', which: closeBinK } : null) : SHOP.leaving || who.off || SHOP.closing ? null : stockerChore({
           rolls: { m: TOILETS.m.room.paper, f: TOILETS.f.room.paper }, wcBusy: { m: busy('m'), f: busy('f') },
           fridgeShort: fridges.map((f) => emptyFillable(placesOf(f.n), FRIDGE_UNITS[f.n].shelves.map((sh) => sh.ids), DRINK_BACK.back)),
           // (and the drinks gone from each one's shelves: that fridge first (item 541))
@@ -2027,7 +2030,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           // (a roll changed only with a spare in stock; and the washrooms' paper towels and soap topped up from theirs, on the same round)
           rollSpares: Math.max(0, SUPPLIES.has(ROLL)), wcLow: { m: wcLow('m'), f: wcLow('f') },
           // (a bin by the sink full enough to empty (item 208), none of its bags out already)
-          bin: SINK_BIN.out ? null : binToEmpty(SINK_BIN.b),
+          bin: SINK_BIN.out || !backWayOut ? null : binToEmpty(SINK_BIN.b),
           jug: jugNeed === 'swap',
           asked,
           cups: cupNeed === 'feed', cupBin: !!PAPER_CUPS.bin && cupsUp && binDue(PAPER_CUPS.cups),

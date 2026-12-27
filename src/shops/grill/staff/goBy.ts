@@ -102,7 +102,7 @@ const MAP = { made: false }
 /** whether the shop's floor map's made (it's made a while after the page is in: something stands on it at the first counter's middle) */
 const mapMade = () => (MAP.made ||= !!BOSS_BED.frame && !!BOSS_BED.taken?.(BOSS_BED.frame.localToWorld(toGrillScene(GRILL_COUNTERS[0].at).sub(FIRE_SHIFT)), 0.1))
 /** whether there's floor there for one stepping aside: the room's, nothing standing on it; or the genkan's (the map's room is without it) */
-function floorAt(x: number, z: number) {
+export function floorAt(x: number, z: number) {
   if (BOSS_BED.clear?.(V.set(x, 0, z), HALF)) return true
   const f = BOSS_BED.frame
   if (!f || !mapMade() || BOSS_BED.taken?.(V.set(x, 0, z), HALF)) return false
@@ -120,11 +120,12 @@ function wayAt(s: number, out: number[]) {
 }
 /**
  * A frame of it: `d` along the way, to `end` of it (the way's own measure), at `speed` (its own a second); those `skip` says (by id) left out. How
- * fast they go on (their pace's share) given back; their step aside left in the ground (offOf)
+ * fast they go on (their pace's share) given back; their step aside left in the ground (offOf). `floor`: where there's room to step aside to, the shop's own
+ * floor if not said (item 1977: a supplier's driver, on the pavement too)
  */
-export function goBy(g: Ground, d: number, end: number, speed: number, dt: number, skip: (id: string) => boolean) {
+export function goBy(g: Ground, d: number, end: number, speed: number, dt: number, skip: (id: string) => boolean, floor: (x: number, z: number) => boolean = floorAt) {
   ON.g = g; ON.d = d
-  const { x, z } = g.pass, k = passStep(g.pass, wayAt, (end - d) * g.perM, speed * g.perM, aboutNow(skip), floorAt, dt)
+  const { x, z } = g.pass, k = passStep(g.pass, wayAt, (end - d) * g.perM, speed * g.perM, aboutNow(skip), floor, dt)
   stepping(g, x, z, dt)
   return k
 }

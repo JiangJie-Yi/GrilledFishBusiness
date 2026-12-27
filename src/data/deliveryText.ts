@@ -17,6 +17,21 @@ export const VAN_BRINGS: Readonly<Record<'food' | 'drinks' | 'goods', Says>> = {
   goods: ['耗材、木炭', '消耗品・炭', 'Supplies'],
 }
 
+/** the driver, as he's called over his head and in the log */
+export const courierName = (van: 'food' | 'drinks' | 'goods', lang: Lang) => (lang === 'ja' ? `${VAN_NAME[van][1]}の配達員` : lang === 'en' ? `${VAN_NAME[van][2]} driver` : `${VAN_NAME[van][0]}的送貨員`)
+/** his few words: in at the door with the first of it; the last of it in; spoken to, with so many boxes still to carry in (`left`), or none */
+export const courierSays = (van: 'food' | 'drinks' | 'goods', lang: Lang) => {
+  const t = (zh: string, ja: string, en: string) => (lang === 'ja' ? ja : lang === 'en' ? en : zh), name = inLang(VAN_NAME[van], lang)
+  return {
+    hello: t(`您好，${name}送貨來了！`, `まいど、${name}です！`, `Hello! ${name}, with your delivery!`),
+    done: t('都搬進倉庫了，謝謝！', '全部、倉庫に入れました。まいどあり！', "It's all in the stock room. Thank you!"),
+    chat: (left: number) => (left > 0 ? t(`還有 ${left} 箱，馬上好！`, `あと${left}箱、すぐ終わります！`, `${left} more to go, I'll be quick!`) : t('下次也麻煩您了！', 'またよろしくお願いします！', 'See you next time!')),
+    hint: t('點他打聲招呼', 'クリックで声をかける', 'Click to say hello'),
+    /** the truck, pointed at */
+    truck: t(`送${VAN_BRINGS[van][0]}來的，點一下看路上的貨`, `${VAN_BRINGS[van][1]}のお届け。クリックで届く荷物を見る`, `Here with ${VAN_BRINGS[van][2].toLowerCase()}. Click to see what's on its way`),
+  }
+}
+
 export const deliverySays = (lang: Lang) => {
   const t = (zh: string, ja: string, en: string) => (lang === 'ja' ? ja : lang === 'en' ? en : zh)
   return {
@@ -25,7 +40,9 @@ export const deliverySays = (lang: Lang) => {
 
     ordered: t('已訂', '注文済', 'Ordered'),
     road: t('路上', '配送中', 'On its way'),
-    door: (done: number, all: number) => t(`搬貨中 ${done}/${all} 箱`, `搬入中 ${done}/${all}箱`, `Unloading ${done}/${all}`),
+    /** its time come, its van not at the door yet: turning in, or another's there still */
+    soon: t('快到了', 'まもなく', 'Nearly here'),
+    door: (done: number, all: number) => t(`搬貨中 ${done}/${all} 箱`, `搬入 ${done}/${all}箱`, `Unloading ${done}/${all}`),
     /** at the door, on its tile: how many boxes the driver's still to carry in */
     carrying: (n: number) => t(`送貨員搬進倉庫，還有 ${n} 箱`, `倉庫へ搬入中、あと${n}箱`, `${n} to carry in`),
     /** the one after it, in its tip */

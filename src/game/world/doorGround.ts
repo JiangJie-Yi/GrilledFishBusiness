@@ -15,6 +15,14 @@ const FAR = 99
 const WIDE = [-0.73, 0.505] as const
 /** the genkan's edge by the till: the room's floor goes on past it, up to the till, as high as the genkan's front edge; nobody steps up there */
 export const TILL_EDGE = { x: -0.712, from: -0.834, to: 0.46 } as const
+/** (item 1977) how high the ground is there itself: for one walking on it further along the front than the steps and the genkan reach */
+export function groundTop(x: number, z: number) {
+  for (let i = 0; i < DOOR_GROUND.length; i++) {
+    const s = DOOR_GROUND[i]
+    if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) return s.top
+  }
+  return 0
+}
 /**
  * What's underfoot, the highest first (as drawn there, every face of it laid on a grid of 0.005: tests/e2e/_tops1431.mjs outside git): the beam
  * the room's floor ends in, a hair over it, and the floor; the genkan's rug, the sliding door's rail, the genkan's stones, the door's sill and

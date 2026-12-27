@@ -100,6 +100,7 @@ import { CAT_BOX } from './catBox'
 // (item 1851: its back's joint, each coat's way of going, over on its back, a stretch: guestbar/catMoves)
 import { BACK, MANNER, SPINE, STRETCH_S, backWalk, overPose, overTurn, splitSpine, squint, stretchPose, type Manner, type Rubbed } from './catMoves'
 import { boxPat, boxScratch, boxThump } from '@/shops/grill/sounds/cardboardSound'
+import { VAN_NOW, alongVan } from './vanNow'
 
 export const CAT_URL = import.meta.env.BASE_URL + 'models/strayCat.glb'
 useGLTF.preload(CAT_URL)
@@ -3053,7 +3054,8 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
       if (CAT_PET.coming) CAT_PET.gone = true
       // (item 1208: none while two are fighting out there, nor for a while after; item 1225: none while the plate's left out there for him
       // to fetch)
-      if (now < nextAt.current || CATS_OUT.fight || now < CATS_OUT.quiet || CAT_FEED.down) return
+      // (item 1977: nor while a delivery's truck is standing in its way along the road)
+      if (now < nextAt.current || CATS_OUT.fight || now < CATS_OUT.quiet || CAT_FEED.down || VAN_NOW.on) return
       begin()
     }
     const r = run.current!
@@ -3098,6 +3100,8 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
         if (him && Math.hypot(tmp.v.x - him.x, tmp.v.z - him.z) < 0.35) continue
         people.current.push({ x: tmp.v.x, z: tmp.v.z })
       }
+      // (item 1977: and a truck coming in: as many people stood along it)
+      alongVan((x, z) => people.current.push({ x, z }))
     }
     // (item 1367: up on the dumpster's lids, or in the air to or from them: through that first, minding no one and nothing else (off the lids
     // at once: perchOn); item 1615: so too a hop up or down the steps, gathered to it and landed)

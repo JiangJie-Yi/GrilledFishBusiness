@@ -43,7 +43,7 @@ export const APART = 18
 /** how long one's unloading, and so when an order's in at the latest by its time alone (nobody there to see it carried in) */
 export const UNLOADS = 20
 /** one still at the door this long after it was due: put in, whatever's in its way */
-export const LATE_MOST = 150
+export const LATE_MOST = 240
 
 const spread = (id: number) => (((id * 7) % 5) / 2 - 1) * LEAD_SPREAD
 /** when order `id`, put down at `now`, comes: `open`, the shop open or not; `first`, the shop's first of all; `wanted`, no sooner than this (tomorrow's, ordered

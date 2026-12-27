@@ -18,6 +18,7 @@ import { backFromBreak, onBreak } from '@/game/staff/mealBreak'
 import { businessDay } from '@/game/world/weather'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { COMMUTERS } from './commuteWalk'
+import { isCourier } from '@/shops/grill/guestbar/vanNow'
 import { sayOver } from './crewTalk'
 import { chainShown } from './staffFigures'
 
@@ -74,7 +75,8 @@ export const DoorGreet = memo(function DoorGreet() {
     // (through the door a few steps; down the stair from their room, at its foot), once; not at all if nobody's near all the way in)
     for (const id of st.seen) if (!COMMUTERS.get(id)?.trip) st.seen.delete(id)
     for (const [id, c] of COMMUTERS) {
-      if (!c.trip || st.seen.has(id)) continue
+      // (item 1977: a supplier's driver's none of them come in to work)
+      if (!c.trip || st.seen.has(id) || isCourier(id)) continue
       const dir: 'in' | 'out' = c.dir ?? (ON_DUTY.out.has(id) ? 'out' : 'in')
       // (not while they can't be seen: coming down the stair behind the staff's door, drawn in turn with its pane, they were greeted through the
       // wall; waited for till they're out in the room)

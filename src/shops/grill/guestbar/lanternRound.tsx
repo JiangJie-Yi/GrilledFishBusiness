@@ -62,6 +62,7 @@ import { dropOwnerCare, ownerCare } from './ownerCare'
 import { OwnerWalker, type StoopShape } from './ownerWalker'
 import { STAFF_SCALE } from './fixedSizes'
 import { LANE_TAKEN, SPEED } from './walking'
+import { vanInLane } from './vanNow'
 import { CANDLE, candleShape, sizeCandle } from './candleWax'
 // (item 1782: the player's hand at it first, his round watched and let go of)
 import { CANDLE_RECALL } from '@/data/candleLines'
@@ -279,7 +280,8 @@ function spareBy(r: Round, par: THREE.Object3D, me: THREE.Vector3) {
 const part = (k: number, [a, b]: readonly [number, number]) => ease((k - a) / (b - a))
 /** (item 1811) whether the stock room's doorway's free for him: the stock keeper in at his own place, or out past his spot on the aisle, or not about; none
  * of the floor's staff in its lane */
-const storeFree = (now: number) => (now - STORE_PASS.at > 400 || STORE_PASS.stay) && !LANE_TAKEN.staff
+// (item 1977: nor with a supplier's driver in it with his boxes)
+const storeFree = (now: number) => (now - STORE_PASS.at > 400 || STORE_PASS.stay) && !LANE_TAKEN.staff && !vanInLane()
 
 /** the matchbox (red card), shared, and the match (candleParts'): each held in his hand as his figure's own while it's out */
 const BOX_GEO = new THREE.BoxGeometry(0.3, 0.028, 0.075).translate(MATCH.boxIn, 0, 0)

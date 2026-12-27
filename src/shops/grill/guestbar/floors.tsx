@@ -16,7 +16,7 @@ import type { WallFace } from '@/game/world/stoneWall'
 import { seigaiha } from '@/scene/props/edoPatterns'
 import { GROUND_WET, STREET_PLAN, ShopGround, streetGround, type GroundMore } from './ground'
 import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
-import { ROAD_FROM, ROAD_Y, SLAB_Y, backWay, yardPlan } from '@/game/world/yard'
+import { ROAD_FROM, ROAD_Y, SLAB_Y, backWay, parking, yardPlan } from '@/game/world/yard'
 import { YARD_PLACE } from './yardPlace'
 import { Paving } from './paving'
 import { Backyard, FrontGarden, yardFeet } from './backyard'
@@ -766,8 +766,11 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   // (where the yard is, for the stock keeper's round, the rain, the cats)
   useLayoutEffect(() => {
     YARD_PLACE.plan = yard?.plan ?? null; YARD_PLACE.ground = ground.all
-    return () => { YARD_PLACE.plan = null; YARD_PLACE.ground = null }
-  }, [yard, ground])
+    // (item 1977: and where a delivery's truck and the owner's scooter stand before the shop; the menu board's middle as the street's cats have it, below)
+    const curb = ground.bed[3] + STREET_PLAN.curbW
+    YARD_PLACE.park = { ...parking({ left: ground.all[0], front: a1, curb, board: -gl - 0.8876 - 0.22 }), road: curb + ROAD_FROM }
+    return () => { YARD_PLACE.plan = null; YARD_PLACE.ground = null; YARD_PLACE.park = null }
+  }, [yard, ground, a1, gl])
   /** where the road before the shop starts */
   const roadFrom = ground.bed[3] + STREET_PLAN.curbW + ROAD_FROM
   // (what grows and where the rain stands out there: weeds about the lamp's pole, along the slab's end and by the stones at the front; puddles on the

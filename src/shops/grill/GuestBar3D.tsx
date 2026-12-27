@@ -273,6 +273,8 @@ import { SQUEEZE_ROOM, PassSqueeze, passTurn, passUp, TRAY_PASS_UP } from './gue
 import { FloorGrid } from '@/shops/grill/editor/FloorGrid'
 import { PEOPLE_SCALE, STAFF_SCALE } from './guestbar/fixedSizes'
 import { backDoorAlong } from './guestbar/yardPlace'
+import { Delivery } from './guestbar/delivery'
+import { DOOR_ASK, isCourier, VAN_NOW, vanCrossing, vanInLane, vanWantsLane } from './guestbar/vanNow'
 import { HeldRiceBall, WashedRice } from './guestbar/heldRice'
 import { beginCoal, coalYaw, endCoal, poseCoal, stepCoal } from './guestbar/coalAct'
 import { SkewerBunch } from './guestbar/skewerBunch'
@@ -2523,11 +2525,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * place and steps aside, and they stand before the doorway till he has (kitWait). (Set off only once he was at his place with nothing on,
    * in a busy shop he hardly ever was: broken glass lay 99 s and more with no one going for the broom) */
   // (item 1811: nor with the owner in its doorway, for a candle)
-  const kitLaneFree = (wi: number) => !waiters.current.some((x, i) => i !== wi && x.inLane) && !ownerInLane()
+  // (item 1977: nor with a supplier's driver in there, or at its doorway with his arms full)
+  const kitLaneFree = (wi: number) => !waiters.current.some((x, i) => i !== wi && x.inLane) && !ownerInLane() && !vanInLane() && !vanWantsLane()
   /** (item 1304) a set on the stand free to set off for (its index); -1 none, or not now */
   const kitFree = (wi: number) => (kitLaneFree(wi) ? SWEEP_KIT.by.findIndex((b, k) => b === null && !SWEEP_KIT.out[k]) : -1)
   /** (item 1304) the stock keeper stood out of the lane's way (or not about) */
-  const kitClear = () => (performance.now() - STORE_PASS.at > 400 || STORE_PASS.clear) && !ownerInLane()
+  const kitClear = () => (performance.now() - STORE_PASS.at > 400 || STORE_PASS.clear) && !ownerInLane() && !vanInLane()
   /** (item 1407, the owner's 「這裡放掛勾，掛幾條抹布，都從這拿，有需要洗滌再從流理台洗完再拿回來晾乾」) whether a floor server has a cloth of their own */
   const ragLeft = (wi: number) => clothOf(CLOTHS.list, wi, 'table') >= 0
   /** (item 1407) one theirs without their going for it: at their place with the doors open already (the time skipped over), the hooks moved out of the lane
@@ -5062,6 +5065,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** (item 1462) whether one stopped before the sliding door, going `out` or coming in, lets someone through it first, going the other way (slideDoor's doorTaken) */
   const doorWaits = (out: boolean, waited: number) => {
+    // (item 1977: and going out, while a delivery's truck is going by before the steps)
+    if (out && vanCrossing()) return true
     const was = crowd.current.was
     for (const o of shown) if (o.phase === (out ? 'enter' : 'leave') && firstThrough(counters, was.get(o.id), out, waited)) return true
     // (item 1686: and going out, while one coming in from the street is stood there fighting a typhoon's gust for their umbrella, on the way out to it)
@@ -5141,6 +5146,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     return h
   }
   const stockerWas = useRef({ x: 0, z: 0, seen: false })
+  /** (item 1977) the same for a supplier's driver */
+  const driverWas = useRef({ x: 0, z: 0, seen: false })
   /** (item 1133, its seventh batch) the step aside of `me` (a server's index, PLATER_KEY or STOCKER_KEY) at `p` (where their way has them)
    * going `dir`, `d` along a way `len` long, for the others of the staff (headOthers: where their ways have them): game/staff/headOn's (item
    * 1510, lifted out of here), with the room there is in the kitchen (roomAt), in the first counter's aisle (aisleRoom), else HEAD_MOST.
@@ -8729,7 +8736,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     // (a van's load all in (item 243, the liquor shop's; item 1977, all three's: shops/grill/stock/onOrder): a word from those in for it: the manager, sat at the counter,
     // has looked it over (item 1549), the stock keeper puts it away)
-    if (deliveryLook.current !== ON_ORDER.last.n) {
+    // (item 1977: after its driver's had it signed for, if he's here)
+    if (deliveryLook.current !== ON_ORDER.last.n && !VAN_NOW.toSign) {
       const first = deliveryLook.current < 0, { van, goods } = ON_ORDER.last
       deliveryLook.current = ON_ORDER.last.n
       if (!first && SHOP.open) {
@@ -11077,7 +11085,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       if (lane) STORE_PASS.until = performance.now() + 600
       LANE_TAKEN.staff = taken
-      LANE_TAKEN.on = taken || ownerInLane()
+      // (item 1977: or a supplier's driver, with his boxes)
+      LANE_TAKEN.on = taken || ownerInLane() || vanInLane()
+      DOOR_ASK.waits = doorWaits
       STORE_STATE.walk = push
       STORE_STATE.walkDir = dir
     }
@@ -11152,6 +11162,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         sw.x = hx; sw.z = hz; sw.seen = true
         if (STAFF_PASS.on && vx * vx + vz * vz < WALK_MOST * WALK_MOST) other(STOCKER_KEY, hx, hz, vx, vz, true, stocker?.id)
       } else sw.seen = false
+      // (item 1977: and a supplier's driver with his boxes: stepped aside for, as those on their way in are; he goes round them himself (staff/goBy))
+      const dw = driverWas.current
+      let there = false
+      if (fb && STAFF_PASS.on) for (const [id, t] of COMMUTERS) if (isCourier(id)) {
+        fb.worldToLocal(PAST_AT.copy(t.p))
+        const vx = dw.seen && step > 0 ? (PAST_AT.x - dw.x) / step : 0, vz = dw.seen && step > 0 ? (PAST_AT.z - dw.z) / step : 0
+        dw.x = PAST_AT.x; dw.z = PAST_AT.z; there = true
+        if (vx * vx + vz * vz < WALK_MOST * WALK_MOST) other(crewKey(id), PAST_AT.x, PAST_AT.z, vx, vz, false, id)
+      }
+      dw.seen = there
       headOthersN.current = h
     }
     // (item 1237: the bar bare whenever the shop's shut for the night: as the page opens with it shut (a new page's papers were all down, and
@@ -17314,6 +17334,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {/* (item 1814: what's asked for at the drinks' panel with no stock keeper in to see to it) */}
       {given && fridges && <DrinkAskHand />}
       {given && fridges && stocker && <Stocker key={stocker.id} counters={counters} fridges={fridges} who={stocker} />}
+      {/* (item 1977: what's been ordered brought: a supplier's truck at the front, its driver in and out with the boxes) */}
+      {given && <Delivery counters={counters} />}
       {/* (item 1181: the cockroaches and rats a messy shop draws) */}
       {given && <Pests counters={counters} />}
       {/* (item 696: his companion down with him while the shop's shut by day, sat at the bar by his fire with her tea) */}

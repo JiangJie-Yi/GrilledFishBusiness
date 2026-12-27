@@ -9,7 +9,7 @@ import { deliverySays } from '@/data/deliveryText'
 import type { Lang } from '@/data/i18n'
 import { costOf, goodsOf } from '@/game/money/economy'
 import {
-  carryIn, drinkGoods, drinkIn, goodsOfOrder, nextOf, noOrders, ordersText, overdue, place, readOrders, skippedTo, withComing, type Goods, type Order, type Orders, type Van,
+  carryIn, drinkGoods, drinkIn, goodsOfOrder, nextOf, noOrders, ordersText, overdue, place, readOrders, skippedTo, stageOf, withComing, type Goods, type Order, type Orders, type Stage, type Van,
 } from '@/game/stock/deliveries'
 import { CASE_SIZE, caseCost, unitCost } from '@/game/stock/drinkStock'
 import { GARNISH_GOODS, SEASON_GOODS, supplyName } from '@/game/stock/supplies'
@@ -32,8 +32,8 @@ export const ON_ORDER = keep(import.meta.hot, 'ON_ORDER', {
   stockIn: (goods: Goods) => { void goods }, came: (van: Van, goods: Goods) => { void van; void goods },
   /** the last order in, for whoever's in to say a word about (`n` counts them) */
   last: { n: 0, van: 'food' as Van, goods: {} as Goods },
-  /** the last frame the van's place was drawn (ms): while it is, it's the driver who carries the boxes in */
-  seenAt: -Infinity,
+  /** the last frame the van's place was drawn (ms): while it is, it's the driver who carries the boxes in; whose van's stood at the door there (an order's id; null: none's) */
+  seenAt: -Infinity, atDoor: null as number | null,
   /** what's been thrown out since the stock was last looked over: gone, but not used (app/domains/supply) */
   tossed: {} as Record<string, number>,
 })
@@ -51,6 +51,22 @@ const tell = () => ON_ORDER.subs.forEach((f) => f())
 const subscribe = (f: () => void) => { ON_ORDER.subs.add(f); return () => { ON_ORDER.subs.delete(f) } }
 /** the orders as they are, drawn again as they change */
 export const useOrders = () => useSyncExternalStore(subscribe, () => ON_ORDER.orders)
+/** a van stood at the door, or gone from it (guestbar/delivery's) */
+export function vanAt(id: number | null) {
+  if (ON_ORDER.atDoor === id) return
+  ON_ORDER.atDoor = id
+  tell()
+}
+/** where an order's got to as it's to be seen there: `soon`, its time come and its van not at the door yet (turning in, or another's there still) */
+export type Seen = Stage | 'soon'
+export function useStages() {
+  const at = useSyncExternalStore(subscribe, () => ON_ORDER.atDoor)
+  return (o: Order, now: number): Seen => {
+    const s = stageOf(o, now)
+    if (performance.now() - ON_ORDER.seenAt > SEEN_MS) return s
+    return o.id === at || o.boxes.some((b) => b.in) ? 'door' : s === 'door' ? 'soon' : s
+  }
+}
 /** a stock with what's coming in it: what more to order goes by it, and what there's room for */
 export const withOrders = (stock: Goods) => (ON_ORDER.orders.list.length ? withComing(stock, ON_ORDER.orders) : (stock as Record<string, number>))
 /** whether any food's on its way (the shop waits for it rather than shutting for want of it) */
@@ -116,7 +132,9 @@ function settled(r: { orders: Orders; goods: Record<string, number>; vans: Van[]
   tell()
 }
 /** a van that's been and gone with nobody there to see it, or stood far too long: its boxes in (once a second, the app's) */
-export const lookOver = () => settled(overdue(ON_ORDER.orders, minutesNow(), performance.now() - ON_ORDER.seenAt < 4000))
+export const lookOver = () => settled(overdue(ON_ORDER.orders, minutesNow(), performance.now() - ON_ORDER.seenAt < SEEN_MS))
+/** the van's place not drawn for so long: nobody's seeing to its boxes */
+const SEEN_MS = 4000
 /** everything ordered brought in at once (dev and the tests) */
 export const allIn = () => settled(skippedTo(ON_ORDER.orders, Infinity))
 

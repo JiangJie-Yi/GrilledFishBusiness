@@ -6,8 +6,9 @@ import type { Rect } from '@/game/world/groundLayout'
 import { BACK_DOOR, type YardPlan } from '@/game/world/yard'
 import { farOf, roomOf, type Counter } from '@/shops/grill/bar'
 
-/** the yard's plan and the whole ground's square once they're laid (null before), in the room floor's frame */
-export const YARD_PLACE: { plan: YardPlan | null; ground: Rect | null } = { plan: null, ground: null }
+/** the yard's plan and the whole ground's square once they're laid (null before), in the room floor's frame; (item 1977) before the shop, where a delivery's truck
+ * stands and the owner's scooter (yard's `parking`), and from where on it's the road */
+export const YARD_PLACE: { plan: YardPlan | null; ground: Rect | null; park: { truck: Rect; scooter: Rect; road: number } | null } = { plan: null, ground: null, park: null }
 
 /** the back door's leaf: how far it's slid (0 shut .. 1 open), what it's wanted at (a click, the stock keeper done with it) and, while he has his hand on
  * it, where that has it (null: let go of, it runs on by itself to where it's wanted); `run`: his hand's just set it going, for so long (s; 0 not: its sound, taken
