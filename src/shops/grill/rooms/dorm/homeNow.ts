@@ -14,7 +14,8 @@ import { CANDIDATES } from '@/game/staff/hiring'
 import { dormDoing, lightsOut, type SitsUp } from '@/game/staff/dormLife'
 import type { GameId } from '@/data/dormGames'
 import { matchAt, newMatch, type Match } from '@/game/staff/dormGame'
-import { OWNER_AT_HOME, endGame, gameAlone, gamePair, newDay, newHome, setAct, stepHome, type Home, type HomeCtx, type HomePerson } from '@/game/staff/dormHome'
+import { OWNER_AT_HOME, endGame, gameAlone, gamePair, newDay, newHome, setAct, sidling, stepHome, type Home, type HomeCtx, type HomePerson } from '@/game/staff/dormHome'
+import { WET, washDay, type WashPlan } from '@/game/staff/dormWash'
 import { PAIR_ACTS, type HomeAct } from '@/game/staff/dormActs'
 import { PHONE_CALLS, type CallScript } from '@/data/phoneCalls'
 import { callFits, callLen } from '@/game/guests/guestCalls'
@@ -25,6 +26,7 @@ import { facing, type Pt } from '@/game/staff/dormPlaces'
 import { keep } from '@/game/system/hotKeep'
 import { TIES_NOW } from '@/game/world/dormNow'
 import { COMPANION, CREW_BONDS, SHOP, STAFF_TALK, STAFF_TIRED } from '@/game/world/shopState'
+import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { HOME_VISIT } from '@/shops/grill/bar'
 import { getClock } from '@/ui/kit/clockStore'
 
@@ -38,7 +40,8 @@ const AWAY_MS = 20000
 /** from one pose to the next (s) */
 const BLEND_S = 0.35
 
-export const AT_HOME = keep(import.meta.hot, 'AT_HOME_1960', {
+// (item 2015: another name for what a hot update hands on: a room from before the balcony has no word of the washing on it)
+export const AT_HOME = keep(import.meta.hot, 'AT_HOME_2015', {
   h: newHome(1), seen: -1e9,
   jobs: new Map<string, HomeJob>(), drawn: new Map<string, Drawn>(),
   /** others up and about in the room who aren't at anything of the director's (coming up the stair, to and from the bath, to bed; the owner at the safe): where, and when that
@@ -50,10 +53,14 @@ export const AT_HOME = keep(import.meta.hot, 'AT_HOME_1960', {
   here: [] as boolean[], abed: [] as boolean[],
   /** those at their phone just now: the call it is, if it's one, and how far app/domains/dormTalk's got with what's said at it (the beat, the line) */
   phones: new Map<string, { call: CallScript | null; beat: number; line: number }>(), calls: newPack(),
+  /** (item 2015) somebody's off today, up here till the evening; the washing's hours for the day (game/staff/dormWash), and which day that is */
+  stays: false, wash: null as WashPlan | null, washOf: -1,
   /** the light's out for the night; and how much of the lamp is lit just now (0..1, eased) */
   out: false, lamp: 1,
   /** told as a comic gets a laugh out of one of them, and as one at the game by themselves has won it or lost it (app/domains/dormTalk has it said) */
   laughed: null as ((id: string) => void) | null, ended: null as ((id: string, won: boolean) => void) | null,
+  /** (item 2015) and as one of them's off to fetch the washing in out of the rain */
+  rained: null as ((id: string) => void) | null,
   /** what the others call them, for the game's screen (the same hook's; in the page's language) */
   nameOf: null as ((id: string) => string) | null,
   /** the match on the console as it stands (null: none), whoever's on the left of the screen and on its right (null: the console itself) */
@@ -109,6 +116,8 @@ export const HOME_CTX: HomeCtx = {
   trio: () => { const t = TIES_NOW.three, act = t ? threeScene(t.k) : null; return t && act && mayBe(t.x, t.a) && mayBe(t.x, t.b) ? { act, ids: [t.a, t.b, t.x] } : null },
   bond: (a, b) => (a === OWNER_AT_HOME ? CREW_BONDS.get(b) ?? 50 : b === OWNER_AT_HOME ? CREW_BONDS.get(a) ?? 50 : pairNow(TIES_NOW.pairs, a, b, natureBy(a), natureBy(b))),
 }
+/** (item 2015) who's fetching the washing in, or about to */
+const fetching = (h: Home): string | null => { for (const p of h.who.values()) if (p.act === 'bringIn' || p.wish === 'bringIn') return p.id; return null }
 /** whether a word of theirs is being said over their head just now */
 const saying = (id: string, now: number) => { for (const w of STAFF_TALK) if (w.id === id && now >= w.at && now < w.out + 250) return true; return false }
 
@@ -118,10 +127,11 @@ function poseOf(h: Home, p: HomePerson, dt: number, now: number): Drawn {
   let d = AT_HOME.drawn.get(p.id)
   if (!d) AT_HOME.drawn.set(p.id, (d = { pose: newPose(), from: newPose(), to: newPose(), key: '', at: 9 }))
   const b = p.beats[p.n], walking = !!p.way && !b?.round, down = !p.way && (p.low < 1 || p.stance !== b?.stance) && p.stance !== 'stand'
-  IN.pose = walking ? 'walk' : down ? 'down' : b?.gate && p.pair && !p.pair.on ? (b.pose === 'chat' ? 'wait' : b.pose) : b?.pose ?? 'idle'
+  IN.pose = walking ? (sidling(p) ? 'sidle' : 'walk') : down ? 'down' : b?.gate && p.pair && !p.pair.on ? (b.pose === 'chat' ? 'wait' : b.pose) : b?.pose ?? 'idle'
   IN.t = walking ? h.t + p.seed * 9 : p.t; IN.s = b?.s ?? 1
   IN.after = !!p.beats[p.n - 1]?.main; IN.hold = p.hold; IN.seed = p.seed; IN.r = p.pair ? p.pair.seed : p.r; IN.seat = p.seat < 0 ? 3 : p.seat
   IN.pt = p.pair?.on ? p.pair.t : -1; IN.side = p.side; IN.places = p.pair?.places ?? null; IN.way = p.pair?.way ?? null
+  IN.piece = b?.piece
   IN.says = saying(p.id, now); IN.hears = !!p.pair && p.pair.ids.some((id) => id !== p.id && saying(id, now))
   // (at the game: how the match has them)
   const m = b?.pose === 'game' ? AT_HOME.match : null, i = m && AT_HOME.players[1] === p.id ? 1 : 0
@@ -180,9 +190,13 @@ export function stepAtHome(dt: number, nowS: number, all: readonly SitsUp[], sit
   A.seen = now
   const h = A.h
   // (a day up here from ten to ten: the washing and the sweeping done again each)
-  newDay(h, Math.floor((nowS - 600) / 1440), ck.minute)
+  // (item 2015: and by its weather the washing's hours out on the balcony)
+  const day = Math.floor((nowS - 600) / 1440)
+  if (A.washOf !== day) { A.washOf = day; A.wash = washDay(day) }
+  newDay(h, day, ck.minute, A.wash, A.stays)
   const c = HOME_CTX
-  c.minute = ck.minute; c.tvOff = A.tvOff; c.table = A.table; c.asleep = A.asleep
+  c.minute = ck.minute; c.tvOff = A.tvOff; c.table = A.table; c.asleep = A.asleep; c.stays = A.stays
+  c.rain = rainAt(weatherOf(businessDay(ck.day, ck.minute)), ck.minute)
   // (once out, out till the morning, whoever goes down or comes up meanwhile)
   const m = ck.minute, night = dormDoing(m) === 'sleep'
   if (!night) A.out = false
@@ -191,7 +205,9 @@ export function stepAtHome(dt: number, nowS: number, all: readonly SitsUp[], sit
   for (const [id, w] of A.walkers) { if (now - w.at > 400) A.walkers.delete(id); else if (!h.who.has(id)) h.guests.push(w) }
   // (the set switched off on them at it: the pads down)
   if (A.tvOff && (gamePair(h)?.on || gameAlone(h))) endGame(h, true)
+  const wet = c.rain >= WET && !h.line.done && h.line.out > 0, had = wet ? fetching(h) : null
   stepHome(h, dt, c)
+  if (wet && !had) { const id = fetching(h); if (id) A.rained?.(id) }
   phones(h, ck.minute)
   for (const s of h.shared) if (COUNTS.has(s.act)) { const k = pairKey(s.ids[0], s.ids[1]); A.did[k] = (A.did[k] ?? 0) + 1 }
   h.shared.length = 0

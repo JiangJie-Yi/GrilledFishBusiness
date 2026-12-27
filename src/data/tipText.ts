@@ -703,6 +703,16 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   住在樓上的員工用的浴室與廁所: ['二階に住む従業員の風呂とトイレ', 'For the staff who live upstairs'],
   點一下拉開拉門: ['クリックで引き戸を開ける', 'Click to slide the door open'],
   點一下關上拉門: ['クリックで引き戸を閉める', 'Click to slide the door shut'],
+  // (item 2015: the balcony off the landing up there, its rail, the washing out on it)
+  陽台: ['ベランダ', 'Balcony'],
+  外面在下雨: ['外は雨', "It's raining out there"],
+  點一下請人出來吹吹風: ['クリックで誰かに涼みに出てもらう', 'Click to ask someone out for some air'],
+  有人要出來吹風了: ['誰かが涼みに出てくる', "Someone's coming out"],
+  現在沒有人有空出來: ['今は誰も手が空いていない', 'Nobody is free just now'],
+  曬著的衣服: ['干してある洗濯物', 'The washing'],
+  點一下請人收進來: ['クリックで取り込んでもらう', 'Click to have it taken in'],
+  有人要去收了: ['誰かが取り込みに行く', "Someone's on their way"],
+  現在沒有人在樓上: ['今は二階に誰もいない', 'Nobody is upstairs just now'],
   // (item 1244: someone in the bath upstairs, its door shut on them: knocked on, not slid open)
   點一下敲敲門: ['クリックでノック', 'Click to knock'],
   電視: ['テレビ', 'TV'],
