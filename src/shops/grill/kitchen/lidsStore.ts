@@ -7,6 +7,7 @@ import { SHOP } from '@/game/world/shopState'
 import { VIEW_NOW } from '@/scene/kit/viewNow'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { OWNER_GRILL, SELF_GRILL } from '@/shops/grill/bar'
+import { atHearth } from '@/shops/grill/kitchen/hearthHands'
 import { counterSound } from '@/shops/grill/sounds/counterSound'
 
 export const LIDS = keep(import.meta.hot, 'LIDS', {
@@ -19,6 +20,8 @@ export const LIDS = keep(import.meta.hot, 'LIDS', {
   clock: 0, since: 0, hisAt: -1e9, hungAt: -1e9, touchAt: -1e9, usedAt: -1e9, skippedAt: 0, minute: -1,
   /** the player using them just now: they come off the quicker */
   at: false,
+  /** (item 2009) one of them pointed at to be taken up, or in hand: it's Roasting's own tag that's up over it */
+  tagged: false,
   /** his hands on their way back to it, taken off it half way (0 as he comes back .. 1 at it) */
   near: 1,
   /** the ledge's frame, as they're drawn */
@@ -41,6 +44,7 @@ export const lidsHold = () => LIDS.want && lidsDue() && !SHOP.open && LIDS.clock
 
 /** the player has one of the seasonings in hand, or points at it (`kind`; the dipper's not one of them): Roasting says so, each frame. Pointed at from across the room is only looked at */
 export function lidsTouch(kind: string | undefined, inHand: boolean) {
+  LIDS.tagged = !!kind
   if (kind && kind !== 'water' && (inHand || VIEW_NOW.id === 'grill')) LIDS.touchAt = LIDS.clock
 }
 const HURRY = 1.8
@@ -65,7 +69,7 @@ export function lidsTick(dt: number) {
   const now = minutesNow()
   if (LIDS.minute >= 0 && Math.abs(now - LIDS.minute) > SKIPPED_MIN) LIDS.skippedAt = LIDS.clock
   LIDS.minute = now
-  const there = VIEW_NOW.id === 'grill', at = LIDS.at = OWNER_GRILL.over > 0 || SELF_GRILL.on || (!SHOP.open && there && OWNER_GRILL.lit) || LIDS.clock - LIDS.touchAt < 0.25
+  const there = atHearth(), at = LIDS.at = OWNER_GRILL.over > 0 || SELF_GRILL.on || (!SHOP.open && there && OWNER_GRILL.lit) || LIDS.clock - LIDS.touchAt < 0.25
   if (at) LIDS.usedAt = LIDS.clock
   const skippedS = LIDS.clock - LIDS.skippedAt
   const want = lidsWanted({ open: SHOP.open, leaving: SHOP.leaving, lit: OWNER_GRILL.lit, used: lidsUsed({ at, there, leftS: LIDS.clock - LIDS.usedAt, skippedS }), minute: getClock().minute })

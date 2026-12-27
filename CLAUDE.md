@@ -149,8 +149,9 @@ data  ←  game  ←  scene  ←  ui  ←  shops/*  ←  app/  ←  App.tsx
 ## 廚房三種模式（`game/kitchen/mode.ts`）
 
 完整說明在 `docs/DETAILS.md` 同名的一節（研製、營業、營業時間與深夜、員工上下班、內場分工、取料、電燈開關、晝夜、視角、日誌、結算…）。重點：
-- 三種模式由 `game/kitchen/mode.ts` 決定（`modeOf`，BDD `mode`）：閉店時鏡頭在火烤灶台就是研製（手動夾、穿串、調味、看進度）；營業時廚房自己烤，沒有手動烤魚。
-- 營業時間 16:30–04:30（`game/world/hours.ts`，BDD `hours`）；過了午夜是深夜模式。
+- 三種模式由 `game/kitchen/mode.ts` 決定（`modeOf`，BDD `mode`）：閉店時鏡頭在火烤灶台就是研製（鏡頭固定在灶台、看進度）；營業時廚房自己烤，沒有手動烤魚。
+- **沒營業時，任何看得到灶台的視角都能動手**拿料、插籤、上火、調味、取下（店主 2026-12-27，第 2000 項；二樓、後院與開發者模式除外）；**營業中一律不能**，免得干擾老闆和廚師出餐。規則是 `game/kitchen/mode.ts` 的 `canCookByHand`（BDD `mode`）；程式要知道「有人在用灶台」，問 `kitchen/hearthHands.ts` 的 `atHearth()`（看手上、火上、剛碰過），不看視角。
+- 營業時間 16:30–02:30，十小時（店主 2026-12-27，第 2008 項；`game/world/hours.ts`，BDD `hours`）：01:30 起不收內用，02:00 起不收外帶、外送；過了午夜是深夜模式。
 - 營業時的分工（`game/kitchen/kitchenCrew.ts`，BDD `kitchen-crew`）：老闆是大廚，掌爐、上火、取下；二廚取料、穿串；三廚擺盤、顧火、煮飯、洗串；外場上菜、收盤、洗碗；收銀結帳；倉儲補貨。
 
 ## 常見改動要碰哪裡

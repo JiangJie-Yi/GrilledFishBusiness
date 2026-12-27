@@ -110,6 +110,8 @@ export type Rota = { fatigue: number; shift?: Shift; week?: Duty[]; own?: boolea
    * companion) his companion, the day she asked to stay (not yet answered), the day she was last turned down; the last few things that moved
    * their bond (game/affinity's bondLogged: the day, what, by how much, the gift if one) */
   giftDay?: number; giftLast?: string; gifts?: Record<string, string>; companion?: boolean; compAsk?: number; compNo?: number
+  /** (item 2007) the business day they were married to the owner. Nothing in the game marries anybody yet (item 1994's still being talked over): only what's shown of it is ready for it */
+  wed?: number
   bondLog?: BondNote[]
   /** (items 770, 796, game/afterWork) the business day of their last hour with the owner after work, and of his last word of thanks */
   afterDay?: number; thankDay?: number

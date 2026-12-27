@@ -2,18 +2,15 @@
 shoulder and a fine line at its foot, holding a spray of sakaki with a few flowers. About 18 cm tall in the shrine's units, standing on
 y = 0, its middle at x = z = 0.
 
-The flowers and leaves drawn as the willow's are (the owner's, 2026-11-13, item 57: "the shrine's vase flowers the same way"): not a model
-of every petal and leaf (a ball chrysanthemum was 1,296 triangles, a vase's leaves 2,600), but pictures on crossed cards, cut out by their
-alpha (VaseCards: the game draws it double-sided, alpha-tested, no ink line). One picture (VaseCardsPic, 1024 square) holds them all: a
-sakaki sprig, a chrysanthemum's leafy stem, a bare stem, and the blooms seen face on. Each sakaki sprig and each flower's stem is a pair
-of crossed strips along its curve from the vase's mouth; each bloom three cards through its middle, one facing the way it faces and two
-turned either side of it. The vase is still a model.
+Its flowers and leaves (item 2006, the owner's 「所有的葉子、花、草，都統一做法，看起來一片一片的」; since item 57 they were pictures on crossed cards):
+every leaf a folded one of its own, every bloom its petals one by one, two or three triangles each (blender/foliage.py), one mesh,
+"VaseCards", in the game's one material for all its plants. The vase is a model as before.
 
 Item 1661 (the owner's, 2026-12-13: 「小菊的口會穿插到瓶口」): the stems were rooted on the vase's axis 2 cm under its mouth and leaned
 straight out from there, so the leaning ones ran out through its neck and lip, and their lowest leaves through the lip. Now each goes down
 into the mouth as a bunch stands in a vase: its foot down the neck's bore, up through the mouth inside its inner rim (GATHER of the middle),
-splayed a little, out over the rim bare (its picture's bare foot, BARE, laid along it) till its leaves are clear of the lip (QUIET), then on
-to its tip or its bloom where it was. Every texel drawn checked against the vase's turned profile before it's kept (lip_clips).
+splayed a little, out over the rim bare till its leaves are clear of the lip (QUIET), then on to its tip or its bloom where it was. Every
+leaf's points checked against the vase's turned profile before it's kept (off_lip).
 
 Three arrangements, by the variant given: 2 the plain one, sakaki with a few small chrysanthemums (public/models/shrineVase.glb, root
 "ShrineVase"); 0 white and gold chrysanthemums (shrineVase0.glb, "ShrineVase0"); 1 pink, crimson and violet blooms (shrineVase1.glb,
@@ -34,6 +31,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
+from foliage import Foliage, lin as leaf_lin, mixed  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -64,235 +62,8 @@ pc[waves] = cobalt
 for y0, w in ((0.6, 0.008), (0.585, 0.004), (0.8, 0.006), (0.06, 0.008), (0.045, 0.004)):
     pc[np.abs(v - y0) < w] = cobalt
 
-# =====================================================================
-# The cards' picture (row 0 its top as drawn here; turned over into the image): three strips down its left (128 x 512 each, the sprig's
-# foot at the strip's foot) and the blooms in 128 squares to their right
-# =====================================================================
-A = 1024
-RGB = np.zeros((A, A, 3), np.float32)
-AL = np.zeros((A, A), np.float32)
-CELL = 128
-
-
-def cell_xy(w, h):
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    return xx, yy
-
-
-def put(r0, c0, rgb, al):
-    """a drawn cell into the picture at row r0, column c0 (where it's opaque)"""
-    h, w = al.shape
-    m = al > 0
-    RGB[r0:r0 + h, c0:c0 + w][m] = rgb[m]
-    AL[r0:r0 + h, c0:c0 + w][m] = al[m]
-
-
-def shape_w(shape, t):
-    if shape == "round":
-        return np.sin(np.pi * np.clip(t, 0, 0.999) ** 0.6) ** 0.5
-    if shape == "point":
-        return np.sin(np.pi * np.clip(t, 0, 1) ** 1.25) ** 0.9
-    return np.sin(np.pi * np.clip(t, 0, 1) ** 0.8) ** 0.7 * 0.9 + 0.1 * (t < 1)
-
-
-def petal(rgb, al, xx, yy, cx, cy, a, r0, L, W, col, shape="narrow", inner=0.72, tipcol=None):
-    """a petal from the bloom's middle (cx, cy) out at angle a: from r0 for L, W wide at its widest, the shape's; darker toward its base,
-    a darker edge round it (the petals told apart), its colour toward `tipcol` at its tip if given"""
-    ca, sa = math.cos(a), math.sin(a)
-    along = (xx - cx) * ca + (yy - cy) * sa - r0
-    across = -(xx - cx) * sa + (yy - cy) * ca
-    t = along / L
-    half = W / 2 * shape_w(shape, t)
-    m = (t >= 0) & (t <= 1) & (np.abs(across) < half)
-    if not m.any():
-        return
-    c = np.asarray(col, np.float32)
-    k = (inner + (1 - inner) * np.clip(t, 0, 1))[..., None]
-    out = c[None, None, :] * k
-    if tipcol is not None:
-        out = out * (1 - np.clip(t, 0, 1)[..., None] * 0.6) + np.asarray(tipcol, np.float32) * (np.clip(t, 0, 1)[..., None] * 0.6)
-    edge = (np.abs(across) > half * 0.78) | (t > 0.94)
-    out = np.where(edge[..., None], out * 0.78, out)
-    rgb[m] = np.clip(out[m], 0, 1)
-    al[m] = 1
-
-
-def disc(rgb, al, xx, yy, cx, cy, r, col, dots=None):
-    m = (xx - cx) ** 2 + (yy - cy) ** 2 < r * r
-    rgb[m] = col
-    al[m] = 1
-    if dots:
-        for _ in range(int(r * r * 0.25)):
-            a_, rr = prng.uniform(0, 6.283), r * math.sqrt(prng.random()) * 0.9
-            x0, y0 = cx + math.cos(a_) * rr, cy + math.sin(a_) * rr
-            mm = (xx - x0) ** 2 + (yy - y0) ** 2 < 1.6
-            rgb[mm] = dots
-
-
-def bloom_pic(kind):
-    """a bloom seen face on, in a 128 square"""
-    rgb = np.zeros((CELL, CELL, 3), np.float32)
-    al = np.zeros((CELL, CELL), np.float32)
-    xx, yy = cell_xy(CELL, CELL)
-    cx = cy = CELL / 2
-    WHITE, YELLOW, GOLD = (0.95, 0.94, 0.88), (0.95, 0.78, 0.2), (0.9, 0.62, 0.12)
-    if kind in ("mumWhite", "mumYellow"):
-        col = WHITE if kind == "mumWhite" else YELLOW
-        ph = prng.random()
-        for i in range(16):
-            petal(rgb, al, xx, yy, cx, cy, 2 * math.pi * (i + ph) / 16, 12, 46 * prng.uniform(0.9, 1.05), 11, col, "narrow")
-        disc(rgb, al, xx, yy, cx, cy, 14, (0.55, 0.62, 0.22) if kind == "mumWhite" else (0.78, 0.5, 0.1), dots=(0.4, 0.45, 0.15))
-    elif kind in ("ballWhite", "ballGold"):
-        col = np.array(WHITE if kind == "ballWhite" else GOLD, np.float32)
-        for n, L, W, light in ((24, 58, 10, 0.86), (20, 49, 11, 0.9), (16, 39, 11, 0.95), (12, 29, 10, 1.0), (8, 18, 9, 1.05)):
-            ph = prng.random()
-            for i in range(n):
-                petal(rgb, al, xx, yy, cx, cy, 2 * math.pi * (i + ph) / n, 2, L * prng.uniform(0.92, 1.05), W, np.clip(col * light, 0, 1), "narrow", inner=0.8)
-    elif kind in ("spiderGold", "spiderYellow"):
-        col = GOLD if kind == "spiderGold" else YELLOW
-        ph = prng.random()
-        for i in range(28):
-            petal(rgb, al, xx, yy, cx, cy, 2 * math.pi * (i + ph) / 28, 8, 54 * prng.uniform(0.85, 1.05), 4.5, col, "narrow", inner=0.85)
-        for i in range(14):
-            petal(rgb, al, xx, yy, cx, cy, 2 * math.pi * (i + 0.5) / 14, 2, 20, 7, col, "narrow", inner=0.9)
-    elif kind in ("peony", "peonyBlush"):
-        col = np.array((0.95, 0.55, 0.66) if kind == "peony" else (0.98, 0.8, 0.84), np.float32)
-        for n, L, W, light in ((9, 58, 44, 0.92), (8, 47, 38, 0.97), (7, 35, 32, 1.03), (6, 24, 24, 1.08)):
-            ph = prng.random()
-            for i in range(n):
-                petal(rgb, al, xx, yy, cx, cy, 2 * math.pi * (i + ph) / n, 2, L, W, np.clip(col * light, 0, 1), "round", inner=0.82, tipcol=np.clip(col * 1.1, 0, 1))
-        disc(rgb, al, xx, yy, cx, cy, 7, (0.98, 0.86, 0.6))
-    elif kind == "camellia":
-        col = (0.78, 0.12, 0.18)
-        for n, L, W, r0 in ((6, 58, 50, 4), (5, 40, 38, 3)):
-            ph = prng.random()
-            for i in range(n):
-                petal(rgb, al, xx, yy, cx, cy, 2 * math.pi * (i + ph) / n, r0, L, W, col, "round", inner=0.75)
-        disc(rgb, al, xx, yy, cx, cy, 13, (0.95, 0.92, 0.78))
-        for k in range(14):
-            a_ = 2 * math.pi * k / 14
-            disc(rgb, al, xx, yy, cx + math.cos(a_) * 12, cy + math.sin(a_) * 12, 3.2, (0.95, 0.78, 0.2))
-    elif kind == "bell":
-        col = (0.55, 0.32, 0.78)
-        ph = prng.random()
-        for i in range(5):
-            a_ = 2 * math.pi * (i + ph) / 5
-            petal(rgb, al, xx, yy, cx, cy, a_, 3, 56, 42, col, "point", inner=0.7)
-            # (each petal's dark vein down its middle)
-            ca, sa = math.cos(a_), math.sin(a_)
-            along = (xx - cx) * ca + (yy - cy) * sa
-            across = -(xx - cx) * sa + (yy - cy) * ca
-            vein = (np.abs(across) < 0.9) & (along > 8) & (along < 46) & (al > 0)
-            rgb[vein] = np.asarray(col) * 0.6
-        disc(rgb, al, xx, yy, cx, cy, 8, (0.95, 0.94, 0.9))
-    elif kind == "breath":
-        # (baby's breath: fine forking twigs, a puff of tiny white flowers at every tip)
-        tips = []
-        for b in range(9):
-            a_ = -math.pi / 2 + prng.uniform(-1.2, 1.2)
-            L = prng.uniform(30, 58)
-            x1, y1 = cx + math.cos(a_) * L, CELL - 6 + math.sin(a_) * L - 20
-            for s in range(40):
-                f = s / 39
-                x, y = cx + (x1 - cx) * f, CELL - 6 + (y1 - (CELL - 6)) * f
-                m = (xx - x) ** 2 + (yy - y) ** 2 < 0.8
-                rgb[m] = (0.45, 0.55, 0.3)
-                al[m] = 1
-            tips.append((x1, y1))
-        for x1, y1 in tips:
-            for _ in range(7):
-                disc(rgb, al, xx, yy, x1 + prng.uniform(-9, 9), y1 + prng.uniform(-9, 9), prng.uniform(2.2, 3.4), (0.97, 0.97, 0.95))
-    else:
-        # (a bud: a closed oval, its sepals green round its foot)
-        col = (0.42, 0.62, 0.25) if kind == "budGreen" else (0.5, 0.32, 0.72)
-        m = ((xx - cx) / 26) ** 2 + ((yy - cy) / 40) ** 2 < 1
-        rgb[m] = col
-        al[m] = 1
-        for sd in (-1, 1):
-            petal(rgb, al, xx, yy, cx, cy + 34, -math.pi / 2 + sd * 0.5, 0, 30, 12, (0.3, 0.48, 0.18), "point")
-    return rgb, al
-
-
-def strip_pic(kind):
-    """a stem 512 tall in a 128 strip, its foot at the bottom: the sakaki sprig, a chrysanthemum's leafy stem, or a bare one"""
-    W_, H_ = 128, 512
-    rgb = np.zeros((H_, W_, 3), np.float32)
-    al = np.zeros((H_, W_), np.float32)
-    xx, yy = cell_xy(W_, H_)
-    sway = lambda y: W_ / 2 + 6 * math.sin((H_ - y) / H_ * math.pi * 1.6)
-    thick = {"sakaki": 3.2, "mumstem": 2.6, "stem": 2.0}[kind]
-    stem_col = (0.35, 0.25, 0.14) if kind == "sakaki" else (0.32, 0.46, 0.18)
-    top = 18 if kind == "sakaki" else 0
-    sx = np.array([sway(y) for y in range(H_)], np.float32)[:, None]
-    m = (np.abs(xx - sx) < thick * (0.55 + 0.45 * yy / H_)) & (yy > top)
-    rgb[m] = stem_col
-    al[m] = 1
-
-    def leaf(y, side, L, Wd, col, ang, lobed=False):
-        cx0 = sway(y)
-        dx, dy = math.sin(ang) * side, -math.cos(ang)
-        cx, cy = cx0 + dx * (L / 2 + 2), y + dy * (L / 2 + 2)
-        lx = (xx - cx) * dx + (yy - cy) * dy
-        ly = -(xx - cx) * dy + (yy - cy) * dx
-        t = np.clip(1 - (2 * lx / L) ** 2, 0, 1)
-        half = (Wd / 2) * t ** 0.7
-        if lobed:
-            half = half * (0.78 + 0.22 * np.cos(lx / L * math.pi * 5) ** 2)
-        inside = np.abs(ly) < half
-        c = np.asarray(col, np.float32)
-        light = np.where(ly * side > 0, 1.0, 0.8)
-        out = c[None, None, :] * light[..., None]
-        # (the glossy sheen down one half, a paler midrib)
-        if kind == "sakaki":
-            out = np.where(((ly * side > half * 0.25) & (ly * side < half * 0.55))[..., None], np.clip(out * 1.35 + 0.06, 0, 1), out)
-        out = np.where((np.abs(ly) < 0.8)[..., None], np.clip(c * 1.45 + 0.05, 0, 1), out)
-        edge = (np.abs(ly) > half * 0.82) & inside
-        out = np.where(edge[..., None], out * 0.7, out)
-        rgb[inside] = out[inside]
-        al[inside] = 1
-
-    if kind == "sakaki":
-        y, side = H_ - 90, 1
-        while y > 60:
-            f = (y - 60) / (H_ - 150)
-            L, Wd = 56 + 18 * f, 22 + 6 * f
-            leaf(y, side, L * prng.uniform(0.9, 1.08), Wd, (0.11, 0.27, 0.12) if prng.random() < 0.6 else (0.14, 0.31, 0.14), math.radians(prng.uniform(38, 58)))
-            y -= prng.uniform(34, 46)
-            side = -side
-        for sd in (-1, 1):
-            leaf(36, sd, 36, 13, (0.3, 0.48, 0.2), math.radians(16))
-    elif kind == "mumstem":
-        for y, side in ((H_ - 150, 1), (H_ - 260, -1), (H_ - 360, 1)):
-            leaf(y, side, 62, 34, (0.24, 0.42, 0.18), math.radians(55), lobed=True)
-    else:
-        leaf(H_ - 210, 1, 50, 14, (0.28, 0.46, 0.2), math.radians(40))
-    return rgb, al
-
-
-STRIPS = {"sakaki": 0, "mumstem": 1, "stem": 2}
-for name, k in STRIPS.items():
-    put(0, k * CELL, *strip_pic(name))
-BLOOMS = ["mumWhite", "mumYellow", "ballWhite", "ballGold", "spiderGold", "spiderYellow", "peony", "peonyBlush", "camellia", "bell",
-          "breath", "budGreen", "budViolet"]
-for i, kind in enumerate(BLOOMS):
-    put((i // 5) * CELL, 3 * CELL + (i % 5) * CELL, *bloom_pic(kind))
-
-
-def strip_uv(name):
-    """(u0, u1) of a strip; v runs 0 at its foot (the picture's row 512) to 1 at its top (row 0)"""
-    c0 = STRIPS[name] * CELL
-    return c0 / A, (c0 + CELL) / A, 1 - 512 / A, 1.0
-
-
-def bloom_uv(kind):
-    i = BLOOMS.index(kind)
-    r0, c0 = (i // 5) * CELL, 3 * CELL + (i % 5) * CELL
-    return c0 / A, (c0 + CELL) / A, 1 - (r0 + CELL) / A, 1 - r0 / A
-
-
 M = {
     "porcelain": pbr("VasePorcelain", (1, 1, 1), tex=image("vase_porcelain", pc), rough=0.12, coat=0.8),
-    "cards": pbr("VaseCards", (1, 1, 1), tex=image("VaseCardsPic", RGB[::-1], alpha=AL[::-1]), rough=0.6, blend=True),
 }
 parts = []
 
@@ -339,54 +110,34 @@ bpy.context.collection.objects.link(vase)
 fin(vase, "VaseBody", M["porcelain"])
 
 # =====================================================================
-# The cards (Blender's frame, z up): all one mesh
+# The sprays (Blender's frame, z up): every leaf and petal a piece of its own (item 2006, blender/foliage.py), all one mesh
 # =====================================================================
-CV, CF, CUV = [], [], []
 MOUTH = Vector(P(0, 0.112, 0))
 UPV = Vector((0, 0, 1))
+spray, tone = Foliage("VaseCards", up=(0, 0, 1)), random.Random(2006 + VARIANT)
+C = {k: leaf_lin(v) for k, v in {
+    "twig": "#5a4426", "twigTip": "#6f7a34", "stem": "#4f7a30", "stemTip": "#7ba046", "leaf": "#173f1c", "leafTip": "#4b8436", "mumLeaf": "#3a6b2a",
+    "mumLeafTip": "#7fa552", "white": "#f7f3e6", "whiteIn": "#d9d2a8", "yellow": "#f6cf3e", "yellowIn": "#d99a1c", "gold": "#eeb02c", "goldIn": "#b8741a",
+    "pink": "#f3b7c4", "pinkIn": "#cf6f8c", "blush": "#f8dcdc", "blushIn": "#e39aa8", "red": "#d3283c", "redIn": "#8c1024", "violet": "#7d63c4",
+    "violetIn": "#4b3a8c", "heart": "#b3a02e", "heartUp": "#e2c64a", "bud": "#5f8a3a", "budTip": "#a8c46a"}.items()}
+# (each bloom: its rings of petals, each so many, how far its petals lean from the way it faces (rad), how long and wide (of its half size),
+# how far their ends turn up; round-ended (4 faces) or pointed (2); its petals' colours, foot and end; its heart)
+BLOOMS = {
+    "mumWhite": ([(11, 1.32, 1.12, 0.44, 0.1, 2)], "whiteIn", "white", 0.28), "mumYellow": ([(11, 1.32, 1.12, 0.44, 0.1, 2)], "yellowIn", "yellow", 0.28),
+    "ballWhite": ([(9, 1.35, 0.98, 0.5, 0.35, 2), (7, 0.85, 0.86, 0.46, 0.3, 2), (5, 0.35, 0.72, 0.42, 0.25, 2)], "whiteIn", "white", 0),
+    "ballGold": ([(9, 1.35, 0.98, 0.5, 0.35, 2), (7, 0.85, 0.86, 0.46, 0.3, 2), (5, 0.35, 0.72, 0.42, 0.25, 2)], "goldIn", "gold", 0),
+    "spiderGold": ([(12, 1.3, 1.05, 0.13, 0.34, 2), (8, 0.75, 0.75, 0.13, 0.3, 2)], "goldIn", "gold", 0.16),
+    "spiderYellow": ([(12, 1.3, 1.05, 0.13, 0.34, 2), (8, 0.75, 0.75, 0.13, 0.3, 2)], "yellowIn", "yellow", 0.16),
+    "peony": ([(6, 1.3, 0.98, 0.92, 0.25, 4), (5, 0.85, 0.8, 0.8, 0.25, 4), (3, 0.4, 0.62, 0.66, 0.2, 4)], "pinkIn", "pink", 0.16),
+    "peonyBlush": ([(6, 1.3, 0.98, 0.92, 0.25, 4), (5, 0.85, 0.8, 0.8, 0.25, 4), (3, 0.4, 0.62, 0.66, 0.2, 4)], "blushIn", "blush", 0.16),
+    "camellia": ([(5, 1.2, 0.96, 0.95, 0.25, 4), (3, 0.6, 0.66, 0.7, 0.2, 4)], "redIn", "red", 0.22),
+    "bell": ([(5, 1.05, 0.98, 0.72, 0.28, 2)], "violetIn", "violet", 0.12),
+}
 
 
-def card_strip(path, width, uv, crossed=True, vs=None, fixed=None, keep=True):
-    """a strip along `path` (points from its foot to its top), `width` across, mapped to `uv` (u0, u1, v0, v1) foot to top (each point at
-    its own share `vs` of the way up the picture, if given; else evenly); with a second strip crossing it square. `fixed`: the first
-    strip's across for all of it (a stem in one upright plane: no twist where its line runs upright); else level and square to its line.
-    Its quads returned ((four corners), (their four uv)); kept in the cards' mesh unless `keep` is False (looked at first, item 1661)"""
-    n = len(path)
-    u0, u1, v0, v1 = uv
-    vs = vs if vs is not None else [i / (n - 1) for i in range(n)]
-    quads = []
-    for c in range(2 if crossed else 1):
-        pts = []
-        for i, q in enumerate(path):
-            a = path[max(0, i - 1)]; b = path[min(n - 1, i + 1)]
-            t = (b - a).normalized()
-            if fixed is not None:
-                side = fixed.copy()
-            else:
-                side = t.cross(UPV)
-                if side.length < 1e-4:
-                    side = Vector((1, 0, 0))
-            side.normalize()
-            across = side if c == 0 else t.cross(side).normalized()
-            pts.extend([q - across * width / 2, q + across * width / 2])
-        for i in range(n - 1):
-            va, vb = v0 + (v1 - v0) * vs[i], v0 + (v1 - v0) * vs[i + 1]
-            quads.append(((pts[2 * i], pts[2 * i + 1], pts[2 * i + 3], pts[2 * i + 2]), ((u0, va), (u1, va), (u1, vb), (u0, vb))))
-        if keep:
-            base = len(CV)
-            CV.extend(pts)
-            for i in range(n - 1):
-                a0 = base + i * 2
-                CF.append((a0, a0 + 1, a0 + 3, a0 + 2))
-                CUV.append(list(quads[i - (n - 1)][1]))
-    return quads
-
-
-def card_bloom(at, face, size, kind):
-    """a bloom: three square cards through its middle, one facing `face`, two turned 60 degrees either side about the upright"""
-    u0, u1, v0, v1 = bloom_uv(kind)
-    # (looking up at most 40 degrees, and out some way: one right over the mouth faced straight up, its cards lay flat, a white line from the
-    # front)
+def bloom(at, face, size, kind):
+    """a bloom at `at` facing `face`, `size` across: its petals one by one, ring in ring"""
+    # (looking up at most 40 degrees, and out some way: one right over the mouth faced straight up lay flat, a line from the front)
     flat = Vector((face[0], face[1], 0))
     if flat.length < 1e-3:
         a_ = random.uniform(0, 2 * math.pi)
@@ -394,21 +145,35 @@ def card_bloom(at, face, size, kind):
     flat.normalize()
     rise = min(math.atan2(face[2], math.hypot(face[0], face[1])), math.radians(40))
     fwd = (flat * math.cos(rise) + UPV * math.sin(rise)).normalized()
-    for turn in (0, math.radians(60), -math.radians(60)):
-        f2 = fwd.copy()
-        if turn:
-            c_, s_ = math.cos(turn), math.sin(turn)
-            f2 = Vector((fwd.x * c_ - fwd.y * s_, fwd.x * s_ + fwd.y * c_, fwd.z)).normalized()
-        right = f2.cross(UPV)
-        if right.length < 1e-4:
-            right = Vector((1, 0, 0))
-        right.normalize()
-        up = right.cross(f2).normalized()
-        h = size / 2
-        base = len(CV)
-        CV.extend([at - right * h - up * h, at + right * h - up * h, at + right * h + up * h, at - right * h + up * h])
-        CF.append((base, base + 1, base + 2, base + 3))
-        CUV.append([(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+    right = fwd.cross(UPV).normalized()
+    up = right.cross(fwd).normalized()
+    R = size * 0.47
+    if kind.startswith("bud"):
+        tip = C["violet"] if kind == "budViolet" else C["budTip"]
+        spray.berry(at, size * 0.3, tip, C["bud"], up=flat * 0.3 + UPV, tall=1.7)
+        return
+    if kind == "breath":
+        # (baby's breath: a little cloud of white dots on hair-thin stalks)
+        for i in range(8):
+            a_ = i * 2.4
+            r = R * (0.25 + 0.75 * math.sqrt((i + 0.5) / 8))
+            q = at + right * (r * math.cos(a_)) + up * (r * math.sin(a_)) + fwd * tone.uniform(-0.3, 0.3) * R
+            if i % 2:
+                spray.thread([at - up * R * 0.9, q], 0.0007, 0.0, C["stem"], C["stemTip"], side=right)
+            k = R * 0.115
+            spray.face([q - right * k, q - up * k, q + right * k, q + up * k], [(0, 0), (0, 1), (1, 1), (1, 0)], [C["white"]] * 4, "plain")
+        return
+    rings, c0, c1, heart = BLOOMS[kind]
+    for m, (n_, lean, L, W, cup, faces) in enumerate(rings):
+        for i in range(n_):
+            a_ = 2 * math.pi * (i + 0.5 * (m % 2)) / n_ + tone.uniform(-0.08, 0.08)
+            o = right * math.cos(a_) + up * math.sin(a_)
+            g = 0.9 + 0.1 * m + tone.uniform(-0.06, 0.06)
+            along = o * math.sin(lean) + fwd * math.cos(lean)
+            spray.petal(at + o * R * 0.05, along, fwd * math.sin(lean) - o * math.cos(lean), R * L * tone.uniform(0.94, 1.04), R * W,
+                        tuple(min(1, q * g) for q in C[c0]), tuple(min(1, q * g) for q in C[c1]), n=faces, cup=cup, blunt=0.6)
+    if heart:
+        spray.berry(at + fwd * R * 0.06, R * heart, C["heartUp"], C["heart"], up=fwd, tall=0.8)
 
 
 def stalk_path(at, steps=4):
@@ -435,64 +200,43 @@ CLEAR = 0.0015        # (every leaf and petal this far over the rim's top at the
 IN_EDGE = 0.0015      # (a stem down the mouth this far inside its inner wall at the least)
 OFF_VASE = 0.004      # (anything below the rim's top outside the vase this far off its outside at the least: nothing touching it)
 QUIET = {"sakaki": 0.124, "mumstem": 0.122, "stem": 0.12}   # (where its leaves may begin at the lowest, tried upward from there)
+STEMS = []
 gather = random.Random(1661 + VARIANT)   # (the stems' places in the mouth: a draw of their own, so every bloom and sprig is where it was)
 
 
-def bare_foot(kind):
-    """how far up its strip from its foot (0..1) a stem's picture is bare stem, no leaf: the first row from its foot with a texel drawn
-    off the stem's own line (strip_pic's sway and thickness), less four rows"""
-    c0 = STRIPS[kind] * CELL
-    thick = {"sakaki": 3.2, "mumstem": 2.6, "stem": 2.0}[kind]
-    for y in range(511, -1, -1):
-        sx = CELL / 2 + 6 * math.sin((512 - y) / 512 * math.pi * 1.6)
-        half = thick * (0.55 + 0.45 * y / 512) + 1.5
-        xs = np.nonzero(AL[y, c0:c0 + CELL] >= 0.5)[0]
-        if len(xs) and np.abs(xs - sx).max() > half:
-            return (511 - y - 4) / 512
-    return 1.0
+def off_lip(p):
+    """whether a leaf's point keeps clear of the vase: over its rim, or out from its outside below it"""
+    r = math.hypot(p.x, p.y)
+    if p.z >= RIM_Y + CLEAR:
+        return True
+    return r >= np.interp(p.z, [y for _, y in OUT_R], [q for q, _ in OUT_R]) + OFF_VASE
 
 
-BARE = {k: bare_foot(k) for k in STRIPS}
-print("SHRINEVASE_BARE", {k: round(v, 3) for k, v in BARE.items()})
-
-
-def lip_clips(quads):
-    """how many texels the quads draw (the picture's alpha a half or more: the game's cut) that are in or by the vase below the rim's top
-    (+ CLEAR): not down the mouth inside its inner wall (less IN_EDGE) nor down the bore, nor OFF_VASE off its outside. Each texel's place
-    found by its quad's corners (bilinear)"""
-    # (its outside up to the lip's widest, 18 mm at 116 mm; above that, to the rim's top and over it, as wide)
-    oy = np.array([y for _, y in OUT_R[:-1]])
-    orr = np.array([r for r, _ in OUT_R[:-1]])
-    bad = 0
-    for corners, uvs in quads:
-        (u0, va), (u1, _), _, (_, vb) = uvs
-        nt = max(2, int(abs(vb - va) * A))
-        # (at the texels' middles: a strip's edge is its neighbour's in the picture)
-        s, t = np.meshgrid((np.arange(CELL) + 0.5) / CELL, (np.arange(nt) + 0.5) / nt)
-        u, v = u0 + (u1 - u0) * s, va + (vb - va) * t
-        op = AL[np.clip(A - 1 - (v * A).astype(int), 0, A - 1), np.clip((u * A).astype(int), 0, A - 1)] >= 0.5
-        if not op.any():
-            continue
-        c = [np.array(tuple(p)) for p in corners]
-        s, t = s[op][:, None], t[op][:, None]
-        p = (1 - s) * (1 - t) * c[0] + s * (1 - t) * c[1] + s * t * c[2] + (1 - s) * t * c[3]
-        r, h = np.hypot(p[:, 0], p[:, 1]), p[:, 2]
-        low = h < RIM_Y + CLEAR
-        inner = np.where(h >= FLOOR_Y, FLOOR_IN + (RIM_IN - FLOOR_IN) * np.clip((h - FLOOR_Y) / (RIM_Y - FLOOR_Y), 0, 1) - IN_EDGE, BORE_R)
-        outer = np.interp(h, oy, orr) + OFF_VASE
-        bad += int((low & (r > inner) & (r < outer)).sum())
-    return bad
-
-
-STEMS = []
+def leaves_on(kind, path, width, side):
+    """the leaves of a stem along `path` from where it's out of the mouth: (root, tip, width, foot's colour, end's), by turns either side of it"""
+    pts = path[1:]
+    n = len(pts) - 1
+    own = random.Random(int(abs(pts[-1].x * 1e6 + pts[-1].y * 1e5)) + VARIANT)
+    out = []
+    spots = [(0.1 + 0.125 * m, 1 if m % 2 else -1, 0.5) for m in range(7)] + [(1.0, 0, 0.52)] if kind == "sakaki" else [(0.25, 1, 0.42), (0.45, -1, 0.44), (0.64, 1, 0.38)] if kind == "mumstem" else []
+    for s, sd, L in spots:
+        k = min(n - 1, int(s * n))
+        at, d = pts[k].lerp(pts[k + 1], s * n - k), (pts[k + 1] - pts[k]).normalized()
+        a_ = own.uniform(-0.6, 0.6)
+        o = (side * math.cos(a_) + d.cross(side) * math.sin(a_)) * sd
+        g = own.uniform(0.85, 1.2)
+        way = (o * 0.82 + d * 0.62 - UPV * 0.1).normalized() if sd else d
+        c0, c1 = ("leaf", "leafTip") if kind == "sakaki" else ("mumLeaf", "mumLeafTip")
+        big = 1.25 if kind == "sakaki" else 1.15
+        out.append((at, at + way * (L * width * big * own.uniform(0.9, 1.1)), L * width * big * (0.46 if kind == "sakaki" else 0.55), tuple(q * g for q in C[c0]), tuple(q * g for q in C[c1])))
+    return out
 
 
 def rooted(kind, width, phi, splay, line_from, name, was):
     """a stem standing in the vase: its foot down the bore at `phi` round the middle, up through the mouth (within GATHER of the middle at
-    the rim's top, leaning out `splay` from upright), out of it at q, where its picture's leaves begin (BARE); then on along
-    `line_from(q, dq)` (its points from q, q first, to its top). q raised two millimetres at a time from QUIET till nothing it draws comes in
-    or near the lip, neck or body (lip_clips). `was` its line as it stood before item 1661 (rooted on the axis 2 cm under the mouth), for
-    the printout"""
+    the rim's top, leaning out `splay` from upright), out of it at q; then on along `line_from(q, dq)` (its points from q, q first, to its
+    top), its leaves along that. q raised two millimetres at a time from QUIET till no leaf comes in or near the lip, neck or body
+    (off_lip). `was` its line as it stood before item 1661 (rooted on the axis 2 cm under the mouth), for the printout"""
     out = Vector((math.cos(phi), math.sin(phi), 0))
     side = Vector((-math.sin(phi), math.cos(phi), 0))
     r_f = gather.uniform(0.0006, 0.0028)
@@ -502,15 +246,15 @@ def rooted(kind, width, phi, splay, line_from, name, was):
     for k in range(16):
         q = foot + rise * (QUIET[kind] + 0.002 * k - BORE_Y)
         path = [foot] + line_from(q, rise.normalized())
-        along = [0.0]
-        for a, b in zip(path[1:], path[2:]):
-            along.append(along[-1] + (b - a).length)
-        vs = [0.0] + [BARE[kind] + (1 - BARE[kind]) * s / along[-1] for s in along]
-        quads = card_strip(path, width, strip_uv(kind), vs=vs, fixed=side, keep=False)
-        bad = lip_clips(quads)
+        green = leaves_on(kind, path, width, side)
+        bad = sum(not off_lip(p) for a, b, *_ in green for p in (a, a.lerp(b, 0.45), b))
         if bad == 0:
             break
-    card_strip(path, width, strip_uv(kind), vs=vs, fixed=side)
+    thick = {"sakaki": 0.0017, "mumstem": 0.0016, "stem": 0.0013}[kind]
+    wood = kind == "sakaki"
+    spray.thread([path[0], path[1], path[3], path[-1]] if len(path) > 4 else path, thick, thick * 0.6, C["twig" if wood else "stem"], C["twigTip" if wood else "stemTip"], side=side)
+    for a, b, w, c0, c1 in green:
+        spray.leaf(a, b, w, c0, c1, n=6 if kind == "sakaki" else 2, at=0.5, fold=0.16, arch=0.05)
 
     def cross(line, y):
         """where a line (its points foot to top) first comes up through the height y: its distance from the middle"""
@@ -519,7 +263,6 @@ def rooted(kind, width, phi, splay, line_from, name, was):
                 p = a + (b - a) * ((y - a.z) / (b.z - a.z))
                 return math.hypot(p.x, p.y)
         return float("nan")
-    thick = {"sakaki": 3.2, "mumstem": 2.6, "stem": 2.0}[kind] / CELL * width
     STEMS.append((name, kind, round(cross(was, RIM_Y) * 1000, 1), round(cross(was, FLOOR_Y) * 1000, 1), round(cross(path, RIM_Y) * 1000, 1),
                   round(cross(path, FLOOR_Y) * 1000, 1), round(thick * 1000, 1), round((q.z - RIM_Y) * 1000, 1), bad))
 
@@ -540,7 +283,7 @@ def flower(at, face, size, kind, stem="stem", stem_w=0.014):
         return [q * (1 - t) ** 3 + p1 * 3 * (1 - t) ** 2 * t + p2 * 3 * (1 - t) * t * t + at * t ** 3 for t in (0, 1 / 3, 2 / 3, 1)]
     reach = math.hypot(span.x, span.y)
     rooted(stem, stem_w, phi, 0.3 * math.atan2(reach, max(1e-3, span.z)), line_from, kind, stalk_path(at))
-    card_bloom(at, face, size, kind)
+    bloom(at, face, size, kind)
 
 
 def spot(i, n, rmin, rmax, hmin, hmax):
@@ -555,7 +298,7 @@ def spot(i, n, rmin, rmax, hmin, hmax):
     return at, face
 
 
-# ---- the sakaki: seven sprigs out of the mouth, up and out, giving under their leaves' weight, each a crossed pair of strips
+# ---- the sakaki: seven sprigs out of the mouth, up and out, giving under their leaves' weight, each a stalk with its leaves by turns
 NST = 7
 for s in range(NST):
     ang = s * 2 * math.pi / NST + random.uniform(-0.3, 0.3)
@@ -613,16 +356,7 @@ for i, kind in enumerate(BUDS):
     out.z = 0
     flower(at, out * 12 + Vector((0, 0, 1)), 0.016, kind)
 
-me = bpy.data.meshes.new("VaseCards")
-me.from_pydata([tuple(v) for v in CV], [], CF)
-me.update()
-uvd = me.uv_layers.new().data
-for poly, fu in zip(me.polygons, CUV):
-    for li, uv in zip(poly.loop_indices, fu):
-        uvd[li].uv = uv
-cards = bpy.data.objects.new("VaseCards", me)
-bpy.context.collection.objects.link(cards)
-fin(cards, "VaseCards", M["cards"], smooth=False)
+parts.append(spray.done())
 
 # (the plain one keeps its old file and root name)
 NAME = "shrinevase" if VARIANT == 2 else f"shrinevase{VARIANT}"
@@ -650,7 +384,7 @@ os.makedirs(os.path.join(PROJECT, "public", "models"), exist_ok=True)
 export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", NAME.replace("shrinevase", "shrineVase") + ".glb"), os.path.join(PROJECT, "blender", f"{NAME}.blend"), PREVIEW)
 print("SHRINEVASE_DONE", len(parts), "parts", sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in parts), "tris")
 # (item 1661: each stem where its line comes up through the rim's top and the mouth's floor (mm from the middle), as it was and now; the
-# mouth's inner edge 16.5 and 11 there; its line's half-width at its foot; how high over the rim its leaves begin; texels left near the lip)
+# mouth's inner edge 16.5 and 11 there; its line's width at its foot; how high over the rim it's out of the mouth; points left near the lip)
 print(f"SHRINEVASE_STEMS rim's top {RIM_Y * 1000:.0f} mm (inner edge {RIM_IN * 1000:.1f}), floor {FLOOR_Y * 1000:.0f} mm (edge {FLOOR_IN * 1000:.1f})")
 for row in STEMS:
     print("SHRINEVASE_STEM {} ({}): was {} / {} mm, now {} / {} mm (line +{} mm), leaves from {} mm over the rim, near the lip {}".format(*row))

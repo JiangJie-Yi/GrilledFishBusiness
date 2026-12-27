@@ -19,7 +19,7 @@ const H = COUNTER.top
 export const THINGS = ['lid', 'spread', 'ball0', 'ball1', 'ball2', 'bundle', 'box', 'radish', 'door', 'knife', 'nori', 'bowl', 'board', 'pad'] as const
 /** (item 1989) and at the fryer and the soup's pot, each drawn by its own (kitchen/Stove's Fryer, Decor's MisoPot): the two baskets, the oil's cover (its foot's middle), the pot (its ears'
  * middle), its lid (its foot's middle, the pot on its burner), the ladle (its grip) */
-export const ELSEWHERE = ['basketL', 'basketR', 'cover', 'pot', 'potLid', 'ladle'] as const
+export const ELSEWHERE = ['basketL', 'basketR', 'cover', 'pot', 'potLid', 'ladle', 'gasDoor', 'gasTap'] as const
 export type Thing = (typeof THINGS)[number] | (typeof ELSEWHERE)[number]
 /** a row: when (s), then x, y, z, how it's turned about its x, y, z (its y's first, then its x's, then its z's), how big (0: not there) */
 type Row = readonly number[]
@@ -47,6 +47,10 @@ export const POT = { x: -2.2467, y: 1.41, z: 0.02, lid: 1.494, slid: 0.1764 } as
  * lid is seen to */
 const LADLE_IN = [-1.825, 1.7387, 0.2615, 0, -0.52, 0.6203] as const, LAID_BY = [-1.349, 1.0065, 0.43, 0, 0, -0.531] as const
 
+/** (item 2003, the owner's 「瓦斯開關要牽線移到櫃子下面，且能手動開關。」) the left door of the soup's cupboard, hung on its left; and the gas cock in it (blender/soupburner.py's TapLever: its spindle), its handle
+ * down along the pipe, open, or a quarter turn round to his right, shut */
+export const GAS_DOOR = { x: -2.882, z: 0.4635, open: 1.45 } as const, GAS_TAP = { x: -2.362, y: 0.44, z: 0.419, shut: Math.PI / 2 } as const
+
 /** where each thing is with the counter set out, and with it put away */
 export function restOf(thing: Thing, away: boolean, tray: TrayPlaces): Row {
   switch (thing) {
@@ -67,6 +71,8 @@ export function restOf(thing: Thing, away: boolean, tray: TrayPlaces): Row {
     case 'cover': return away ? fry(0, 0.0143, 0.0078, -0.0065) : fry(0, 0.3023, 0.12727, -0.3385, 1.4312)
     case 'pot': return at(0, POT.x, POT.y, POT.z)
     case 'potLid': return at(0, POT.x - (away ? 0 : POT.slid), POT.lid, POT.z)
+    case 'gasDoor': return at(0, GAS_DOOR.x, 0, GAS_DOOR.z)
+    case 'gasTap': return at(0, GAS_TAP.x, GAS_TAP.y, GAS_TAP.z, 0, 0, away ? GAS_TAP.shut : 0)
     case 'ladle': return away ? at(0, -1.7027, 1.4755, 0.155, 0, 0, -0.632) : at(0, LADLE_IN[0], LADLE_IN[1], LADLE_IN[2], 0, LADLE_IN[4], LADLE_IN[5])
   }
 }
@@ -221,9 +227,10 @@ function actsOf(n: number, tray: TrayPlaces, out: boolean): Act[] {
 }
 
 /** (item 1989) what there is to see to at the pot and the fryer in the same round: how many bowls are left in the pot to be poured away (0: none), whether its lid's to be drawn over it (off it again)
- * and its ladle laid on that, whether the fryer's to be covered (uncovered); and how long from the round's beginning its oil's too hot for a cover yet (s) */
-export type Ends = { soup: number; pot: boolean; fryer: boolean; rests: number }
-const NO_ENDS: Ends = { soup: 0, pot: false, fryer: false, rests: 0 }
+ * and its ladle laid on that, whether the fryer's to be covered (uncovered); and how long from the round's beginning its oil's too hot for a cover yet (s). (item 2003: and whether the soup's gas is to
+ * be shut off (opened) at the cock in the cupboard under it) */
+export type Ends = { soup: number; pot: boolean; fryer: boolean; rests: number; tap: boolean }
+const NO_ENDS: Ends = { soup: 0, pot: false, fryer: false, rests: 0, tap: false }
 /** where on the pot his hands are: an ear each, the one toward him in his right */
 const EAR = [0, -0.02, 0.415] as const
 /** the pot in both hands: by when, its ears' middle how high and how far before him, how far it's tipped over (rad). Off its burner it's up over the ladle laid by at the counter's edge, no nearer
@@ -285,6 +292,22 @@ function endsOf(e: Ends): Act[] {
       right: [[0.13, 0.89, 'ladle', -0.03, 0, 0]], heard: [[0.85, 'ladle']],
     })
   }
+  if (e.tap) {
+    const door = (t: number, open: number) => at(t, GAS_DOOR.x, 0, GAS_DOOR.z, 0, -open), cock = (t: number, turn: number) => at(t, GAS_TAP.x, GAS_TAP.y, GAS_TAP.z, 0, 0, turn), { open } = GAS_DOOR
+    // (the door by its handle in his left hand all the way, he a step back along the counter as it comes; down in front of it, bent over, the cock's handle round in his right; the door to again. His
+    // left comes to it and leaves it by way of clear air before the counter, not through its top)
+    const HANDLE = [0.607, 0.622, 0.065] as const, CLEAR = [-2.1, 0.98, 0.88] as const
+    acts.push({
+      name: 'gasDoor', s: 0.85, man: [[0, -1.93, 0.98, 0.35, 0], [0.3, -1.93, 0.98, 0.35, 0.02], [0.85, -2.03, 1.01, 0.3, 0.04]], moves: { gasDoor: [door(0.2, 0), door(0.48, 0.85), door(0.78, open)] },
+      left: [[0, 0.02, '', ...CLEAR], [0.18, 0.79, 'gasDoor', ...HANDLE]], heard: [[0.2, 'fridge', ''], [0.24, '', 'fridgeShut']],
+    }, {
+      name: 'gasTap', s: 1.1, man: [[0, -2.2, 1.05, 0.05, 0.1], [0.34, -2.2, 1.06, 0.05, 0.46], [0.74, -2.2, 1.06, 0.05, 0.46], [1.1, -2.2, 1.05, 0.05, 0.1]],
+      moves: { gasTap: [cock(0.42, 0), cock(0.66, GAS_TAP.shut)] }, right: [[0.32, 0.76, 'gasTap', 0, -0.075, 0.02]], heard: [[0.52, 'gas']],
+    }, {
+      name: 'gasShut', s: 0.85, man: [[0, -2.03, 1.01, 0.3, 0.04], [0.55, -1.93, 0.98, 0.35, 0.02], [0.85, -1.93, 0.98, 0.35, 0]], moves: { gasDoor: [door(0.12, open), door(0.4, 0.85), door(0.68, 0)] },
+      left: [[0.1, 0.7, 'gasDoor', ...HANDLE], [0.83, 0.85, '', ...CLEAR]], heard: [[0.67, 'fridgeShut', 'fridge']],
+    })
+  }
   if (e.fryer) {
     /** a basket from `a` (its rest by day) to `b`, along with the other: up off the bar's hooks, forward from under it, over the tray's rim and down on its wires */
     const over = (th: 'basketL' | 'basketR'): Row[] => {
@@ -336,6 +359,8 @@ export type CarePlan = {
   back: readonly [number, number]; pours: readonly [number, number]
   /** (item 1989) the pot and the fryer seen to in it as well; when the pot's gas is turned off, from when till when what's left in it runs out over its lip (never: a day hence) */
   ends: Ends; gas: number; soup: readonly [number, number]
+  /** (item 2003) when the cock in the soup's cupboard is turned (never); and whether that's all there is to it, nothing of the counter's own in it: opened again in the open shop */
+  cock: number; aside: boolean
   /** from when till when of it he's at the pot, at the fryer (never) */
   pot: readonly [number, number]; fryer: readonly [number, number]
 }
@@ -350,15 +375,20 @@ export function carePlan(away: boolean, n: number, tray: TrayPlaces, ends: Ends 
 }
 /** the fryer's cover (`fryer`) or the pot's lid and ladle by themselves, with nobody at them: off by a click of the player's in the shut shop, on again; the same ways they go in his hands */
 export const endPlan = (fryer: boolean, away: boolean): CarePlan => {
-  const e: Ends = { soup: 0, pot: !fryer, fryer, rests: 0 }
+  const e: Ends = { ...NO_ENDS, pot: !fryer, fryer }
   return laidOut(away, 0, NO_TRAY, endsOf(e), e)
+}
+/** (item 2003) only the gas opened again at the cock in the soup's cupboard, in the open shop: somebody's shut it. Its door standing open already (`ajar`), only to be shut after */
+export const tapPlan = (ajar: boolean): CarePlan => {
+  const e: Ends = { ...NO_ENDS, tap: true }
+  return { ...laidOut(false, 0, NO_TRAY, endsOf(e).filter((a) => !ajar || a.name !== 'gasShut'), e), aside: true }
 }
 /** those acts one after another, a step or two from each to the next */
 function laidOut(away: boolean, n: number, tray: TrayPlaces, list: Act[], ends: Ends): CarePlan {
   const acts: [string, number, number][] = [], man: Row[] = [], moves = {} as Record<Thing, Row[]>, right: Hold[] = [], leftHand: Hold[] = [], heard: [number, CareSound][] = []
   for (const th of [...THINGS, ...ELSEWHERE]) moves[th] = [restOf(th, false, tray)]
   // (nothing tied up, no soup left: never; `spun`: whole turns he's come round by then)
-  let t = 0, back: [number, number] = [1e9, 1e9 + 1], pours: [number, number] = [1e9, 1e9 + 1], gas = 1e9, soup: [number, number] = [1e9, 1e9 + 1], pot: [number, number] = [1e9, 1e9 + 1], fryer: [number, number] = [1e9, 1e9 + 1], spun = 0
+  let t = 0, back: [number, number] = [1e9, 1e9 + 1], pours: [number, number] = [1e9, 1e9 + 1], gas = 1e9, soup: [number, number] = [1e9, 1e9 + 1], pot: [number, number] = [1e9, 1e9 + 1], fryer: [number, number] = [1e9, 1e9 + 1], spun = 0, cock = 1e9
   for (const a of list) {
     const was = man[man.length - 1], first = a.man[0]
     if (was) {
@@ -385,13 +415,14 @@ function laidOut(away: boolean, n: number, tray: TrayPlaces, list: Act[], ends: 
     if (a.name === 'ladleOn') pot[1] = t + a.s
     if (a.name === 'baskets') fryer = [t, t + a.s]
     if (a.name === 'cover') fryer[1] = t + a.s
+    if (a.name === 'gasTap') cock = t + 0.54
     t += a.s
   }
   const lasts = t
   // (set out: all of it back to front)
-  if (!away) for (const h of heard) h[0] = lasts - h[0]
+  if (!away) { for (const h of heard) h[0] = lasts - h[0]; if (cock < lasts) cock = lasts - cock }
   heard.sort((a, b) => a[0] - b[0])
-  return { away, n, lasts, acts, man, moves, hands: [right, leftHand], heard, back, pours, ends, gas, soup, pot, fryer }
+  return { away, n, lasts, acts, man, moves, hands: [right, leftHand], heard, back, pours, ends, gas, soup, pot, fryer, cock, aside: false }
 }
 /** when in the plan it is `t` seconds into it: on from its beginning, or, setting out, back from its end */
 export const planTime = (p: CarePlan, t: number) => { const c = Math.max(0, Math.min(p.lasts, t)); return p.away ? c : p.lasts - c }

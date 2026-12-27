@@ -269,10 +269,10 @@ function landOf(c: Col, group: THREE.Object3D, targets: THREE.Object3D[]) {
   LAND_HITS.length = 0
   if (!top || topY <= GROUND_Y + 0.03) { c.land = GROUND_Y; c.ends = ON_GROUND; return }
   c.land = topY
-  // (a ring only where its middle lands on what's flat and faces up, not among the bamboo's leaves (cards cut out by their picture:
-  // BarFurnish's toonOf; the other materials' alphaTest is materialNormalize's 0.002))
+  // (a ring only where its middle lands on what's flat and faces up, not among the bamboo's leaves (scene/props/foliage's one
+  // material; a thing cut out by its picture, by its alphaTest: the other materials' is materialNormalize's 0.002))
   const mat = (top.object as THREE.Mesh).material as THREE.Material
-  const leaf = mat.alphaTest >= 0.1 || /Lea(f|ves)/.test(top.object.name) || /Cutout|Lea(f|ves)/.test(mat.name)
+  const leaf = mat.alphaTest >= 0.1 || /Lea(f|ves)/.test(top.object.name) || /Cutout|Lea(f|ves)|Foliage/.test(mat.name)
   const up = top.face ? LAND_UP.copy(top.face.normal).applyMatrix3(LAND_N.getNormalMatrix(top.object.matrixWorld)).normalize().y : 0
   c.ends = mid && !leaf && up > 0.85 ? ON_FLAT : QUIET
 }

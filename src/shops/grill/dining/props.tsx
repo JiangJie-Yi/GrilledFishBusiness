@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
+import { leafed } from '@/scene/props/foliage'
 import { inkModel } from '@/scene/render/inkHull'
 import { useGLTF } from '@react-three/drei'
 import { nameOver } from '@/shops/grill/bar'
@@ -65,19 +66,17 @@ export function WillowModel() {
     r.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
+      m.castShadow = true
+      m.receiveShadow = true
+      // (its leaves, each one of its own, in the one material every plant's have: item 2006)
+      if (leafed(m)) return
       const src = m.material as THREE.MeshStandardMaterial
       let t = made.get(src)
       if (!t) {
-        const leaves = src.name === 'WillowLeaves'
-        t = new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null, side: leaves ? THREE.DoubleSide : THREE.FrontSide, alphaTest: leaves ? 0.5 : 0 })
-        // (the leaves' picture not made smaller for the distance: its little leaves averaged into the gaps round them came out under the cut-off,
-        // and from the overview the willow stood bare (the owner's view); sharp at every distance instead)
-        if (leaves && src.map) { src.map.minFilter = THREE.LinearFilter; src.map.generateMipmaps = false; src.map.needsUpdate = true }
+        t = new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null })
         made.set(src, t)
       }
       m.material = t
-      m.castShadow = true
-      m.receiveShadow = true
     })
     inkModel(r, (m) => /Leaves|Soil|Moss/.test(m.name), { width: 0.004, weld: true })
     return r
