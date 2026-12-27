@@ -681,6 +681,8 @@ const RELAIDS: [string, string[]][] = [
   ['jgs-edit-relaid-1965', ['stool', 'chopsticks', 'chopstickpair', 'soydish'].flatMap((k) => Array.from({ length: 10 }, (_, n) => `${k}${n}`))
     .concat(['condiments', 'tablebasket'].flatMap((k) => [0, 4, 5].flatMap((s) => [0, 1, 2, 3].map((j) => `${k}${s}-${j}`))),
       ['barlamp', 'sidelamp'].flatMap((k) => [0, 1, 2, 3].map((j) => `${k}${j}`)))],
+  // (item 1967, the owner's 「很少有用掛的」: the sauces off the hung shelves and up on their trays on the lip's rail: what was kept for the shelves dropped once)
+  ['jgs-edit-relaid-1967', [0, 5].flatMap((s) => [0, 1, 2, 3].map((j) => `condiments${s}-${j}`))],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length

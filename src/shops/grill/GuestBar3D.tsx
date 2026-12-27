@@ -1,7 +1,7 @@
 import { backFromTill, TILL_CALLS, TILL_COOK, TILL_FLOOR, TILL_LEFT, toTheTill } from '@/game/staff/tillHelp'
 import { batchSeconds, finishS, kitchenBatch, leftToCook, LOAD_S, prepSeconds, putBy, stationOf } from '@/game/kitchen/station'
 import { nerveBy, servedBy, steadyNow, STRAIN } from '@/game/staff/nerve'
-import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, CLOSE_ASK, ITADAKI, KANPAI, PAY_GO, PAY_THANKS, SEE_OFF, SEE_OFF_SHORT, SERVE, SERVE_CURT, SERVE_WARM, SIDE_BOTH, SIDE_RICE, SIDE_SOUP, TILL_CALL, TILL_MONEY } from '@/data/talkLines'
+import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, CLOSE_ASK, ITADAKI, KANPAI, PAY_GO, PAY_THANKS, SEE_OFF, SEE_OFF_SHORT, SERVE, SERVE_CURT, SERVE_WARM, SIDE_BOTH, SIDE_RICE, SIDE_SOUP, TILL_CALL, TILL_MONEY, WASABI_HOT } from '@/data/talkLines'
 import { pickNow, sayNow } from './staff/talkNow'
 import { KITCHEN_IDS, type Station } from '@/data/kitchenDishes'
 import { isDish } from '@/game/kitchen/sides'
@@ -244,13 +244,13 @@ import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, 
   pairToTake, closeUpHolds } from '@/game/service/closeUp'
 import { BASKET_TOP, TISSUE_R } from './roasting/bins'
 import { MOP_KIT, SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
-import { STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AFOOT, FRIDGE_LEAVES, takeAt, bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, DASHING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, READY_AT, PLATE_STACK_AT, type PlatingAt, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, fridgePick, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, crewAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack, TAKEOUT_NIGHT, SOUP_HAND, SOUP_LID } from './bar'
+import { LIP_H, STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AFOOT, FRIDGE_LEAVES, takeAt, bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, DASHING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, READY_AT, PLATE_STACK_AT, type PlatingAt, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, fridgePick, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, crewAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack, TAKEOUT_NIGHT, SOUP_HAND, SOUP_LID } from './bar'
 import { CAT_FEED, COAL_ROUND, SEEN, SELF_DRINK, drinkGone, emptyOf, pullOut, seenLately } from './bar'
 import { CALM_ASK, PREP_JOB, RICE_ERRAND, SIDE_EATING, kidTreat, seatAlong, WATER_DISP, UTILITY } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
 import { HANDS_BUSY } from '@/game/guests/pastime'
 import { CHOP_HOLDS, DRINK_DUE, chopsOut, chopsUp } from '@/game/guests/chopHold'
-import { dashSweep, dashTurn, soyIn } from './guestbar/condiments'
+import { dashSweep, dashTurn, soyIn, soySet } from './guestbar/condiments'
 import { parcelSweep, parcelTurn } from './guestbar/parcelGift'
 import { QR, qrBegin, qrSweep, qrTurn, type QrSeat } from './guestbar/qrScan'
 import { QrPhones } from './guestbar/qrPhones'
@@ -4104,6 +4104,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const bb = new THREE.Box3().setFromObject(o)
       if (bb.isEmpty()) return
       const lo = f.worldToLocal(bb.min.clone()), hi = f.worldToLocal(bb.max.clone())
+      // (item 1967: up on the lip's rail, over whatever stands on the bar: not in its way)
+      if (lo.y > top + LIP_H * 0.6) return
       boxes.push(new THREE.Box2(new THREE.Vector2(Math.min(lo.x, hi.x), Math.min(lo.z, hi.z)), new THREE.Vector2(Math.max(lo.x, hi.x), Math.max(lo.z, hi.z))))
     })
     barThings.current.boxes = boxes
@@ -7570,11 +7572,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // SIP_GAP seconds or so, SIP_S long, SIPS to a drink; none while they wipe their mouth to go)
         // (item 1717: or with none, the cup of water they brought back from the dispenser, WATER_SIPS sips of it)
         const water = s.drink ? undefined : WATER_DISP.atSeat.get(s.seat)
-        // (item 1870, the owner's 「我沒甚麼看到有客人在使用」: the soy pot or the seven spice they share with the next place taken up, a little into their dish or
-        // over their food, and back on its shelf (guestbar/condiments); no sip nor soup meanwhile)
+        // (item 1870, the owner's 「我沒甚麼看到有客人在使用」: the soy, the wasabi or the seven spice they share with the next place taken up, a little into their dish or
+        // over their food, and back on its tray (guestbar/condiments); no sip nor soup meanwhile)
         // (item 1957: nor with their phone out for the card at their place)
         const dashing = QR.acts.has(s.id) || ((s.slideT === undefined || s.slideT >= STOOL_SLIDE_S)
           && dashTurn(s, clock.current, guestsRef.current.find((x) => x.id === s.id)?.dishes, () => plateWorld(s.seat), () => sideWorld(s.seat)))
+        // (item 1967: more wasabi than they can stand, up their nose with the bite after: a hand to it, a word, the one they came with laughing; and a long
+        // drink of whatever they have straight after)
+        if (s.hotAt !== undefined && clock.current >= s.hotAt) {
+          s.hotAt = undefined
+          if (s.phase === 'sit' && !s.wipeAt && !s.toast) {
+            const at = performance.now()
+            askMotion(s.id, 'choke', at, 1500)
+            onSay?.('guest', sayNow(WASABI_HOT[lang]), s.id)
+            if (mate !== undefined) askMotion(mate, 'laugh', at + 1100, 2500)
+            if (s.sipAt === undefined) s.sipNext = clock.current + MOTIONS.choke.ms * 0.00085
+          }
+        }
         if ((s.drink || (water && water.left > 0 && s.phase === 'sit')) && !s.wipeAt && (s.drunk ?? 0) < 1) {
           const now = clock.current
           // (item 1293: a child promised a drink from the fridge drinks up the one they've got quicker, to go and get it: the next sip soon)
@@ -16086,7 +16100,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       let own = 0
       for (const x of shown) if (x.seat >= 0 && x.phase !== 'enter' && x.phase !== 'leave') { if (soyIn(x.id)) mask |= 1 << x.seat; else own |= 1 << x.seat }
       for (const n of PLATES_SET) if (n >= 0 && !(own & (1 << n))) mask |= 1 << n
-      if (mask !== soyMask.current) { soyMask.current = mask; redraw() }
+      if (mask !== soyMask.current) { soyMask.current = mask; soySet(mask); redraw() }
     }
     if (finished || homed) {
       // (those come to the sink by themselves (no one on the floor), each as dirty as it was left)

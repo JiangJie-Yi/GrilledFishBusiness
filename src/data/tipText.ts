@@ -138,14 +138,14 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   外帶與外送的菜裝在這裡: ['持ち帰りと出前の料理をここに詰める', 'Takeaway and delivery orders are packed in here'],
   '裝好蓋上蓋子、綁上繩子，外場拿去收銀台交給客人': ['詰め終えたら蓋をして紐を掛け、ホールが会計へ運んでお客さんに渡す',
     'Once full it’s shut and tied, and a server takes it to the till for the customer'],
-  // (item 1870: the soy and the seven spice two places share)
-  醬料吊架: ['醤油・七味の吊り棚', 'Hung condiment shelf'],
-  '竹節掛鉤掛在吧台內側的小木架，兩個座位共用': ['竹の鉤でカウンターに掛けた小棚、二席で共用', 'A little shelf hung on bamboo hooks, shared by two seats'],
-  '底板的圓孔剛好卡住瓶身': ['底板の丸穴に瓶がぴったり収まる', 'Its two round holes hold the pot and the jar'],
-  醬油壺: ['醤油差し', 'Soy sauce pot'],
-  '染付青海波的醬油差し，客人拿去倒在醬油碟或淋在烤物上': ['染付・青海波の醤油差し、醤油皿に注いだり焼き物にかけたり', 'Blue and white; customers pour it in their dish or over their food'],
-  七味罐: ['七味入れ', 'Seven-spice jar'],
-  '青瓷的七味唐辛子罐，客人掀開蓋子撒在烤物上': ['青磁の七味入れ、蓋を開けて焼き物に振る', 'Celadon; customers flip the cap and shake it over their food'],
+  // (items 1870, 1967: the soy, the wasabi and the seven spice two places share)
+  醬料盤: ['薬味の盆', 'Condiment tray'],
+  '擺在隔板上緣的小漆盤，醬油、山葵、七味兩個座位共用': ['付け台に置いた小さな塗り盆、醤油・わさび・七味を二席で共用', 'A little lacquer tray on the ledge: soy, wasabi and seven spice, shared by two seats'],
+  醬油壺: ['醤油差し', 'Soy sauce pitcher'],
+  '染付的醬油差し，客人拿去倒在醬油碟或淋在烤物上': ['染付の醤油差し、醤油皿に注いだり焼き物にかけたり', 'Blue and white; customers pour it in their dish or over their food'],
+  七味罐: ['七味入れ', 'Seven-spice gourd'],
+  '朱漆的瓢簞，客人掀開木塞把七味撒在烤物上': ['朱塗りの瓢箪、木の栓を開けて焼き物に振る', 'A vermilion gourd; customers flip its stopper and shake it over their food'],
+  '現磨的山葵泥，客人挖一點攪進醬油碟，挖太多會嗆到': ['おろしたてのわさび、醤油に少し溶いて。つけすぎると鼻にツンとくる', 'Freshly grated; customers stir a little into their soy. Too much goes up the nose'],
   // (item 1780: the takeaways' pulp clamshells on the serving counter, for what's made at the stove, the fryer and the board)
   外帶紙餐盒: ['持ち帰り用の紙容器', 'Takeaway pulp box'],
   '玉子燒、炸物、手卷、小菜外帶裝在這裡': ['玉子焼き、揚げ物、手巻き、小鉢の持ち帰りはこれに詰める', 'Tamagoyaki, fried food, hand rolls and small plates go out in these'],

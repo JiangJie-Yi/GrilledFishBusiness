@@ -104,9 +104,9 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   toast?: boolean; toasted?: boolean; toastSaid?: boolean; stretchAt?: number
   /** (a mouthful of their miso soup under way since (the bar's clock), and when the next is due (item 345)) */
   soupSipAt?: number; soupNext?: number
-  /** (item 1870) what they do with the shared soy or seven spice this meal (undefined not thought of yet, null nothing), whether they have; since when
-   * they've been eating a dish from the stove, for it */
-  dash?: Dash | null; dashed?: boolean; sideAt?: number
+  /** (item 1870) what they do with the shared soy, seven spice and wasabi this meal, in turn (undefined not thought of yet), how many of them they have; since when
+   * they've been eating a dish from the stove, for it; (item 1967) when too much wasabi goes up their nose (the bar's clock) */
+  dashes?: Dash[]; dashN?: number; sideAt?: number; hotAt?: number
   /** how many drinks they've had from the fridge (item 210: another when one's drunk, up to DRINKS_MAX) */
   drinks?: number
   /** (item 1178) the empties of those before the one they have now (brought back to the crate by the fridges): cleared with their plate, and

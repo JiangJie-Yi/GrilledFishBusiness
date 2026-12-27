@@ -19,20 +19,21 @@ import { tissuePull } from '@/shops/grill/sounds/paperSound'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { wareDesign } from '@/shops/grill/kitchen/wareDesigns'
-import { COND_AT, CONDIMENTS, heldKey } from '@/shops/grill/guestbar/condiments'
+import { COND_AT, COND_MODEL, CONDIMENTS, heldKey, SOY_TURN, SPOON_IN, SPOON_REST } from '@/shops/grill/guestbar/condiments'
 import { CondimentsHeld } from '@/shops/grill/guestbar/condimentsHeld'
 import { ParcelHeld } from '@/shops/grill/guestbar/parcelHeld'
 import type { Condiment } from '@/game/guests/condiments'
-import { SEATS_SAT, DRAWER_KICK, TISSUE_REACH_MS, seatLabel, CHOPS_UP, CHOPS_OFF, CHOPS_LOOSE, PLACE, sharedAlong, seatAlong, tipOver, sauceSide, BAR_GATES, GRILL_COUNTERS, nameOver, SOY_DISH_AT, BASKETS, type Counter } from '@/shops/grill/bar'
+import { SEATS_SAT, DRAWER_KICK, TISSUE_REACH_MS, seatLabel, CHOPS_UP, CHOPS_OFF, CHOPS_LOOSE, LIP_H, PLACE, sharedAlong, seatAlong, tipOver, sauceSide, BAR_GATES, GRILL_COUNTERS, nameOver, SOY_DISH_AT, BASKETS, type Counter } from '@/shops/grill/bar'
 import { BAR_TOP } from './barPlaces'
+import { RAIL } from './lipPlan'
 import { ShikiPapers } from './placemats'
 import { BasketBalls, TableBasket } from './bins'
-import { TRAY_WOOD, barBrassOf } from './common'
+import { barBrassOf } from './common'
 
 /**
  * The bar's tableware, each piece its own (the owner's, 2026-11-10: they were part of the bar's one batch, nothing when pointed at and not
  * to be moved in edit mode): at each place its chopsticks on their rest (one piece: they go together) and its little soy dish; each two
- * places' soy pot and wasabi on their tray. Pointed at, each is named (nameOver: there's nothing to do with them, so no glow); in edit mode
+ * places' soy, wasabi and seven spice on their tray. Pointed at, each is named (nameOver: there's nothing to do with them, so no glow); in edit mode
  * each is moved as any other piece. The chopsticks themselves are BarChopsticks' (a pair is picked up as someone eats), laid where their
  * set's piece stands; the soy GuestBar3D pours is poured where the dish is (SOY_DISH_AT). Out of edit mode it's all drawn as one copy
  * (homeCopy: a draw or two for each of its materials, as when it was in the bar's batch), made again as edit mode's left.
@@ -54,6 +55,8 @@ function rayOff(inner: THREE.Object3D, off: boolean) {
     m.raycast = off ? NO_RAY : (m.userData.ray0 as typeof m.raycast)
   })
 }
+/** (item 1967) what stands on the shared tray, each a piece of its own; the pitcher stood turned (SOY_TURN) */
+const CONDS: readonly Condiment[] = ['soy', 'wasabi', 'spice'], NOWHERE = new THREE.Vector3(), SOY_STOOD = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), SOY_TURN)
 /** (item 1349) how many baskets there are on the bar, one between each two places of each counter */
 const BASKETS_ALL = GRILL_COUNTERS.reduce((n, c) => n + sharesOf(c.seats), 0)
 export const BarTableware = memo(function BarTableware() {
@@ -69,7 +72,7 @@ export const BarTableware = memo(function BarTableware() {
     if (rs !== undefined) return SETTING_OFF.rest.has(rs) ? SETTING_OFF.restAt.get(rs) ?? null : undefined
     const ds = p.userData.soySeat as number | undefined
     if (ds !== undefined) return SETTING_OFF.dish.has(ds) ? SETTING_OFF.dishAt.get(ds) ?? null : DISHES_ASIDE.has(ds) ? SETTING_OFF.dishAt.get(ds) : undefined
-    // (item 1870: a soy pot or a jar of seven spice in a customer's hand: not here, CondimentsHeld draws it)
+    // (item 1870: the soy, the seven spice or the wasabi's spoon in a customer's hand: not here, CondimentsHeld draws it)
     const cd = p.userData.cond as { shelf: number; kind: Condiment } | undefined
     if (cd) return CONDIMENTS.held.size && CONDIMENTS.held.has(heldKey(cd.shelf, cd.kind)) && CONDIMENTS.held.get(heldKey(cd.shelf, cd.kind))!.beat.held ? null : undefined
     return undefined
@@ -115,7 +118,7 @@ export const BarTableware = memo(function BarTableware() {
         const m = BASKETS.at.get(b)
         if (!m || !m.equals(p.matrixWorld)) { BASKETS.at.set(b, (m ?? new THREE.Matrix4()).copy(p.matrixWorld)); BASKETS.ver++ }
       }
-      // (item 1870: and each shelf of soy and seven spice, for the hands that take them up)
+      // (item 1870: and each tray of soy, wasabi and seven spice, for the hands that take them up)
       const sh = p.userData.condShelf as number | undefined
       if (sh !== undefined) { p.updateWorldMatrix(true, false); CONDIMENTS.shelf.set(sh, (CONDIMENTS.shelf.get(sh) ?? new THREE.Matrix4()).copy(p.matrixWorld)) }
     }
@@ -151,7 +154,7 @@ export const BarTableware = memo(function BarTableware() {
       <ShikiPapers />
       {/* (item 1349: the crumpled tissues in the baskets, dropped in by the customers, emptied as the shop shuts) */}
       <BasketBalls baskets={BASKETS_ALL} />
-      {/* (item 1870: the shared soy pots and seven spice up in the customers' hands, and what's falling from them) */}
+      {/* (item 1870: the shared soy, seven spice and wasabi up in the customers' hands, and what's falling from them) */}
       <CondimentsHeld />
       {/* (item 1979: a customer's present for the owner, on its way over the bar) */}
       <ParcelHeld />
@@ -203,26 +206,31 @@ export const BarTableware = memo(function BarTableware() {
                 </group>
               )
             })}
-            {/* the soy pot and the seven spice that each two places share, at the back between them: hung on the lip on a little shelf, their bin
-                under it on the counter (item 334); item 1870: the shelf made again (blender/barsetting.py's cond_rack), the pot and the jar pieces of
-                their own in its two holes, off it while a customer has one in hand (the wasabi's little green jar now the seven spice's: wasabi's a
-                sashimi's, not a grill's) */}
+            {/* the soy, the wasabi and the seven spice that each two places share, between them (items 334, 1870: hung from the lip on a little shelf; item 1967,
+                the owner's 「增加芥末選項，並優化美感…很少有用掛的」): stood on a little lacquer tray on the rail along the lip's top (blender/barsetting.py's cond_tray), as
+                things are on a bar's 付け台; the pitcher, the wasabi's spoon and the gourd pieces of their own, off it while a customer has one in hand. Their
+                bin under it on the counter, as it was */}
             {sharedAlong(c).map((x, j) => {
               const a = seatLabel(base + j), b = j + 1 < c.seats ? seatLabel(base + j + 1) : null
               return (
                 <group key={`shared${j}`}>
-                <Movable id={`condiments${base}-${j}`} label={`醬料吊架（座位 ${b === null ? a : `${Math.min(a, b)}・${Math.max(a, b)}`}）`}>
-                  <group ref={keep(k++)} position={[x, BAR_TOP + 0.001, PLACE.rack]} userData={{ condShelf: base + j }}
-                    {...nameOver('醬料吊架', '竹節掛鉤掛在吧台內側的小木架，兩個座位共用')}>
-                    <BarPiece name="BarCondRack" />
+                <Movable id={`condiments${base}-${j}`} label={`醬料盤（座位 ${b === null ? a : `${Math.min(a, b)}・${Math.max(a, b)}`}）`}>
+                  <group ref={keep(k++)} position={[x, BAR_TOP + LIP_H + 0.0008, RAIL.lay]} userData={{ condShelf: base + j }}
+                    {...nameOver('醬料盤', '擺在隔板上緣的小漆盤，醬油、山葵、七味兩個座位共用')}>
+                    <BarPiece name="BarCondTray" />
+                    <group position={COND_AT.wasabi} {...nameOver('山葵', '現磨的山葵泥，客人挖一點攪進醬油碟，挖太多會嗆到')}><BarPiece name="BarWasabi" /></group>
                   </group>
-                  {(['soy', 'spice'] as const).map((kind) => (
-                    <group key={kind} ref={keep(k++)} position={[x + COND_AT[kind][0], BAR_TOP + 0.001 + COND_AT[kind][1], PLACE.rack + COND_AT[kind][2]]}
-                      userData={{ cond: { shelf: base + j, kind } }}
-                      {...(kind === 'soy' ? nameOver('醬油壺', '染付青海波的醬油差し，客人拿去倒在醬油碟或淋在烤物上') : nameOver('七味罐', '青瓷的七味唐辛子罐，客人掀開蓋子撒在烤物上'))}>
-                      <group><BarPiece name={kind === 'soy' ? 'BarShoyu' : 'BarShichimi'} /></group>
-                    </group>
-                  ))}
+                  {CONDS.map((kind) => {
+                    const at = COND_AT[kind], on = kind === 'wasabi' ? SPOON_IN : NOWHERE
+                    return (
+                      <group key={kind} ref={keep(k++)} position={[x + at[0] + on.x, BAR_TOP + LIP_H + 0.0008 + at[1] + on.y, RAIL.lay + at[2] + on.z]}
+                        quaternion={kind === 'wasabi' ? SPOON_REST : kind === 'soy' ? SOY_STOOD : undefined} userData={{ cond: { shelf: base + j, kind } }}
+                        {...(kind === 'soy' ? nameOver('醬油壺', '染付的醬油差し，客人拿去倒在醬油碟或淋在烤物上')
+                          : kind === 'spice' ? nameOver('七味罐', '朱漆的瓢簞，客人掀開木塞把七味撒在烤物上') : nameOver('山葵', '現磨的山葵泥，客人挖一點攪進醬油碟，挖太多會嗆到'))}>
+                        <group><BarPiece name={COND_MODEL[kind]} /></group>
+                      </group>
+                    )
+                  })}
                 </Movable>
                 {/* (the little waste basket the two places share, in front of their soy pot and wasabi: a piece of its own to be moved (the
                     owner's, 2026-11-12: it was in the bar's batch, not to be moved)) */}
@@ -536,9 +544,15 @@ const TISSUE_LEN = 0.17
 const TISSUE_SLOT = 0.06
 const SETTING_URL = import.meta.env.BASE_URL + 'models/barSetting.glb'
 const settingPieces = new Map<string, THREE.Object3D>()
+/** (item 1967) the shared tray's lacquer and what stands on it, glazed: the studio's light caught on them; one material for all of them (one draw in the bar's copy) */
+let condPaint: THREE.MeshStandardMaterial | null = null
+function condPaintOf(map: THREE.Texture | null) {
+  if (!condPaint) { condPaint = new THREE.MeshStandardMaterial({ map, roughness: 0.32, metalness: 0, envMapIntensity: 0.6 }); condPaint.name = 'BarCondPaint'; reflectStudio(condPaint) }
+  return condPaint
+}
 /**
  * One of a place's things (blender/barsetting.py): the soy dish (in the plates' design `design`), a chopstick, the rest, the tissues, the
- * drawer and its case (in the walnut's board `grain`, one of four: the places' drawers aren't all cut from one), the shared soy pot, seven spice and their shelf.
+ * drawer and its case (in the walnut's board `grain`, one of four: the places' drawers aren't all cut from one), the shared soy, wasabi and seven spice and their tray.
  * `fade`: its own materials, to be faded out (a pulled tissue).
  */
 export function BarPiece({ name, design, grain, fade, flat }: { name: string; design?: number; grain?: number; fade?: boolean; flat?: boolean }) {
@@ -560,15 +574,13 @@ export function BarPiece({ name, design, grain, fade, flat }: { name: string; de
         const m = o as THREE.Mesh
         if (!m.isMesh) return
         const was = m.material as THREE.MeshStandardMaterial
-        // (the hung condiment shelf in the bar's lip's own wood (item 334))
-        const map = design !== undefined && /Dish/.test(was.name) ? wareDesign(design) : swatch && /Walnut/.test(was.name) ? swatch
-          : /RackWood/.test(was.name) ? TRAY_WOOD : was.map
+        const map = design !== undefined && /Dish/.test(was.name) ? wareDesign(design) : swatch && /Walnut/.test(was.name) ? swatch : was.map
         // (the walnut glowing a little with its own grain: under the bar's top it's in shadow, and it went a dark brown block there)
         const wood = /Walnut/.test(was.name)
         // (the chopstick rest's indigo glaze glossy, the studio's light caught on its curves (item 281))
         const glaze = /RestGlaze/.test(was.name) ? new THREE.MeshStandardMaterial({ color: was.color.clone(), map, roughness: 0.22, metalness: 0, envMapIntensity: 0.8 }) : null
         if (glaze) reflectStudio(glaze)
-        m.material = /Brass/.test(was.name) ? barBrassOf() : glaze ? glaze
+        m.material = /Brass/.test(was.name) ? barBrassOf() : glaze ? glaze : /CondPaint/.test(was.name) ? condPaintOf(map)
           : new THREE.MeshToonMaterial({ color: was.color.clone(), map,
             ...(wood ? { emissive: new THREE.Color('#ffffff'), emissiveMap: map, emissiveIntensity: 0.2 } : {}),
             side: /Paper/.test(was.name) ? THREE.DoubleSide : THREE.FrontSide })

@@ -15,8 +15,8 @@ export type Vec3 = readonly [number, number, number]
 /** a hand to the place the action's asked toward (a toast: between the two of them, the figure's frame), this far off it */
 export type Toward = { readonly to: Vec3 }
 /** the faces an action puts on (scene/people/faceSheet's GUEST_FACES): eyes shut in arcs (happy), that and the mouth open (laugh), half
- * shut (half), drooping (tired), the mouth wide (talkWide), shut (blink: asleep, item 1550) */
-export type MotionFace = 'happy' | 'laugh' | 'surprised' | 'tired' | 'talkWide' | 'half' | 'shy' | 'blink'
+ * shut (half), drooping (tired), the mouth wide (talkWide), shut (blink: asleep, item 1550), in tears (cry: the wasabi, item 1967) */
+export type MotionFace = 'happy' | 'laugh' | 'surprised' | 'tired' | 'talkWide' | 'half' | 'shy' | 'blink' | 'cry'
 
 export type MotionKey = {
   /** where in the action (0 to 1) */
@@ -278,6 +278,25 @@ export const MOTIONS = {
       { at: 0.66, pitch: 0.04, lean: -0.02, rise: 0.004 },
       { at: 0.82, pitch: -0.02, lean: 0.01, rise: 0, yaw: 0 },
       { at: 1, pitch: 0, lean: 0, rise: 0, yaw: 0 },
+    ],
+  },
+  /** (item 1967) too much wasabi, gone up the nose: stopped short, eyes wide; the left hand to the nose (the right has their chopsticks) and down over it, the head
+   * shaken as it burns; a breath, eyes watering, and the hand let down for a drink. Eating or not: it comes with a bite */
+  choke: {
+    ms: 2900, prio: 6, in: 0.05, out: 0.14, where: 'sat', eating: true,
+    faces: [[0.03, 0.2, 'surprised'], [0.2, 0.94, 'cry']],
+    keys: [
+      { at: 0, left: L0, leftTurn: 0, pitch: 0, lean: 0, rise: 0, yaw: 0 },
+      { at: 0.08, left: [0.29, 0.34, 0.14], leftTurn: -0.3, pitch: 0.14, lean: -0.06, rise: 0.018 },
+      { at: 0.16, left: [0.22, 0.52, 0.34], leftTurn: -0.8, pitch: 0.17, lean: -0.08, rise: 0.012, yaw: 0 },
+      { at: 0.27, left: [0.05, 0.71, 0.4], leftTurn: -1.3, pitch: -0.2, lean: 0.12, rise: -0.008, yaw: 0 },
+      { at: 0.36, left: [0.03, 0.7, 0.4], pitch: -0.24, lean: 0.14, yaw: 0.15 },
+      { at: 0.45, yaw: -0.15 },
+      { at: 0.54, pitch: -0.22, yaw: 0.12 },
+      { at: 0.62, left: [0.04, 0.71, 0.4], leftTurn: -1.3, pitch: -0.18, lean: 0.12, yaw: -0.07 },
+      { at: 0.74, left: [0.12, 0.62, 0.38], leftTurn: -0.9, pitch: 0.08, lean: -0.02, rise: 0.006, yaw: 0 },
+      { at: 0.87, left: [0.26, 0.4, 0.2], leftTurn: -0.3, pitch: 0.03, lean: 0, rise: 0 },
+      { at: 1, left: L0, leftTurn: 0, pitch: 0, lean: 0, rise: 0, yaw: 0 },
     ],
   },
   /** (item 1800) a run for the home town's club on the shop's TV: both fists drawn in and down (the wind-up), thrown up either side of the

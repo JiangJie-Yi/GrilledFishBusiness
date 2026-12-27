@@ -15,14 +15,18 @@
   used, the flat one before; the owner's: a box that's been pulled from shows it). The case's and
   the drawer's origin is the middle of the case's front edge along its top (the top's underside): the case runs back into +z and down, the
   drawer slides out toward -z.
+- "BarTrayCase", "BarTray": the shallow drawer beside it (item 1966, the owner's 「座位底下新增一個抽屜，供客人放置menu或是手機」): 32 cm across, 4 deep, 24 back, right under the top
+  before the customer, for the menu lying across it and their phone beside that; the same walnut, a small brass bar to pull it by; the same origin and way as the other's.
 - "BarTissuePull": a tissue as it's pulled out of the box: a soft sheet hanging from where it's held (its top edge at the origin).
 - "BarWalnutSwatch0".."3": four little hidden squares, each in one of the walnut's four boards (BarWalnut0..3: chocolate cathedral figure, a
   darker straight-grained one, a warmer one with a pale streak of sapwood, a cooler wavy one), for the game to give each place's drawer
   its own.
-- "BarCondRack", "BarShoyu", "BarShichimi": what each two places share, hung on the bar's lip between them (item 1870, the owner's 「醬料感的吊架欠缺設計感」): a
-  thin board on two bent bamboo culms, a soy-sauce pot (醤油差し: white porcelain, an indigo band of waves, a little spout and a lidded top with a
-  knob) and a green jar of seven spice (七味) sat down in its two round holes, a wooden tag under it; the pot and the jar pieces of their own, taken up
-  by the customers.
+- "BarCondTray", "BarShoyu", "BarShichimi", "BarWasabi", "BarWasabiSpoon", "BarWasabiDab": what each two places share (item 1967, the owner's 「增加芥末選項，並優化美感…很少有用掛的」;
+  they hung on a shelf, items 334 and 1870): a little lacquer tray, black with a vermilion floor, stood on the rail between them, and on it three
+  things nobody takes for one another: a white pitcher of soy sauce with its spout, handle and lid, indigo waves round it (醤油); a gourd of seven spice in
+  vermilion lacquer, its name in gold, a wooden stopper hinged at its back (七味); a small open pot heaped with grated wasabi (山葵), a bamboo spoon
+  stood in it. The pitcher, the gourd and the spoon are pieces of their own, taken up by the customers; the dab's what the spoon takes, and what's
+  let down in their soy.
 
 Each piece stands at its own origin (on y = 0, its middle over the origin; the chopstick and the rest lie along x). Low in triangles.
 
@@ -508,9 +512,9 @@ def drawer_body(name):
                          board(f"{name}Back", -ix, ix, by0, -0.035, 0.23, 0.236, ease=0)])
 
 
-def drawer_pull(name, segs=10):
+def drawer_pull(name, segs=10, h=DH):
     """a little brass bar pull on two posts, across the front's middle"""
-    cy, z = -DH / 2, -0.002
+    cy, z = -h / 2, -0.002
     bpy.ops.mesh.primitive_cylinder_add(vertices=segs, radius=0.0042, depth=0.056, location=P(0, cy, z - 0.013), rotation=(0, math.pi / 2, 0))
     bar = bpy.context.view_layer.objects.active
     posts = []
@@ -521,6 +525,28 @@ def drawer_pull(name, segs=10):
     for f in o.data.polygons:
         f.use_smooth = True
     return o
+
+
+# (item 1966: the shallow drawer for a menu and a phone: across, down, back, a board's thickness)
+TW, TH, TD, TT = 0.32, 0.042, 0.24, 0.007
+
+
+def tray_case(name):
+    """its case: two sides, a bottom and a back, the counter's own underside its top"""
+    x = TW / 2
+    return joined(name, [board(f"{name}Bottom", -x, x, -TH, -TH + TT, 0, TD, ease=0), board(f"{name}L", -x, -x + TT, -TH + TT, 0, 0, TD, ease=0),
+                         board(f"{name}R", x - TT, x, -TH + TT, 0, 0, TD, ease=0), board(f"{name}Back", -x + TT, x - TT, -TH + TT, 0, TD - TT, TD, ease=0)])
+
+
+def tray_body(name):
+    """the drawer in it: its front 2 mm proud of the case, a floor, two low sides, a back"""
+    fx, by = TW / 2 - TT - 0.002, -TH + TT + 0.002
+    ix = fx - 0.005
+    return joined(name, [board(f"{name}Front", -fx, fx, -TH + TT + 0.0015, -0.003, -0.002, 0.011, ease=0.0015),
+                         board(f"{name}Floor", -fx + 0.001, fx - 0.001, by, by + 0.004, 0.011, TD - 0.016, ease=0),
+                         board(f"{name}L", -fx + 0.001, -ix, by + 0.004, -0.012, 0.011, TD - 0.016, ease=0),
+                         board(f"{name}R", ix, fx - 0.001, by + 0.004, -0.012, 0.011, TD - 0.016, ease=0),
+                         board(f"{name}Back", -ix, ix, by + 0.004, -0.012, TD - 0.021, TD - 0.016, ease=0)])
 
 
 def tissue_pull(name):
@@ -644,25 +670,12 @@ def seigaiha(x, y, line=0.05):
     return rings * (best < 1.5)
 
 
-def shoyu_glaze(N=512):
-    """the soy pot's glaze, wrapped round it (u round, v up its height): white porcelain, a band of indigo waves (seigaiha) round its belly
-    between two fine lines, its neck, lid and spout (the top of the picture) a deeper indigo"""
-    u, v = grid01(N)
-    col = np.broadcast_to(np.array((0.95, 0.95, 0.93), np.float32), (N, N, 3)).copy()
-    ind = np.array((0.14, 0.22, 0.5), np.float32)
-    lo, hi = 0.3, 0.62
-    band = ((v > lo) & (v < hi)).astype(np.float32)
-    m = seigaiha(u * 14, (v - lo) / (hi - lo) * 3.2, 0.07) * band
-    m = np.maximum(m, smooth(0.006, 0.0, np.abs(v - lo + 0.008)) + smooth(0.006, 0.0, np.abs(v - hi - 0.008)))
-    m = np.maximum(m, smooth(0.84, 0.88, v))
-    return mix(col, ind, np.clip(m, 0, 1) * 0.92)
-
-
-# the condiment shelf's one picture (item 1870), a corner of it each: (u0, v0, u1, v1)
-COND_UV = {"culm": (0.0, 0.0, 0.24, 1.0), "jar": (0.26, 0.56, 1.0, 0.84), "cap": (0.26, 0.86, 0.62, 1.0), "holes": (0.66, 0.86, 0.80, 1.0),
-           "tag": (0.26, 0.335, 0.84, 0.54), "end": (0.86, 0.335, 1.0, 0.54), "cord": (0.26, 0.22, 0.34, 0.31), "plain": (0.38, 0.22, 0.7, 0.31)}
-# where the culms' nodes come along them (a share of their length), dark round
-CULM_NODES = (0.064, 0.331)
+# the condiments' one picture (items 1870, 1967), a corner of it each: (u0, v0, u1, v1) of 1024 by 512
+COND_W, COND_H = 1024, 512
+COND_UV = {k: (a / COND_W, b / COND_H, c / COND_W, d / COND_H) for k, (a, b, c, d) in {
+    "soy": (0, 0, 512, 320), "gourd": (512, 0, 880, 320), "holes": (892, 0, 1020, 128), "mound": (892, 140, 1020, 268), "bamboo": (892, 276, 1020, 320),
+    "pot": (0, 332, 432, 500), "wood": (444, 332, 636, 428), "trayout": (648, 332, 828, 428), "trayin": (840, 332, 1020, 500),
+    "indigo": (444, 440, 500, 500), "cream": (512, 440, 568, 500), "cord": (580, 440, 700, 500)}.items()}
 
 
 def brush_words(text, w, h, tall):
@@ -699,75 +712,130 @@ def brush_words(text, w, h, tall):
     return out.reshape(h, SS, w, SS).mean((1, 3))
 
 
-def cond_picture(N=512):
-    """the condiment shelf's picture: the culm's skin, honey brown, with its nodes; the seven-spice jar's celadon, a red paper band round it with its
-    name on a cream label; its cap's cherry wood; the shaker's holes; the hung tag's words; the dovetails' end grain; the cord's red"""
-    img = np.full((N, N, 3), 0.5, np.float32)
+def stacked(text, w, h, tall):
+    """`text` down a tall label, a letter under a letter, as it's read off a shop's jars: how much of each pixel is ink"""
+    n, out = len(text), np.zeros((h, w), np.float32)
+    for i, c in enumerate(text):
+        y1, y0 = h - i * h // n, h - (i + 1) * h // n
+        out[y0:y1] = brush_words(c, w, y1 - y0, tall)
+    return out
+
+
+def cond_picture():
+    """the condiments' picture: the soy pitcher's white porcelain, indigo waves round its foot, 「醤油」 on a framed label to the places and to the kitchen; the
+    gourd's vermilion lacquer, 「七味」 in gold; the wasabi pot's cream glaze with its rim dipped in iron, 「山葵」; the grated wasabi; and the woods and the
+    lacquer (`u` runs round each from its left as it faces the kitchen; read from outside it runs the other way, so the words are laid mirrored)"""
+    img = np.full((COND_H, COND_W, 3), 0.5, np.float32)
 
     def put(key, paint):
         u0, v0, u1, v1 = COND_UV[key]
-        x0, x1, y0, y1 = round(u0 * N), round(u1 * N), round(v0 * N), round(v1 * N)
+        x0, x1, y0, y1 = round(u0 * COND_W), round(u1 * COND_W), round(v0 * COND_H), round(v1 * COND_H)
+        # (out over the gaps between one and the next, for the smaller sizes of it)
+        g = 5
+        X0, X1, Y0, Y1 = max(0, x0 - g), min(COND_W, x1 + g), max(0, y0 - g), min(COND_H, y1 + g)
         w, h = x1 - x0, y1 - y0
-        u, v = np.meshgrid((np.arange(w, dtype=np.float32) + 0.5) / w, (np.arange(h, dtype=np.float32) + 0.5) / h)
-        img[y0:y1, x0:x1] = paint(u, v, w, h)
+        c = paint(*np.meshgrid((np.arange(w, dtype=np.float32) + 0.5) / w, (np.arange(h, dtype=np.float32) + 0.5) / h), w, h)
+        img[Y0:Y1, X0:X1] = c[np.clip(np.arange(Y0, Y1) - y0, 0, h - 1)][:, np.clip(np.arange(X0, X1) - x0, 0, w - 1)]
 
-    def culm(u, v, w, h):
-        rnd = np.random.default_rng(5)
-        line = np.interp(u[0] * 40, np.arange(41), rnd.random(41))[None, :]
-        c = mix((0.60, 0.40, 0.17), (0.80, 0.60, 0.28), np.clip(0.25 + 0.55 * line + 0.2 * np.sin(v * 9), 0, 1))
-        for n in CULM_NODES:
-            d = v - n
-            c = mix(c, (0.30, 0.18, 0.08), smooth(0.010, 0.003, np.abs(d)) * 0.85)
-            c = mix(c, (0.88, 0.74, 0.46), smooth(0.022, 0.010, np.abs(d - 0.022)) * 0.55)
-        # (smoked darker toward its cut foot)
-        return mix(c, (0.40, 0.24, 0.10), smooth(0.07, 0.0, v) * 0.6)
+    def words(c, w, h, text, u, v, ww, hh, ink, down):
+        """`text` on it, its middle at u, v, ww by hh of it"""
+        lw, lh = round(w * ww), round(h * hh)
+        k = (stacked(text, lw, lh, 0.9) if down else brush_words(text, lw, lh, 0.9))[:, ::-1]
+        x0, y0 = round(w * u - lw / 2), round(h * v - lh / 2)
+        m = np.zeros((h, w), np.float32)
+        m[y0:y0 + lh, x0:x0 + lw] = k
+        return mix(c, ink, m)
 
-    def jar(u, v, w, h):
-        seed(12)
-        n = fbm(256, 4, 4, 3)[:h, :][:, np.arange(w) * 256 // w] if h <= 256 else 0.5
-        c = mix((0.50, 0.66, 0.54), (0.66, 0.79, 0.67), n * 0.8)
-        # (a red paper band round its belly, a finer line over and under it; the cream label in the middle of its front, u 0.75)
-        band = smooth(0.012, 0.0, np.abs(v - 0.60) - 0.17)
-        c = mix(c, (0.70, 0.14, 0.10), band)
-        c = mix(c, (0.93, 0.80, 0.50), smooth(0.012, 0.0, np.abs(np.abs(v - 0.60) - 0.138) - 0.006) * band)
-        lx, ly = np.abs(u - 0.75) / 0.115, np.abs(v - 0.60) / 0.205
-        c = mix(c, (0.96, 0.91, 0.78), smooth(1.02, 0.96, np.maximum(lx, ly)))
-        c = mix(c, (0.70, 0.14, 0.10), smooth(1.0, 0.95, np.maximum(lx, ly)) * smooth(0.84, 0.90, np.maximum(lx, ly)) * 0.9)
-        # (the picture's read from outside the jar: u runs the other way across its front)
-        lw, lh = round(w * 0.19), round(h * 0.33)
-        words = brush_words("七味", lw, lh, 0.8)[:, ::-1]
-        x0, y0 = round(w * 0.75 - lw / 2), round(h * 0.60 - lh / 2)
-        ink = np.zeros((h, w), np.float32)
-        ink[y0:y0 + lh, x0:x0 + lw] = words
-        return mix(c, (0.10, 0.07, 0.06), ink)
+    def soy(u, v, w, h):
+        c = np.broadcast_to(np.array((0.955, 0.95, 0.925), np.float32), (h, w, 3)).copy()
+        ind = np.array((0.11, 0.19, 0.45), np.float32)
+        lo, hi = 0.055, 0.335
+        band = ((v > lo) & (v < hi)).astype(np.float32)
+        m = seigaiha(u * 14, (v - lo) / (hi - lo) * 3.0, 0.08) * band
+        for at in (lo - 0.014, hi + 0.014):
+            m = np.maximum(m, smooth(0.0085, 0.004, np.abs(v - at)))
+        c = mix(c, ind, np.clip(m, 0, 1) * 0.9)
+        # (its neck, lid, spout and handle all indigo)
+        c = mix(c, ind, smooth(0.665, 0.685, v))
+        for lu in SOY_FACES:
+            # (how far in from the label's edge, in its pixels: its paper, a fine line a little in from it)
+            e = np.minimum((0.064 - np.abs(u - lu)) * w, (0.235 - np.abs(v - 0.345)) * h)
+            c = mix(c, (0.975, 0.965, 0.93), smooth(-0.8, 0.8, e))
+            c = mix(c, ind, smooth(1.8, 3.0, e) * smooth(5.6, 4.4, e) * 0.9)
+            c = words(c, w, h, "醤油", lu, 0.345, 0.092, 0.40, (0.07, 0.08, 0.16), True)
+        return c
 
-    def cap(u, v, w, h):
-        return mix((0.42, 0.20, 0.11), (0.58, 0.31, 0.17), np.clip(0.5 + 0.3 * np.sin(u * 50 + 3 * np.sin(v * 5)) + 0.35 * np.sin(v * 22), 0, 1))
+    def gourd(u, v, w, h):
+        seed(21)
+        n = fbm(256, 5, 4, 3)
+        n = n[np.arange(h) * 256 // h][:, np.arange(w) * 256 // w]
+        c = mix((0.60, 0.075, 0.045), (0.76, 0.14, 0.075), n)
+        gold = (0.93, 0.76, 0.37)
+        # (a gold line round its foot and its shoulder, gold dust thrown up from the lower one)
+        rnd = np.random.default_rng(9)
+        dust = np.zeros((h, w), np.float32)
+        for _ in range(150):
+            x, y = rnd.integers(0, w), int(h * (0.045 + 0.16 * rnd.random() ** 2.2))
+            dust[max(0, y - 1):y + 1, max(0, x - 1):x + 1] = 0.85
+        c = mix(c, gold, dust)
+        for at in (0.035, 0.75):
+            c = mix(c, gold, smooth(0.011, 0.005, np.abs(v - at)))
+        for lu in (0.25, 0.75):
+            c = words(c, w, h, "七味", lu, 0.255, 0.155, 0.335, gold, True)
+        return c
 
-    def holes(u, v, w, h):
-        x, y = (u - 0.5) * 2, (v - 0.5) * 2
-        c = mix((0.40, 0.19, 0.10), (0.54, 0.28, 0.16), np.clip(0.5 + 0.4 * np.sin(x * 14), 0, 1))
-        for hx, hy in [(0, 0)] + [(0.46 * math.cos(k * math.pi / 3), 0.46 * math.sin(k * math.pi / 3)) for k in range(6)]:
-            c = mix(c, (0.08, 0.04, 0.03), smooth(0.15, 0.10, np.hypot(x - hx, y - hy)))
+    def pot(u, v, w, h):
+        seed(33)
+        n = fbm(256, 6, 4, 3)
+        n = n[np.arange(h) * 256 // h][:, np.arange(w) * 256 // w]
+        c = mix((0.87, 0.83, 0.70), (0.95, 0.92, 0.82), n)
+        # (its rim dipped in iron, run down a little here and there; its foot left bare clay)
+        run = 0.86 + 0.035 * np.sin(u * 2 * np.pi * 7 + 1.3) + 0.03 * np.sin(u * 2 * np.pi * 3)
+        c = mix(c, (0.30, 0.17, 0.09), smooth(-0.02, 0.03, v - run))
+        c = mix(c, (0.62, 0.45, 0.30), smooth(0.13, 0.10, v))
+        for lu in (0.25, 0.75):
+            c = words(c, w, h, "山葵", lu, 0.5, 0.21, 0.46, (0.12, 0.09, 0.06), False)
+        return c
+
+    def mound(u, v, w, h):
+        seed(44)
+        n = fbm(128, 9, 9, 4)[np.arange(h) * 128 // h][:, np.arange(w) * 128 // w]
+        c = mix((0.45, 0.61, 0.21), (0.74, 0.85, 0.44), np.clip((n - 0.25) * 1.9, 0, 1))
+        rnd = np.random.default_rng(3)
+        for _ in range(46):
+            x, y = rnd.integers(1, w - 2), rnd.integers(1, h - 2)
+            c[y:y + 2, x:x + 2] = (0.36, 0.52, 0.17) if rnd.random() < 0.5 else (0.86, 0.92, 0.62)
         return c
 
     def grain(u, v, base, alt, freq):
         return mix(base, alt, np.clip(0.5 + 0.35 * np.sin(v * freq + 2.4 * np.sin(u * 4.1)) + 0.18 * np.sin(v * freq * 2.7 + u * 6), 0, 1))
 
-    def tag(u, v, w, h):
-        c = grain(u, v, (0.86, 0.71, 0.48), (0.93, 0.81, 0.60), 24)
-        edge = np.minimum(np.minimum(u, 1 - u) * w, np.minimum(v, 1 - v) * h)
-        c = mix(c, (0.52, 0.34, 0.17), smooth(7.0, 0.0, edge) * 0.75)
-        return mix(c, (0.09, 0.06, 0.05), brush_words("醤油・七味", w, h, 0.62) * 0.96)
+    def holes(u, v, w, h):
+        x, y = (u - 0.5) * 2, (v - 0.5) * 2
+        c = mix((0.52, 0.34, 0.18), (0.66, 0.46, 0.27), np.clip(0.5 + 0.4 * np.sin(x * 14), 0, 1))
+        for hx, hy in [(0, 0)] + [(0.46 * math.cos(k * math.pi / 3), 0.46 * math.sin(k * math.pi / 3)) for k in range(6)]:
+            c = mix(c, (0.08, 0.04, 0.03), smooth(0.15, 0.10, np.hypot(x - hx, y - hy)))
+        return c
 
-    put("culm", culm)
-    put("jar", jar)
-    put("cap", cap)
+    def trayin(u, v, w, h):
+        # (vermilion, worn a little lighter along the middle, darker in by the wall)
+        e = np.minimum(np.minimum(u, 1 - u) * 2.87, np.minimum(v, 1 - v))
+        c = mix((0.62, 0.10, 0.055), (0.74, 0.15, 0.08), smooth(0.02, 0.30, e))
+        return mix(c, (0.36, 0.05, 0.03), smooth(0.075, 0.0, e) * 0.7)
+
+    flat = lambda col: (lambda u, v, w, h: np.broadcast_to(np.array(col, np.float32), (h, w, 3)).copy())  # noqa: E731
+    put("soy", soy)
+    put("gourd", gourd)
+    put("pot", pot)
+    put("mound", mound)
     put("holes", holes)
-    put("tag", tag)
-    put("end", lambda u, v, w, h: mix((0.36, 0.19, 0.09), (0.52, 0.31, 0.16), np.clip(0.5 + 0.5 * np.sin(np.hypot(u + 0.4, v - 0.2) * 34), 0, 1)))
-    put("cord", lambda u, v, w, h: mix((0.60, 0.10, 0.09), (0.78, 0.20, 0.16), np.clip(0.5 + 0.5 * np.sin((u + v) * 40), 0, 1)))
-    put("plain", lambda u, v, w, h: grain(u, v, (0.78, 0.61, 0.38), (0.88, 0.74, 0.51), 16))
+    put("bamboo", lambda u, v, w, h: grain(v, u, (0.72, 0.56, 0.30), (0.86, 0.72, 0.44), 9))
+    put("wood", lambda u, v, w, h: grain(u, v, (0.58, 0.39, 0.21), (0.72, 0.52, 0.31), 22))
+    put("trayout", lambda u, v, w, h: mix((0.045, 0.032, 0.03), (0.13, 0.09, 0.08), smooth(0.55, 1.0, v)))
+    put("trayin", trayin)
+    put("indigo", flat((0.11, 0.19, 0.45)))
+    put("cream", flat((0.90, 0.87, 0.76)))
+    put("cord", lambda u, v, w, h: mix((0.10, 0.13, 0.26), (0.24, 0.29, 0.48), np.clip(0.5 + 0.5 * np.sin((u * 18 + v * 3) * 2 * np.pi), 0, 1)))
     return img
 
 
@@ -785,207 +853,179 @@ def in_corner(o, key):
     return o
 
 
-# (how tall the bar's raised lip stands over its top: bar.ts's LIP_H, item 416)
-LIP_H = 0.3
-# (how high the condiment shelf's top stands over the counter (item 446): its pot's lid (8.4 cm over the shelf) 4 mm under the lip's rail's
-# ink (the rail 3 cm at the lip's top, its ink 4 mm round it))
-SHELF_TOP = LIP_H - 0.03 - 0.004 - 0.004 - 0.084
-# (item 1870) the shelf: how thick, how far each way, where its two round holes are (the soy's toward +x) and how wide, how far down through it each vessel
-# goes till its side's held (game: shops/grill/guestbar/condiments' COND_AT, the same numbers)
-COND = dict(t=0.011, x=0.080, z0=-0.084, z1=-0.009, hole_z=-0.0515, soy_x=0.040, soy_r=0.0256, soy_down=0.0125, spice_x=-0.040, spice_r=0.0186, spice_down=0.0175)
+# where the pitcher's label is round it, a share of the way: to the places, and to the kitchen, as it's stood on the tray (its spout out to the tray's near corner on its own
+# side, an eighth of a turn: guestbar/condiments' SOY_TURN)
+SOY_FACES = (0.625, 0.125)
+# (item 1967) the tray: half as long, half as deep, how high its wall, its floor, how round its corners, how thick its wall
+TRAY = dict(hx=0.1075, hz=0.0375, h=0.0115, floor=0.0045, r=0.012, wall=0.0032)
 
 
-def holed_board(name):
-    """the shelf's board, two round holes through it, a vessel's side held by each: quads from each hole's ring out to its half of the board, never a fan"""
-    C = COND
-    y1, y0 = SHELF_TOP, SHELF_TOP - C["t"]
+def cond_tray(name, M, ps):
+    """the tray (item 1967): a small lacquer one (長手盆), black, its floor vermilion, its corners round; its foot's middle at the origin, long along x"""
+    T = TRAY
+
+    def ring(bm, inset, y):
+        hx, hz, r = T["hx"] - inset, T["hz"] - inset, max(0.002, T["r"] - inset)
+        pts = []
+        for q, (sx, sz) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+            for k in range(4):
+                a = math.pi / 2 * (q + k / 3)
+                pts.append((sx * (hx - r) + r * math.cos(a), y, sz * (hz - r) + r * math.sin(a)))
+        return [bm.verts.new(P(*p)) for p in pts]
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new()
-
-    def quad(vs, axis):
-        f = bm.faces.new(vs)
-        f.smooth = axis == "hole"
-        for lp in f.loops:
-            x, y, z = lp.vert.co.x, lp.vert.co.z, -lp.vert.co.y
-            lp[uvl].uv = (x / 0.3 + 0.5, (-z if axis == "top" else y) / 0.3 + (0.5 if axis == "top" else 0.0)) if axis != "side" else (-z / 0.3 + 0.5, y / 0.3)
-        return f
-    for (xa, xb, cx, r) in ((0.0, C["x"], C["soy_x"], C["soy_r"]), (-C["x"], 0.0, C["spice_x"], C["spice_r"])):
-        za, zb, cz = C["z0"], C["z1"], C["hole_z"]
-        rim = [(xa + (xb - xa) * k / 4, za) for k in range(4)] + [(xb, za + (zb - za) * k / 4) for k in range(4)] \
-            + [(xb + (xa - xb) * k / 4, zb) for k in range(4)] + [(xa, zb + (za - zb) * k / 4) for k in range(4)]
-        ang = [math.atan2(z - cz, x - cx) for x, z in rim]
-        rows = {}
-        for key, y, rr in (("t", y1, r + 0.0012), ("m", y1 - 0.0012, r), ("b", y0, r)):
-            rows[key] = [bm.verts.new(P(cx + rr * math.cos(a), y, cz + rr * math.sin(a))) for a in ang]
-        ot, ob = [bm.verts.new(P(x, y1, z)) for x, z in rim], [bm.verts.new(P(x, y0, z)) for x, z in rim]
-        for i in range(16):
-            j = (i + 1) % 16
-            quad((ot[i], ot[j], rows["t"][j], rows["t"][i]), "top")
-            quad((rows["t"][i], rows["t"][j], rows["m"][j], rows["m"][i]), "hole")
-            quad((rows["m"][i], rows["m"][j], rows["b"][j], rows["b"][i]), "hole")
-            quad((ob[j], ob[i], rows["b"][i], rows["b"][j]), "top")
-            # (its back edge; the front's behind the rail, its ends in the cheeks)
-            if rim[i][1] == zb and rim[j][1] == zb:
-                quad((ot[j], ot[i], ob[i], ob[j]), "front")
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    o0, o1 = ring(bm, 0.0022, 0.0), ring(bm, 0.0, T["h"])
+    i1, i0 = ring(bm, T["wall"], T["h"]), ring(bm, T["wall"] + 0.0012, T["floor"])
+    n = len(o0)
+    for a, b, key, va, vb in ((o0, o1, "trayout", 0.0, 0.8), (o1, i1, "trayout", 0.85, 1.0), (i1, i0, "trayin", None, None)):
+        for j in range(n):
+            k = (j + 1) % n
+            f = bm.faces.new((a[j], a[k], b[k], b[j]))
+            for lp, (t, v) in zip(f.loops, ((j, va), (j + 1, va), (j + 1, vb), (j, vb))):
+                co = lp.vert.co
+                lp[uvl].uv = into(key, t / n, v) if va is not None else into(key, co.x / (2 * T["hx"]) + 0.5, -co.y / (2 * T["hz"]) + 0.5)
+    f = bm.faces.new(i0)
+    for lp in f.loops:
+        co = lp.vert.co
+        lp[uvl].uv = into("trayin", co.x / (2 * T["hx"]) + 0.5, -co.y / (2 * T["hz"]) + 0.5)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
-    o = bpy.data.objects.new(name, me)
-    bpy.context.collection.objects.link(o)
-    # (recalc has no closed shape to go by: the top's faces up)
-    for pg in me.polygons:
-        if abs(pg.normal.z) > 0.9 and (pg.normal.z > 0) != (me.vertices[pg.vertices[0]].co.z > (y0 + y1) / 2):
-            pg.flip()
-    return o
+    o = mesh_obj(f"{name}Body", bm, smooth_shade=False)
+    # (nothing under it, so no way for the normals to be told from: its floor up)
+    top = max(o.data.polygons, key=lambda pg: len(pg.vertices))
+    if top.normal.z < 0:
+        o.data.flip_normals()
+    return [fin(o, M["cond"], ps)]
 
 
-def culm(name, x):
-    """one of the two bamboo culms the shelf hangs by: a cut foot, the node its board sits on, up in front of the lip, a second node, bent over the lip's
-    top (火曲げ) and a short way down its back"""
-    z, top, back = -0.0155, 0.3105, 0.0697
-    r, c = 0.0052, 0.0125 * (1 - math.sqrt(0.5))
-    under = SHELF_TOP - COND["t"]
-    # (y, z, how thick; the way it goes there)
-    line = [(under - 0.019, z, r, 90), (under - 0.0045, z, r, 90), (under - 0.0022, z, 0.0078, 90), (under - 0.0002, z, 0.0062, 90), (SHELF_TOP, z, r, 90),
-            (0.2325, z, r, 90), (0.2352, z, 0.0069, 90), (0.2380, z, r, 90), (top - 0.0125, z, 0.0050, 90), (top - c, z + c, 0.0050, 45), (top, z + 0.0125, 0.0050, 0),
-            (top, back - 0.0125, 0.0048, 0), (top - c, back - c, 0.0048, -45), (top - 0.0125, back, 0.0047, -90), (0.2830, back, 0.0044, -90)]
-    along = [0.0]
-    for p, q in zip(line, line[1:]):
-        along.append(along[-1] + math.hypot(q[0] - p[0], q[1] - p[1]))
+def bent(name, line, segs, key, uv=(0.5, 0.5)):
+    """a round bar bent along `line` ((x, y, z, how thick) each), its ends closed; all of it the one colour, `uv` of `key`'s corner"""
+    pts = [Vector(p[:3]) for p in line]
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new()
-    SEG = 6
     rings = []
-    for (y, zz, rr, way) in line:
-        a = math.radians(way)
-        ny, nz = math.cos(a), -math.sin(a)          # (across it, in the plane it bends in)
-        rings.append([bm.verts.new(P(x + rr * math.cos(2 * math.pi * j / SEG), y + ny * rr * math.sin(2 * math.pi * j / SEG),
-                                     zz + nz * rr * math.sin(2 * math.pi * j / SEG))) for j in range(SEG)])
-    for i in range(len(rings) - 1):
-        for j in range(SEG):
-            f = bm.faces.new((rings[i][j], rings[i][(j + 1) % SEG], rings[i + 1][(j + 1) % SEG], rings[i + 1][j]))
-            f.smooth = True
-            for lp, (ii, jj) in zip(f.loops, ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))):
-                lp[uvl].uv = into("culm", jj / SEG, along[ii] / along[-1])
-    for ring in (rings[0], rings[-1]):
-        f = bm.faces.new(ring)
-        f.smooth = False
+    for i, p in enumerate(pts):
+        way = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        side = Vector((1, 0, 0)) if abs(way.x) < 0.9 else Vector((0, 1, 0))
+        side = (side - way * side.dot(way)).normalized()
+        up = way.cross(side)
+        rings.append([bm.verts.new(P(*(p + side * (line[i][3] * math.cos(2 * math.pi * j / segs)) + up * (line[i][3] * math.sin(2 * math.pi * j / segs)))))
+                      for j in range(segs)])
+    faces = [(rings[i][j], rings[i][(j + 1) % segs], rings[i + 1][(j + 1) % segs], rings[i + 1][j]) for i in range(len(rings) - 1) for j in range(segs)]
+    for vs in faces + [tuple(rings[0]), tuple(rings[-1])]:
+        f = bm.faces.new(vs)
         for lp in f.loops:
-            lp[uvl].uv = into("culm", 0.5, 0.002)
+            lp[uvl].uv = into(key, *uv)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    print("CULM_NODES", [round(along[k] / along[-1], 3) for k in (2, 6)])
     return mesh_obj(name, bm)
 
 
-def flat_quad(name, pts, key, uvs=((0, 0), (1, 0), (1, 1), (0, 1))):
-    """one flat piece, its corners given (the game's frame), its corner of the picture on it"""
+def soy_pitcher(name, M, ps):
+    """the soy pitcher (醤油差し), its foot's middle at the origin, its spout toward -z, its handle behind: a bell of white porcelain narrowing to a collar, a lid with a knob"""
+    top = 0.0785
+    prof = [(0.0, 0.0), (0.0212, 0.0), (0.0262, 0.0045), (0.0290, 0.0165), (0.0278, 0.0300), (0.0225, 0.0435), (0.0178, 0.0520), (0.0172, 0.0565)]
+    body = in_corner(lathe(f"{name}Body", prof, segs=14, v_of=lambda y: y / top), "soy")
+    lid = in_corner(lathe(f"{name}Lid", [(0.0172, 0.0562), (0.0186, 0.0582), (0.0160, 0.0620), (0.0050, 0.0668), (0.0072, 0.0730), (0.0054, 0.0774), (0.0, top)],
+                          segs=10, v_of=lambda y: 0.9), "soy")
+    spout = bent(f"{name}Spout", ((0, 0.0270, -0.0230, 0.0084), (0, 0.0400, -0.0335, 0.0060), (0, 0.0545, -0.0400, 0.0042), (0, 0.0580, -0.0440, 0.0036)), 7, "indigo")
+    hold = bent(f"{name}Hold", ((0, 0.0480, 0.0170, 0.0036), (0, 0.0545, 0.0290, 0.0040), (0, 0.0470, 0.0400, 0.0042), (0, 0.0310, 0.0405, 0.0040), (0, 0.0185, 0.0270, 0.0036)), 6, "indigo")
+    return [fin(joined(f"{name}Pot", [body, lid, spout, hold]), M["cond"], ps)]
+
+
+# the gourd's stopper hinges at its back: up its height, back from its middle
+SPICE_HINGE = (0.0585, 0.0112)
+
+
+def spice_gourd(name, M, ps):
+    """the seven spice (七味) in a gourd of vermilion lacquer, a cord round its waist, a shaker's holes at its neck under a wooden stopper hinged at its back (`Cap`, a
+    part of its own, its origin the hinge: the game flips it open); its foot's middle at the origin"""
+    H = 0.0595
+    body = in_corner(lathe(f"{name}Body", [(0.0, 0.0), (0.0135, 0.0), (0.0190, 0.0045), (0.0215, 0.0140), (0.0192, 0.0245), (0.0106, 0.0350), (0.0112, 0.0410),
+                                           (0.0146, 0.0480), (0.0134, 0.0548), (0.0100, H)], segs=14, v_of=lambda y: y / H), "gourd")
+    cord = in_corner(lathe(f"{name}Cord", [(0.0106, 0.0345), (0.0130, 0.0368), (0.0106, 0.0394)], segs=10, v_of=lambda y: (y - 0.0345) / 0.0049), "cord")
+    # (the shaker's top across its neck, its holes painted)
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new()
-    f = bm.faces.new([bm.verts.new(P(*p)) for p in pts])
-    for lp, uv in zip(f.loops, uvs):
-        lp[uvl].uv = into(key, *uv)
-    return mesh_obj(name, bm, smooth_shade=False)
-
-
-def tag_block(name, x0, x1, y0, y1, z0, z1):
-    """the hung tag: its words on its front (toward the places), plain wood round it"""
-    bm = bmesh.new()
-    uvl = bm.loops.layers.uv.new()
-    v = {(i, j, k): bm.verts.new(P((x0, x1)[i], (y0, y1)[j], (z0, z1)[k])) for i in (0, 1) for j in (0, 1) for k in (0, 1)}
-    # (from the places, looking toward +z, +x is on the left)
-    for vs, key in (((v[1, 0, 0], v[0, 0, 0], v[0, 1, 0], v[1, 1, 0]), "tag"), ((v[0, 0, 1], v[1, 0, 1], v[1, 1, 1], v[0, 1, 1]), "plain"),
-                    ((v[1, 0, 1], v[1, 0, 0], v[1, 1, 0], v[1, 1, 1]), "plain"), ((v[0, 0, 0], v[0, 0, 1], v[0, 1, 1], v[0, 1, 0]), "plain"),
-                    ((v[1, 1, 0], v[0, 1, 0], v[0, 1, 1], v[1, 1, 1]), "plain"), ((v[1, 0, 1], v[0, 0, 1], v[0, 0, 0], v[1, 0, 0]), "plain")):
-        f = bm.faces.new(vs)
-        for lp, uv in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
-            lp[uvl].uv = into(key, *uv)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return mesh_obj(name, bm, smooth_shade=False)
-
-
-def cond_rack(name, M, ps):
-    """the condiment shelf hung on the bar's raised lip (item 334, the owner's 「醬料用掛的、垃圾桶在它下面」; made again for item 1870, his 「醬料感的吊架欠缺
-    設計感」): two bamboo culms bent over the lip, each held up under the board by its own node; a thin board of the lip's own wood on them, two round holes
-    in it that the soy pot and the seven-spice jar sit down in, held by their sides (nothing to knock over, and the holes seen as they're taken up); a low
-    rail dovetailed to its two ends; a wooden tag hung under it on red cords, 「醤油・七味」. The origin on the lip's customer face at the bar's top, +z into
-    the lip (toward the cook), -z out over the counter. The lip stands 0 to 0.06 in z and up to LIP_H, its ink a few millimetres round it"""
-    C = COND
-    out = []
-    y0, y1 = SHELF_TOP - C["t"] - 0.0045, SHELF_TOP + 0.0045
-    xe = C["x"] + 0.009
-    zf = C["z0"] - 0.007
-    wood = [holed_board(f"{name}Board"), board(f"{name}Rail", -xe, xe, y0, y1, zf, C["z0"], ease=0.0013)]
-    for s in (-1, 1):
-        a, b = sorted((s * C["x"], s * xe))
-        wood.append(board(f"{name}Cheek", a, b, y0, y1 - 0.002, C["z0"], C["z1"] - 0.012, ease=0))
-    out.append(fin(joined(f"{name}Wood", wood), M["rackwood"], ps))
-    bits = [culm(f"{name}Culm{k}", x) for k, x in enumerate((-0.068, 0.068))]
-    tx, ty0, ty1 = 0.039, 0.1285, 0.1560
-    bits.append(tag_block(f"{name}Tag", -tx, tx, ty0, ty1, zf + 0.001, zf + 0.0055))
-    out.append(fin(joined(f"{name}Culms", bits), M["cond"], ps))
-    # (the dovetails' ends in the rail's face, a hair proud of it, and the tag's cords: no ink of their own)
-    marks = []
-    for s in (-1, 1):
-        for k in range(2):
-            ym = y0 + (y1 - y0) * (0.28 + 0.44 * k)
-            xi, xo = s * (C["x"] - 0.0012), s * (xe - 0.0013)
-            q = [(xi, ym - 0.0026, zf - 0.0004), (xo, ym - 0.0043, zf - 0.0004), (xo, ym + 0.0043, zf - 0.0004), (xi, ym + 0.0026, zf - 0.0004)]
-            marks.append(flat_quad(f"{name}Tail", q if s < 0 else q[::-1], "end"))
-        cx, w = s * 0.026, 0.0011
-        for ya, yb, zc in ((ty1 - 0.0065, y1 + 0.0006, zf - 0.0007), ):
-            marks.append(flat_quad(f"{name}Cord", [(cx + w, ya, zc), (cx - w, ya, zc), (cx - w, yb, zc), (cx + w, yb, zc)], "cord"))
-    out.append(fin(joined(f"{name}DecalMarks", marks), M["cond"], ps))
-    return out
-
-
-def soy_pot(name, M, ps):
-    """the soy pot (醤油差し), its foot's middle at the origin, its spout toward the places (-z): a squat round body narrowing to a short neck, a lid with
-    a knob; one shape (as it was on the tray and the old shelf, its size the same)"""
-    top, lift = 0.096, 0.012
-
-    def up_to(y):
-        return (y + lift) / top
-    at = lambda prof: [(r, y - lift) for r, y in prof]  # noqa: E731
-    body = lathe(f"{name}Body", at([(0.0, 0.012), (0.02, 0.012), (0.022, 0.0135), (0.026, 0.024), (0.0275, 0.04), (0.025, 0.056),
-                                    (0.017, 0.066), (0.0135, 0.071), (0.0135, 0.075), (0.0, 0.075)]), segs=14, v_of=up_to)
-    lid = lathe(f"{name}Lid", at([(0.0, 0.074), (0.0158, 0.074), (0.0158, 0.078), (0.012, 0.083), (0.005, 0.085), (0.0042, 0.09),
-                                  (0.0055, 0.094), (0.0, top)]), segs=12, v_of=up_to)
-    spout = tube(f"{name}Spout", (0, 0.05 - lift, -0.02), (0, 0.066 - lift, -0.036), 0.0058, 0.0032, segs=6)
-    return [fin(joined(f"{name}Pot", [body, lid, spout]), M["shoyu"], ps)]
-
-
-# the seven-spice jar's cap hinges at its back: up its height, back from its middle
-SPICE_HINGE = (0.0470, 0.0140)
-
-
-def spice_jar(name, M, ps):
-    """the seven-spice jar (七味入れ): the small green celadon jar, a red paper band with its name, a shaker's holes at its neck under a turned cherry cap
-    hinged at its back (`Cap`, a part of its own, its origin the hinge: the game flips it open), its foot's middle at the origin"""
-    H = 0.0480
-    jar = in_corner(lathe(f"{name}Body", [(0.0, 0.0), (0.0135, 0.0), (0.0160, 0.004), (0.0186, 0.0165), (0.0200, 0.026), (0.0192, 0.036), (0.0150, 0.0435),
-                                          (0.0128, 0.0462), (0.0128, H)], segs=14, v_of=lambda y: y / H), "jar")
-    # (the shaker's top: laddered flat across the neck, its holes painted)
-    bm = bmesh.new()
-    uvl = bm.loops.layers.uv.new()
-    f = bm.faces.new([bm.verts.new(P(0.0128 * math.cos(2 * math.pi * j / 14), H, -0.0128 * math.sin(2 * math.pi * j / 14))) for j in range(14)])
+    f = bm.faces.new([bm.verts.new(P(0.0100 * math.cos(2 * math.pi * j / 14), H, -0.0100 * math.sin(2 * math.pi * j / 14))) for j in range(14)])
     for lp in f.loops:
-        lp[uvl].uv = into("holes", 0.5 + lp.vert.co.x / 0.0256, 0.5 + lp.vert.co.y / 0.0256)
-    if f.normal.z < 0:
-        f.normal_update()
+        lp[uvl].uv = into("holes", 0.5 + lp.vert.co.x / 0.0204, 0.5 + lp.vert.co.y / 0.0204)
     lidtop = mesh_obj(f"{name}Holes", bm, smooth_shade=False)
     for pg in lidtop.data.polygons:
         if pg.normal.z < 0:
             pg.flip()
-    out = [fin(joined(f"{name}Jar", [jar, lidtop]), M["cond"], ps)]
-    cap = in_corner(lathe(f"{name}Cap", [(0.0144, H - 0.0012), (0.0150, H + 0.0016), (0.0144, H + 0.0056), (0.0105, H + 0.0092), (0.0050, H + 0.0104), (0.0046, H + 0.0128),
-                                         (0.0, H + 0.0142)], segs=12, v_of=lambda y: (y - H + 0.0012) / 0.0154), "cap")
+    out = [fin(joined(f"{name}Jar", [body, cord, lidtop]), M["cond"], ps)]
+    cap = in_corner(lathe(f"{name}Cap", [(0.0112, H - 0.0010), (0.0122, H + 0.0018), (0.0112, H + 0.0056), (0.0050, H + 0.0090), (0.0060, H + 0.0118),
+                                         (0.0, H + 0.0134)], segs=10, v_of=lambda y: (y - H + 0.0010) / 0.0144), "wood")
     hy, hz = SPICE_HINGE
     cap.data.transform(__import__("mathutils").Matrix.Translation(-P(0, hy, hz)))
     cap.location = P(0, hy, hz)
     out.append(fin(cap, M["cond"], ps))
     return out
+
+
+def blob(name, rings, segs, wob, rnd, key="mound"):
+    """a heap of something grated: rings ((how far out, how high) each, the last a small flat top), every point of them a little out of place"""
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new()
+    got = []
+    for i, (r, y) in enumerate(rings):
+        k = wob if 0 < i else 0
+        got.append([bm.verts.new(P((r * (1 + k * (rnd.random() - 0.5))) * math.cos(2 * math.pi * (j + 0.5 * (i % 2)) / segs), y * (1 + 0.35 * k * (rnd.random() - 0.5)),
+                                   (r * (1 + k * (rnd.random() - 0.5))) * math.sin(2 * math.pi * (j + 0.5 * (i % 2)) / segs))) for j in range(segs)])
+    R = rings[0][0]
+    for i in range(len(got) - 1):
+        for j in range(segs):
+            bm.faces.new((got[i][j], got[i][(j + 1) % segs], got[i + 1][(j + 1) % segs], got[i + 1][j]))
+    bm.faces.new(got[-1])
+    for f in bm.faces:
+        for lp in f.loops:
+            lp[uvl].uv = into(key, 0.5 + 0.48 * lp.vert.co.x / R, 0.5 + 0.48 * lp.vert.co.y / R)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = mesh_obj(name, bm)
+    if max(o.data.polygons, key=lambda pg: pg.center.z).normal.z < 0:
+        o.data.flip_normals()
+    return o
+
+
+def wasabi_pot(name, M, ps):
+    """the wasabi (山葵): a small open pot, cream with its rim dipped in iron, heaped with it fresh off the grater; its foot's middle at the origin"""
+    top = 0.0272
+    pot = lathe(f"{name}Pot", [(0.0, 0.0), (0.0128, 0.0), (0.0134, 0.0034), (0.0222, 0.0086), (0.0272, 0.0184), (0.0282, 0.0264), (0.0258, top), (0.0234, 0.0200)],
+                segs=14, v_of=lambda y: y / top)
+    pot = in_corner(pot, "pot")
+    heap = blob(f"{name}Heap", ((0.0240, 0.0205), (0.0205, 0.0262), (0.0128, 0.0318), (0.0048, 0.0352)), 10, 0.30, np.random.default_rng(1967))
+    return [fin(joined(f"{name}Body", [pot, heap]), M["cond"], ps)]
+
+
+def wasabi_spoon(name, M, ps):
+    """its spoon: a sliver of bamboo, a little scoop at its end; the scoop's middle at the origin, its handle up (+y), its mouth toward -z"""
+    stick = bent(f"{name}Stick", ((0, 0.0030, 0.0006, 0.0021), (0, 0.0300, 0.0032, 0.0019), (0, 0.0730, 0.0020, 0.0024)), 5, "bamboo")
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new()
+    # (the scoop: a leaf of it, hollowed toward -z, its edges a little forward)
+    rows = ((-0.0085, 0.0030, 0.0), (-0.0045, 0.0062, 0.0014), (0.0010, 0.0064, 0.0016), (0.0062, 0.0030, 0.0008))
+    got = [[bm.verts.new(P(sx * hw, y, 0.0 if sx else deep)) for sx in (-1, 0, 1)] for y, hw, deep in rows]
+    for a, b in zip(got, got[1:]):
+        for k in range(2):
+            f = bm.faces.new((a[k], a[k + 1], b[k + 1], b[k]))
+            for lp in f.loops:
+                lp[uvl].uv = into("bamboo", 0.5 + lp.vert.co.x * 40, 0.6)
+    # (and its back, a hair behind)
+    back = [[bm.verts.new(P(sx * hw * 0.92, y, (0.0012 if sx else deep + 0.0014))) for sx in (-1, 0, 1)] for y, hw, deep in rows]
+    for a, b in zip(back, back[1:]):
+        for k in range(2):
+            f = bm.faces.new((a[k + 1], a[k], b[k], b[k + 1]))
+            for lp in f.loops:
+                lp[uvl].uv = into("bamboo", 0.5 + lp.vert.co.x * 40, 0.4)
+    scoop = mesh_obj(f"{name}Scoop", bm)
+    for pg in scoop.data.polygons:
+        if (pg.normal.y > 0) != (pg.index < 6):
+            pg.flip()
+    return [fin(joined(f"{name}Body", [stick, scoop]), M["cond"], ps)]
+
+
+def wasabi_dab(name, M, ps):
+    """what the spoon takes of it: a little lump, sat on its foot at the origin"""
+    return [fin(blob(f"{name}Lump", ((0.0066, 0.0), (0.0074, 0.0028), (0.0046, 0.0060), (0.0016, 0.0076)), 7, 0.28, np.random.default_rng(7)), M["cond"], ps)]
 
 
 def swatch(name):
@@ -1027,9 +1067,6 @@ M = {
     "walnut": pbr("BarTissueWalnut", (1, 1, 1), tex=image("bartissuewood", walnut(0)), rough=0.45, coat=0.2),
     # (the four boards the game gives the drawers and their cases, seat by seat: the old walnut (drawer_walnut); the tissue box the new one)
     **{f"walnut{k}": pbr(f"BarWalnut{k}", (1, 1, 1), tex=image(f"barwalnut{k}", drawer_walnut(k)), rough=0.45, coat=0.2) for k in range(4)},
-    # (the hung shelf's wood: the game lays the bar's lip's own wood on it, BarRackWood)
-    "rackwood": pbr("BarRackWood", (0.86, 0.7, 0.5), rough=0.6),
-    "shoyu": pbr("BarShoyuGlaze", (1, 1, 1), tex=image("barshoyu", shoyu_glaze()), rough=0.2, coat=0.5),
     "cond": pbr("BarCondPaint", (1, 1, 1), tex=image("barcond", cond_picture()), rough=0.45, coat=0.2),
     "paper": pbr("BarTissuePaper", (0.97, 0.96, 0.94), rough=0.9),
     "slot": pbr("BarTissueSlot", (0.05, 0.04, 0.03), rough=0.9),
@@ -1049,9 +1086,14 @@ for name, build, offset in (
         ("BarTissuePull", lambda ps: [fin(tissue_pull("BarTissuePullSheet"), M["paper"], ps)], (0.95, 0.2, 0.3)),
         ("BarDrawerCase", lambda ps: [fin(drawer_case("BarDrawerCaseBody"), M["walnut"], ps)], (0.1, 0.2, 0.3)),
         ("BarDrawer", lambda ps: [fin(drawer_body("BarDrawerBody"), M["walnut"], ps), fin(drawer_pull("BarDrawerPull"), M["brass"], ps)], (0.5, 0.2, 0.3)),
-        ("BarShoyu", lambda ps: soy_pot("BarShoyu", M, ps), (0.3, 0, -0.3)),
-        ("BarShichimi", lambda ps: spice_jar("BarShichimi", M, ps), (0.4, 0, -0.3)),
-        ("BarCondRack", lambda ps: cond_rack("BarRack", M, ps), (0.6, 0, -0.3)),
+        ("BarTrayCase", lambda ps: [fin(tray_case("BarTrayCaseBody"), M["walnut"], ps)], (0.1, 0.2, 0.7)),
+        ("BarTray", lambda ps: [fin(tray_body("BarTrayBody"), M["walnut"], ps), fin(drawer_pull("BarTrayPull", segs=6, h=TH - 0.003), M["brass"], ps)], (0.5, 0.2, 0.7)),
+        ("BarShoyu", lambda ps: soy_pitcher("BarShoyu", M, ps), (0.3, 0, -0.3)),
+        ("BarShichimi", lambda ps: spice_gourd("BarShichimi", M, ps), (0.4, 0, -0.3)),
+        ("BarWasabi", lambda ps: wasabi_pot("BarWasabi", M, ps), (0.5, 0, -0.3)),
+        ("BarWasabiSpoon", lambda ps: wasabi_spoon("BarWasabiSpoon", M, ps), (0.57, 0.01, -0.3)),
+        ("BarWasabiDab", lambda ps: wasabi_dab("BarWasabiDab", M, ps), (0.61, 0, -0.3)),
+        ("BarCondTray", lambda ps: cond_tray("BarCondTray", M, ps), (0.75, 0, -0.3)),
         *[(f"BarWalnutSwatch{k}", (lambda k: lambda ps: [fin(swatch(f"BarWalnutSwatchMesh{k}"), M[f"walnut{k}"], ps)])(k), (1.2 + 0.05 * k, 0, 0))
           for k in range(4)]):
     parts = []
