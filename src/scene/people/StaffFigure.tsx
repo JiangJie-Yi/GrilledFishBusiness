@@ -1222,9 +1222,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       // (item 1613: where they are and what they're at, for a colleague to see them asleep and come over (shops/grill/staff/dozeVisit), or to
       // be the one who goes: the figure shown only; free, stood or sat still at their post with nothing in hand)
       if (inRoom && tall.current) {
-        const s = DOZE_SEEN.get(id), free = DOZE_IN.can && DOZE_IN.still, napFor = nap === 'doze' ? t - ds.at : -1
-        if (s) { s.x = at.x; s.y = at.y; s.z = at.z; s.tall = tall.current; s.seen = nowMs; s.awake = nap === 'awake'; s.free = free; s.busy = busy; s.standing = !sat; s.napFor = napFor; s.seed = seed; s.naps = ds.n }
-        else DOZE_SEEN.set(id, { x: at.x, y: at.y, z: at.z, tall: tall.current, seen: nowMs, awake: nap === 'awake', free, busy, standing: !sat, napFor, seed, naps: ds.n, facing: 0 })
+        const s = DOZE_SEEN.get(id), free = DOZE_IN.can && DOZE_IN.still, stays = DOZE_IN.can && walk < 0.12 && !moving && !jb?.walking && !jb?.carry, napFor = nap === 'doze' ? t - ds.at : -1
+        if (s) { s.x = at.x; s.y = at.y; s.z = at.z; s.tall = tall.current; s.seen = nowMs; s.awake = nap === 'awake'; s.free = free; s.busy = busy; s.stays = stays; s.standing = !sat; s.napFor = napFor; s.seed = seed; s.naps = ds.n }
+        else DOZE_SEEN.set(id, { x: at.x, y: at.y, z: at.z, tall: tall.current, seen: nowMs, awake: nap === 'awake', free, busy, stays, standing: !sat, napFor, seed, naps: ds.n, facing: 0 })
         // (item 1800: which way they're faced, for what of the room they see (staff/tvIdle))
         const oe = o.matrixWorld.elements
         DOZE_SEEN.get(id)!.facing = Math.atan2(oe[8], oe[10])
@@ -1393,8 +1393,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const going = moving || !!job?.walking
     // (items 1951, 1958, 1959: at their phone with nothing to do, the figure that's drawn; anything come up for them (a job, a customer, the owner by, a click, told off) and it's dropped
     // this very frame, their hands gone to it (./crewPhone))
+    // (item 1959: a colleague going by nodded to: up from it a moment, still in their hand)
+    const nodTo = viewer ? undefined : STAFF_GAZE.get(id)
     const phoning = !viewer && phoneStep(cell, id, dt, inRoom, { idle: STAFF_IDLE.has(id), free: DOZE_IN.can && DOZE_IN.still, owner: WATCH.boss, awake: nap === 'awake' && !asleep,
-      wanted: NUDGES.has(id) || SCOLD_NOW.has(id) || DOZE_IN.wake === 'click' || DOZE_IN.wake === 'call' || DOZE_IN.wake === 'noise' })
+      wanted: NUDGES.has(id) || SCOLD_NOW.has(id) || DOZE_IN.wake === 'click' || DOZE_IN.wake === 'call' || DOZE_IN.wake === 'noise', nods: !!nodTo?.crew && performance.now() >= nodTo.from && performance.now() < nodTo.until })
     const phoneK = phoning ? cell.k : 0, idleAt = viewer ? undefined : IDLE_NOW.get(id)
     // (how much of them shows: their own copies of the materials while they're fading, the shared ones back after; their ink line thinned
     // with them to nothing (as the customers' is: put away at once, it went in a blink before the rest of them))
@@ -1630,7 +1632,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const gz = STAFF_GAZE.get(id), gzNow = performance.now()
     let lookWant = 0, backWant = 0, lookRate = LOOK_RATE
     if (gz && gzNow >= gz.until) STAFF_GAZE.delete(id)
-    else if (gz && (free || sitLook) && walk < 0.5 && gzNow >= gz.from && !greet?.hand) {
+    // (item 1959: at their phone, up from it to a colleague going by, as far as one sat turns, and back to it)
+    else if (gz && (free || sitLook || (phoning && gz.crew)) && walk < 0.5 && gzNow >= gz.from && !greet?.hand) {
       const v = o.worldToLocal(LOOK_V.set(gz.x, o.matrixWorld.elements[13], gz.z)), most = free ? gz.turn ?? LOOK_MOST : LOOK_SAT
       lookWant = THREE.MathUtils.clamp(Math.atan2(v.x, v.z), -most, most) * (1 - walk)
       // (item 1800: with nothing to do, up at the TV over the way in (shops/grill/staff/tvIdle): round to it easily, leant back a little)

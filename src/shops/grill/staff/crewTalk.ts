@@ -251,7 +251,7 @@ function nearPair(ids: readonly string[]): [string, string] | null {
 function lookTo(id: string, to: string, from: number, len: number) {
   const p = DOZE_SEEN.get(to), g = STAFF_GAZE.get(id), now = performance.now()
   if (!p || (g && now < g.until && g.y === undefined && g !== QUIET_TILL.chair.gaze && g !== QUIET_TILL.stool.gaze)) return
-  STAFF_GAZE.set(id, { x: p.x, z: p.z, from: now + from, until: now + from + len })
+  STAFF_GAZE.set(id, { x: p.x, z: p.z, from: now + from, until: now + from + len, crew: true })
 }
 /** (item 1654) what's going on for the crew's words (game/staff/quietTalk's TalkNow): the customers in the room, the takeaways and deliveries in hand */
 const TALK_NOW: TalkNow = { guests: 0, orders: 0 }

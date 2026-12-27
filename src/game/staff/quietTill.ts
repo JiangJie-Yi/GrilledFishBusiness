@@ -29,6 +29,12 @@ export type TillNow = {
 /** the till's hour for a seat: at its work; between bills with customers in (service); nobody at all (quiet) */
 export type TillHour = 'work' | 'service' | 'quiet'
 export const tillHour = (n: TillNow): TillHour => (n.job || n.calls ? 'work' : n.guests > 0 ? 'service' : 'quiet')
+/**
+ * (item 1959) Whether those sat at the till are called to it this instant: someone paying (`paying`), how many are waiting to (`queue`), its phone ringing (`rings`), a takeaway's customer up at
+ * it or on their way up for their bag (`bag`). Whatever they're at of their own (their phone, a few words, the TV) is dropped that very frame, and one nodding off wakes: nobody's left stood there
+ * before them. None of the small jobs between are among them (quietStep's `held`: those wait till the phone's away)
+ */
+export const tillWants = (paying: boolean, queue: number, rings: boolean, bag: boolean) => paying || queue > 0 || rings || bag
 
 /** the small jobs between bills; `rest`: none, sat easy */
 export type QuietJob = 'wipe' | 'tray' | 'tablet' | 'count'
@@ -97,9 +103,10 @@ export const jobLen = (job: QuietJob, n = 0) => (job === 'wipe' ? QUIET.wipe : j
  * A step of `dt` (the game's s) of a seat's quiet, its till's `hour` and its small jobs (jobsOf) now; `taken`: the small job the other seat's
  * at (not both at the tray at once). At work: whatever it was at is put down, no look round, and once the work's done it sits back a while
  * (QUIET.settle) before anything else. Between: sat easy, a look round now and then (none in the middle of a job), and a small job once
- * its wait is up and it's not in the middle of a look, never the one it did last; the change counted only with nobody in, and once
+ * its wait is up and it's not in the middle of a look, never the one it did last; the change counted only with nobody in, and once. (item 1959) `held`:
+ * at something of their own (their phone, a few words with someone): the job that's due waits, and is begun as soon as that's done
  */
-export function quietStep(s: QuietState, dt: number, hour: TillHour, jobs: readonly QuietJob[], r: () => number, taken: QuietJob | null = null): QuietState {
+export function quietStep(s: QuietState, dt: number, hour: TillHour, jobs: readonly QuietJob[], r: () => number, taken: QuietJob | null = null, held = false): QuietState {
   if (hour === 'work') {
     if (s.hour !== 'work') { s.act = 'rest'; s.t = 0; s.look = null }
     s.hour = 'work'
@@ -122,7 +129,7 @@ export function quietStep(s: QuietState, dt: number, hour: TillHour, jobs: reado
     if (s.lookT >= s.lookLen) { s.look = null; s.lookT = 0; s.lookWait = span(QUIET.look[hour], r()) }
   } else if ((s.lookWait -= dt) <= 0) { s.look = lookOf(hour, r()); s.lookT = 0; s.lookLen = span(QUIET.lookLen, r()); s.lookSeq++ }
   s.wait -= dt
-  if (s.wait > 0 || s.look) return s
+  if (s.wait > 0 || s.look || held) return s
   const pool = jobs.filter((j) => j !== s.last && j !== taken && (j !== 'count' || (hour === 'quiet' && !s.counted)))
   if (!pool.length) { s.wait = span(QUIET.settle, r()); return s }
   const job = pool[Math.min(pool.length - 1, Math.floor(r() * pool.length))]

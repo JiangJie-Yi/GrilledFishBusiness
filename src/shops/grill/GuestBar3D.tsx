@@ -10850,7 +10850,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (items 1540, 1550: those who know each other talking, the long-waiting nodding off, woken as they're called; item 1551: what wakes
       // the staff nodding off at their posts (the till's, a crash))
       benchLife(sitters.current, sitterObjs.current, step, performance.now(), langNow.current, pairSay)
-      dozeSignals(performance.now())
+      dozeSignals(performance.now(), tillTaken.current || !!bagGo.current)
       if (benchChanged) {
         // (the places taken, for the owner let down over the bench (item 1056))
         BOSS_BENCH.taken.clear()

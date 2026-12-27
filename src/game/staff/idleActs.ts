@@ -38,11 +38,12 @@ export function idlePick(who: IdleWho, can: IdleCan, last: IdleAct | null, r: nu
   return 'stand'
 }
 
-/** how long with nothing to do before they turn to anything (the shop's s), by their nature: an impatient one straight away, a steady one in their own time */
-const SETTLES: Partial<Record<NatureId, number>> = { hasty: 3, sunny: 4, bold: 5, shy: 7, cool: 8 }
-export const settles = (n?: NatureId) => SETTLES[n as NatureId] ?? 5.5
+/** how long with nothing to do before they turn to anything (the shop's s: a minute of its clock), by their nature: an impatient one straight away, a steady one in their own time. (A busy
+ * evening's idle moments are a few seconds long: at twice this, the whole of most of them went by just stood there) */
+const SETTLES: Partial<Record<NatureId, number>> = { hasty: 1.4, sunny: 1.8, bold: 2.2, shy: 3, cool: 4 }
+export const settles = (n?: NatureId) => SETTLES[n as NatureId] ?? 2.6
 /** how long they're at each (s): the phone, the TV, stood; between one thing and the next, a moment of nothing. A talk's as long as what's said */
-export const IDLE_S: Readonly<Record<'phone' | 'tv' | 'stand' | 'gap', readonly [number, number]>> = { phone: [16, 44], tv: [9, 20], stand: [5, 11], gap: [2, 5] }
+export const IDLE_S: Readonly<Record<'phone' | 'tv' | 'stand' | 'gap', readonly [number, number]>> = { phone: [16, 44], tv: [9, 20], stand: [4, 8], gap: [1.5, 4] }
 /** an impatient one's soon done with it */
 export const idleFor = (what: keyof typeof IDLE_S, n: NatureId | undefined, r: number) => (IDLE_S[what][0] + (IDLE_S[what][1] - IDLE_S[what][0]) * r) * (n === 'hasty' ? 0.6 : 1)
 
@@ -51,6 +52,18 @@ export const OWNER_BY = { away: 1.6, out: 2.5 } as const
 /** whether what they're at is dropped this instant: something to do, not at ease where they stand, the owner by them (their phone), someone wanting them */
 export const drops = (what: IdleAct, now: { idle: boolean; free: boolean; owner: number; wanted: boolean }) =>
   what !== 'stand' && (!now.idle || !now.free || now.wanted || (what === 'phone' && now.owner < OWNER_BY.away))
+
+// ---------------------------------------------------------------------------------------------------- who two of them are
+/**
+ * Who one with nothing to do has a few words with: across the counter or the board, the other end of the bar, as they do in a small shop (`near`, the world's m; the nearest first). One as free as
+ * they are, or, the shop not pressed, one stood at a job of their hands in the kitchen or at the till with nobody at it: they answer as they work, their eyes and hands on it. Those out on the floor
+ * at theirs are with the customers. Broken off with either gone further off than `far`
+ */
+export const TALK_BY = { near: 4.6, far: 6.5, level: 0.6 } as const
+export type TalkMate = { d: number; free: boolean; stays: boolean; atPost: boolean; quiet: boolean }
+export const mayTalk = (m: TalkMate, pressed: boolean) => m.quiet && m.d < TALK_BY.near && (m.free || (m.stays && m.atPost && !pressed))
+/** one as free as they are before one at their work, else the nearest */
+export const talkRank = (m: TalkMate) => m.d + (m.free ? 0 : TALK_BY.near)
 
 // ---------------------------------------------------------------------------------------------------- what two talk of
 /** which of the talk's topics goes with what's on the TV (none: a coded channel) */

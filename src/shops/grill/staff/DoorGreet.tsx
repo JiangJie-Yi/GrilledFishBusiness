@@ -128,7 +128,7 @@ export const DoorGreet = memo(function DoorGreet() {
     const me = st.was.get(a.who) ?? COMMUTERS.get(a.who)?.p, to = st.was.get(a.to) ?? COMMUTERS.get(a.to)?.p
     if (!me || !to) return
     const away = a.act === 'away'
-    STAFF_GAZE.set(a.who, { x: away ? me.x * 2 - to.x : to.x, z: away ? me.z * 2 - to.z : to.z, from: now, until: now + LOOK_MS })
+    STAFF_GAZE.set(a.who, { x: away ? me.x * 2 - to.x : to.x, z: away ? me.z * 2 - to.z : to.z, from: now, until: now + LOOK_MS, crew: true })
     if (a.act === 'nod' || a.act === 'wave') CREW_NOD.set(a.who, { at: now, wave: a.act === 'wave' })
     else if (a.act === 'hand') CREW_NOD.set(a.who, { at: now, wave: true, hand: true })
     else if (a.act === 'pat') CREW_NOD.set(a.who, { at: now, wave: false, pat: { x: to.x, z: to.z } })

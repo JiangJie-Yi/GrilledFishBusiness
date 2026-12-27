@@ -48,6 +48,8 @@ export function laidTo(body: THREE.Object3D, pose: PhonePose) {
   it.position.copy(LAID_MID).divideScalar(LS.x || 1).negate().applyQuaternion(LQ0).add(pose.phone).applyMatrix4(LM)
 }
 
+/** (1/s) how quickly they look up from it at a colleague, and back */
+const NODS_RATE = 9
 /** how far to one side a step of theirs on the phone takes them (their body's frame: 11 cm of the shop's) */
 export const PHONE_STEP = 0.068
 
@@ -60,6 +62,8 @@ export type CrewPhoneAt = {
   e: CrewPhone | null; span: PhoneSpan; does: PhoneDoes; flow: PhoneFlow; pose: PhonePose; near: PhoneNear
   /** what it was at as it was dropped: how far up, at the ear, held high, the finger at it */
   was: { hand: number; up: number; ear: number; high: number; at: number; bow: number; lit: number }
+  /** how far they've looked up from it, at a colleague going by (0..1, eased): it stays in their hand, what's on it waits */
+  nods: number
   /** a server's tray or the stock keeper's list gone under the arm for it (0..1, eased) */
   tuck: number
   /** their hands were turned whole last frame */
@@ -79,12 +83,12 @@ export function newCrewPhoneAt(): CrewPhoneAt {
   glass.castShadow = false
   glass.raycast = NO_RAY
   return { glass, u, k: 0, stow: -1, e: null, span: newPhoneSpan(), does: newPhoneDoes(), flow: newPhoneFlow(), pose: newPhonePose(), near: { rest: new THREE.Vector3(), other: new THREE.Vector3(), neck: new THREE.Vector3() },
-    was: { hand: 0, up: 0, ear: 0, high: 0, at: 0, bow: 0, lit: 0 }, tuck: 0, turned: false, glow: new THREE.Vector3(), laid: false, lie: { p: new THREE.Vector3(), q: new THREE.Quaternion() } }
+    was: { hand: 0, up: 0, ear: 0, high: 0, at: 0, bow: 0, lit: 0 }, nods: 0, tuck: 0, turned: false, glow: new THREE.Vector3(), laid: false, lie: { p: new THREE.Vector3(), q: new THREE.Quaternion() } }
 }
 
 const ez = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
 /** where they are with it this frame: `dt` s of the game's on, if theirs is the figure that's drawn (`shown`); what else there is for them to be at; `body` where they are, for its buzz (theirs has its glass in their hand). Whether it's in their hands */
-export function phoneStep(H: CrewPhoneAt, id: string, dt: number, shown: boolean, now: { idle: boolean; free: boolean; owner: number; wanted: boolean; awake: boolean }, body: THREE.Object3D = H.glass): boolean {
+export function phoneStep(H: CrewPhoneAt, id: string, dt: number, shown: boolean, now: { idle: boolean; free: boolean; owner: number; wanted: boolean; awake: boolean; nods?: boolean }, body: THREE.Object3D = H.glass): boolean {
   // (the till's phone taken up: what's done with it is the till's to say (shops/grill/till/phoneHands), their own away meanwhile)
   if (shown && LAID.who === id) {
     if (CREW_PHONE.has(id)) CREW_PHONE.delete(id)
@@ -97,12 +101,14 @@ export function phoneStep(H: CrewPhoneAt, id: string, dt: number, shown: boolean
   let e = shown ? CREW_PHONE.get(id) : undefined
   if (e && (!now.awake || (!e.own && drops('phone', now)))) { CREW_PHONE.delete(id); e = undefined }
   if (e) {
-    if (H.e !== e) { H.e = e; H.stow = -1 }
-    e.at = Math.min(e.len, e.at + dt)
+    if (H.e !== e) { H.e = e; H.stow = -1; H.nods = 0 }
+    H.nods += ((now.nods && H.does.hand > 0.98 ? 1 : 0) - H.nods) * Math.min(1, dt * NODS_RATE)
+    if (H.nods < 0.3) e.at = Math.min(e.len, e.at + dt)
     const s = e.call ? callAt(e.seed, e.at, e.len, e.call, H.span) : e.reads ? ownAt(e.seed, e.at, e.len, H.span) : phoneAt(e.seed, e.at, e.len, e.habit, H.span)
     if (e.who !== undefined) s.who = e.who
     if (import.meta.env?.DEV) Object.assign(s, (globalThis as { __phoneSpan?: Partial<PhoneSpan> }).__phoneSpan)
     phoneFlows(H.flow, s, phoneDoes(s, e.seed, H.does), dt)
+    if (H.nods > 0.01) { const d = H.does, r = 1 - H.nods; d.bow *= r; d.at *= r; d.up *= 1 - 0.14 * H.nods }
     if (H.does.rings) phoneBuzz(body, s.app === 'call')
     H.k = Math.min(1, H.k + dt / 0.12)
     return true
