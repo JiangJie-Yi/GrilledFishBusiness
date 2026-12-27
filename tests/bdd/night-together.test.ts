@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CHANCE_HIGH, CHANCE_LOW, TOGETHER_AT, TOGETHER_BOND, afterTogether, bedFit, mayShare, nightRoll, togetherChance, tonightWith, type Lodger } from '@/game/staff/nightTogether'
+import { ARM_IN, CHANCE_HIGH, CHANCE_LOW, TOGETHER_AT, TOGETHER_BOND, afterTogether, armIn, bedFit, mayShare, nightRoll, togetherChance, tonightWith, type Lodger } from '@/game/staff/nightTogether'
+import { newPose } from '@/game/staff/poseKit'
 
 const her = (o: Partial<Lodger> = {}): Lodger => ({ id: 'w1', female: true, years: 26, lives: true, bond: 90, ...o })
 
@@ -76,6 +77,22 @@ feature('住在二樓的女員工，睡覺時間有機率跟老闆恩愛（第 6
       expect(roomy.lack).toBe(0); expect(roomy.over).toBe(0)
       // (where each lies from the middle: hers nearer, his further; no further apart for it, and neither past the quilt's own side)
       expect(f.side - f.over).toBeGreaterThan(0); expect(f.side + f.over + 0.3).toBeLessThan(0.39 + f.extra)
+      // (and he's room enough on his side for his arm as it hangs; hers in along her)
+      expect(f.armHer).toBe(1); expect(f.armHis).toBe(0); expect(roomy.armHer).toBe(0); expect(roomy.armHis).toBe(0)
+    })
+    and('兩邊都幾乎沒有空位：誰也不會被擠出去，兩個人外側的手都收在身邊', () => {
+      const f = bedFit(-0.17, 0.39, -2.12, 0.3, [{ x: -1.717, laid: true }, { x: -0.985, laid: true }], { most: 0.36, her: 0.25 })
+      // (over no further than the middle of the quilt as it's let out: as much of it past the one as past the other)
+      expect(f.over).toBeCloseTo((f.extra - f.extraHer) / 2, 5); expect(f.armHer).toBe(1); expect(f.armHis).toBe(1)
+      const inn = 0.25 // (half across one of them with the arm in: the hand's middle 0.25 of their figure's frame out, 0.823 of that, and half the hand)
+      expect(f.side - f.over + inn).toBeLessThan(0.39 + f.extraHer); expect(f.side + f.over + inn).toBeLessThan(0.39 + f.extra)
+    })
+    and('收的是外側那隻手，往身邊靠、放低一點；靠著對方的那隻照舊', () => {
+      const p = newPose(), at = newPose()
+      armIn(p, -1, 1)
+      expect(p.l.k).toBe(1); expect(p.l.arm).toBe(1); expect(p.l.x).toBeCloseTo(at.l.x + ARM_IN.x, 5); expect(p.l.z).toBeCloseTo(at.l.z - ARM_IN.z, 5); expect(p.r.k).toBe(0)
+      armIn(p, 1, 0.5)
+      expect(p.r.k).toBe(0.5); expect(p.r.x).toBeCloseTo(at.r.x - ARM_IN.x, 5); expect(p.l.k).toBe(0)
     })
   })
 })
