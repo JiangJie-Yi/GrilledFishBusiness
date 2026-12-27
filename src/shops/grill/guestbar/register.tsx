@@ -36,7 +36,8 @@ import { PAY_SHORT } from '@/game/world/payStep'
 import { CHANGE_SLIP_STEPS, CHANGE_STEPS, newTrayNow, NOTE_STEPS, takeOut, trayAt, trayBeats, type Denom, type TrayNow } from '@/game/money/till'
 import { CARD_DONE, CARD_OK, CARD_TAP, CARRIER, cardAt, FEED_K, fedOut, invoiceOf, lastRung, newScanNow, PAY_TAP, RING_MOST, ringGo, RUNG_K, scanAt, SLIP_STEPS, takesUp, TORN_K } from '@/game/money/invoice'
 import { cashierIn, LATE_GRIPE, TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT, TILL_PREP } from '@/shops/grill/bar'
-import { BUYING, COUNTER_REST, COUNTER_WHO, PAYING, payingTimes, QUIET_TILL, slipOff, STOOL_HANDS, stoolIn, TILL_CHAIR_OUT, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
+import { BUYING, COUNTER_REST, COUNTER_WHO, managerSat, PAYING, payingTimes, QUIET_TILL, slipOff, STOOL_HANDS, stoolIn, TILL_CHAIR_OUT, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
+import { SIGNING, tillAsked } from './vanNow'
 import { bagOf, TILL_FRAME } from '@/shops/grill/till/bagOver'
 import { chairAt, COUNTER_SEATS, spellOf, stoolTuck, TABLET, tabletAt, tabletEnd, type TabletNow } from '@/game/staff/counterCrew'
 import { SHOP } from '@/game/world/shopState'
@@ -1383,6 +1384,20 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     let wiping = false
     for (const s of COUNTER_SEATS) {
       const qs = QUIET_TILL[s], act = qs.q.act
+      // (item 1999, the owner's 「會由掌櫃簽收」: the driver's slip laid on the change tray before the manager: his hand out to it with the pen, his name put, and back; over whatever small job he's at)
+      const sg = root && tillAsked() && COUNTER_WHO[s] === managerSat() ? SIGNING.ask : null
+      if (sg && root && seatFrame(fr.scene, root, COUNTER[s].mark)) {
+        const rest = s === 'chair' ? CHAIR_REST : STOOL_REST, base = s === 'chair' ? 0 : sp.turn * sp.turnK
+        root.localToWorld(qs.left.set(rest.left[0], top + rest.left[1], rest.left[2]))
+        root.localToWorld(QV_R.set(rest.right[0], top + rest.right[1], rest.right[2]))
+        qs.right.lerpVectors(QV_R, sg.tip, sg.k).y += 0.05 * Math.sin(Math.PI * sg.k)
+        root.worldToLocal(TV_A.copy(sg.tip)).sub(SEAT_P)
+        qs.turn = base + (Math.atan2(SEAT_F.z * TV_A.x - SEAT_F.x * TV_A.z, SEAT_F.x * TV_A.x + SEAT_F.z * TV_A.z) - base) * sg.k * 0.8
+        qs.lean = (LEAN_SOME + LEAN_MORE * smooth(LEAN_NEAR, LEAN_FAR, Math.hypot(TV_A.x, TV_A.z))) * sg.k
+        qs.on = true
+        qs.seen = performance.now()
+        continue
+      }
       qs.on = !!root && !getEdit().on && COUNTER_WHO[s] !== 'owner' && qs.who === COUNTER_WHO[s] && (s === 'chair' ? cashierIn() : stoolNow) && (act === 'wipe' || act === 'tray')
       if (!qs.on || !root) continue
       const chair = s === 'chair', t = qs.q.t, rest = chair ? CHAIR_REST : STOOL_REST

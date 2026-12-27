@@ -5057,6 +5057,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const h = Math.max(0, Math.min(1, 1 - (along - FOLLOW_STOP) / (FOLLOW_AHEAD - FOLLOW_STOP)))
       if (h > most) { most = h; whom = k }
     }
+    // (item 1999: nor through the back of one on their way in with a stack of boxes, the stock keeper's or the owner's, or the supplier's driver's: COMMUTERS' `foot`, how fast)
+    const fb = frame.current
+    if (fb) for (const c of COMMUTERS.values()) {
+      if (!(c.foot! > 0.05)) continue
+      const g = fb.worldToLocal(FOLLOW_GO.copy(c.p).add(c.go)), o = fb.worldToLocal(FOLLOW_P.copy(c.p)), rx = o.x - p.x, rz = o.z - p.z, along = rx * dir.x + rz * dir.z
+      if (along <= 0 || along > FOLLOW_AHEAD || Math.abs(rx * dir.z - rz * dir.x) > FOLLOW_SIDE || (g.x - o.x) * dir.x + (g.z - o.z) * dir.z <= 0) continue
+      const h = Math.max(0, Math.min(1, 1 - (along - FOLLOW_STOP) / (FOLLOW_AHEAD - FOLLOW_STOP)))
+      if (h > most) { most = h; whom = STOCKER_KEY }
+    }
     const mine = staffGoing.current.get(me)
     if (mine) mine.behind = whom
     return most
@@ -8965,11 +8974,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // has looked it over (item 1549), the stock keeper puts it away)
     // (item 1977: after its driver's had it signed for, if he's here)
     if (deliveryLook.current !== ON_ORDER.last.n && !VAN_NOW.toSign) {
-      const first = deliveryLook.current < 0, { van, goods } = ON_ORDER.last
+      const first = deliveryLook.current < 0, { van, goods, signed } = ON_ORDER.last
       deliveryLook.current = ON_ORDER.last.n
       if (!first && SHOP.open) {
         const what = goodsSaid(goods, lang, 2), from = inLang(VAN_NAME[van], lang), mgr = managerSat()
-        if (mgr) STAFF_TALK.push(crewWord(performance.now() + 0.2, mgr, LINES[lang].deliveryChecked(from, what), 3400))
+        // (item 1999: signed for by the door, or at the till: she's had her look at it then)
+        if (mgr && !signed) STAFF_TALK.push(crewWord(performance.now() + 0.2, mgr, LINES[lang].deliveryChecked(from, what), 3400))
         if (stocker) STAFF_TALK.push(crewWord(performance.now() + 0.3, stocker.id, LINES[lang].deliveryIn(from, what), 3200))
       }
     }
@@ -18120,6 +18130,7 @@ const QUEUE_MOST = 3
  * length. Two servers sent to the one customer at once (their food, their rice and soup) went out the same way 0.16 apart, set down in each
  * other and came back the same (168 frames in 5,018, tests/e2e/_whostands1133); the plater's key in the staff's going (staffGoing) */
 const FOLLOW_AHEAD = 0.62, FOLLOW_STOP = 0.36, FOLLOW_SIDE = 0.26, FOLLOW_SAME = 0.3, FOLLOW_TIE = 0.06, PLATER_KEY = -1
+const FOLLOW_P = new THREE.Vector3(), FOLLOW_GO = new THREE.Vector3()
 /** (item 1842) one stood waiting to go on more against the way of who's coming up to them than this (the cosine between the two): not in line ahead of them */
 const FOLLOW_FACING = 0.3
 /** (item 1133, its third batch) how lately one stood waiting for a place (placeTaken's) to be in line for it still (ms); dev
