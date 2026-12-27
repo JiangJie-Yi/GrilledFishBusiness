@@ -1,8 +1,8 @@
 import { expect } from 'vitest'
 import * as THREE from 'three'
 import { feature, scenario } from './bdd'
-import { armsLength, AT_THE_FIRE, AT_THE_FREEZER, AT_WORK, BY_THE_BAR, CARRYING, easeReach, edgeFor, facing, headDown, JUMP, letGo, LIFTING, LOST, movedBy, newReach, newReachEase, overEdge, OVER_THE_LEDGE, POSED, reachFor, REACHING, SAT, SHORT_ARM, topUnder, UPRIGHT, WORKING, type BodyReach, type Room } from '@/game/staff/shortArm'
-import { applyReach, newFigureReach, undoReach } from '@/scene/people/bodyReach'
+import { armsLength, AT_THE_FIRE, AT_THE_FREEZER, AT_WORK, BY_THE_BAR, CARRYING, easeReach, edgeFor, facing, FETCHING, headDown, JUMP, letGo, LIFTING, LOST, movedBy, newReach, newReachEase, overEdge, OVER_THE_LEDGE, POSED, reachFor, REACHING, SAT, SHORT_ARM, topUnder, UPRIGHT, WORKING, type BodyReach, type Room } from '@/game/staff/shortArm'
+import { applyReach, holdTaken, newFigureReach, undoReach } from '@/scene/people/bodyReach'
 import { FZ_TAKE } from '@/game/kitchen/freezerTake'
 
 // 第 2012 項，店主：「人物手會伸長的BUG要修掉，手臂短短的是本遊戲的風格取向，如果遇到東西太高或太遠，看要不要拉長身子or跳躍來拿」
@@ -270,6 +270,26 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
     })
     and('正前方吧台另一邊的盤子、水槽裡的碗，還是探身去拿', (w) => { expect(w.bar).toBe(0); expect(w.sink).toBe(0) })
     and('身體不再往背後倒，手垂在身邊', (w) => { expect(w.at.go).toBeLessThan(0.05); expect(w.at.hand).toBeLessThan(0.02) })
+  })
+
+  scenario('從飲料櫃拿瓶子：瓶子先從架上出來，再到拿它的那隻手裡，不會從櫃子旁邊穿出去', ({ given, when, then, and }) => {
+    given('右手拉著門，左手伸進去拿架子上的瓶子，瓶子比手臂遠一點', (w) => {
+      const body = new THREE.Group(), stand = new THREE.Group().add(body), hands = [new THREE.Group(), new THREE.Group()], arms = [new THREE.Group(), new THREE.Group()], bottle = new THREE.Group()
+      arms.forEach((a, i) => { const hang = [i ? 0.23 : -0.23, 0.29, 0.06]; a.userData.arm = { T: [i ? 0.21 : -0.21, 0.475, 0], Wh: hang, rest: hang }; body.add(a, hands[i]) })
+      hands[0].position.set(-0.5, 0.62, 0.2); hands[1].position.set(-0.1, 0.72, 0.72); hands[0].add(bottle)
+      Object.assign(w, { body, stand, hands, bottle, reach: newFigureReach(body, hands, arms), rest: new THREE.Vector3(0, 0.02, 0.03), shelf: new THREE.Vector3(-0.1, 0.72, 0.72) })
+    })
+    when('手搆到一條手臂長，抓住瓶子，再把它拿出來', (w) => {
+      const at = (o: THREE.Object3D) => { w.stand.updateWorldMatrix(false, true); return o.getWorldPosition(new THREE.Vector3()) }
+      for (let i = 0; i < 90; i++) { undoReach(w.reach); applyReach(w.reach, 1 / 60, FETCHING) }
+      w.body.updateMatrix()
+      const lag = w.shelf.clone().applyMatrix4(w.body.matrix.clone().invert()).sub(w.hands[1].position)
+      holdTaken(w.bottle, w.hands[0], w.hands[1], 0, w.rest, lag); w.first = at(w.bottle)
+      holdTaken(w.bottle, w.hands[0], w.hands[1], 0, w.rest, lag.clone().setScalar(0)); w.then = at(w.bottle); w.hand = at(w.hands[1]); w.other = at(w.hands[0])
+      holdTaken(w.bottle, w.hands[0], w.hands[1], 1, w.rest, lag.setScalar(0)); w.last = at(w.bottle)
+    })
+    then('一開始瓶子還在架上原來的位置，手離它不到兩成身高', (w) => { expect(w.first.distanceTo(w.shelf)).toBeLessThan(0.06); expect(w.hand.distanceTo(w.shelf)).toBeGreaterThan(0.05); expect(w.hand.distanceTo(w.shelf)).toBeLessThan(0.21) })
+    and('接著在左手裡，換手以後在右手裡', (w) => { expect(w.then.distanceTo(w.hand)).toBeLessThan(0.06); expect(w.last.distanceTo(w.other)).toBeLessThan(0.06) })
   })
 
   scenario<{ d: number; up: number; most: number }>('杯子送到嘴邊、比手臂遠一點點：頭低下來就杯子，手臂不拉長', ({ given, when, then, and }) => {

@@ -251,3 +251,16 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     if (k.own) { V.setFromMatrixPosition(k.o.matrix).applyMatrix4(M2).add(P3).applyMatrix4(M2.invert()); k.o.matrix.setPosition(V); k.o.matrixWorldNeedsUpdate = true } else k.o.position.applyMatrix4(M2).add(P3).applyMatrix4(M2.invert())
   }
 }
+
+const TAKEN_Q = new THREE.Quaternion(), TAKEN_V = new THREE.Vector3(), LEVEL = new THREE.Quaternion()
+/**
+ * What they've just taken from a drinks fridge, `h`: hung in the one hand (`hung`, their right) and in the other (`hand`) till it's `across` (0..1), so where that one is, in the first's own frame, `at` off it.
+ * Placed after applyReach, by where the two are with their arms as short as they are: by where they'd been put before that, it was off to the side of the hand, out through the fridge's. And `lag` (the body's
+ * frame), how far short of its place on the shelf the hand stopped: it comes off there after the hand, not into it all at once
+ */
+export function holdTaken(h: THREE.Object3D, hung: THREE.Object3D, hand: THREE.Object3D, across: number, at: THREE.Vector3, lag: THREE.Vector3) {
+  TAKEN_Q.copy(hung.quaternion).invert()
+  h.position.copy(TAKEN_V.copy(hand.position).sub(hung.position).multiplyScalar(1 - across).add(lag).applyQuaternion(TAKEN_Q))
+  h.quaternion.copy(TAKEN_Q.multiply(hand.quaternion)).slerp(LEVEL, across)
+  h.position.add(TAKEN_V.copy(at).applyQuaternion(h.quaternion))
+}
