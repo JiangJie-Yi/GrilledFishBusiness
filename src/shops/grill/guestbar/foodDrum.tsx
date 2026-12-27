@@ -51,11 +51,12 @@ type LidState = {
 /** its lid for the stock keeper, worked as a click works it: (item 1704) its pedal trodden down and held (the lid up with it), or let up
  * (the lid falls shut by its weight); how far up it is (radians up from shut); where its lip is in the world now, as it's turned, and its
  * middle as it lies shut (over the drum's mouth, where the bag's poured out); where the pedal's tread is in the world now (its middle, on
- * top: where his foot goes); nothing while it isn't there */
+ * top: where his foot goes); nothing while it isn't there. (Item 2010) `nose`: up on the cat's paw and its back, in it for the leftovers, as far as
+ * it says (radians up from shut); null, let go of: it falls shut by its weight. False: someone's got it open (guestbar/strayCat's out of it then) */
 export const FOOD_DRUM_LID: { set: ((open: boolean) => void) | null; up: () => number
   lip: ((out: THREE.Vector3) => THREE.Vector3 | null) | null; mid: ((out: THREE.Vector3) => THREE.Vector3 | null) | null
-  pedal: ((out: THREE.Vector3) => THREE.Vector3 | null) | null } = {
-  set: null, up: () => 0, lip: null, mid: null, pedal: null }
+  pedal: ((out: THREE.Vector3) => THREE.Vector3 | null) | null; nose: ((up: number | null) => boolean) | null } = {
+  set: null, up: () => 0, lip: null, mid: null, pedal: null, nose: null }
 /** how full it is (0 empty .. 1), and the shop's day it's of: what the stock keeper pours in adds to it (pourIn), the next day it's empty
  * again (the collector's been) */
 export const FOOD_DRUM_FILL = { k: 0, day: -1 }
@@ -111,6 +112,7 @@ function FoodDrumImpl() {
       pedal: r.getObjectByName('FoodDrumPedal') ?? null }
   }, [gltf])
   const st = useRef<LidState>({ open: false, a: 0, v: 0, moving: false, hit: false, held: false, hand: null })
+  const nosed = useRef(false)
   const at = useRef(new THREE.Vector3())
   const where = () => (lid ?? model).getWorldPosition(at.current)
   const hint = () => `${WHAT}｜${st.current.open ? '點一下蓋上' : '點一下打開蓋子'}`
@@ -120,6 +122,7 @@ function FoodDrumImpl() {
    * pedal coming up with it. Before, the lid was lifted by a hand at its lip and swung on over onto its stop past upright */
   function flip(open: boolean) {
     const s = st.current
+    nosed.current = false
     s.open = open
     s.moving = true
     s.hit = false
@@ -154,7 +157,19 @@ function FoodDrumImpl() {
     FOOD_DRUM_LID.mid = (out) => shutMid(lid, lipOfLid(), out)
     // (item 1704: the pedal's tread, its middle on top (its own frame: forward of its pivot by its middle's reach), as turned)
     FOOD_DRUM_LID.pedal = pedal ? (out) => { pedal.updateWorldMatrix(true, false); return pedal.localToWorld(out.set(0, DRUM_PEDAL.tread, DRUM_PEDAL.front)) } : null
-    return () => { FOOD_DRUM_LID.set = null; FOOD_DRUM_LID.up = () => 0; FOOD_DRUM_LID.lip = null; FOOD_DRUM_LID.mid = null; FOOD_DRUM_LID.pedal = null }
+    FOOD_DRUM_LID.nose = (up) => {
+      const s = st.current
+      if (up === null) {
+        if (nosed.current) { nosed.current = false; s.held = false; s.hit = false; s.v = TREAD.back; s.moving = true }
+        return true
+      }
+      if (s.open) return false
+      if (s.a > -0.05 && up >= 0.05) binLidSound('lift', where())
+      nosed.current = true
+      s.hand = null; s.held = true; s.v = 0; s.a = -up; s.moving = true
+      return true
+    }
+    return () => { FOOD_DRUM_LID.set = null; FOOD_DRUM_LID.up = () => 0; FOOD_DRUM_LID.lip = null; FOOD_DRUM_LID.mid = null; FOOD_DRUM_LID.pedal = null; FOOD_DRUM_LID.nose = null }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, lid])
   const shownK = useRef(-1)

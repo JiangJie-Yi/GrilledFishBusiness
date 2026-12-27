@@ -402,8 +402,8 @@ PIECES_EN['監視器'] = 'Security camera'
 PIECES_JA['門前照明燈'] = '店先の投光器'
 PIECES_EN['門前照明燈'] = 'Front floodlight'
 // (item 1976: the yard behind the shop, the stones and nandina at the front's corner, the cartons left in the stock room)
-Object.assign(PIECES_JA, { 後院矮牆: '裏庭の低い塀', 後院的酒箱: '裏庭のビールケース', 後院盆栽: '裏庭の鉢植え', 水管與水桶: 'ホースとバケツ', 後院路燈: '裏庭の街灯', 門前植栽: '店先の植え込み', 飲料紙箱: '飲み物の段ボール箱' })
-Object.assign(PIECES_EN, { 後院矮牆: 'Yard wall', 後院的酒箱: 'Yard beer crates', 後院盆栽: 'Yard pots', 水管與水桶: 'Hose and bucket', 後院路燈: 'Street lamp', 門前植栽: 'Front planting', 飲料紙箱: 'Drinks cartons' })
+Object.assign(PIECES_JA, { 後院矮牆: '裏庭の低い塀', 後院的酒箱: '裏庭のビールケース', 種菜區: '菜園の鉢植え', 紙箱回收區: '段ボール回収置き場', 回收區遮雨棚: '回収置き場の雨よけ屋根', 水管與水桶: 'ホースとバケツ', 後院路燈: '裏庭の街灯', 門前植栽: '店先の植え込み', 飲料紙箱: '飲み物の段ボール箱' })
+Object.assign(PIECES_EN, { 後院矮牆: 'Yard wall', 後院的酒箱: 'Yard beer crates', 種菜區: 'Herb and vegetable pots', 紙箱回收區: 'Cardboard for recycling', 回收區遮雨棚: 'Recycling shelter', 水管與水桶: 'Hose and bucket', 後院路燈: 'Street lamp', 門前植栽: 'Front planting', 飲料紙箱: 'Drinks cartons' })
 // (items 1715-1717: the electricity meter on the front wall, the water meter in the yard behind, the water dispenser in the dining room)
 PIECES_JA['電表'] = '電力量計'
 PIECES_EN['電表'] = 'Electricity meter'
