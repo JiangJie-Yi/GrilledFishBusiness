@@ -2,6 +2,8 @@ import { memo, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { reachArm } from '@/scene/people/sleeves'
+import { applyReach, newFigureReach, undoReach, type FigureReach } from '@/scene/people/bodyReach'
+import { POSED, REACHING, WORKING } from '@/game/staff/shortArm'
 import { layTurn } from '@/scene/people/layHand'
 import { TRAY_FOOT, OBON_AT, OBON_HAND_X, OBON_HAND_Y, SweepBroom, ownerSweepPose, floorWipePose, LEAN_WAIST, OWNER_BEND } from '@/scene/people/StaffFigure'
 import { motionOf } from '@/scene/people/crewMotionStore'
@@ -140,6 +142,8 @@ function OwnerWalkerImpl() {
   const tray = useRef<THREE.Mesh>(null)
   /** (item 1055) his figure (squashed as he lands), how far through his steps he is, his height (the world's; his frame's) */
   const body = useRef<THREE.Group>(null)
+  /** (item 2012) his arms short, his body after his hands (scene/people/bodyReach) */
+  const shortReach = useRef<FigureReach | null>(null)
   const steps = useRef(0)
   /** (item 1821) his footfalls out in the rain, to the stone lantern and back (scene/effects/DustPuffs: a small splash at each; never dust) */
   const falls = useRef(newSteps())
@@ -210,6 +214,7 @@ function OwnerWalkerImpl() {
     return () => { off?.(); if (standIn.current && FOLLOW_STAND_IN.obj === standIn.current) FOLLOW_STAND_IN.obj = null }
   }, [])
   useFrame((_, delta) => {
+    if (shortReach.current) undoReach(shortReach.current)
     const o = g.current
     if (!o) return
     const dt = tick(delta)
@@ -558,6 +563,11 @@ function OwnerWalkerImpl() {
     // (item 1406: his tray steady as he rocks, bobs and leans, as what's on it is (GuestBar3D lays it by where he is, not by his figure), as high
     // as a server's, lifted as theirs is, and put down on the bar beside a place as he clears it (trayLift, trayOff); item 1420: where theirs is
     // held (OBON_AT, the oblong one's middle), turned about it square to the counter as it's put down (trayTurn))
+    // (item 2012, last of all: his hands no further off than a short arm goes, his body after them)
+    if (hands.current && body.current) {
+      const [l, r] = hands.current, sr = (shortReach.current ??= newFigureReach(body.current, [l.node, r.node], [o.getObjectByName('BossUpperL'), o.getObjectByName('BossUpperR')]))
+      applyReach(sr, dt, holdK > 0 || holdKL > 0 || !!washHands || scrub !== undefined || atK > 0 ? REACHING : posing || holds ? WORKING : POSED)
+    }
     const t = tray.current
     if (t?.visible) {
       o.updateMatrix()

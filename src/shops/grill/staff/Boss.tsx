@@ -95,6 +95,8 @@ import { VISIT_ASKED_S, VISIT_ASK_MS, visitDue, visitLen, visitSeen } from '@/ga
 import { safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStartS, safeTripS, safeTurnBack } from '@/game/staff/safeTrip'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { CUFF_PART, reachArm, sleeveCuff } from '@/scene/people/sleeves'
+import { applyReach, newFigureReach, undoReach, type FigureReach } from '@/scene/people/bodyReach'
+import { POSED, REACHING, SAT } from '@/game/staff/shortArm'
 import { strokeHand } from '@/game/world/catPet'
 import { LAY_TIP, layTurn } from '@/scene/people/layHand'
 import { hugAt } from '@/shops/grill/guestbar/catMoves'
@@ -1994,6 +1996,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossFx?: typeof BOSS_FX }).__bossFx = BOSS_FX
 /** the parts of him that move on their own (his bones, after his body): his hands, what they hold, his moustache (bobbing as he talks
  * and breathes); his face is a painted patch, its expression a frame of its sheet (scene/faceSheet) */
+/** (item 2012) what he does with his hands at nothing: his arms are as long as they are, his body's not after them */
+const OWN_POSES = new Set(['', 'idle', 'walk', 'run', 'look', 'stretch', 'phone', 'drink', 'book', 'nod', 'sleep'])
 const BOSS_BONES = ['BossHandL', 'BossHandR', 'BossTongs', 'BossFan', 'BossMoustache', 'BossHeadBone', 'BossGlasses', 'BossHips', 'BossBand', 'BossNightHair',
   ...SPECS_FOLDS, ...ARM_PARTS]
 /** (items 1110, 1111, the owner's 「起來的樣子也很像不倒翁」) where his body bends at his waist (his hips' part, BossHips), of his body's height
@@ -2651,6 +2655,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   // (item 1843: one of those he's drawn by, the others the floor's (guestbar/ownerWalker): what's drawn goes from one to the next with nothing jumping)
   useEffect(() => joinFigures('owner', root, () => mover.current), [root])
   const body = useRef<THREE.Group>(null)
+  const shortReach = useRef<FigureReach | null>(null)
   const parts = useMemo(() => ({
     handR: root.getObjectByName('BossHandR'),
     handL: root.getObjectByName('BossHandL'),
@@ -3670,6 +3675,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (sleepSayUntil.current && performance.now() > sleepSayUntil.current) { sleepSayUntil.current = 0; setSleepSay(null) }
     const m = mover.current, b = body.current
     if (!m || !b) return
+    // (item 2012: his arms short, his body after his hands (scene/people/bodyReach): the last frame's off first)
+    const short = (shortReach.current ??= newFigureReach(b, [parts.handL, parts.handR], [root.getObjectByName('BossUpperL'), root.getObjectByName('BossUpperR')], [[() => parts.fan, 1]]))
+    undoReach(short)
     // (item 1949: his account book's pages, written out afresh as there's something new for them)
     keepBook(langNow())
     // (item 1493: on a turn at the first gate this frame, on his way through it or walked to it by the keys)
@@ -6862,6 +6870,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     rh.mv = ts.move; rh.mt = ts.t
     // ---- (item 1951) his phone in his right hand and his other's finger at its screen, over wherever they'd be otherwise; at his ear on a call
     if (phoning && parts.handR && parts.handL) cellHands(cell, cell.laid ? 'counter' : 'stand', parts.handR, parts.handL, parts.head, (parts.head?.userData.nod as { neck: number[] } | undefined)?.neck)
+    // ---- (item 2012) his hands no further off than a short arm goes, his body after them; what's in them below, where they are now
+    applyReach(short, dt, atCounter ? SAT : OWN_POSES.has(act) || Math.abs(b.rotation.x) > 0.9 ? POSED : REACHING)
     // ---- what's in his hand: the tongs at the fire, the fan down the aisle; held at the right hand, swinging with it
     // (item 1829: its middle where its wrist, turned with what he acts out, has it)
     const hand = HAND_NOW.copy(REST.R)

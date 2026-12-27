@@ -76,6 +76,8 @@ import { phoneScreens, PHONE_SCREEN, PHONE_UNIFORMS, screenGlow, screenUniforms,
 import { BOOK, CARDS, MENU, PAPER, cardHole, cardRing, coverOffset, leafHinge, printAtlas, readPieces, tipHinge, type ReadPart } from './readLook'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { addSleeves, armOf, bodyRound, PHONE_CUFF, reachArm, sleeveCuff, sleeveShare } from './sleeves'
+import { applyReach, newFigureReach, undoReach } from './bodyReach'
+import { CHILD_FETCHING, FETCHING, POSED, REACHING, SAT, type Room } from '@/game/staff/shortArm'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { cloth, curls } from './patterns'
 import type { Mood } from './people'
@@ -2012,6 +2014,9 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     if (hood) hood.visible = false
     return { root, pivot, rod, canopy, bundle, coat, hood, hoods }
   }, [kasa, coats])
+  // (item 2012: their arms short, the body after their hands (./bodyReach); how far it may go for them, by what they're at)
+  const reaching = useMemo(() => newFigureReach(fig.body, [fig.handL, fig.handR], [fig.root.getObjectByName('armL'), fig.root.getObjectByName('armR')], [[() => fig.parked, -1], [() => rain.coat, 2]], [fig.head]), [fig, rain])
+  const reachBy = useRef<Room>(POSED)
   const hoodOver = useMemo(() => hoodFit(spec.hair, spec.acc), [spec])
   useEffect(() => {
     fig.handL?.add(rain.root)
@@ -2234,6 +2239,8 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     applyFade(fade?.() ?? 1)
     const o = outer.current
     if (!o) return
+    // (item 2012: and the last frame's reach: laid on last, off first)
+    undoReach(reaching)
     // (item 1827: the last frame's acting off them first)
     const laid = actLaid.current
     if (laid.on) { laid.on = false; fig.handL?.position.sub(laid.l); fig.handR?.position.sub(laid.r); fig.body.rotation.y -= laid.turn }
@@ -3494,8 +3501,8 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
           fig.pencil.position.copy(PENCIL_V).multiplyScalar(wp.flip ? -(PENCIL.l - 2 * PENCIL.hold) : 0)
         }
       }
-      // (item 1133: where the reaching hand is now, for what's held in it)
-      if (reachHand && (reachOut?.() ?? 0) > 0) reachHand(L.getWorldPosition(REACH_HAND))
+      // (item 2012: after something, or only as they're posed)
+      reachBy.current = fe ? (spec.size < 0.85 ? CHILD_FETCHING : FETCHING) : rk > 0 || eating || sipping || souping || chopMove || dashNow || workNow || gearOn || rice.k > 0 || onPull ? (walking || ground || seat !== SEAT ? REACHING : SAT) : POSED
       // (the bowl in their hands, from when they've hold of it till it's down again: midway between them, as they are, tipped with them)
       if (soupKey) {
         if (souping && soupK > 0.17 && soupK < 0.89) {
@@ -3853,6 +3860,10 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       setExpr(guestFrame(lifeNow.face as Expr, lifeNow, jaw, chewing))
     }
     washHead(skins.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0)
+    // (item 2012, last of all: their hands no further off than a short arm goes, their body after them)
+    applyReach(reaching, dt, reachBy.current)
+    // (item 1133: where the reaching hand is now, for what's held in it)
+    if (reachHand && fig.handL && (reachOut?.() ?? 0) > 0) reachHand(fig.handL.getWorldPosition(REACH_HAND))
   })
 
   const k = fit * spec.size

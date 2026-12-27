@@ -190,7 +190,7 @@ import { SakeCup } from './dining/cups'
 import { cupHalf, cupped, emptyHalf, SHELF_TILT, riseAt, sipWayOf, SLIDE_S } from './dining/drinkKinds'
 import { rankStep, shelfLayout, shelfTall, spotOf } from './dining/shelves'
 import { DIP_S, hopAt, hopFor, hopTall, newHop, upS } from '@/game/guests/fridgeHop'
-import { fridgeBeat, fridgeStay, FRIDGE_T, gripAt, inLeafsWay, LEAF_OFF, LEAF_WAIT_S, onLeaf, leafHold, leafOf, hopTop, newFridgeBeat, newLeafHold, newPairBeat, PAIR, PAIR_Z, pairBeat, STAND, standAt as feetAt, type Leaf, type LeafHold, type Who } from '@/game/guests/fridgeHands'
+import { fridgeBeat, fridgeStay, FRIDGE_T, gripAt, inLeafsWay, LEAF_OFF, LEAF_WAIT_S, onLeaf, leafHold, leafOf, hopTop, newFridgeBeat, newLeafHold, newPairBeat, PAIR, PAIR_Z, pairBeat, standAt as feetAt, type Leaf, type LeafHold, type Who, nearIn } from '@/game/guests/fridgeHands'
 import { drinksAt } from './dining/drinkChill'
 import { FridgeGlow, FRIDGE_GLOW_OUT } from './dining/fridge'
 import { Tokkuri } from '@/shops/grill/kitchen/Tokkuri'
@@ -1926,7 +1926,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const y = to ? (FRIDGE_UNITS[n].shelves[to.r]?.y ?? 0) + riseAt(0.16) : 0
     // (item 1991: over their reach, they jump for it: how high (their own measure) and how long up, from what shelf it's on and how tall they are)
     if (to && w.up === undefined) {
-      w.rise = hopFor((y + 0.07 - 0.02 * size) / size, (STAND.folk.z + FRIDGE_MODEL.D / 2 - 0.16 - 0.03 * size) / size)
+      w.rise = hopFor((y + 0.07 - 0.02 * size) / size, (nearIn('folk', size) + FRIDGE_MODEL.D / 2 - 0.16 - 0.03 * size) / size, size < 0.7)
       w.up = upS(w.rise * size * scale)
     }
     const up = to ? w.up ?? 0 : 0, b = fridgeBeat(s.t, leaf, FRIDGE_BEAT, up), hop = hopAt(s.t, hopTop(up), up, HOP_NOW)
@@ -1937,7 +1937,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const shade = up > 0 ? blobOf(g) : undefined
     if (shade) layBlob(shade, 0, 1 - 0.3 * hop.y)
     const [sx] = feetAt(leaf, b.step), x = to?.x ?? sx
-    fridgeStand(fr, leaf, to ? b.step : 0, g.position)
+    fridgeStand(fr, leaf, to ? b.step : 0, g.position, 'folk', size)
     if (w.from && b.turn < 1) g.position.lerpVectors(w.from, FRIDGE_FEET.copy(g.position), b.turn)
     // (faced to it, a little round to what they're after; reaching in, the shoulder of that arm put forward: their head's wider than the opening, it stays out before it)
     const side = THREE.MathUtils.clamp((x - sx) / 0.6, -0.6, 0.6) * (0.35 + 0.65 * b.take) - (leaf === 0 ? 1 : -1) * FRIDGE_LEAN * b.take
@@ -18483,8 +18483,8 @@ const FRIDGE_LEAN = 0.4
 /** (item 1931) who's before the fridges with a door in their hand (a customer's id; one at a time), where (the bar's frame); how near behind them the others stop (a body's width
  * and a step) */
 const AT_FRIDGE = { on: false, key: NaN, x: 0, z: 0 }, FRIDGE_PASS = 0.66
-const fridgeStand = (fr: { glass: THREE.Vector3; across: THREE.Vector3; out: THREE.Vector3 }, leaf: Leaf, step: number, to: THREE.Vector3, who: Who = 'folk') => {
-  const [x, z] = feetAt(leaf, step, who)
+const fridgeStand = (fr: { glass: THREE.Vector3; across: THREE.Vector3; out: THREE.Vector3 }, leaf: Leaf, step: number, to: THREE.Vector3, who: Who = 'folk', size?: number) => {
+  const [x, z] = feetAt(leaf, step, who, size)
   return to.copy(fr.glass).addScaledVector(fr.across, x).addScaledVector(fr.out, z)
 }
 /** (items 1299, 1303) customers at each fridge just now, or come right up to it (its door's own count): a picker waits a step short of it */

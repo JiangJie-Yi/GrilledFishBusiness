@@ -29,6 +29,8 @@ import { atlasModel, FIGURE_SHEET, repaintPatch } from '@/scene/render/atlasMerg
 import { airbrush, gradientMap } from './Person3D'
 import { cloneFigure, growParts, HAND_BIG, moreParts, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { addSleeves, bodyRound, reachArm, sleeveCuff, sleeveShare } from './sleeves'
+import { applyReach, newFigureReach, undoReach } from './bodyReach'
+import { POSED, REACHING, SAT, WORKING } from '@/game/staff/shortArm'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
@@ -1164,12 +1166,18 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   }, [fig, cloths])
   /** (item 1829) what their motion comes to this frame */
   const actS = useRef<CrewActing | null>(null)
+  // (item 2012: their arms short, the body after their hands (./bodyReach); what they have that hangs on them, and the hand that has it (0 handL, 1 handR, 2 both, -1 neither: on the
+  // floor, on the board))
+  const reaching = useMemo(() => newFigureReach(fig.body, [fig.handL, fig.handR], [fig.root.getObjectByName('armL'), fig.root.getObjectByName('armR')], [[() => fig.fan, 1], [() => fig.tray, 2], [() => fig.clip, 2],
+    [() => fig.roll, 2], [() => fig.tissue, 2], [() => fig.knife, 0], [() => fig.sticks, 0], [() => broom, -1], [() => pan, -1], [() => mop, -1], [() => handheld, 2], [() => cloths?.floor.mesh, -1],
+    [() => (clothAt.current.k > 0.5 ? cloths?.table.mesh : null), 1], ...(fig.bits ?? []).map((b) => [() => b, -1] as const)], [fig.head]), [fig, broom, pan, mop, handheld, cloths])
   useFrame((st, delta) => {
     // (item 1963: walking on the viewer's stand by the stand's own time: the game's stands still in developer mode with the shop open)
     const dt = tread?.dt || tick(delta)
     const t = (clock.current += dt)
     const o = outer.current
     if (!o) return
+    undoReach(reaching)
     // (walking or not: by how far they've gone since the last frame. Item 1963: or the floor under them: on the stand they went nowhere, and stood there
     // with the walk on)
     const at = goneOver(o.getWorldPosition(AT_NOW), tread)
@@ -2397,6 +2405,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       } else fig.tray.matrix.copy(STEADY_M).scale(STEADY_S.setScalar(shown))
       fig.tray.matrixWorldNeedsUpdate = true
     }
+    // (item 2012, last of all: their hands no further off than a short arm goes, their body after them; sat, from the waist up; at something of the shop's, off the floor for it if need be)
+    applyReach(reaching, dt, satK > 0.5 ? SAT : reachK.current > 0.002 ? REACHING : home || phoning || holder || job?.prep || job?.shape !== undefined || job?.scrub !== undefined || job?.sweep !== undefined || job?.mopping !== undefined
+      || job?.floorWipe !== undefined || job?.broom || job?.mop || oneK.current > 0.002 || toCloth > 0.001 ? WORKING : POSED)
   })
   // (clicked: the owner's ways with them (App's popover, item 348); the same handler from one redraw to the next (item 374: a new one each
   // time, their hit box was drawn again with them, 6 times a second))
