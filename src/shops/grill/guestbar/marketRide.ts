@@ -16,6 +16,7 @@ import { setOffPace } from '@/game/staff/setOff'
 import { BOSS_TURN, FIRST_GATE, turnPace } from '@/game/staff/firstGate'
 import { GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { overTread, shadeSize, soleUp } from '@/game/staff/doorSteps'
+import { easeOff, newPassing, passStep, straightOn, type FloorAt, type Passing, type WayAt } from '@/game/staff/passBy'
 import { puff } from '@/scene/effects/DustPuffs'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
 import { atHearth } from '@/shops/grill/kitchen/hearthHands'
@@ -64,7 +65,7 @@ const STEPS = { from: -1.08, over: 0.18 }
 /** the engine heard from down the road as he comes, and after he's gone (s; the floor's units a second) */
 const HEARD_OFF = 2.8, OFF_FAST = 2.6
 
-type Walk = { pts: THREE.Vector3[]; cum: number[]; d: number; key: number; /** how long he's stood for someone right in his way (s) */ held?: number }
+type Walk = { pts: THREE.Vector3[]; cum: number[]; d: number; key: number; /** how he's going by those about out there (game/staff/passBy; the world's) */ pass: Passing }
 type Ride = {
   step: RideStep; t: number; yaw: number; m: Moves; env: RideEnv; own: ScooterOwn; way: Walk | null
   /** which way he faces at his fire; how long he's been turning back to it; where his box is put down (the way in's frame), which way he's turned to it, and to the ice; where he's stood to put it
@@ -182,7 +183,7 @@ function laid(pts: THREE.Vector3[], par: THREE.Object3D, scene: THREE.Object3D):
     for (let i = 1; i < pts.length; i++) for (let j = 0; j <= 24; j++) { W.lerpVectors(pts[i - 1], pts[i], j / 24); const d = Math.hypot(W.x - k.x, W.z - k.z); if (d < best) { best = d; key = cum[i - 1] + ((cum[i] - cum[i - 1]) * j) / 24 } }
     if (key) key = Math.max(1e-3, key - KEY_SHORT)
   }
-  return { pts, cum, d: 0, key }
+  return { pts, cum, d: 0, key, pass: newPassing() }
 }
 const lengthOf = (w: Walk) => w.cum[w.cum.length - 1]
 /** from a place in the kitchen (its floor's frame) out to a place by the scooter (the room floor's): out onto the street, along it, and in to it; the way in's frame */
@@ -265,18 +266,50 @@ function to(r: Ride, step: RideStep, cut = false) {
   if (!cut && step === 'helmet') { m.him.yaw = r.yaw; m.him.up = env.o.position.y }
 }
 
-/** out before the shop, someone right in his way (a driver at his boxes, one on their way in): stood for, no longer than `most` (s) */
-const FOLK = { near: 0.34, ahead: [0.22, 0.38, 0.54], most: 6 } as const
-function folkAhead(o: THREE.Object3D, par: THREE.Object3D, own: ScooterOwn, w: Walk): boolean {
-  const to = own.floor.position
-  if (o.position.z - to.z < STREET) return false
-  for (const k of FIGURES.keys()) {
-    if (k === o || !shown(k)) continue
-    par.worldToLocal(k.getWorldPosition(P))
-    if (P.y > HIGH || P.z - to.z < STREET || Math.hypot(P.x - o.position.x, P.z - o.position.z) > 1.2) continue
-    for (const a of FOLK.ahead) { along(w.pts, w.cum, Math.min(w.d + a, w.cum[w.cum.length - 1]), W, GO); if (Math.hypot(P.x - W.x, P.z - W.z) < FOLK.near) return true }
+/** out before the shop he goes by those about there (a driver at his boxes, one on their way in or out) as those of the shop's do on theirs (game/staff/passBy): round them where there's room for a step
+ * aside (`ROOM`, the floor's: out over the earth and the road, on his way along the street, not on the gravel), else stood till they're by; a little further off them than they'd be, he's rounder (`CLEAR`,
+ * the world's), and with a box of fish out at his left that much more on that side of him; quicker on his feet than they are, he's slower while he's still that much short of where he's stepping to */
+const ROOM = { from: 5, to: 5.9, in: 0.3 } as const, CLEAR = 0.12, BOX_OUT = 0.22, SIDEWAYS = { short: 0.15, pace: 0.5 } as const
+type Seen = { x: number; z: number; vx: number; vz: number; n: number }
+const SEEN = new WeakMap<THREE.Object3D, Seen>(), OTHERS: number[] = [], HERE = [0, 0, 1, 0], ON = { r: null as Ride | null, par: null as THREE.Object3D | null, k: 1, n: 0, street: false }
+const wayAt: WayAt = (s, out) => {
+  const w = ON.r!.way!
+  along(w.pts, w.cum, Math.min(w.d + s / ON.k, w.cum[w.cum.length - 1]), W, GO)
+  ON.par!.localToWorld(W); GO.transformDirection(ON.par!.matrixWorld)
+  out[0] = W.x; out[1] = W.z; out[2] = GO.x; out[3] = GO.z
+}
+const roomOut: FloorAt = (x, z) => {
+  const g = YARD_PLACE.ground
+  ON.r!.own.floor.worldToLocal(W.set(x, 0, z))
+  return ON.street && !!g && W.z > ROOM.from && W.z < ROOM.to && W.x > g[0] + ROOM.in && W.x < g[2] - ROOM.in
+}
+/** a frame of it, on his way to `end` of it at `pace`: how much of that he keeps to; his step aside left in the way's `pass` */
+function goingBy(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, end: number, pace: number, k: number): number {
+  const w = r.way!, p = w.pass, floor = r.own.floor
+  along(w.pts, w.cum, w.d, W, GO)
+  ON.street = Math.abs(GO.x) > 0.8 * GO.length()
+  // (from his scooter: out over the gravel's edge first)
+  if (o.position.z - floor.position.z < STREET || (r.step === 'in' && w.d < w.cum[1] && !ON.street)) { p.k = p.wantK = 1; p.side = 0; easeOff(p, 0, 0, dt); return 1 }
+  ON.r = r; ON.par = par; ON.k = k; ON.n++
+  OTHERS.length = 0
+  wayAt(0, HERE)
+  const boxed = r.step === 'in' && !r.m.bare ? CLEAR + BOX_OUT : CLEAR, [hx, hz, ux, uz] = HERE
+  for (const q of FIGURES.keys()) {
+    if (q === o || !shown(q)) continue
+    q.getWorldPosition(P)
+    let n = SEEN.get(q)
+    if (!n) SEEN.set(q, (n = { x: P.x, z: P.z, vx: 0, vz: 0, n: 0 }))
+    const a = Math.min(1, dt * 12), was = n.n === ON.n - 1 && dt > 1e-4, vx = was ? (P.x - n.x) / dt : 0, vz = was ? (P.z - n.z) / dt : 0
+    // (put somewhere else all at once: no walk)
+    if (vx * vx + vz * vz > 36) n.vx = n.vz = 0; else { n.vx += (vx - n.vx) * a; n.vz += (vz - n.vz) * a }
+    n.x = P.x; n.z = P.z; n.n = ON.n
+    floor.worldToLocal(W.copy(P))
+    if (W.z < STREET || W.y > HIGH) continue
+    const left = (P.x - hx) * uz - (P.z - hz) * ux, by = Math.max(-CLEAR, Math.min(boxed, left))
+    straightOn(P.x - uz * by, P.z + ux * by, n.vx, n.vz, OTHERS)
   }
-  return false
+  const by = passStep(p, wayAt, (end - w.d) * k, SPEED * pace * k, OTHERS, roomOut, dt)
+  return Math.abs(p.side) - Math.hypot(p.x, p.z) > SIDEWAYS.short ? Math.min(by, SIDEWAYS.pace) : by
 }
 /** walking on along his way, as far as `end` along it: the gates taken in turn, turned to his way first (lanternRound's); whether he's there */
 function walk(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now: number, shade: THREE.Object3D | null, end: number, fast = 1): boolean {
@@ -288,8 +321,8 @@ function walk(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now: 
   } else if (secondLineIn(par, k) && crossingAhead(w.pts, w.cum, SECOND_LINE, w.d, k, CROSSING)) {
     if (!gateGo(GATE_TURNS[1], LANTERN_WALKER, CROSSING.to, CROSSING.side, now / 1000, dt)) hold = w.d
   } else gatesLeft(GATE_TURNS, LANTERN_WALKER)
-  if (!folkAhead(o, par, r.own, w)) w.held = Math.max(0, (w.held ?? 0) - dt)
-  else if ((w.held ?? 0) < FOLK.most) { w.held = (w.held ?? 0) + dt; hold = Math.min(hold, w.d) }
+  const { x: offX, z: offZ } = w.pass, by = goingBy(r, o, par, dt, end, pace, k)
+  pace *= by
   along(w.pts, w.cum, w.d, AT, GO)
   if (GO.lengthSq() > 1e-10) pace *= setOffPace(Math.atan2(GO.x, GO.z) - r.yaw, w.d * k)
   const was = w.d
@@ -298,7 +331,15 @@ function walk(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now: 
   if (r.t > LONGEST) w.d = end
   along(w.pts, w.cum, w.d, o.position, GO)
   o.userData.onSteps = smooth((o.position.z - STEPS.from) / STEPS.over)
-  const there = w.d >= end - 1e-4
+  const aside = Math.hypot(w.pass.x, w.pass.z) > 0.01, there = w.d >= end - 1e-4 && !aside
+  // (as far off his way as he's stepped aside, turned to where he's really going)
+  if (aside || offX || offZ) {
+    GO.transformDirection(par.matrixWorld).multiplyScalar(SPEED * k * Math.max(0.5, by) * dt)
+    par.localToWorld(W.copy(o.position)); W.x += w.pass.x; W.z += w.pass.z; par.worldToLocal(W)
+    o.position.x = W.x; o.position.z = W.z
+    GO.x += w.pass.x - offX; GO.z += w.pass.z - offZ
+    GO.transformDirection(P4.copy(par.matrixWorld).invert())
+  }
   if (!there && GO.lengthSq() > 1e-10) r.yaw = turnEase(r.yaw, Math.atan2(GO.x, GO.z), dt)
   stood(r, o, par, dt, shade)
   if (there) { COMMUTERS.delete(LANTERN_WALKER); gatesLeft(GATE_TURNS, LANTERN_WALKER); return true }
