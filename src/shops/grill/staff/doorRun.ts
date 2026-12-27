@@ -285,7 +285,8 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
   stood(w, line || nears || p.step === 'wait' || p.step === 'open' || p.step === 'turn' || p.step === 'shut' || (p.step === 'away' && Number.isFinite(w.hold)), dt)
   if (w.there) {
     const back = before ? (load ? load + d.pull.out + LOAD_GAP : inward ? d.stop.out : d.stop.in) + (line || nears ? w.toStop : 0) : inward ? d.past.in : d.past.out
-    const nearer = full && !load && p.step === 'open' ? SHOULDERED.near * r.grip : swung ? ELBOW.near * r.grip : 0
+    // (from the leaf's own face on that side)
+    const face = within ? -d.back : d.pull.out, nearer = full && !load && p.step === 'open' ? (back - face - SHOULDERED.from) * r.grip : swung ? (back - face - ELBOW.from) * r.grip : 0
     w.near = nearer > w.near ? nearer : Math.max(nearer, w.near - dt * NEAR_V)
     w.stand = (within ? -1 : 1) * (back - w.near)
     sidle(w, wants, dt)
@@ -305,7 +306,13 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
     if (off) { w.at.x += l.out * off[2]; w.at.y += off[1]; w.at.z += d.opens * (does === 'open' ? 1 : -1) * off[0] }
     root.localToWorld(w.at)
   }
-  if (r.u >= 0) { const a = w.said; a.id = r.does === 'open' ? (full ? 'shoveDoor' : 'slideOpen') : full ? 'shoveDoor' : 'slideShut'; a.t = r.u; a.side = w.side; a.amp = d.weight; w.act = a }
+  if (r.u >= 0) {
+    const a = w.said
+    a.id = full ? 'shoveDoor' : r.does === 'open' ? 'slideOpen' : 'slideShut'; a.t = r.u; a.amp = d.weight
+    // (their arms full: by the side of them that's to the leaf, turned along it: their weight off it, their head well clear of it)
+    a.side = full ? ((d.opens * (inward ? -1 : 1) * (r.does === 'open' ? 1 : -1)) as 1 | -1) : w.side
+    w.act = a
+  }
   // (square to it before it and in the way through it; turned back round to it to shut it by the side it's slid off to, its pull coming into their sight; and on round to where they're going)
   const on = inward ? -1 : 1
   if (p.step === 'come' && !line ? w.toStop < SQUARE : w.there) {
@@ -381,9 +388,9 @@ export function doorOnWay(was: DoorWalk | null | undefined, doors: readonly Door
   leaveDoor(was)
   return null
 }
-/** one with both hands full: how far side on to it (radians) and how much nearer it they are, a shoulder to it; and to shut it, in through it, their elbow back at its edge: how far round,
- * how much nearer it, how far out their elbow is from the middle of them, the furthest they go along with it (the figures' measure) */
-const SHOULDERED = { round: 1.15, near: 0.1 }, ELBOW = { round: 0.8, near: 0.17, out: 0.3, room: 0.19 }
+/** one with both hands full: how far side on to it (radians) and how far from its face they are (the middle of them, their weight on their feet), a shoulder to it; and to shut it, in through it,
+ * their elbow back at its edge: how far round, how far from it, how far out their elbow is from the middle of them, the furthest they go along with it (the figures' measure) */
+const SHOULDERED = { round: 1.15, from: 0.245 }, ELBOW = { round: 0.8, from: 0.2, out: 0.3, room: 0.19 }
 /** where along the wall they are with their elbow at its edge, `k` of its way open */
 const elbowed = (door: DoorId, k: number, c: number) => {
   const d = DOORS[door], at = edgeAlong(d) + d.opens * (d.run * k - ELBOW.out * c)
