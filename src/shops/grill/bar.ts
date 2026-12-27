@@ -445,13 +445,14 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * the staff's door its middle lies and how far along the wall toward the corner; his way there from his fire and where its foot and its head
  * lie (Roasting's BossBedWays, in the grill's frame: `frame` that frame's group); whether he's wanted (the shop open), when the player last
  * came to his fire; and how far through laying it down, getting in and folding it away it is (Boss writes it, BossFuton draws it). Where
- * it goes (item 561, the owner's box drawn on the floor, 「睡覺位置看要不要改在這」): its middle 0.42 into the room and 1.2 along the wall
+ * it goes (item 561, the owner's box drawn on the floor, 「睡覺位置看要不要改在這」): its middle 0.51 into the room and 1.2 along the wall
  * the other way from the corner (the open floor right of the door as one looks from the bar; it was 0.46 in and 0.1 toward the corner, by
  * the potted bamboo), searched round from there for the nearest place it lies clear (Roasting's floorMap). (item 1557) `quiltW` the quilt's
  * width laid out over him (blender/futon.py's KW): wider than the mattress, out past it either side in the air (the owner's shot: over the
- * kabuto's stand beside it), so the place is found clear as wide as that. (item 2030: 1.435 along till then, its foot and the quilt's corner
- * 25 cm into that stand all the same: midway between the door's strip and the stand now) */
-export const FUTON = { W: 0.62, L: 1.25, top: 0.07, out: 0.42, along: -1.2, quiltW: 0.78 }
+ * kabuto's stand beside it), so the place is found clear as wide as that. (item 2030: 0.42 in and 1.435 along till then, its foot and the
+ * quilt's corner 25 cm into that stand all the same: midway between the door's strip and the stand now, and clear of the door's sill down the
+ * wall behind it and of its panel slid open there) */
+export const FUTON = { W: 0.62, L: 1.25, top: 0.07, out: 0.51, along: -1.2, quiltW: 0.78 }
 /** (item 1287) the owner's ways from his fire (Roasting's BossBedWays, in the grill's frame): `path` to where he stands at his futon's foot to
  * lay it out, `up` to the staff's door and through it (his bath, item 1244; the room upstairs, item 637), `down` from behind that door to where
  * he stands at his futon (down from his bath); where its foot and its head lie, the door (behind it, at the stair's foot) and the floor before

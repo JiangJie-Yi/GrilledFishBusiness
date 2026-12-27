@@ -5,7 +5,7 @@ import {
   CHEST_BY_BREATH, FOLD, HANDS, LAP, OVER_OWNER, OVER_STAFF, QUILT, SHAKE, coverSat, creaseAt, edgeShort, foldsOf, handOn, holdsAfter, layQuilt, newQuilt, quiltSway,
   shoulderRock, slipOf, stirOf, type QuiltOver, type QuiltPose,
 } from '@/game/staff/sleepQuilt'
-import { FUTON } from '@/shops/grill/bar'
+import { AISLE, FUTON, SIT_BACK } from '@/shops/grill/bar'
 import { BASES } from '@/shops/grill/edit'
 // @ts-expect-error (a plain script, no types of its own)
 import { quiltFlat } from '../../scripts/quilt-flat.mjs'
@@ -269,22 +269,32 @@ feature('老闆睡覺的棉被：蓋到鼻子下、看得到身體、搖醒時�
   })
 
   // (item 1557's 「記得睡覺的時候要選對地方，勿穿模」, with the quilt's corner in the kabuto's stand: it still was, 25 cm of its foot)
-  scenario('地鋪鋪在員工門與頭盔木台中間：攤著、被搖、坐起來，被子都不會壓進木台', ({ given, then, and }) => {
+  scenario('地鋪鋪在員工門與頭盔木台中間：攤著、被搖、坐起來，被子都不會壓進旁邊的東西', ({ given, then, and }) => {
+    // (the bar's units: two metres of the world's; each place of the quilt: along the wall from the door's middle, out from the wall)
+    const said = (name: string, file: string) => +new RegExp(`${name} = ([\\d.]+)`).exec(readFileSync(new URL(`../../src/shops/grill/dining/${file}.tsx`, import.meta.url), 'utf8'))![1]
+    given('被子攤著、被搖、坐起來時，每一點在哪裡', (w) => {
+      const poses: Partial<QuiltPose>[] = [{}]
+      for (let t = 0; t < 2.6; t += 0.05) poses.push({ shakes: shaken(t), slip: slipOf(shaken(t)) })
+      for (let i = 0; i <= 60; i++) { const up = Math.max(0, (i - 26) / 34); poses.push({ up: coverSat(Math.min(1, i / 26), up), sit: LAP.sat * up }, { up: LAP.up * (i / 60), sit: LAP.sat * (i / 60) }) }
+      w.at = poses.flatMap((p) => { const P = laid(p); return Array.from({ length: R * C }, (_, i) => [Math.abs(FUTON.along) + FUTON.L / 2 - P[i * 3 + 2], FUTON.out - Math.abs(P[i * 3])]) })
+    })
     given('木台靠近被子的那一側，與員工門的中線離多遠', (w) => {
-      const along = +/KSTAND_ALONG = ([\d.]+)/.exec(readFileSync(new URL('../../src/shops/grill/dining/staffDoor.tsx', import.meta.url), 'utf8'))![1]
+      const along = said('KSTAND_ALONG', 'staffDoor')
       const j = glb('kabutostand'), body = j.meshes[j.nodes.find((n: { name: string }) => n.name === 'KabutoStandBody').mesh]
       w.stand = along + BASES.kabutostand[2] - Math.max(...body.primitives.map((p: { attributes: { POSITION: number } }) => j.accessors[p.attributes.POSITION].max[0]))
       expect(w.stand).toBeGreaterThan(1.5)
     })
-    then('被子最靠木台的那一點，離它至少 6 公分', (w) => {
-      const poses: Partial<QuiltPose>[] = [{}]
-      for (let t = 0; t < 2.6; t += 0.05) poses.push({ shakes: shaken(t), slip: slipOf(shaken(t)) })
-      for (let i = 0; i <= 60; i++) { const up = Math.max(0, (i - 26) / 34); poses.push({ up: coverSat(Math.min(1, i / 26), up), sit: LAP.sat * up }, { up: LAP.up * (i / 60), sit: LAP.sat * (i / 60) }) }
-      let past = 0
-      for (const p of poses) { const P = laid(p); for (let i = 0; i < R * C; i++) past = Math.max(past, -P[i * 3 + 2]) }
-      // (the bar's units: two metres of the world's)
-      expect((w.stand - (Math.abs(FUTON.along) + FUTON.L / 2 + past)) * 2).toBeGreaterThan(0.06)
+    then('被子最靠木台的那一點，離它至少 6 公分', (w) => { let far = 0; for (const [a] of w.at) far = Math.max(far, a); expect((w.stand - far) * 2).toBeGreaterThan(0.06) })
+    and('員工門往這邊滑開時，門板從牆與被子中間過去，離被子至少 1 公分', (w) => {
+      const j = glb('wcDoor'), of = (n: { children?: number[]; mesh?: number }): { min: number[]; max: number[] }[] => [...(n.mesh === undefined ? [] : j.meshes[n.mesh].primitives.map((p: { attributes: { POSITION: number } }) => j.accessors[p.attributes.POSITION])),
+        ...(n.children ?? []).flatMap((c) => of(j.nodes[c]))]
+      const panel = of(j.nodes.find((n: { name: string }) => n.name === 'StaffDoorPanel')), thick = Math.max(...panel.map((a) => -a.min[0])), half = Math.max(...panel.map((a) => a.max[2]))
+      const face = said('DOOR_OUT', 'wc') + thick, end = said('STAFF_SLIDE', 'staffDoor') + half
+      let least = 9
+      for (const [a, out] of w.at) if (a < end + 0.01) least = Math.min(least, out - face)
+      expect(least * 2).toBeGreaterThan(0.01)
     })
+    and('另一側離吧台的椅子至少 6 公分（椅子半徑 21 公分）', (w) => { let far = 0; for (const [, out] of w.at) far = Math.max(far, 2 * FUTON.out - out); expect((AISLE + 0.5 - SIT_BACK - 0.105 - far) * 2).toBeGreaterThan(0.06) })
     and('頭那頭也不擋到員工門（門中線兩側各留 95 公分）', () => { expect((Math.abs(FUTON.along) - FUTON.L / 2) * 2).toBeGreaterThan(0.95) })
   })
   scenario('員工睡覺也是同一套：照他們的身材，被子蓋到鼻子下面', ({ given, then, and }) => {
