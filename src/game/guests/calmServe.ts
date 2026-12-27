@@ -118,6 +118,14 @@ export function backInQueue(t: Treat, found: boolean): boolean {
   return true
 }
 
+/** whether one waiting to be made goes before what the fire wants of the same cook (`low`: too little of it left to cook on). Water never waits; charcoal does while there's still a fire to cook on, the
+ * ash always. The same of what he's at with the irons already: the stick in the tongs is laid, and he's off to it */
+export const beforeFire = (want: 'coal' | 'water' | 'tidy' | null, low: boolean) => want !== 'water' && !(want === 'coal' && low)
+/** (s) one waiting, its place at the counter somebody else's for the moment (the second cook at the case for rice balls): how long its cook waits for that sooner than begin on something else;
+ * `held`, how long he has */
+export const PLACE_WAIT = 4
+export const waitsForPlace = (held: number) => held > 0 && held <= PLACE_WAIT
+
 /** (s) over to the serving counter from a station, and set down there */
 const OVER_S = 1.4, PUT_S = 0.5
 /** (s, the game's) about how long till one being made is down on the serving counter: its cook still on the way to its station, at it, over to the counter with it, or setting it down;

@@ -18,9 +18,10 @@ import {
   backInQueue, CALM_STEPS, carryOut, GIVEN, handOver, letGo, newTreat, queueTreat, setOut, sorryBy, takeUp, treatOn, treatStep, whoGreets, type Free, type Treat,
 } from '@/game/guests/calmServe'
 import { BOW_LEN, BOW_TAKEN } from '@/game/staff/bow'
+import { hasteOf } from '@/game/staff/rushPace'
 import { keep } from '@/game/system/hotKeep'
 import { CREW_NOD } from '@/game/world/dormNow'
-import { CREW_ROLES, CREW_SPOTS, GAZE, OWNER_AT, STAFF_GAZE, STAFF_SAY } from '@/game/world/shopState'
+import { CREW_ROLES, CREW_SPOTS, GAZE, HASTE, OWNER_AT, STAFF_GAZE, STAFF_SAY } from '@/game/world/shopState'
 import { getClock } from '@/ui/kit/clockStore'
 import { ticketCross, ticketDown, ticketDraft, ticketSend } from '@/ui/kit/ticketStore'
 import { calmDoneSound, calmTapSound } from '@/ui/kit/uiSound'
@@ -75,9 +76,18 @@ export const CALM_FLOOR = keep(import.meta.hot, 'CALM_FLOOR', {
 
 /** what the cook (GuestBar3D's platerRun) turns from for a dish on the house, nothing in his hands yet and nobody waiting on it: the way home, or off to an odd job (the low rack, the skewers, the
  * grater, the rice balls, a stir of the soup) */
-export const LEAVES_OFF: ReadonlySet<string> = new Set(['home', 'toRackLow', 'toSkTray', 'toGrate', 'toShape', 'toSoup'])
+export const LEAVES_OFF: ReadonlySet<string> = new Set(['home', 'settle', 'toRackLow', 'toSkTray', 'toGrate', 'toShape', 'toSoup'])
 /** how far on he is with one being made (calmServe's treatDue), by what he's at */
 export const TREAT_AT: Readonly<Partial<Record<string, 'to' | 'made' | 'over' | 'down'>>> = { toStation: 'to', cookStation: 'made', toDishPass: 'over', dishPut: 'down' }
+
+/** those with a dish on the house on their hands (`at`) so much brisker about it (shopState's paceOfStaff, by HASTE), the rest back to the shop's pace: `dt` on */
+export function hastens(at: ReadonlySet<string>, dt: number) {
+  for (const id of at) if (!HASTE.has(id)) HASTE.set(id, 0)
+  for (const [id, was] of HASTE) {
+    const k = hasteOf(was, at.has(id), dt)
+    if (k > 0 || at.has(id)) HASTE.set(id, k); else HASTE.delete(id)
+  }
+}
 
 /** the owner, from where he stands at his fire: a hand up and a nod to them (`greet`), or a bow (`sorry`), from when (performance.now()'s) and where they are (the world's). staff/Boss moves him by it */
 export const OWNER_CALM = keep(import.meta.hot, 'OWNER_CALM', { kind: null as 'greet' | 'sorry' | null, guest: -1, at: -1e9, x: 0, z: 0 })
@@ -326,5 +336,5 @@ export function calmGot(guest: number, had = true) {
 }
 
 /** the shop shut for the day: nothing more of any of it */
-export function calmShut() { for (const r of [...S.runs.values()]) letOff(r); S.answers.length = 0 }
+export function calmShut() { for (const r of [...S.runs.values()]) letOff(r); S.answers.length = 0; HASTE.clear() }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __calm: S, __calmFloor: CALM_FLOOR, __ownerCalm: OWNER_CALM, __calmPress: pressCalm })

@@ -1,9 +1,10 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { CALM, type CalmKind } from '@/game/guests/calm'
-import { CALM_HOLD, CALM_STEPS, EASED_STEPS, GIVEN, STANDS_BY, backInQueue, calmedBy, carryOut, easedFace, handOver, letGo, newTreat, queueTreat, setOut, sorryBy, standsBy, staysFor, takeUp, treatDue,
-  treatOn, treatStep, whoGreets, type Free, type Treat } from '@/game/guests/calmServe'
+import { CALM_HOLD, CALM_STEPS, EASED_STEPS, GIVEN, PLACE_WAIT, STANDS_BY, backInQueue, beforeFire, calmedBy, carryOut, easedFace, handOver, letGo, newTreat, queueTreat, setOut, sorryBy, standsBy, staysFor, takeUp, treatDue,
+  treatOn, treatStep, waitsForPlace, whoGreets, type Free, type Treat } from '@/game/guests/calmServe'
 import { BOW, BOW_LEN, BOW_OVER, BOW_TAKEN, bowAt, claspAt } from '@/game/staff/bow'
+import { HASTE_MOST, HASTE_PACE, hasteOf, hastePace } from '@/game/staff/rushPace'
 import { ticketHead, ticketTitle } from '@/ui/kit/ticketWords'
 import type { Ticket } from '@/game/kitchen/orderTickets'
 
@@ -139,6 +140,33 @@ feature('招待那一盤端得快（第 2023 項：快做好的時候，手上�
     and('別的客人的菜等著端：先端那一盤', () => { expect(standsBy({ ...now, waited: true })).toBe(false) })
     but('招待的只差兩秒：等一下再一起忙', () => { expect(standsBy({ ...now, due: 2, waited: true })).toBe(true) })
     and('另一位外場手上也空著：一個人等就好', () => { expect(standsBy({ ...now, taken: true })).toBe(false) })
+  })
+  scenario('廚師同時被爐火叫：先做招待的，除非火快滅了或太旺', ({ then, and, but }) => {
+    then('火還夠烤，只是該加炭了：先做招待的那一盤', () => { expect(beforeFire('coal', false)).toBe(true) })
+    and('灰等一下再撥', () => { expect(beforeFire('tidy', false)).toBe(true); expect(beforeFire('tidy', true)).toBe(true) })
+    and('爐火沒有事：當然先做', () => { expect(beforeFire(null, false)).toBe(true) })
+    but('炭快燒完、烤不動了：先加炭', () => { expect(beforeFire('coal', true)).toBe(false) })
+    and('火太旺：先潑水，不然東西會焦', () => { expect(beforeFire('water', false)).toBe(false); expect(beforeFire('water', true)).toBe(false) })
+  })
+  scenario('砧板前暫時有人：站著等一下，不先去做別的菜', ({ then, but }) => {
+    then('剛開始等、等了幾秒：繼續等', () => { expect(waitsForPlace(0.5)).toBe(true); expect(waitsForPlace(PLACE_WAIT)).toBe(true) })
+    but('等太久，或根本不用等：做別的', () => { expect(waitsForPlace(PLACE_WAIT + 0.5)).toBe(false); expect(waitsForPlace(0)).toBe(false) })
+  })
+  scenario('做的人、端的人走得快一點，不是用跑的', ({ given, when, then, and }) => {
+    given('手上有了招待的那一盤，過一秒；送到以後，再過一秒', (w) => {
+      w.at = [0]
+      for (let k = 0; k < 120; k++) w.at.push(hasteOf(w.at[k], k < 60, 1 / 60))
+    })
+    when('平常的步調、尖峰的步調', (w) => { w.easy = w.at.map((k: number) => hastePace(1, k)); w.rush = w.at.map((k: number) => hastePace(1.5, k)) })
+    then('平常時快兩成五，尖峰時再快一點，但有個上限', (w) => { expect(Math.max(...w.easy)).toBeCloseTo(HASTE_PACE); expect(Math.max(...w.rush)).toBeCloseTo(HASTE_MOST) })
+    and('慢慢加快、慢慢放慢，不會一步就變', (w) => { for (let k = 1; k < w.at.length; k++) expect(Math.abs(w.easy[k] - w.easy[k - 1])).toBeLessThan(0.01) })
+    and('送到以後回到原來的步調', (w) => { expect(w.easy.at(-1)).toBe(1); expect(w.rush.at(-1)).toBe(1.5) })
+    and('本來就更快的不會變慢，睡著的還是不動', () => { expect(hastePace(1.9, 1)).toBe(1.9); expect(hastePace(0, 1)).toBe(0) })
+  })
+  scenario('出餐檯上有好幾盤，同一個托盤先放下招待的', ({ given, when, then }) => {
+    given('檯上有 3 號座的薯條，已經被端起的 1 號座的白飯', (w) => { w.set = [{ guest: 1, id: 'Rice' }, { guest: 3, id: 'Fries' }] as Want[] })
+    when('招待 7 號客人的冷豆腐放上去', (w) => { queueTreat(w.set as Want[], { guest: 7, id: 'Hiyayakko', treat: true }) })
+    then('招待的排在最前面', (w) => { expect((w.set as Want[]).map((x) => x.guest)).toEqual([7, 1, 3]) })
   })
   scenario('大約還要幾秒，看廚房走到哪一步', ({ then, and }) => {
     then('走過去、做、端到出餐檯、放下，一步比一步近', () => {
