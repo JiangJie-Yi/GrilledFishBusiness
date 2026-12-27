@@ -106,9 +106,10 @@ const layHand = (m: Motion, key: 'right' | 'left', h: HandMix, k: number, w: num
 /** an action at `k`, `w` of it, into the mix: the body's and the head's added; its hands laid over what's there (so put the lower orders in
  * first: a higher one's over them); mirrored, the other hand and the other way about; a hand toward `to` (the figure's frame) if it's keyed
  * so. Its face over the mix's while it's mostly in */
-export function addClip(mix: Mix, id: MotionId, k: number, w: number, mirror = false, to: Vec3 | null = null): Mix {
+export const addClip = (mix: Mix, id: MotionId, k: number, w: number, mirror = false, to: Vec3 | null = null): Mix => addMotion(mix, CLIPS[id], k, w, mirror, to)
+/** (item 2026: and one that's none of theirs: the editor's stage's) */
+export function addMotion(mix: Mix, m: Motion, k: number, w: number, mirror = false, to: Vec3 | null = null): Mix {
   if (!(w > 0)) return mix
-  const m: Motion = CLIPS[id]
   const s = mirror ? -1 : 1
   let v = sampleAt(m, 'lean', k)
   if (v === v) mix.lean += v * w

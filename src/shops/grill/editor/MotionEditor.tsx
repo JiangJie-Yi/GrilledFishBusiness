@@ -197,7 +197,7 @@ export function MotionEditor({ lang, rig, close }: { lang: Lang; rig: Rig; close
             {/* (item 2026: at a door, first of all how their hand's on it and the door by it) */}
             {door && <div className="mo-group" style={{ '--hold': DOOR_C } as React.CSSProperties}><h4>{name(DOOR_JOINTS)}</h4>{DOOR_JOINTS.rows.map((r) => row(r, DOOR_C))}</div>}
             {rig.joints.filter((g) => !rig.fixed(id, g.hold)).map((g) => (
-              <div key={g.hold} className="mo-group" style={{ '--hold': HOLD_C[g.hold] } as React.CSSProperties}><h4>{name(g)}</h4>{g.rows.map((r) => row(r, HOLD_C[g.hold]))}</div>
+              <div key={g.hold} className="mo-group" style={{ '--hold': HOLD_C[g.hold] } as React.CSSProperties}><h4>{name(g)}</h4>{g.rows.filter((r) => rig.shows(id, r.c)).map((r) => row(r, HOLD_C[g.hold]))}</div>
             ))}
             <div className="mo-heads" ref={lanes}><i ref={(el) => { PLAY.head = el }} /></div>
           </div></div>

@@ -418,6 +418,104 @@ export const MOTIONS = {
       { at: 1, lean: 0, turn: 0, rise: 0, pitch: 0, yaw: 0 },
     ],
   },
+  // ---- (item 2026, the owner's 「一些細節動作可以加入到編輯器內，不會只有表情也含動作」) the small things of a visit, their whole body in them: where their hands are in each is the shop's
+  // (on a stool, a leaf, the chopsticks), and how far on they are in it too (GearAt's `act`; a sip and a mouthful, their own)
+  /** their shoes into their cubby or out of it, stood before it: a breath, a look in at the low row and along it, and up */
+  shoes: {
+    ms: 1000, prio: 2, in: 0.1, out: 0.14, where: 'any',
+    keys: [
+      { at: 0, turn: 0, rise: 0, pitch: 0, yaw: 0 },
+      { at: 0.14, rise: 0.007, pitch: 0.03 },
+      { at: 0.42, turn: 0.06, rise: -0.014, pitch: -0.09, yaw: 0.12 },
+      { at: 0.64, turn: 0.04, rise: -0.012, pitch: -0.09, yaw: -0.08 },
+      { at: 0.86, turn: -0.02, rise: 0.006, pitch: 0.03, yaw: 0 },
+      { at: 1, turn: 0, rise: 0, pitch: 0, yaw: 0 },
+    ],
+  },
+  /** sitting down: the stool drawn out toward them (0.25 of it), up onto it (by 0.55), and down into the seat with all their weight, a wriggle, sat up */
+  sitDown: {
+    ms: 1000, prio: 2, in: 0.08, out: 0.12, where: 'any',
+    keys: [
+      { at: 0, lean: 0, turn: 0, rise: 0, pitch: 0, yaw: 0 },
+      { at: 0.12, lean: 0.07, turn: 0.05, pitch: -0.1, yaw: 0.08 },
+      { at: 0.25, lean: -0.03, turn: 0.03, pitch: -0.06, yaw: 0.04 },
+      { at: 0.42, lean: 0.06, turn: 0, rise: 0.025, pitch: 0.02, yaw: 0 },
+      { at: 0.6, lean: 0.03, rise: -0.022, pitch: -0.05 },
+      { at: 0.72, lean: -0.04, turn: -0.05, rise: 0.006, pitch: 0.05 },
+      { at: 0.86, lean: 0.01, turn: 0.03, rise: 0, pitch: 0 },
+      { at: 1, lean: 0, turn: 0, rise: 0, pitch: 0, yaw: 0 },
+    ],
+  },
+  /** getting up to go: forward over their feet, up off it with the stool pushed back (by 0.3), a look round for it as it's pushed home, and round to go */
+  standUp: {
+    ms: 1000, prio: 2, in: 0.08, out: 0.14, where: 'any',
+    keys: [
+      { at: 0, lean: 0, turn: 0, rise: 0, pitch: 0, yaw: 0 },
+      { at: 0.13, lean: 0.11, rise: -0.016, pitch: -0.05 },
+      { at: 0.32, lean: 0.02, rise: 0.022, pitch: 0.04, turn: 0 },
+      { at: 0.46, lean: 0.03, rise: 0, pitch: -0.08, turn: 0.08, yaw: 0.18 },
+      { at: 0.72, lean: 0.05, pitch: -0.1, turn: 0.09, yaw: 0.16 },
+      { at: 0.88, lean: -0.01, pitch: 0.02, turn: 0, yaw: 0 },
+      { at: 1, lean: 0, turn: 0, rise: 0, pitch: 0, yaw: 0 },
+    ],
+  },
+  /** a drink out of the glass-doored fridge: a hand on its door (0.19) and back with it as it comes (0.47), in for it, had hold of at 0.67, out with it and a look at what they've got as it
+   * swings to (game/guests/fridgeHands' beats) */
+  fridge: {
+    ms: 2240, prio: 2, in: 0.06, out: 0.08, where: 'any',
+    keys: [
+      { at: 0, lean: 0, turn: 0, rise: 0, pitch: 0, yaw: 0 },
+      { at: 0.19, lean: 0.03, rise: -0.006 },
+      { at: 0.4, lean: -0.035, rise: 0.004, pitch: 0.03 },
+      { at: 0.52, lean: 0, rise: 0, pitch: 0 },
+      { at: 0.67, lean: 0.015, rise: -0.004, pitch: 0 },
+      { at: 0.78, lean: -0.02, rise: 0.006, pitch: 0.02, yaw: 0 },
+      { at: 0.9, lean: 0, rise: 0, pitch: -0.12, yaw: -0.1 },
+      { at: 1, lean: 0, turn: 0, rise: 0, pitch: 0, yaw: 0 },
+    ],
+  },
+  /** paying: their money looked out, over to the tray with it, and up at whoever's at the till */
+  pay: {
+    ms: 1500, prio: 2, in: 0.08, out: 0.14, where: 'any',
+    keys: [
+      { at: 0, lean: 0, rise: 0, pitch: 0, yaw: 0 },
+      { at: 0.18, lean: -0.01, rise: 0.004, pitch: -0.12, yaw: 0.08 },
+      { at: 0.46, lean: 0.045, rise: -0.004, pitch: -0.1, yaw: 0 },
+      { at: 0.6, lean: 0.04, pitch: -0.08 },
+      { at: 0.8, lean: -0.015, rise: 0.004, pitch: 0.07 },
+      { at: 1, lean: 0, rise: 0, pitch: 0, yaw: 0 },
+    ],
+  },
+  /** a mouthful: over the plate for it (picked up at 0.26), up with it to their lips (0.52), bitten off, and chewed with a nod or two at how it is (game/guests/eatBeat's beats; the head's
+   * still as the chopsticks are at their lips) */
+  bite: {
+    ms: 2200, prio: 1, in: 0.06, out: 0.1, where: 'sat',
+    keys: [
+      { at: 0, lean: 0, turn: 0, rise: 0, pitch: 0, yaw: 0 },
+      { at: 0.16, lean: 0.03, pitch: -0.05, yaw: -0.03 },
+      { at: 0.27, lean: 0.035, rise: -0.004, pitch: -0.04 },
+      { at: 0.44, lean: 0.02, rise: 0.003, pitch: 0, yaw: 0 },
+      { at: 0.55, lean: 0.025, rise: -0.004, pitch: 0 },
+      { at: 0.68, lean: -0.01, turn: 0.03, rise: 0.004, pitch: -0.06, yaw: 0.05 },
+      { at: 0.78, pitch: 0.015, turn: 0.03 },
+      { at: 0.88, lean: 0, turn: 0, rise: 0, pitch: -0.05, yaw: 0.02 },
+      { at: 1, lean: 0, turn: 0, rise: 0, pitch: 0, yaw: 0 },
+    ],
+  },
+  /** a sip: down to meet it, back with it as it's tipped (their head with all of them, the cup at their lips from 0.2 to 0.74), set down, and a breath out after it, their shoulders going */
+  sip: {
+    ms: 1800, prio: 1, in: 0.06, out: 0.1, where: 'sat',
+    keys: [
+      { at: 0, lean: 0, rise: 0, pitch: 0 },
+      { at: 0.16, lean: 0.025, rise: -0.003, pitch: 0 },
+      { at: 0.4, lean: -0.03, rise: 0.003 },
+      { at: 0.64, lean: -0.045, rise: 0.005 },
+      { at: 0.76, lean: 0, rise: 0.002, pitch: 0 },
+      { at: 0.86, lean: -0.015, rise: 0.012, pitch: 0.05 },
+      { at: 0.95, lean: 0.01, rise: -0.005, pitch: -0.02 },
+      { at: 1, lean: 0, rise: 0, pitch: 0 },
+    ],
+  },
 } as const satisfies Record<string, Motion>
 
 export type MotionId = keyof typeof MOTIONS

@@ -5,12 +5,13 @@ import { useMemo, useRef, useSyncExternalStore } from 'react'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { MotionId } from '@/data/motions'
-import { addClip, clearMix, CLIPS, weightAt, type Mix } from '@/game/guests/motion'
+import { addClip, addMotion, clearMix, CLIPS, weightAt, type Mix } from '@/game/guests/motion'
 import { PLAIN, strengthOf } from '@/data/moodActs'
 import { actAt, isTouch, sized, stillActing, tidyTrack, trackAt, type Channel, type Motion, type TrackId } from '@/game/staff/acting'
 import { TO_SELF } from '@/game/staff/player'
 import { drawnCentre } from '@/shops/grill/staff/Boss'
 import { CREW_RIG, type Hold, type Rig } from './motionRigs'
+import { CLIP_HANDS, handsOnStage } from './motionStage'
 
 /** what's on the stage: whether the editor's open, whose motions, the motion, how far on (0..1; past 1 the rest before it's played again), going or stopped, how fast; played round and round, or the
  * once (`again`) */
@@ -50,6 +51,8 @@ export const playedMix = (mix: Mix) => {
   if (!PLAY.on || PLAY.rig.key !== 'guest') return
   const id = PLAY.id as MotionId, k = Math.min(PLAY.t, 1)
   addClip(clearMix(mix), id, k, weightAt(CLIPS[id], k))
+  const hands = CLIP_HANDS[id]
+  if (hands) addMotion(mix, hands, k, 1)
 }
 
 /** (the changes made: each motion as it was and as it became, for undoing; `lot`: with others, all of one go) */
@@ -107,7 +110,7 @@ export function MotionClock() {
       else if (m.loop) PLAY.t -= Math.floor(PLAY.t)
       else if (PLAY.t > 1 + REST) PLAY.t = 0
     }
-    if (PLAY.rig.key === 'crew') actAt(playedBig(m, PLAY.id), Math.min(PLAY.t, m.loop ? PLAY.t : 1), PLAY.acting)
+    if (PLAY.rig.key === 'crew') { const t = Math.min(PLAY.t, m.loop ? PLAY.t : 1); handsOnStage(PLAY.id, t, actAt(playedBig(m, PLAY.id), t, PLAY.acting), m.touch) }
     if (PLAY.head) PLAY.head.style.left = `${Math.min(1, PLAY.t) * 100}%`
   })
   return null
@@ -180,7 +183,7 @@ export function PoseHolds({ root }: { root: React.RefObject<THREE.Object3D | nul
       frame.updateWorldMatrix(true, false)
       const d = frame.worldToLocal(P1).sub(frame.worldToLocal(P0.copy(from)))
       const to: [Channel, number][] = h === 'head' ? (guest ? [['twist', at('twist') + d.x * 2.4], ['bend', at('bend') - d.y * 2.4]] : [['ht', at('ht') + d.x * 2.4], ['hn', at('hn') - d.y * 2.4]])
-        : h === 'body' ? (guest ? [['turn', at('turn') + d.x * 2.2], ['nod', at('nod') + d.z * 1.7], ['up', at('up') + d.y * 0.6]] : [['sway', at('sway') + d.x * 1.7], ['nod', at('nod') + d.z * 1.7], ['squash', at('squash') - d.y * 1.2]])
+        : h === 'body' ? (guest ? [['turn', at('turn') + d.x * 2.2], ['nod', at('nod') + d.z * 1.7], ['up', at('up') + d.y * 0.6]] : !rig.shows(id, 'nod') ? [['twist', at('twist') + d.x * 2.2], ['bend', at('bend') + d.z * 1.7 - d.y * 0.8]] : [['sway', at('sway') + d.x * 1.7], ['nod', at('nod') + d.z * 1.7], ['squash', at('squash') - d.y * 1.2]])
           : (([x, y, z]: readonly Channel[]) => [[x, at(x) + out * d.x], [y, at(y) + d.y], [z, at(z) + d.z]] as [Channel, number][])(rig.hands[h] === 'r' ? ['rx', 'ry', 'rz'] : ['lx', 'ly', 'lz'])
       now = was0
       for (const [c, v] of to) if (Math.abs(v - at(c)) > rig.reach[c] * 0.02) now = withKey(now, c, t, at(c) + (v - at(c)) / big, rig.reach)

@@ -44,6 +44,7 @@ import { MotionEditor } from './MotionEditor'
 import { MotionList } from './MotionList'
 import { MotionClock, playedActing, playedMix, PoseHolds } from './motionPlayer'
 import { CREW_RIG, GUEST_RIG, type Rig } from './motionRigs'
+import { StageTools } from './motionStage'
 
 type Entry = { key: string; zh: string; ja: string; en: string; group: 'boss' | 'staff' | 'guest' | 'cat' | 'pest'; role?: Role; female?: boolean; kind?: GuestKind
   /** (item 1865) one of the shop's animals */
@@ -332,7 +333,7 @@ function Fitted({ children, onStats, spin, walk, pace, still: held, look, normal
       <group ref={outer} rotation-y={beast ? BEAST.turn : 0}>
         <OnTread value={tread}><group ref={feet}><group ref={inner}>{children(stepping)}</group></group></OnTread>
         <Deck tread={tread} />
-        <LookOver root={inner} look={look} normals={normals && ready} />{holds && ready && <HoldsInRoom root={inner} />}
+        <LookOver root={inner} look={look} normals={normals && ready} />{holds && ready && <HoldsInRoom root={inner} />}{holds && <StageTools figure={inner} />}
         {/* (item 2026: and the door they're at, in a motion done at one: after the figure, their hand put on it last) */}
         {holds && ready && <Suspense fallback={null}><DoorOnStand rig={holds} boss={boss} figure={inner} feet={feet} turn={outer} home={home} /></Suspense>}
       </group>

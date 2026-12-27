@@ -19,6 +19,7 @@ import { ROAD_Y } from '@/game/world/yard'
 import { BlobShadow, blobOf } from '@/scene/effects/BlobShadow'
 import { setTip } from '@/scene/interact/hoverTip'
 import { NO_RAY } from '@/scene/interact/pickable'
+import { timedTo, type Said } from '@/game/staff/crewActs'
 import { tick } from '@/scene/kit/speed'
 import { StaffFigure, type Courier } from '@/scene/people/StaffFigure'
 import { holdPacer } from '@/scene/render/FramePacer'
@@ -46,6 +47,8 @@ import { BACK_LEAF, backDoorAlong, barToFloor, floorToBar, floorYaw, YARD_PLACE 
 useGLTF.preload(VAN_URL)
 const langNow = (): Lang => { const l = document.documentElement.lang; return l.startsWith('ja') ? 'ja' : l.startsWith('en') ? 'en' : 'zh' }
 
+/** (item 2026) his body in it as he takes boxes up into his arms (where in `heave` he has hold of them) and puts them down */
+const LIFTS: Said = { id: 'heave', t: 0, free: 0 }, SETS: Said = { id: 'setDown', t: 0, free: 0 }, HOLDS_IT = 0.43
 /** his pace with boxes in his arms (the floor's servers'), without (a delivery man's half run), and round the truck */
 const HIS = { loaded: 2.1, empty: 2.7, near: 1.7 } as const
 /** how long each of it takes him (s): before the truck backs up; stopped, before he gets out; out of the cab and its door shut; the doors at its back; a step up to the boxes, a hold
@@ -563,7 +566,11 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     u.riding = seated || ((v.phase === 'out' || v.phase === 'board') && v.y !== null)
     u.walking = !!v.walk && v.walk.v > 0.12
     u.note = v.phase === 'note' && v.t > 0.25 && v.t < TAKES.note - 0.3
-    u.nod = v.phase === 'note' ? Math.sin(Math.PI * Math.min(1, Math.max(0, (v.t - 1.55) / 0.7))) * 1.5 : 0
+    // (item 2026: a bow as everyone's is, game/staff/crewMotions' `bow`; the boxes taken out and up into his arms, and borne down to the floor, with all of him)
+    const bows = v.phase === 'note' ? (v.t - 1.55) / 0.85 : -1
+    u.bow = bows >= 0 && bows < 1 ? bows : undefined
+    u.nod = u.bow === undefined ? 0 : Math.sin(Math.PI * bows)
+    u.act = taking ? ((LIFTS.t = timedTo(HOLDS_IT, v.t, TAKES.step + TAKES.grab, TAKES.step + TAKES.grab + TAKES.pull + (deep ? TAKES.far : 0) + TAKES.low)), LIFTS) : v.phase === 'set' ? ((SETS.t = v.t / (TAKES.set + TAKES.up)), SETS) : undefined
     u.stoop = v.phase === 'set' && v.t > 0.12 && v.t < TAKES.set + 0.1
     u.lean = taking ? smooth((v.t - TAKES.step * 0.5) / 0.3) * (1 - smooth((v.t - TAKES.step - TAKES.grab - 0.1) / 0.4)) * (deep ? 0.42 : 0.2) : 0
     u.handsDown = !held && !u.note

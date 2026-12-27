@@ -2265,8 +2265,10 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     prune(plays, nowMs)
     mixPlays(plays, nowMs, mx)
     // (item 2026: opening a door or shutting it, their body with their hand on it)
-    const atDoor = gear?.()?.door
+    const atDoor = gear?.()?.door, moment = gear?.()?.act
     if (atDoor?.act) addClip(mx, atDoor.act.id, atDoor.act.t, weightAt(CLIPS[atDoor.act.id], atDoor.act.t), atDoor.left)
+    // (and at the other moments of their visit: their shoes, the stool, a fridge's door, the till's tray)
+    if (moment && nowMs - moment.at < 250) addClip(mx, moment.id, moment.t, weightAt(CLIPS[moment.id], moment.t))
     acting?.(mx)
     const tk = walking ? -1 : toast?.() ?? -1
     if (tk >= 0 && tk < 1) {
@@ -2603,6 +2605,10 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     eatLean.current += (((eating || chopMove || dashNow || workNow) && !walking ? leanWant.current : 0) - eatLean.current) * follow(dt, chopMove ? 9 : 4)
     // (item 1134: and a little bow of thanks, when asked (a takeaway's bag in hand): down, a beat, up)
     const thanks = thanksLean(bow?.() ?? 0)
+    // (item 2026: and all of them in a sip or a mouthful, by the drink's own clock and the mouthful's (data/motions' sip, bite))
+    const alone = ownBite(id, t, hash, OWN_BITE)
+    if (!acting && sipK >= 0 && sipK < 1) addClip(mx, 'sip', sipK, weightAt(CLIPS.sip, sipK))
+    else if (!acting && eatNow && !walking) { const k = mealNow ? mealNow.k : alone.q; addClip(mx, 'bite', k, weightAt(CLIPS.bite, k)) }
     b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + thanks + (stoop?.() ?? 0) + (wetNow?.eave ? eaveStoop(wetNow.eave) : 0) + mx.lean - SIP_LEAN * gulpBig * drinks * (0.4 + 0.6 * gulpNow.tip)
     stance.tilt = b.rotation.x
     // (talking to the one they came with: turned toward them)
@@ -2637,7 +2643,6 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     // (item 1947: by the mouthful's own clock, which has what's on the plate less as well (game/guests/meal, eatBeat): with none known, their
     // own pace, 2 to 2.8 s a bite, every third or fourth a longer chew)
     // (item 1565: only with their chopsticks in hand)
-    const alone = ownBite(id, t, hash, OWN_BITE)
     if (!mealNow) { OWN_MEAL.of = 'side'; OWN_MEAL.k = alone.q }
     const eb = eatBeat(mealNow ?? OWN_MEAL, EAT)
     // (item 1933: what's in their mouth (game/guests/chew): bitten off as it comes to their lips, chewed three or four times and swallowed, on by itself

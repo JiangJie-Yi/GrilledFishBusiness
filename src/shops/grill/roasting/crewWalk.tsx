@@ -12,7 +12,7 @@ import { blobOf } from '@/scene/effects/BlobShadow'
 import { shadeUnder, staffStand, standAt } from '@/shops/grill/guestbar/doorStand'
 import { atStair, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairTurn, stairWayUp } from '@/shops/grill/staff/stairTrip'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
-import { STAIR_GAIT } from '@/game/staff/stairWay'
+import { STAIR_GAIT, newStairActs, stairActs } from '@/game/staff/stairWay'
 import { afterPhase, CHEF_PACE, prepDone, PUSH_S, TAKE_S } from '@/game/kitchen/chefFlow'
 import { freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE, FZ_TAKE_UP } from '@/game/kitchen/freezerTake'
 import { CUBBY_TAKE, cubbyDoorAt, cubbyDoorHandAt, cubbyLeanAt, cubbyReachAt } from '@/game/kitchen/cubbyTake'
@@ -21,7 +21,7 @@ import { SHAPE_S, takeRice } from '@/game/kitchen/rice'
 import { BOARD_TOP, boardHands, comeOver, heldUp } from './boardHands'
 import type { Role } from '@/data/staff'
 import { TAKEN, timedTo, type Said } from '@/game/staff/crewActs'
-import { ringsUp } from '@/game/staff/floorActs'
+import { givesChange, ringsUp } from '@/game/staff/floorActs'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { cashierIn, TAKEOUT, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
 import { CHAIR_ON, chairBody, chairGoes, chairHop, chairOffYaw, newChairBody, sideOver, sideUp, STOOL_PULL_S, stoolPullK } from '@/game/staff/counterCrew'
@@ -71,6 +71,8 @@ const FZ_A = new THREE.Vector3(), FZ_B = new THREE.Vector3()
 const FZ_IN = { v: 0 }
 /** (item 1829) what goes over him as he takes something out of a store */
 const TAKING: Said = { id: 'take', t: 0, amp: 1, free: 0 }
+/** (item 2026) and at the lid or the glass door it's behind */
+const LIDS: Said = { id: 'openLid', t: 0, amp: 1, free: 0 }
 /** (item 1379) the second cook's hands taking something out of the fridge under the cook table (the world): the one on its door's pull, the
  * one reaching in; each to the hand on its side as he got there (handsKeep), as at the freezer */
 const CB_DOOR_HAND = new THREE.Vector3(), CB_REACH_HAND = new THREE.Vector3(), CB_HANDS = { left: CB_DOOR_HAND, right: CB_REACH_HAND }
@@ -130,8 +132,8 @@ function atTill(o: THREE.Object3D, seated: boolean, prep = false, dt = 0) {
   o.userData.handsKeep = keepsHands(r) ? true : undefined
   o.userData.counter = seated ? true : undefined
   o.userData.rest = rest ? true : undefined
-  // (item 1829: down over the keys as the bill's rung up, and up at whoever's paying)
-  o.userData.act = r === 'pay' && TILL_STATE.k >= 0 ? ringsUp(PAYING.u) ?? undefined : undefined
+  // (item 1829: down over the keys as the bill's rung up, and up at whoever's paying; item 2026: their change out of the drawer and over to them)
+  o.userData.act = r === 'pay' && TILL_STATE.k >= 0 ? ringsUp(PAYING.u) ?? (TILL_STATE.card ? null : givesChange(PAYING.u, PAYING.paper)) ?? undefined : undefined
 }
 /** (item 1409) the same for the second, on the stool: at a takeaway's bag, a card's payment or the tablet (till/paying's STOOL_HANDS), else at rest over the
  * counter (COUNTER_REST), only while they're sat there */
@@ -602,8 +604,11 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       // (item 1829: his body in it: back with the lid or the door as he pulls it, down to what he's come for with his hand and up with it. He stood upright
       // at the freezer for a second and a half, only his hands going)
       const rice = T.store === 'ricetub', all = rice ? TAKE_S : takeOf(T.store, T.shape, T.lidUp)
-      if (T.t < all) {
-        TAKING.t = timedTo(TAKEN, T.t, T.store === 'freezer' ? (T.lidUp ? FZ_TAKE_UP : FZ_TAKE).inside : T.store === 'cubby' ? CUBBY_TAKE.inside : TAKE_S / 2, all)
+      // (item 2026: the lid, or the glass door, with a motion of its own first (crewMotions' `openLid`), and then down to what's in there: the one motion went over both)
+      const lid = T.lidUp || rice ? 0 : T.store === 'freezer' ? FZ_TAKE.lifted : T.store === 'cubby' ? CUBBY_TAKE.opened : 0
+      if (T.t < lid) { LIDS.t = T.t / lid; o.userData.act = LIDS }
+      else if (T.t < all) {
+        TAKING.t = timedTo(TAKEN, T.t - lid, (T.store === 'freezer' ? (T.lidUp ? FZ_TAKE_UP : FZ_TAKE).inside : T.store === 'cubby' ? CUBBY_TAKE.inside : TAKE_S / 2) - lid, all - lid)
         TAKING.amp = T.store === 'cubby' ? 0.5 : 0.85
         TAKING.free = rice ? 1 : 0
         o.userData.act = TAKING
@@ -647,6 +652,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
   /** (item 1391) how far behind the staff door's pane they are this frame, on their way up the stair behind it or down it (the door's units);
    * not on it: none */
   const stairBack = useRef(-Infinity)
+  /** (item 2026) and what they do with the whole of them on it */
+  const treads = useRef(newStairActs())
   useEffect(() => {
     const o = g.current
     if (!o) return
@@ -725,13 +732,15 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       stairBack.current = ON_STAIR.back
       if (ON_STAIR.back > 0) o.position.y = ON_STAIR.y
     }
+    // (item 2026: up it or down it with all of them, a tread at a time: they went up it as if it were the floor, only higher; at its door, their hand on that)
+    o.userData.act = stairDoor ? stairActs(treads.current, ON_STAIR.back, tr.dir === 'out', STAIR_GAIT.crew) ?? undefined : undefined
     o.visible = pose.shown
     o.userData.fade = pose.vis
-    o.userData.nod = pose.nod
+    o.userData.nod = pose.nod; o.userData.bow = pose.bow
     o.userData.stretch = pose.stretch
     // (their hand on it, last: where they are this frame)
     tripHands(o, tr)
-    if (tr.done) { o.userData.fade = 1; o.userData.nod = 0; o.userData.stretch = false }
+    if (tr.done) { o.userData.fade = 1; o.userData.nod = 0; o.userData.bow = undefined; o.userData.stretch = false }
     return tr.done
   }
   /** (item 1393) off today, whether they go now: set off already; or done with what they were at (a round of the orders, out with plates or

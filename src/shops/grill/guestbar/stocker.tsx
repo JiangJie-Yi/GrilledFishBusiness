@@ -9,6 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@/scene/interact/Html'
 import * as THREE from 'three'
 import { delayOf, NOD_S, paceOf } from '@/game/staff/commute'
+import type { Said } from '@/game/staff/crewActs'
 import { DOOR_SHOVE_S, DOOR_SHOVED, doorShoveBeat } from '@/game/world/slideDoor'
 import { makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnClear, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { STAFF_IDLE, idleTick, paceOfStaff } from '@/game/world/shopState'
@@ -46,7 +47,7 @@ import { SCRAPS, SCRAP_ROUND, GARNISH_MAT } from './service'
 import { standStaff } from './doorStand'
 import { DOOR_FROM, doorHands, doorPlace, doorYaw, goThrough, leaveDoor, newPin, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 import { tripDoor, tripFaces, tripHands } from '@/shops/grill/staff/tripDoor'
-import { StockerLoad, STOCKER_LOAD, holdHands, inArms, loadDone, loadUp, putStep, stepIn, unload } from './stockerLoad'
+import { StockerLoad, STOCKER_LOAD, holdHands, inArms, loadDone, loadUp, putActs, PUTS, putStep, stepIn, unload } from './stockerLoad'
 import { tick } from '@/scene/kit/speed'
 import { onWay } from './walking'
 import { lipOf } from '@/scene/kit/lidLip'
@@ -102,6 +103,9 @@ const NOREN_LIFT = { from: 0.34, by: 4, most: 0.4 }
 const JUG_AT = new THREE.Vector3(), HUG_HANDS = { left: [0, 0, 0] as Out3, right: [0, 0, 0] as Out3 }
 /** (item 1218) at the fridge's open back, a beat before the first of the drinks in his arms goes in */
 const PUT_AFTER_S = 0.15
+/** (item 2026) his body in it as he shoves the fridge's back door along with his back, a case in his arms (SHOVES_S from the shove's start, so he pushes as it goes), and as he takes something
+ * up off the floor (game/staff/crewMotions') */
+const SHOVES: Said = { id: 'shoveDoor', t: 0, amp: 0.7, free: 0 }, SHOVES_S = 1.65, LOWS: Said = { id: 'fromLow', t: 0, amp: 0.8, free: 0 }
 /** (item 1792) the paper cups' sleeve carried before his chest (its middle, his own frame; item 1808: to his +x side, by the fridge as he stands
  * to the tube, clear of the dispenser's drip tray), his hands either side of it that far out; his
  * +x hand at his side with the bin's bag (his frame, at least so high: the bag clear of the floor); his last stretch in to the dispenser's
@@ -1846,7 +1850,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         const onGround = groundShowOf(o, GROUND_FADE.edge)
         o.visible = pose.shown && onGround > 0
         o.userData.fade = Math.min(tr.done ? 1 : pose.vis, onGround)
-        o.userData.nod = pose.nod
+        o.userData.nod = pose.nod; o.userData.bow = pose.bow
         o.userData.stretch = pose.stretch
         tripHands(o, tr)
       }
@@ -2732,6 +2736,15 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     STOCKER_LOAD.held = c?.kind === 'drinks' && ((storeWay ? s.phase === 'work' || (s.phase === 'take' && s.t > 0.45) : out || (s.phase === 'take' && s.t > 0.45)) || s.phase === 'back')
     // (his hands under the bundle's two ends as he carries it, and as he nudges it to the opening to put them in)
     if (g.current) holdHands(g.current, inArms())
+    // (item 2026: and the whole of him in what he's at: down to what he takes up off the floor or a stack, his back to the fridge's door and it shoved along, up on his toes to its top shelf and
+    // down to its bottom one: he leant to them all alike, only his hands and what he held going. At a door, its own)
+    if (g.current) {
+      const u = g.current.userData, fr = s.phase === 'work' && c?.kind === 'drinks' && storeWay
+      const shove = !fr ? 0 : !s.filled ? s.shove : s.shut - SHUT_PRE_S, low = s.phase === 'take' && c && c.kind !== 'cups' ? (c.kind === 'jug' ? s.t / TAKE_S : storeWay && c.kind === 'drinks' ? (s.t - 0.25) / 0.9 : s.t / 0.9) : 0
+      const puts = putActs(fr && s.slide >= 1 ? dt : dt * 1.5)
+      const mine = shove > 0 && shove < SHOVES_S ? ((SHOVES.t = shove / SHOVES_S), SHOVES) : low > 0 && low < 1 ? ((LOWS.t = low), LOWS) : puts
+      if (mine) u.act = mine; else if (u.act === SHOVES || u.act === LOWS || u.act === PUTS) u.act = undefined
+    }
     // (item 1777: the water dispenser's bottles in his arms or set down by him, his hands on them)
     jugDraw(c, s)
     // (item 1792: the paper cups' sleeve, the bin's bag; and the tube and the bin let go of should he be taken off them (gone home mid-round))

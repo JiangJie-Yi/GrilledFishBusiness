@@ -33,7 +33,8 @@ import { BOARD_CLEAN_S, boardDirt, fireAct, shutAct } from '@/game/staff/bossCho
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { atStair, carryTiltAt, drawnInTurn, heelLiftAt, onStair, shadowsCast, staffDoorOf, stairTurn, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
-import { STAIR_GAIT, STAIR_LOAD, bounceLeft, type StairGait } from '@/game/staff/stairWay'
+import { STAIR_GAIT, STAIR_LOAD, bounceLeft, newStairActs, stairActs, type StairGait } from '@/game/staff/stairWay'
+import type { Said } from '@/game/staff/crewActs'
 import { STEPS_BOB, overTread, shadeSize } from '@/game/staff/doorSteps'
 import { notchStepY, type NotchStep } from '@/game/staff/notchStep'
 import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff'
@@ -117,7 +118,7 @@ import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { FAN, FAN_DUTY, fanHolds } from '@/game/world/wallFan'
 import { careHolds } from '@/shops/grill/kitchen/counterStore'
 import { LIDS_LIE, lidsDue, lidsGo, lidsGoing, lidsHands, lidsHold, lidsLie, lidsReach } from '@/shops/grill/kitchen/lidsStore'
-import { HOOD_DUTY, PULL_CLICK, PULL_D, PULL_LET, hoodHolds, hoodJob, newPullPose, pullPose, type HoodNow } from '@/game/kitchen/hoodDuty'
+import { HOOD_DUTY, PULL_CLICK, PULL_D, PULL_LET, hoodHolds, hoodJob, newPullPose, pullActs, pullPose, type HoodNow } from '@/game/kitchen/hoodDuty'
 import { AIR } from '@/game/world/air'
 import { HOOD_ON_LINES } from '@/data/hoodLines'
 import { HOOD_CORD } from '@/shops/grill/decor/hoodCord'
@@ -917,6 +918,8 @@ const DAB_W = 34
 const DAB_REACH = 0.95, DAB_OVER = { pinch: 0.14, brush: -0.16, spoon: 0.1 } as const, DAB_UP = [0.45, 1.14] as const, DAB_LYING = 0.25, DAB_LOW = 0.24
 /** (item 1829) scratch: where what he's seasoning is, in his own frame; the feeling's and the acting's, as his head has them together; what
  * staff/bossActing's to know of him this frame */
+/** (item 2026) what he does over the cat's bowl, talking on his phone, looking at it (game/staff/crewMotions'), by its own time; on the stair, a tread at a time */
+const FEEDS: Said = { id: 'feed', t: NaN, amp: 0.6, free: 0 }, CALLS: Said = { id: 'call', t: NaN, free: 0 }, SWIPES: Said = { id: 'swipe', t: NaN, free: 0 }, HIS_TREADS = newStairActs()
 const DAB_V = new THREE.Vector3(), HEAD_SUM = restPose(), ACTS_NOW: FireNow = { him: null!, duty: false, tongs: false, feels: false, fanning: false, clock: 0 }
 /** (item 2026) how he comes to the stair's door this frame, and his hand on it; and scratch */
 const DOOR_HOW: How = { hands: 'free' }, DOOR_PIN: Pin = { side: 1, at: new THREE.Vector3(), k: 0, palm: null }
@@ -3748,6 +3751,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW) || fanHolds(FAN_DUTY, FAN.speed) || careHolds() || lidsHold(), handsIn = fanIn && !cordPull.current && !OWNER_OUT.on, offIn = handsIn && !hoodWaits
     // (item 1366: how far back behind the staff door's pane he is on his way up the stair behind it or down it (its units); not on it: none)
     let stairBack = -Infinity
+    let stairSaid: Said | null = null
     // (item 1366: and his futon in his arms up it: how far into the stair's lean and tip he is (stairWay's carryTilt), none off it)
     let stairCarry = 0
     // (item 1440: and how he hops up it or down it, a hop a tread (stairWay's STAIR_GAIT); leant back with his futon, a heave a tread)
@@ -4652,6 +4656,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             if (loaded) stairGait = STAIR_GAIT.load
             onStair(door, m.parent, p, ON_STAIR, stairGait); stairBack = ON_STAIR.back
             if (stairBack > 0) { p.y = ON_STAIR.y; was.y = p.y }
+            // (item 2026: up it or down it with all of him, a tread at a time; not leant back with his futon)
+            stairSaid = loaded ? null : stairActs(HIS_TREADS, stairBack, dr.stair === 'up', stairGait)
             // (his futon in his arms up it: leant back, it tipped up, as the stair rises under it)
             if (loaded) stairCarry = carryTiltAt(door, stairBack, HELD.near, HELD_LONG)
           }
@@ -5735,7 +5741,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       pullPose(p.t, PULL_NOW)
       if (p.cut > 0) {
         const k = 1 - THREE.MathUtils.smoothstep(p.cut, 0, CORD_CUT_S)
-        PULL_NOW.up *= k; PULL_NOW.drawn *= k; PULL_NOW.tall *= k; PULL_NOW.turn *= k; PULL_NOW.look *= k
+        PULL_NOW.up *= k; PULL_NOW.drawn *= k; PULL_NOW.turn *= k; PULL_NOW.look *= k
         PULL_NOW.held = false; PULL_NOW.done = p.cut >= CORD_CUT_S
       } else if (!p.clicked && p.t >= PULL_CLICK) {
         p.clicked = true
@@ -6036,8 +6042,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const futonIn = bedOn && ff.on && ff.held > 0
     const [jw, jh] = futonIn ? [1, 1] : jelly((performance.now() - BOSS_FACE.at) / 1000), wide = (2 - squash) * (1 + (jw - 1) * (1 - firm) * loose)
     b.scale.set(wide, squash * (1 + (jh - 1) * (1 - firm)), wide)
-    // (item 1836: a dip at the knees, up on his toes to the hood's cord, and down with it as he draws it)
-    if (act === 'cord') { b.scale.y *= 1 + PULL_NOW.tall; b.scale.x = b.scale.z = wide * (1 - PULL_NOW.tall * 0.5) }
     // (item 1225: bent a little to his cook table reaching out over it for the plate or putting it back; walked with upright; item 1430: and
     // over the door's steps as upright without it, called in before he's got to it: leant in, his front's in the step before him)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && ((!!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) || onSteps > 0)
@@ -6329,7 +6333,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     ACTS_NOW.tongs = ts.at === 'hand' && !ts.move
     ACTS_NOW.feels = showing
     ACTS_NOW.fanning = fs.at === 'hand' && !fs.move
-    ACTS_NOW.door = bedOn ? doorWalk.current?.act ?? null : null
+    // (item 2026: at a door, his hand on it; up the stair and down it; over the cat with its supper; up to the hood's cord; at his phone)
+    ACTS_NOW.said = bedOn ? doorWalk.current?.act ?? stairSaid ?? (bd.phase === 'cat' && catTrip.current && crouchOf(catTrip.current.t, catTrip.current.order) > 0.6 ? FEEDS : null)
+      : act === 'cord' && cordPull.current && !cordPull.current.cut ? pullActs(cordPull.current.t)
+        : act === 'phone' && cell.k > 0.5 && !cell.laid ? (cell.does.ear > 0.5 ? CALLS : SWIPES) : null
     const a = bossActs(acts, act, ACTS_NOW, edit ? 0 : dt), rest = acts.rest.id, acted = !atEase(acts.player)
     if (acted && !ownEyes()) {
       layBodyActing(a, b, null)

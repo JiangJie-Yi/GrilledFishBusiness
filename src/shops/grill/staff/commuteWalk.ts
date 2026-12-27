@@ -117,6 +117,8 @@ export type TripPose = {
   p: THREE.Vector3; yaw: number | null; vis: number; shown: boolean
   /** how far into their nod (0..1..0); stretching while they finish up */
   nod: number; stretch: boolean; walking: boolean
+  /** (item 2026) through that nod (0..1): a bow, as game/staff/crewMotions has it (StaffFigure's `job.bow`) */
+  bow?: number
   /** (item 1393) at the front door on their way out, turned to the room or going through it: it's to stay open for them (shopFront's DOOR_BOUND) */
   door?: boolean
 }
@@ -208,7 +210,7 @@ export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.V
     const k = Math.min(1, tr.nod / NOD_S)
     // (item 1393: the front door kept open for them: stood there, they were nobody going through it, and it slid shut on them, pushed them a hand's
     // breadth aside, and let them go back 0.3 m in a frame as they turned to go)
-    return { p, yaw: Math.atan2(back.x, back.z), vis: 1, shown: true, nod: Math.sin(Math.PI * k), stretch: false, walking: false, door: st === undefined }
+    return { p, yaw: Math.atan2(back.x, back.z), vis: 1, shown: true, nod: Math.sin(Math.PI * k), bow: k, stretch: false, walking: false, door: st === undefined }
   }
   // (giving way to whoever's just ahead on their own way)
   // (face to face, only the one of the two whose name comes later gives way: both did, and the two crept past each other; item 1393: and each in

@@ -87,8 +87,8 @@ export type FireNow = {
   feels: boolean
   fanning: boolean
   clock: number
-  /** (item 2026) at a door, his hand on it: what he does with it */
-  door?: Said | null
+  /** (item 2026) at a door, on the stair, over the cat's bowl, at the hood's cord, his phone: what he does there (by its own time: `t` NaN) */
+  said?: Said | null
 }
 /** a frame of it: what to lay over him just now, at `act` (Boss's), `dt` s of the game's on from the last */
 export function bossActs(k: BossActing, act: string, now: FireNow, dt: number): Acting {
@@ -110,8 +110,9 @@ export function bossActs(k: BossActing, act: string, now: FireNow, dt: number): 
   if (rest) {
     // (what he does with a moment to himself is no quicker nor bigger for the fire's being busy)
     go.id = rest; go.t = u; go.side = k.side; go.amp = 1; go.crisp = 0
-  } else if (now.door) {
-    go.id = now.door.id; go.t = now.door.t; go.side = now.door.side ?? 1; go.amp = now.door.amp ?? 1; go.crisp = 0
+  } else if (now.said) {
+    const s = now.said
+    go.id = s.id; go.t = s.t; go.side = s.side ?? 1; go.amp = s.amp ?? 1; go.crisp = 0; go.free = s.free ?? 1; go.freeL = s.freeL ?? go.free
   } else if (act === 'hold') {
     if (G.beat.id) { go.id = G.beat.id; go.t = G.beat.t; go.free = G.beat.free; go.side = G.beat.side }
   } else if (act === 'dab') {

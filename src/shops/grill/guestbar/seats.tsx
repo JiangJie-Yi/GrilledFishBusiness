@@ -37,6 +37,7 @@ import type { StoolRest } from '@/game/staff/stoolTidy'
 import type { Stuck } from '@/game/service/closing'
 import type { GuestCatRun } from './guestCat'
 import type { GuestFanRun } from './guestFan'
+import { actsOn } from '@/shops/grill/guestbar/guestActs'
 import type { WaterTap } from '@/game/service/waterCups'
 import type { WaterRun } from '@/game/guests/waterErrand'
 import type { Leaf } from '@/game/guests/fridgeHands'
@@ -721,6 +722,8 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, t: number, ent
     // (item 1463, its review: stood up straight where they stand till that's worked out, out from its handle: bowed there, their heads went into
     // its top)
     s.stoop = (deep ?? 0) * Math.sin(Math.PI * Math.min(1, Math.max(0, (f - B.open) / (B.put - B.open))))
+    // (item 2026: and the whole of them in it, a look in along it)
+    actsOn(ga, 'shoes', (f - B.open) / (B.put - B.open))
     // (its door open from the hand's pull till it's pushed shut)
     // (item 1463: then shut at once, not held open a moment more)
     if (opening) SHOE_CELLS.kick.set(cell, performance.now())

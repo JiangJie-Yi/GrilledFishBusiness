@@ -75,6 +75,7 @@ import { delayOf, FADE_S, paceOf } from '@/game/staff/commute'
 import { abandoned, askew, leftAs, nextStool, standBehind, STOOL_TIDY_S, tidyAt, tidyBend, tidyGrip, TIDY_LEAN, type StoolRest } from '@/game/staff/stoolTidy'
 import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnClear, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { tripDoor, tripFaces, tripHands } from '@/shops/grill/staff/tripDoor'
+import { actsOn, PAYS_U } from '@/shops/grill/guestbar/guestActs'
 import { folkAtDoor, frontStep, standAtDoor, wcDoorStep, type AtFront } from '@/shops/grill/guestbar/guestDoor'
 import { leaveDoor } from '@/shops/grill/staff/doorRun'
 import { carryHand } from '@/scene/people/cleanTools'
@@ -599,6 +600,8 @@ const lateUp = (s: Shown) => !!s.late && (s.umbLeave ? (s.outT ?? 0) < catchHold
  * them a second at its hardest, and where their head's middle is over their feet (their group's units) */
 const BARE_STOOP = 0.15, SHAKE_NOW = newShakeOff(), FLUNG_RATE = 70, FLUNG_UP = 0.62, FLUNG_AT = new THREE.Vector3()
 /** (item 1764's review) a takeaway's things against the rain, none yet: made once, as a folding umbrella of theirs comes out */
+/** (item 2026) how long sitting down takes: the stool drawn out, up onto it, slid in on it */
+const SITS_S = STOOL_PULL_S + STOOL_STEP_S + STOOL_SLIDE_S
 const bareGear = (): GearAt => ({ umb: -1, pose: newUmbPose(), standAt: null, coat: -1, worn: false, coatPose: null, bundle: 0 })
 function blowAlong(s: Shown, g: THREE.Group, ga: GearAt, pose: UmbPose, raw0: number, waitD: number, went: number) {
   const outside = raw0 < waitD
@@ -1932,6 +1935,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     const up = to ? w.up ?? 0 : 0, b = fridgeBeat(s.t, leaf, FRIDGE_BEAT, up), hop = hopAt(s.t, hopTop(up), up, HOP_NOW)
     if (up > 0 && fe.rise > 0 && hop.y <= 0) landSound(g.getWorldPosition(OWN_V))
+    // (item 2026: the whole of them in it: not jumping for it, that's the hop's)
+    if (up <= 0) actsOn(gearAtOf(s), 'fridge', s.t / FRIDGE_T.end)
     fe.rise = hop.y * (w.rise ?? 0)
     fe.tall = hopTall(hop)
     // (the body goes up, not the group: their soft shadow stays on the floor, a little smaller)
@@ -7534,6 +7539,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const toLeaf = g ? standAtDoor(s.front?.door, g) : null
         if (g) g.rotation.y = s.t < dt * 1.5 ? Math.atan2(dir.x, dir.z) : toLeaf !== null ? turnToward(g.rotation.y, toLeaf, tick(dt)) : turnToward(g.rotation.y, d < stand ? Math.atan2(dir.x, dir.z) : st.yaw, dt * 1.5)
         if (g && s.front) folkAtDoor(gearAtOf(s), g, s.front.door)
+        // (item 2026: the stool drawn out and up onto it with the whole of them; its last, slid in on it, below)
+        if (s.pullT) actsOn(gearAtOf(s), 'sitDown', s.pullT / SITS_S)
         // (welcomed in as they come through the noren: the owner's call passed along by those in (crewTalk, item 324: only the owner and
         // the first server had said it))
         // (item 832: as they come in at the door, not as they're first seen out in the street)
@@ -7714,6 +7721,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (sliding in to the bar with their stool, then sat where it's always stood)
         if (s.slideT !== undefined && s.slideT < STOOL_SLIDE_S) {
           s.slideT += dt
+          actsOn(gearAtOf(s), 'sitDown', (STOOL_PULL_S + STOOL_STEP_S + s.slideT) / SITS_S)
           const k = Math.min(1, s.slideT / STOOL_SLIDE_S)
           SEAT_PULL.set(s.seat, STOOL_OUT * (1 - k * k * (3 - 2 * k)))
         } else SEAT_PULL.set(s.seat, 0)
@@ -8594,6 +8602,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const toLeaf = g && !atTill ? standAtDoor(s.front?.door, g) : null
         if (g) g.rotation.y = s.t < 0.8 ? st.yaw : toLeaf !== null ? turnToward(g.rotation.y, toLeaf, tick(dt)) : turnToward(g.rotation.y, atTill ? payYaw(counters) : Math.atan2(-dir.x, -dir.z), dt * 1.5)
         if (g && s.front) folkAtDoor(gearAtOf(s), g, s.front.door)
+        // (item 2026: up off their stool, a look round for it as it's pushed home; and at the till, their money over to the tray)
+        if (s.t < 1) actsOn(gearAtOf(s), 'standUp', s.t / (STOOL_HOME_AT + STOOL_SLIDE_S))
+        else if (atTill && TILL_STATE.payer === s.id && TILL_STATE.k >= 0) actsOn(gearAtOf(s), 'pay', (PAYING.u - PAYS_U[0]) / (PAYS_U[1] - PAYS_U[0]))
         // (item 1953: a child up on the step a little nearer the counter, eased in as they come to it and out as they go)
         const nearer = atTill ? payNearer(folkSpec(s.id).size) : 0
         if (g && (nearer > 0 || s.payNear)) {
@@ -10536,14 +10547,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       ;(w as { look?: number }).look = w.yaw
       o.visible = pose.shown
       o.userData.fade = tr.done ? 1 : pose.vis
-      o.userData.nod = pose.nod
+      o.userData.nod = pose.nod; o.userData.bow = pose.bow
       o.userData.stretch = pose.stretch
       // (off to home or just in: the shop's tray left at the shop, their hands at their sides (item 797, the owner's 「下班身上還有餐盤」))
       o.userData.trayDown = true
       tripHands(o, tr)
     }
     /** (item 1407) that walk over, or called off: its fading, nod and stretch off them (they went with the redraw after) */
-    const walked = (o: THREE.Group) => { o.userData.fade = 1; o.userData.nod = 0; o.userData.stretch = false }
+    const walked = (o: THREE.Group) => { o.userData.fade = 1; o.userData.nod = 0; o.userData.bow = undefined; o.userData.stretch = false }
     // takeaways (game/takeout): each order's customer in at the door to the genkan's edge, waiting there, and once their box is in their
     // hands out again; the box in a server's hands as they carry it out
     {
@@ -11188,6 +11199,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1463: from their feet the way they face, their figure's stoop: their group was tipped over the bar's x, forward only as far
           // as they happened to face along it (a sixth of their bowing aside))
           v.stoop = v.bow !== undefined && v.bow >= 0 ? 0.16 * Math.sin(Math.PI * v.bow) : v.fan ? v.fan.lean : 0
+          if (v.bow !== undefined && v.bow >= 0) actsOn(v.gear ??= bareGear(), 'shoes', v.bow)
           if (import.meta.env?.DEV) g.userData.stoop = v.stoop
           // (item 1431: as high as they clear the genkan's floor and its edges, leant as they are: guestbar/doorStand)
           standGuest(counters, g, v.id, step, 0, v.phase === 'sit' && !v.fan)
