@@ -69,6 +69,19 @@ describe('the ink line round the drinks', () => {
       }
     }
   })
+  it('(item 2027) and the foot of one tipped up is shut from side to side for its depth too: the line\'s inside isn\'t seen through its glass as a black disc', () => {
+    for (const id of IDS) for (const of of ['full', 'open'] as const) {
+      const own = faces(drinkLine(id, of), false)
+      // (a can, a paper pack: nothing of them is seen through)
+      if (!own.length) continue
+      const low = Math.min(...own.flatMap((t) => [t.a.y, t.b.y, t.c.y])), foot = own.filter((t) => Math.max(t.a.y, t.b.y, t.c.y) < low + 1e-6)
+      const r = Math.max(0.01, ...foot.flatMap((t) => [t.a, t.b, t.c].map((p) => Math.hypot(p.x, p.z))))
+      for (let a = 0.05; a < 6.2; a += 0.31) for (const at of [0, 0.4, 0.9]) {
+        const p = new THREE.Vector3(Math.sin(a) * r * at, low, Math.cos(a) * r * at)
+        expect(foot.some((t) => t.containsPoint(p)), `${id} ${of} ${a} ${at}`).toBe(true)
+      }
+    }
+  })
   it('leaves room between one drink\'s line and the next\'s, along the shelf and back into it', () => {
     FRIDGE_UNITS.forEach((u, n) => u.shelves.forEach((s, r) => {
       const { xs } = shelfLayout(n, r)

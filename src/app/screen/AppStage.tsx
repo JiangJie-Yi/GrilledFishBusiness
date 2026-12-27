@@ -197,7 +197,8 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                 {/* (and what's in its drawer, the float and the cash customers' bills, not in the cash till it's taken out (item 195)) */}
                 <p><span>{tl(lang, '收銀機裡（還沒取出）', 'レジの中（未回収）', 'In the till, not taken')}</span>
                   <b className="money">{cashFigure(drawerTotal(TILL_CASH.drawer))}</b></p>
-                <p><span>{tl(lang, '供品費用', 'お供え', 'Offerings')}</span><b className="money">−{moneyFigure(ledger.offering ?? 0)}</b></p>
+                {/* (the shrine's offerings while they were paid for in cash; a bottle of the shop's own since item 2027, so only in books from before it) */}
+                {(ledger.offering ?? 0) > 0 && <p><span>{tl(lang, '供品費用', 'お供え', 'Offerings')}</span><b className="money">−{moneyFigure(ledger.offering ?? 0)}</b></p>}
                 <p><span>{tl(lang, '宣傳費（買評價）', '宣伝費（クチコミ）', 'Promotion (reviews)')}</span><b className="money">−{moneyFigure(ledger.promo ?? 0)}</b></p>
                 {/* (item 696: what's gone on gifts for the staff; item 1679, their dinners out and trips with it) */}
                 <p><span>{tl(lang, '員工福利', '福利厚生', 'Staff perks')}</span><b className="money">−{moneyFigure(ledger.gift ?? 0)}</b></p>

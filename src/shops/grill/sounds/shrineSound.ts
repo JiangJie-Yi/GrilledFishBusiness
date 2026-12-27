@@ -252,23 +252,42 @@ export function shrineDoor(open: boolean) {
 }
 
 const POUR_SAT = new THREE.Vector3()
+/** (item 2027) the bottle offered set down on the shelf, at `at`: its foot's low knock on the wood, the glass's own short ring over it, and a fainter one as it rocks back */
+export function bottleDown(at: THREE.Vector3, camera: THREE.Camera) {
+  try {
+    const a = ctx()
+    const t = a.currentTime + 0.01
+    const out = a.createGain(), p = a.createStereoPanner()
+    out.gain.value = 0.5 * Math.min(1, 1.8 / (camera.position.distanceTo(at) + 0.6))
+    p.pan.value = Math.max(-0.8, Math.min(0.8, POUR_SAT.copy(at).project(camera).x))
+    out.connect(p).connect(a.destination)
+    for (const [late, k] of [[0, 1], [0.11, 0.25]]) {
+      knock(a, out, t + late, 0.62, 0.34 * k)
+      ring(a, out, t + late, 2350, 0.05 * k, 0.17)
+      ring(a, out, t + late, 3910, 0.022 * k, 0.1)
+    }
+  } catch {
+    // (no audio: silent)
+  }
+}
 /**
  * The one pour's sound wherever sake's poured (item 633, the owner's 「倒酒的音效應統一，供酒的也是」: the shrine's cups, the tasting at the
  * sake stand and the third cook's tokkuri at the pass; only the shrine's was heard): pourSake, `len` seconds, at `at` in the world, as loud
- * as the camera's near and from the side of the picture it's on
+ * as the camera's near and from the side of the picture it's on; `deep` (item 2027) as pourSake has it
  */
-export function pourSakeAt(len: number, at: THREE.Vector3, camera: THREE.Camera) {
+export function pourSakeAt(len: number, at: THREE.Vector3, camera: THREE.Camera, deep = 1) {
   const d = camera.position.distanceTo(at)
   const x = POUR_SAT.copy(at).project(camera).x
-  pourSake(Math.max(0.25, len), Math.min(1, 1.8 / (d + 0.6)), x)
+  pourSake(Math.max(0.25, len), Math.min(1, 1.8 / (d + 0.6)), x, deep)
 }
 
 /**
  * Sake poured from the flask into one of the little cups (the owner's): a thin stream's trickle, its note rising as the cup fills (a small
  * cup's ring going up as the space in it shrinks), a few soft glugs from the flask's neck; `len` how long this cup's pour lasts (s), `level`
- * how loud for how near the camera is (0..1), `pan` where it is across the picture (-1 left .. 1 right)
+ * how loud for how near the camera is (0..1), `pan` where it is across the picture (-1 left .. 1 right); `deep` (item 2027), how much lower
+ * its notes are than a little cup's: the flask filled from the bottle, a bigger, hollower thing, 0.6
  */
-export function pourSake(len: number, level: number, pan: number) {
+export function pourSake(len: number, level: number, pan: number, deep = 1) {
   try {
     const a = ctx()
     const t = a.currentTime + 0.01
@@ -281,8 +300,8 @@ export function pourSake(len: number, level: number, pan: number) {
     const stream = noise(a, len + 0.1, (x) => Math.min(1, x * 12) * Math.min(1, (1 - x) * 6) * (0.75 + 0.25 * Math.sin(x * 70)))
     const band = a.createBiquadFilter(), band2 = a.createBiquadFilter(), sg = a.createGain()
     band.type = 'bandpass'; band.Q.value = 6
-    band.frequency.setValueAtTime(900, t)
-    band.frequency.exponentialRampToValueAtTime(2300, t + len)
+    band.frequency.setValueAtTime(900 * deep, t)
+    band.frequency.exponentialRampToValueAtTime(2300 * deep, t + len)
     band2.type = 'highpass'; band2.frequency.value = 500
     sg.gain.value = 0.9
     stream.connect(band).connect(band2).connect(sg).connect(out)
@@ -290,8 +309,8 @@ export function pourSake(len: number, level: number, pan: number) {
     // (the cup's own ring under it, rising with it)
     const o = a.createOscillator(), og = a.createGain()
     o.type = 'sine'
-    o.frequency.setValueAtTime(620, t)
-    o.frequency.exponentialRampToValueAtTime(1250, t + len)
+    o.frequency.setValueAtTime(620 * deep, t)
+    o.frequency.exponentialRampToValueAtTime(1250 * deep, t + len)
     og.gain.setValueAtTime(0, t)
     og.gain.linearRampToValueAtTime(0.035, t + 0.08)
     og.gain.setValueAtTime(0.035, t + len - 0.1)
@@ -304,7 +323,7 @@ export function pourSake(len: number, level: number, pan: number) {
     for (let k = 0; k < glugs; k++) {
       const tk = t + 0.12 + (k + Math.random() * 0.4) * (len - 0.2) / glugs
       const g = a.createOscillator(), gg = a.createGain()
-      const f0 = 260 + k * 60 + Math.random() * 30
+      const f0 = (260 + k * 60 + Math.random() * 30) * deep
       g.type = 'sine'
       g.frequency.setValueAtTime(f0 * 1.6, tk)
       g.frequency.exponentialRampToValueAtTime(f0, tk + 0.05)
