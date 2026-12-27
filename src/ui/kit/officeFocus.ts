@@ -7,8 +7,9 @@ import { keep } from '@/game/system/hotKeep'
  */
 // (`mood`: one so unhappy they may quit (autoPilot's warning): nothing to answer, their card on 人事 to see to them on (praise, a rest, the
 // staff dinner over the cards))
-export type StaffAsk = 'lodge' | 'stay' | 'mood'
-export type AskLink = { staff: string; ask: StaffAsk }
+// (item 1960: `row`: two living upstairs at odds, the owner may sit them down (`other`: whom they're at odds with); `three`: two of them asking the owner which it's to be: both on 關係)
+export type StaffAsk = 'lodge' | 'stay' | 'mood' | 'row' | 'three'
+export type AskLink = { staff: string; ask: StaffAsk; other?: string }
 
 // (kept through a hot update while the game's being worked on (game/system/hotKeep, item 1751): a fresh copy's own, empty, left whoever
 // was told by the copy before (the 3D room's or the page's) hearing nothing more)
@@ -28,8 +29,8 @@ export const onOfficeFocus = (f: () => void) => {
 }
 export const officeFocusAt = () => OFFICE_FOCUS.at
 /** the office's tab a request's answered on */
-export const askTab = (ask: StaffAsk): 'staff' | 'bonds' => (ask === 'stay' ? 'bonds' : 'staff')
+export const askTab = (ask: StaffAsk): 'staff' | 'bonds' => (ask === 'stay' || ask === 'row' || ask === 'three' ? 'bonds' : 'staff')
 /** whether a request's still waiting for its answer (their rota's: `lodgeAsk` set, `compAsk` 0 or more); one unhappy, while they're still
- * with the shop */
-export const askOpen = (l: AskLink, rota: { lodgeAsk?: number; compAsk?: number } | undefined) =>
-  !!rota && (l.ask === 'lodge' ? rota.lodgeAsk !== undefined : l.ask === 'stay' ? (rota.compAsk ?? -1) >= 0 : true)
+ * with the shop. (item 1960) `hearts`: whether two can be sat down yet today, whether the owner's still to answer the two of them */
+export const askOpen = (l: AskLink, rota: { lodgeAsk?: number; compAsk?: number } | undefined, hearts?: { row: (a: string, b: string) => boolean; three: boolean }) =>
+  !!rota && (l.ask === 'lodge' ? rota.lodgeAsk !== undefined : l.ask === 'stay' ? (rota.compAsk ?? -1) >= 0 : l.ask === 'row' ? !!hearts?.row(l.staff, l.other ?? '') : l.ask === 'three' ? !!hearts?.three : true)
