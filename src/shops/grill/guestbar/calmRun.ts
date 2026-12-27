@@ -74,6 +74,9 @@ export const CALM_FLOOR = keep(import.meta.hot, 'CALM_FLOOR', {
   dish: (_guest: number): { at: 'made' | 'set' | 'out'; by?: string | null } | null => null,
 })
 
+/** whether one of the floor's is a server: whose it is to go over to a customer to say sorry, and to stand ready for a dish on the house, before anybody else there may be on it */
+export const isServer = (id: string | undefined) => !!id && CREW_ROLES.get(id) === 'server'
+
 /** what the cook (GuestBar3D's platerRun) turns from for a dish on the house, nothing in his hands yet and nobody waiting on it: the way home, or off to an odd job (the low rack, the skewers, the
  * grater, the rice balls, a stir of the soup) */
 export const LEAVES_OFF: ReadonlySet<string> = new Set(['home', 'settle', 'toRackLow', 'toSkTray', 'toGrate', 'toShape', 'toSoup'])

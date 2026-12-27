@@ -264,7 +264,7 @@ import { gateCut, LIP_H, STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AF
 import { CAT_FEED, CAT_MEAL, COAL_ROUND, FRIDGE_MODEL, SEEN, SELF_DRINK, drinkGone, emptyOf, pullOut, seenLately } from './bar'
 import { CALM_ASK, PREP_JOB, RICE_ERRAND, SIDE_EATING, kidTreat, seatAlong, WATER_DISP, UTILITY } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
-import { CALM_FLOOR, calmGot, calmRound, calmShut, hastens, LEAVES_OFF, sorryBow, sorryNext, sorryTake, TREAT_AT, treatSaid, treatServed, treatTake } from './guestbar/calmRun'
+import { CALM_FLOOR, calmGot, calmRound, calmShut, hastens, isServer, LEAVES_OFF, sorryBow, sorryNext, sorryTake, TREAT_AT, treatSaid, treatServed, treatTake } from './guestbar/calmRun'
 import { BOW_LEN, BOW_OVER, bowAt, bowFace, claspAt } from '@/game/staff/bow'
 import { floorBow } from './staff/ownerBow'
 import { HANDS_BUSY, MENU_HANDS } from '@/game/guests/pastime'
@@ -3543,6 +3543,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const w = waiters.current[wi]
     return !!w && !!servers[wi] && !w.out && !offToday(wi) && (w.phase === 'idle' || w.phase === 'toWait' || (w.phase === 'back' && w.run === null && !(w.carry ?? []).length && !w.stack))
   }
+  /** (item 2023) and they're one of the servers (calmRun's isServer) */
+  const servesNow = (wi: number) => isServer(servers[wi]?.id) && freeNow(wi)
   /** (item 2023) whether server `wi`, done with what they were at, stands ready for a dish on the house nearly made, nobody else free to take it out (calmServe's standsBy); `waited`, something
    * else is waited on out there */
   const standsFor = (wi: number, waited: boolean) => {
@@ -3551,7 +3553,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (no row free at the counter to set it down in: theirs to free one first)
     if (!treatOut() && (!its || freeRow() < 0)) return false
     const due = treatOut() ? 0 : treatDue(TREAT_AT[pl.phase] ?? null, Math.max(0, pl.len / SERVER_SPEED - pl.t), j!.of - (pl.phase === 'cookStation' ? pl.t : 0))
-    return standsBy({ due, waited, taken: waiters.current.some((x, k) => k !== wi && !x.waitAt && x.phase !== 'toWait' && freeNow(k)) })
+    return standsBy({ due, waited, taken: waiters.current.some((x, k) => k !== wi && servesNow(k) && !x.waitAt && x.phase !== 'toWait') })
   }
   /** (item 2023) what the seeing to of those kept waiting goes by (guestbar/calmRun): who and what is where just now */
   useEffect(() => {
@@ -3568,7 +3570,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       },
       here: (id: number) => { const n = guestSeat(id); return n >= 0 && guestSits(id, n) },
       free: (id: string) => { const wi = servers.findIndex((s) => s?.id === id); return wi >= 0 ? freeNow(wi) : TILL_STATE.k < 0 && !PHONE.at },
-      anyFree: () => !ownerServes && servers.some((_, i) => freeNow(i)),
+      anyFree: () => !ownerServes && servers.some((_, i) => servesNow(i)),
       going: (guest: number) => waiters.current.some((w) => (w.phase === 'sorryGo' || w.phase === 'sorryAt') && w.sorry === guest),
       dish: (guest: number) => {
         const b = passQ.current.find((x) => !!x.treat && x.guest === guest)
