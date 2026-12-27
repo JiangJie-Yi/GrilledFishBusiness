@@ -253,7 +253,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             )}
             book={(
               <Notebook dish={dish} lang={lang} notes={notes} entries={entriesOf(dish.id)}
-                partCost={(p) => partCost(dish, p, riceNow())} priceOf={(p) => menuPrice(dish, p, riceNow())}
+                partCost={(p) => partCost(dish, p, riceNow())} putAt={(p) => menuPrice(dish, p, riceNow())}
                 chef={(() => { const c = staffOf(dish.id, 'chef')[0]; return c ? personName(c, lang) : null })()}
                 talk={talkBy[dish.id] ?? []} onTalk={(text) => chefChat(dish, text)} {...menuOps} />
             )}

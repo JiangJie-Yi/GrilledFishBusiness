@@ -25,13 +25,15 @@ import { batchOf, ONIGIRI_TRAY, RICE, SUPPLIES } from '@/shops/grill/bar'
 /** how a sack's made up (each 0..1 unless said): stood on its foot, from lying on its back; its seam pulled off; its mouth open, and its neck rolled down outside; its rice gone out of it;
  * flat and folded up; pressed down on itself as it lands (less than 0: drawn up) */
 export type SackShape = { stood: number; pulled: number; open: number; rolled: number; empty: number; folded: number; squash: number
-  /** the wooden measure stood in its rice: down in it (1), up over it (0) */
-  cup: number }
-/** a sack's parts as they're drawn (dining/riceSacks): the whole of it, moved about, its middle where the lying one's is; how big it is (a 5 kg one's 1), and where its mouth and its foot are
- * along it as it stands open (its own units, times its size) */
-export type SackParts = { all: THREE.Object3D; size: number; mouth: number; foot: number
-  /** made up so, this frame */
-  shape: (s: Readonly<SackShape>) => void }
+  /** lying, hung down round the one it's on (1) */
+  over: number
+  /** the wooden measure stood in its rice: down in it (1), up over it, not there (0); and how much rice there is in it */
+  cup: number; full: number }
+/** a sack's parts as they're drawn (dining/riceSacks): the whole of it, moved about, its middle where the lying one's is; how wide and how long it is beside a 5 kg one (what's where along it:
+ * dining/riceSackShape's SACK) */
+export type SackParts = { all: THREE.Object3D; wide: number; long: number
+  /** made up so, this frame; the measure where `cup` has it (its own middle, in the sack's frame), when it's in somebody's hand */
+  shape: (s: Readonly<SackShape>, cup?: THREE.Matrix4 | null) => void }
 /** (item 2021) one of the sacks that's seen */
 export type Bag = { id: number; kind: RiceId; at: 'pile' | 'front' | 'arms'
   /** which place of those there it has: from the bottom of the pile up; at the front, from the bin */

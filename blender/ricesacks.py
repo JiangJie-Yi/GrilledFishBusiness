@@ -245,8 +245,9 @@ def lying(i, j, over=False):
     front = q <= 1.000001
     t = q if front else 2 - q                                                        # (-1..1 across it, whichever side)
     s, end = swell(v), 1 if v > 0.5 else -1
-    x = W / 2 * (0.985 - 0.055 * s) * t * (1.05 - 0.05 * t * t)
-    y = (v - 0.5) * L
+    # (full, it's drawn in: narrower across its middle than flat, a little shorter)
+    x = (0.190 - 0.018 * s) * t * (1.05 - 0.05 * t * t)
+    y = (v - 0.5) * L * 0.94
     c = crown(v, t)
     if s <= 0:
         # (its corners stood out, the hem between them drawn in)
@@ -555,7 +556,7 @@ if PREVIEW:
     shot("pile", (-0.82, 1.18, 1.42), (0.06, 0.20, 0.02), 50)
     # (the seven, open and lying, well off to one side)
     for k, kind in enumerate(KINDS):
-        size = {"inochi": 0.78, "kinukyo": 1.17}.get(kind, 1.0)
+        size = {"inochi": 0.78, "kinukyo": 1.12}.get(kind, 1.0)
         one(kind, "Rolled", (4 + k * 0.42, 0, 0.35), 0, False, size)
         one(kind, "", (4 + k * 0.45 - 0.09, DOWN * size, -0.25), 0, True, size)
     shot("seven", (5.26, 1.5, 2.6), (5.26, 0.12, 0.0), 38, 1400, 700)
