@@ -736,6 +736,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下請人出來吹吹風: ['クリックで誰かに涼みに出てもらう', 'Click to ask someone out for some air'],
   有人要出來吹風了: ['誰かが涼みに出てくる', "Someone's coming out"],
   現在沒有人有空出來: ['今は誰も手が空いていない', 'Nobody is free just now'],
+  '有人正要走過去，等一下': ['人が通るところ。少し待って', 'Someone is going through'],
   曬著的衣服: ['干してある洗濯物', 'The washing'],
   點一下請人收進來: ['クリックで取り込んでもらう', 'Click to have it taken in'],
   有人要去收了: ['誰かが取り込みに行く', "Someone's on their way"],

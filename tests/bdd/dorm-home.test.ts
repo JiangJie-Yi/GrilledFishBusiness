@@ -128,7 +128,7 @@ feature('二樓的日常', () => {
   })
 
   scenario('家事一天做一次，做到哪裡看得到', ({ given, when, then, and }) => {
-    given('洗衣籃是滿的：五件衣服、四條毛巾', (w) => { w.r = room(5, 1, 13 * 60); w.r.h.done = {}; w.r.h.wash = { clothes: 5, towels: 4, piled: 0, hung: 0 } })
+    given('洗衣籃是滿的：五件衣服、四條毛巾', (w) => { w.r = room(5, 1, 13 * 60); w.r.h.done = {}; w.r.h.wash = { clothes: 5, towels: 4, piled: 0, hung: 0, drum: 0 } })
     when('溫和的人把衣服摺了、毛巾晾了', (w) => {
       setAct(w.r.h, 'a', 'fold', null, w.r.ctx, false)
       w.steps = new Set<string>()
@@ -137,9 +137,10 @@ feature('二樓的日常', () => {
       go(w.r.h, w.r.ctx, 40)
     })
     then('衣服一件一件從籃子裡少掉、疊起來', (w) => { for (const s of ['5/0', '4/0', '4/1', '3/1', '0/5']) expect([...w.steps]).toContain(s) })
-    and('四條毛巾都掛上了', (w) => { expect(w.r.h.wash).toEqual({ clothes: 0, towels: 0, piled: 5, hung: HANGS }) })
+    and('四條毛巾都掛上了', (w) => { expect(w.r.h.wash).toEqual({ clothes: 0, towels: 0, piled: 5, hung: HANGS, drum: 0 }) })
     and('這一天不會有人再摺一次、再晾一次', (w) => { for (const a of ['fold', 'towels'] as const) expect(weightOf(a, { nature: 'gentle', worn: false }, now({ done: w.r.h.done }))).toBe(0) })
-    and('隔天又有一籃新的', (w) => { newDay(w.r.h, 2, 11 * 60); expect(w.r.h.wash).toEqual({ clothes: 5, towels: 4, piled: 0, hung: 0 }); expect(w.r.h.done).toEqual({}) })
+    // (item 2031: in the washing machine, taken out once it's done)
+    and('隔天洗衣機裡又有新的一批', (w) => { newDay(w.r.h, 2, 11 * 60); expect(w.r.h.wash).toEqual({ clothes: 0, towels: 0, piled: 0, hung: 0, drum: 9 }); expect(w.r.h.done).toEqual({}) })
   })
 
   scenario('拿了的東西會放回去：開始下一件事時手上是空的', ({ given, then }) => {
