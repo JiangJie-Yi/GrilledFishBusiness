@@ -72,10 +72,11 @@ export const drops = (what: IdleAct, now: { idle: boolean; free: boolean; owner:
 /**
  * Who one with nothing to do has a few words with: across the counter or the board, the till and the kitchen's near end, as they do in a small shop (`near`, the world's m; the nearest first). One as
  * free as they are; or, the shop not flat out, one stood at a job of their hands in the kitchen or at the till with nobody at it (they answer as they work), or one going by with nothing in their
- * hands (`pass`: over their shoulder as they go). Those stood at a customer's are with the customer. Broken off with either gone further off than `far`; `level`: on the same floor, the till's
- * high chair a good 0.8 up from it (at 0.6, whoever sat there had nobody to talk to all night)
+ * hands (`pass`: over their shoulder as they go). Those stood at a customer's are with the customer. Broken off with either gone further off than `far`: it carries from the till to the pass (9.9 m),
+ * a cook gone over there to plate up in the middle of it calls back over their shoulder (at 8, more than half of the talks ended on the first line, nobody answering). `level`: on the same floor, the
+ * till's high chair a good 0.8 up from it (at 0.6, whoever sat there had nobody to talk to all night)
  */
-export const TALK_BY = { near: 5.4, pass: 3.4, far: 8, level: 1.6 } as const
+export const TALK_BY = { near: 5.4, pass: 3.4, far: 11, level: 1.6 } as const
 /** the shop flat out from this load on (dozeNudge's CREW_LOAD: 0.55 is pressed): nobody with something in hand is talked to */
 export const TALK_LOAD = 0.85
 export type TalkMate = { d: number; free: boolean; stays: boolean; atPost: boolean; passing: boolean; quiet: boolean }

@@ -99,6 +99,7 @@ feature('員工沒事做的時候（第 1958、1959 項）', () => {
     then('閒著的那個先，再來是切菜的，再來是經過的', () => { expect(mayTalk(w.near, false)).toBe(true); expect(talkRank(w.near)).toBeLessThan(talkRank(w.cook)); expect(talkRank(w.cook)).toBeLessThan(talkRank(w.by)) })
     and('切菜的那個邊切邊回話，經過的邊走邊回', () => { expect(mayTalk(w.cook, false)).toBe(true); expect(mayTalk(w.by, false)).toBe(true); expect(mayTalk({ ...w.by, d: TALK_BY.pass }, false)).toBe(false) })
     and('六公尺外的太遠了', () => { expect(mayTalk(w.far, false)).toBe(false); expect(TALK_BY.far).toBeGreaterThan(TALK_BY.near) })
+    and('講到一半廚師走去出餐口擺盤，離收銀台快十公尺，話還是講得完', () => { expect(TALK_BY.far).toBeGreaterThan(Math.hypot(6.25 - 0.75, -5.5 - 2.75) + 0.5) })
     and('坐在收銀台高椅上的，跟站著的算同一層樓', () => { expect(TALK_BY.level).toBeGreaterThan(0.9); expect(TALK_BY.level).toBeLessThan(2.5) })
     but('店裡忙不過來時，不去吵手上有事的、走動的人', () => { expect(mayTalk(w.cook, true)).toBe(false); expect(mayTalk(w.by, true)).toBe(false); expect(mayTalk(w.near, true)).toBe(true) })
     and('端著東西走動的、在招呼客人的外場、正在說話的，都不找', () => {
