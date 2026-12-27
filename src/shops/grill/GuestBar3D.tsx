@@ -302,6 +302,7 @@ import { FloorGrid } from '@/shops/grill/editor/FloorGrid'
 import { PEOPLE_SCALE, STAFF_SCALE } from './guestbar/fixedSizes'
 import { backDoorAlong } from './guestbar/yardPlace'
 import { Delivery } from './guestbar/delivery'
+import { CourierGreet } from './staff/CourierGreet'
 import { DOOR_ASK, isCourier, VAN_NOW, vanCrossing, vanInLane, vanWantsLane } from './guestbar/vanNow'
 import { HeldRiceBall, WashedRice } from './guestbar/heldRice'
 import { beginCoal, coalYaw, endCoal, poseCoal, stepCoal } from './guestbar/coalAct'
@@ -18232,6 +18233,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {given && fridges && keeper && <Stocker key={keeper.id} counters={counters} fridges={fridges} who={keeper} />}
       {/* (item 1977: what's been ordered brought: a supplier's truck at the front, its driver in and out with the boxes) */}
       {given && <Delivery counters={counters} />}
+      {given && <CourierGreet shown={shownRef} onSay={onSay} />}
       {/* (item 1181: the cockroaches and rats a messy shop draws) */}
       {given && <Pests counters={counters} />}
       {/* (item 696: his companion down with him while the shop's shut by day, sat at the bar by his fire with her tea) */}

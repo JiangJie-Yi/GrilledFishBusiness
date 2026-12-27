@@ -47,7 +47,7 @@ import { DOOR_BOUND } from './shopFront'
 import { STOCKER_FIG } from './stocker'
 import { STOOLS_HELD } from './stoolsHeld'
 import { BOX, CLOTH, layRoad, paintOf, shownAt, VAN_URL, vanModel } from './vanModel'
-import { courierId, DOOR_ASK, SIGNING, SIGNS, VAN_NOW } from './vanNow'
+import { COURIER, courierId, DOOR_ASK, SIGNING, SIGNS, VAN_NOW } from './vanNow'
 import { LANE_TAKEN, ownerInLane, wayOf } from './walking'
 import { BACK_LEAF, backDoorAlong, barToFloor, floorToBar, floorYaw, YARD_PLACE } from './yardPlace'
 
@@ -165,6 +165,9 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
   const stools = useMemo(() => seatsOf(counters).map((s) => barToFloor(c0, s.stool)), [c0, counters])
 
   const leftOf = (v: Visit) => v.lots.reduce((n, l) => n + (l.at === 'floor' ? 0 : l.boxes.length), 0)
+  /** (item 2002) hello called in at the door, and his goodbye: heard by those about (staff/CourierGreet) */
+  const hail = (v: Visit) => { v.said = true; COURIER.helloAt = performance.now(); say(v, courierSays(v.van, langNow()).hello(minutesNow() % 1440)) }
+  const bye = (v: Visit, text: string) => { COURIER.byeAt = performance.now(); say(v, text) }
   const say = (v: Visit, text: string) => { STAFF_TALK.push(crewWord(performance.now() + 0.4, courierId(v.van), text, 2600)) }
   const courier = useMemo<Courier | undefined>(() => (van ? {
     cloth: CLOTH[van],
@@ -299,7 +302,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
       const o = dt > 0 ? calledFor(ON_ORDER.orders.list, min) : null
       // (item 1999: all of it down by the door and not signed for: the page loaded again as he was having it signed, he's been and gone)
       if (o && allDown(o)) { const who = whoSigns(handsNow(), SIGN_WAIT.all); signBy(o.id, who && who !== 'wait' ? who : 'driver') } else v = visit.current = o && come(o)
-      if (!v) { drawDoor(dt, null); drawPiles(dt); return }
+      if (!v) { COURIER.on = false; drawDoor(dt, null); drawPiles(dt); return }
       SPEAKERS.set(courierId(v.van), courierName(v.van, langNow()))
       setVan(v.van)
     }
@@ -397,7 +400,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
       if (q.v > 0.05 && q.d > a - 1.1 && q.d < b + 1.1) ON_WAY.door = now
       if (q.v > 0.05 && onStep(v.at.z)) stepMine(courierId(v.van), q.way[0].z < q.way[q.way.length - 1].z)
       if (o) { if (q.d > a - 0.9 && q.d < b + 0.1) DOOR_BOUND.add(o); else DOOR_BOUND.delete(o) }
-      if (carrying && !v.said && q.d > b - 0.3) { v.said = true; say(v, courierSays(v.van, langNow()).hello(minutesNow() % 1440)) }
+      if (carrying && !v.said && q.d > b - 0.3) hail(v)
     }
     if (carrying) {
       const left = q.at[q.way.length - 1 - (w.pts.length - w.lane)] - q.d
@@ -486,7 +489,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
       // ---- (item 1999) by the front door
       case 'bring': {
         const q = v.walk!
-        if (!v.said && q.len - q.d < 1.6) { v.said = true; say(v, courierSays(v.van, langNow()).hello(minutesNow() % 1440)) }
+        if (!v.said && q.len - q.d < 1.6) hail(v)
         if (v.lot >= v.lots.length - 2) ask(v, now)
         if (walk(SQUARE)) next(v, 'down')
         break
@@ -522,12 +525,12 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
           v.waited += dt
           const who = v.waited > SIGN_WAIT.all * 2 ? null : whoSigns(signersNow(), v.waited)
           // (nobody to: the slip tucked in with the boxes, and he's off)
-          if (who === null) { once(v, 'left'); signBy(v.id, 'driver'); say(v, courierSays(v.van, langNow()).nobody); v.waited = v.t + 1.1 } else ask(v, now)
+          if (who === null) { once(v, 'left'); signBy(v.id, 'driver'); bye(v, courierSays(v.van, langNow()).nobody); v.waited = v.t + 1.1 } else ask(v, now)
           break
         }
         // (somebody else than he'd turned to: over to them)
         if ((a.who === 'manager') !== v.till) { v.till = !v.till; next(v, 'meet', toSigner(v, w)); break }
-        if (a.who === 'manager') a.here = !!managerSat() && TILL_STATE.k < 0
+        if (a.who === 'manager') { a.by = managerSat() ?? ''; a.here = !!a.by && TILL_STATE.k < 0 }
         if (a.t < 0 && !a.here) { v.waited += dt; if (v.t > SIGN_WAIT.all) { SIGNING.ask = null; v.t = 0 } break }
         if (a.t < 0) { a.t = 0; say(v, courierSays(v.van, langNow()).hand(v.lots.reduce((n, l) => n + l.boxes.length, 0))) }
         a.t += dt
@@ -539,7 +542,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
         a.done = true
         signBy(v.id, a.who)
         SIGNING.ask = null
-        say(v, courierSays(v.van, langNow()).bye)
+        bye(v, courierSays(v.van, langNow()).bye)
         off()
         break
       }
@@ -705,6 +708,8 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     u.handsDown = !held && !u.note && !laying
     u.handsAt = u.reachR = undefined
     o.updateWorldMatrix(true, false)
+    const me = o.matrixWorld.elements
+    Object.assign(COURIER, { on: v.afoot && show > 0.5, id: v.id, who: courierId(v.van), van: v.van, x: me[12], y: me[13], z: me[14], yaw: Math.atan2(me[8], me[10]), carrying: !!lot && lot.at === 'arms', inside: v.at.z < 3.7, allIn: !v.places, waits: v.at.z > 3.7 && !u.walking })
     const { left, right } = HOLDS, p = truck.part
     if (seated) {
       const [wx, wy, wz] = CAB.wheel

@@ -1,6 +1,7 @@
 // (item 1977) Where a supplier's van and its driver are just now (guestbar/delivery says so each frame), for those outside that component who go by it: whoever's coming
 // in or going out while it's crossing before the door, the floor's staff and the stock keeper at the stock room, the cats out on the street. No React.
 import type { Vector3 } from 'three'
+import type { Van } from '@/game/stock/deliveries'
 import type { Asked } from '@/game/stock/doorStack'
 import { keep } from '@/game/system/hotKeep'
 
@@ -22,10 +23,13 @@ export const VAN_NOW = keep(import.meta.hot, 'VAN_NOW', {
 })
 /** (item 1999) the driver's board held out to be signed: whose order's, who's asked, whether they're there; how far through it is (s; -1: not begun) and whether it's done; since when they've
  * been asked (ms); where the pen's tip is as they sign (the world's), and how far their hand has come to it (0..1) */
-export type Ask = { id: number; who: Asked; here: boolean; t: number; done: boolean; at: number; tip: Vector3; k: number }
+export type Ask = { id: number; who: Asked; here: boolean; t: number; done: boolean; at: number; tip: Vector3; k: number; /** (item 2002) which of them it is, as they're known among the crew */ by?: string }
 export const SIGNING = keep(import.meta.hot, 'VAN_SIGNING', { ask: null as Ask | null })
 /** each beat of it (s): the board held out and looked down, their hand to it, their name put, their hand back, and it's done */
 export const SIGNS = { out: 0.55, reach: 0.3, write: 1.05, back: 0.3, done: 2.4 } as const
+/** (item 2002) the driver on foot, for those about him (staff/CourierGreet): whose order's he's here with and how he's known, where he is and which way he faces (the world's), his arms full, in
+ * past the door, carrying it all the way in himself, stood outside; when he last called hello and goodbye (performance.now()) */
+export const COURIER = keep(import.meta.hot, 'COURIER_NOW', { on: false, id: 0, who: '', van: 'food' as Van, x: 0, y: 0, z: 0, yaw: 0, carrying: false, inside: false, allIn: false, waits: false, helloAt: -1e9, byeAt: -1e9 })
 /** whether whoever's at the till is asked just now (their hands at it: guestbar/register) */
 export const tillAsked = () => !!SIGNING.ask && SIGNING.ask.who === 'manager' && SIGNING.ask.here && !SIGNING.ask.done
 /** whether one at the front door, going `out` or coming in, lets somebody through it first (GuestBar3D's, as its customers ask it; `waited`: how long so far, s) */

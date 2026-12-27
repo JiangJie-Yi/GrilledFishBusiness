@@ -270,6 +270,7 @@ export function portStep(T: PortTrip, o: THREE.Object3D, dt: number, now: number
       const a = asked(T.who)
       if (!a) { aimNext(T); break }
       a.here = true
+      a.by = T.who === 'owner' ? 'owner' : T.id
       if (a.t >= 0) phase(T, 'sign')
       break
     }

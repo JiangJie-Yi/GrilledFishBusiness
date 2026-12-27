@@ -19,6 +19,7 @@ import { OUT_RAIN } from '@/game/staff/rainTrip'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
 import { BOSS_LINES, bedLineText, doesLineDue, bossLineText, cashLineText, grillLineText, catFightLineText, catGoLineText, catMealText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
+import { nodDip } from '@/game/staff/romance'
 import { bossSituation } from '@/game/staff/talkTime'
 import { staffIn } from '@/game/staff/hearers'
 import { BOSS_MOVED } from '@/data/bossMoved'
@@ -113,7 +114,7 @@ const heardRush = (now: number, m: THREE.Object3D | null) => {
   const p = m.getWorldPosition(HEARD_AT), t = now - heardAt(RUSH, p.x, p.z)
   return t >= 0 && t < 2500
 }
-import { CREW_BONDS, LODGERS, ON_DUTY, OWNER_AT, OWNER_CHAT, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
+import { CREW_BONDS, LODGERS, ON_DUTY, OWNER_AT, OWNER_CHAT, OWNER_HEED, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
 import { askedBy, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, PAYING, STOOL_HANDS, holdChair, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { FAN, FAN_DUTY, fanHolds } from '@/game/world/wallFan'
@@ -1987,6 +1988,8 @@ const BOWL_IN_PALM = new THREE.Vector3(0, -0.03, 0.02)
 const CHOPS_IN_PALM = new THREE.Vector3(0, 0.035, 0)
 const HAND_AT = new THREE.Vector3()
 /** (item 1951) his phone's his own to put away: his acts say when; how long a call's each line comes to (s: heard, nodded to, answered); how far his head goes to it */
+/** (item 2002) how far round his head goes to somebody come by him (OWNER_HEED) */
+const HEED_MOST = 0.8
 const HIS_OWN_TIME = { idle: true, free: true, owner: 99, wanted: false, awake: true }, CELL_HEAD = { nod: 0, tip: 0 }
 const PALM_A = new THREE.Vector3()
 /** where to put a hand's bone, up and down in its own parent's frame, for its palm (drawn some way off it: drawnCentre) to come to `wy` in
@@ -6053,7 +6056,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1264: where he is (last frame's, as drawn), and whether he's in the shop and his own just now, for a word with his staff with the
     // shop shut (staff/closedTalk's): not at his futon, the bath, the shrine or the till's seat on his way, not out to a cat, not carried, not
     // out on a job (another figure of him walks it), not in the editor)
-    OWNER_AT.x = m.matrixWorld.elements[12]; OWNER_AT.y = m.matrixWorld.elements[13]; OWNER_AT.z = m.matrixWorld.elements[14]; OWNER_AT.act = act
+    OWNER_AT.x = m.matrixWorld.elements[12]; OWNER_AT.y = m.matrixWorld.elements[13]; OWNER_AT.z = m.matrixWorld.elements[14]; OWNER_AT.act = act; OWNER_AT.yaw = Math.atan2(m.matrixWorld.elements[8], m.matrixWorld.elements[10])
     // (item 1347, the owner's 「老闆在閒置時一直在擦桌子?」: the board wants wiping once it's been used, something on it or the shop open (his
     // second cook at it); his wiping (what he's doing in the end, at the board: not taken off it to his futon, a carry, a word) sees it clean,
     // three rounds of his cloth, and it's left be till it's used again)
@@ -7238,10 +7241,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1951: down to his phone's screen, over to it at his ear)
     const neckNow = phoning ? (parts.head?.userData.nod as { neck: number[] } | undefined)?.neck : undefined
     if (neckNow) cellHead(cell, neckNow, CELL_HEAD)
-    if (showing || acted || neckNow || Math.abs(acts.yaw) + Math.abs(acts.dip) > 1e-3) {
+    // (item 2002: up from what he's at to somebody come by him: round to them as far as it goes, and a nod)
+    const hd = OWNER_HEED, hdMs = performance.now()
+    hd.k += ((hdMs < hd.until ? 1 : 0) - hd.k) * (1 - Math.exp(-dt * 8))
+    const heeds = hd.k > 1e-3, hdA = heeds ? Math.atan2(hd.x - OWNER_AT.x, hd.z - OWNER_AT.z) - OWNER_AT.yaw : 0
+    const hdYaw = heeds ? Math.max(-HEED_MOST, Math.min(HEED_MOST, Math.atan2(Math.sin(hdA), Math.cos(hdA)))) * hd.k : 0, hdNod = heeds && hd.nod ? nodDip((hdMs - hd.at) / 1000 - 0.25) * 1.6 : 0
+    if (showing || acted || neckNow || heeds || Math.abs(acts.yaw) + Math.abs(acts.dip) > 1e-3) {
       const H = HEAD_SUM, look = showing ? 0.3 : 1
-      H.nod = (showing ? A.p.nod : 0) + (acted ? a.hn : 0) + acts.dip * look + (neckNow ? CELL_HEAD.nod : 0)
-      H.shake = (showing ? A.p.shake : 0) + (acted ? a.ht : 0) + acts.yaw * look
+      H.nod = (showing ? A.p.nod : 0) + (acted ? a.hn : 0) + acts.dip * look + (neckNow ? CELL_HEAD.nod : 0) + hdNod
+      H.shake = (showing ? A.p.shake : 0) + (acted ? a.ht : 0) + acts.yaw * look + hdYaw
       H.tip = (showing ? A.p.tip : 0) + (acted ? a.hs : 0) + (neckNow ? CELL_HEAD.tip : 0)
       nodHead(parts.head, parts.moustache, nod + H.nod, turn * (showing ? 1 - A.round : 1) + H.shake, -H.tip)
       const neck = (parts.head?.userData.nod as { neck: number[] } | undefined)?.neck
