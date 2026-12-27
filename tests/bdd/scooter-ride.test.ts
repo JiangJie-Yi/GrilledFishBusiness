@@ -5,7 +5,7 @@ import { groundTop } from '@/game/world/doorGround'
 import { parking } from '@/game/world/yard'
 import { KEEPS, PACE, roadOf, TRUCK } from '@/game/stock/vanRun'
 import {
-  AT_BOX, AT_HELMET, BESIDE, BIKE, CATCHES, CROSS, DOFF, HEAVED, HEAVES, HOLDS, KICKS, LEANT, LEAP, OUTLINE, RIDE, SAT, STAND_AT, STOOD, TAKES, TIES, TOSS, TURN, WAITS, boxGone, fits, follow, heave, landsOn, leanOf, lengthOf,
+  AT_BOX, AT_HELMET, BESIDE, BIKE, CATCHES, CROSS, DOFF, emptyHanded, HEAVED, HEAVES, HOLDS, KICKS, LEANT, LEAP, OUTLINE, RIDE, SAT, STAND_AT, STOOD, TAKES, TIES, TOSS, TURN, WAITS, boxGone, fits, follow, heave, landsOn, leanOf, lengthOf,
   newPose, nextOf, nodOf, onAfter, onBike, partOf, rollTo, standIn, steerOf, thrown, waysOf, wheelUp, type Pose, type RideStep, type Roll, type Ways,
 } from '@/game/stock/scooterRide'
 import { PHASES } from '@/game/stock/marketTrip'
@@ -247,7 +247,7 @@ feature('門口的機車：停著、牽出去、騎回來（第 2032 項）', ()
       expect(parts).toEqual(['leaving', 'away', 'coming', 'unloading', 'home'])
     })
     and('跳過時間或重新整理，從那個階段的開頭接著做；已經到家就不用做', () => {
-      expect(PHASES.map(landsOn)).toEqual([null, 'till', 'away', 'heard', 'lid'])
+      expect(PHASES.map((p) => landsOn(p))).toEqual([null, 'till', 'away', 'heard', 'lid'])
     })
     and('魚一倒進冰盒就算到家了，手上的空箱還是照樣放好才回爐台', () => {
       for (const s of ['tip', 'aside', 'down'] as const) { expect(fits(s, 'unloading')).toBe(true); expect(fits(s, 'home')).toBe(true) }
@@ -272,6 +272,29 @@ feature('門口的機車：停著、牽出去、騎回來（第 2032 項）', ()
       expect(onAfter(WAITS.most + 1, 1, 9, 2, () => 0.5)).toEqual([9, true])
       expect(WAITS.most).toBeLessThanOrEqual(30)
       expect(WAITS.near).toBeGreaterThan(BIKE.half)
+    })
+  })
+
+  scenario('什麼都沒買就回來：不開袋子、手上不會有箱子，安全帽放好、鑰匙掛回去就去顧爐', ({ given, then, and }) => {
+    given('一趟沒花錢，也沒遇到特別的魚', (w) => { w.crate = { goods: {}, special: null, paid: 0 } })
+    then('算是空手回來；買了一點東西、或帶了特別的魚就不是', (w) => {
+      expect(emptyHanded(w.crate)).toBe(true)
+      expect(emptyHanded({ goods: { squid: 0 }, special: null, paid: 0 })).toBe(true)
+      expect(emptyHanded({ goods: { squid: 6 }, special: null, paid: 720 })).toBe(false)
+      expect(emptyHanded({ goods: {}, special: { id: 'kinki', kg: 1.2 }, paid: 900 })).toBe(false)
+      expect(emptyHanded(null)).toBe(false)
+    })
+    and('停好以後直接脫安全帽、進門、掛鑰匙、回爐台，沒有一步是搬魚箱', () => {
+      const all: RideStep[] = ['stand']
+      for (let s = nextOf('stand', true); s; s = nextOf(s, true)) all.push(s)
+      expect(all).toEqual(['stand', 'doff', 'in', 'hang', 'back'])
+    })
+    and('出門到停好那一段跟平常一樣', () => {
+      for (let s: RideStep | null = 'till'; s && s !== 'stand'; s = nextOf(s)) expect(nextOf(s, true)).toBe(nextOf(s))
+    })
+    and('跳過時間落在「搬進來」時，從脫安全帽開始', () => {
+      expect(landsOn('unloading', true)).toBe('doff')
+      for (const p of PHASES) if (p !== 'unloading') expect(landsOn(p, true)).toBe(landsOn(p))
     })
   })
 

@@ -9,7 +9,7 @@
 // road to the right, got on, and off to that end. In: from that end again along the shop's side of the road, leant in to the kerb so the front wheel's up on the gravel at its place, and,
 // got off, its tail swung round after it by hand in two heaves, as anyone parks one here.
 import type { Rect } from '@/game/world/groundLayout'
-import type { TripPhase } from './marketTrip'
+import type { Crate, TripPhase } from './marketTrip'
 import { smooth } from './vanRun'
 
 /** the model's own measures (blender/scooter.py): its wheels, from axle to axle, how far it reaches before its rear axle and behind it (`low`: up to a cat's height only, 0.3), half as wide as
@@ -176,13 +176,16 @@ const placeOf = (s: RideStep) => STEPS.findIndex(([x]) => x === s)
 export const partOf = (s: RideStep): TripPhase => STEPS[placeOf(s)][1]
 /** whether he can be at a step with the trip in that part of it: at the ice box it's done with as the fish's put in, whatever's still in his hands then */
 export const fits = (s: RideStep, p: TripPhase) => partOf(s) === p || (placeOf(s) >= placeOf('tip') && (p === 'unloading' || p === 'home'))
-/** the step after it; null: done */
-export const nextOf = (s: RideStep): RideStep | null => STEPS[placeOf(s) + 1]?.[0] ?? null
+/** nothing bought there (nothing he liked, or the shop short of money): the box behind the seat left shut, his hands free. His helmet off, in with him, the key hung back, and to his place */
+export const emptyHanded = (c: Crate | null) => !!c && !c.special && !Object.values(c.goods).some((n) => n > 0)
+const WITH_FISH: ReadonlySet<RideStep> = new Set(['lid', 'lift', 'shut', 'carry', 'tip', 'aside', 'down'])
+/** the step after it (`bare`: he comes home with nothing); null: done */
+export const nextOf = (s: RideStep, bare = false): RideStep | null => STEPS.slice(placeOf(s) + 1).find(([x]) => !(bare && WITH_FISH.has(x)))?.[0] ?? null
 /** where he's taken up on it again in a part of the trip come to without him (the time skipped over, the page loaded again): from the start of it; null: he's at home */
-export const landsOn = (p: TripPhase): RideStep | null => (p === 'home' ? null : STEPS.find(([, x]) => x === p)![0])
+export const landsOn = (p: TripPhase, bare = false): RideStep | null => (p === 'home' ? null : STEPS.find(([s, x]) => x === p && !(bare && WITH_FISH.has(s)))![0])
 /** how long each takes (s; walking, wheeling and riding as far as they go). It's kicked twice to start it: the first never does. Its engine `catches` so far into that */
 export const TAKES = {
-  key: 1.0, helmet: 1.6, upright: 0.9, mount: 0.78, start: 1.95, look: 1.05, heard: 1.1, off: 1.05, heave: 1.25, stand: 0.95, lid: 0.86, lift: 1.0, shut: 0.6, doff: 1.1, hang: 0.85, tip: 1.55, down: 1.5,
+  key: 0.85, helmet: 1.6, upright: 0.9, mount: 0.78, start: 1.95, look: 1.05, heard: 0.9, off: 1.05, heave: 1.25, stand: 0.95, lid: 0.86, lift: 1.0, shut: 0.6, doff: 1.1, hang: 0.8, tip: 1.55, down: 1.5,
 } as const
 /** the market's empty box, on the shop's floor since `put` (minutes from day 0): out with the night's rubbish, once the shop's been through a night since (at four, nobody in it) */
 const RUBBISH = 4 * 60

@@ -4,10 +4,11 @@ import * as THREE from 'three'
 import { BIKE, follow, lengthOf, newPose, onBike, type Pose, type Ways } from '@/game/stock/scooterRide'
 import { NO_RAY } from '@/scene/interact/pickable'
 
-/** half as wide as a track is; how many lengths each is made of; how far one repeat of the tread goes along it (the floor's units) */
-const HALF = 0.018, STEPS = 18, TREAD = 0.075
+/** half as wide as a track is (the stones pushed aside either side of the tyre: half as wide again as it is; as narrow as the tyre it was lost among them from the overview); how many lengths each is
+ * made of; how far one repeat of the tread goes along it (the floor's units) */
+const HALF = 0.027, STEPS = 18, TREAD = 0.1
 /** a dent, half as wide as it is */
-const DENT = 0.036
+const DENT = 0.048
 /** its picture: on the left the tread, its edges soft, over and over along the track; on the right a soft round dent */
 const PICTURE = (() => {
   if (typeof document === 'undefined') return null
@@ -20,7 +21,7 @@ const PICTURE = (() => {
       // (a groove down its middle, bars slanting off it either side)
       const u = Math.abs((x + 0.5) / (n / 4) - 1), v = (y + 0.5) / n
       const bar = 0.5 + 0.5 * Math.cos(2 * Math.PI * (v * 4 + u * 0.9))
-      a = soft((1 - u) / 0.3) * (0.3 + 0.24 * soft((bar - 0.35) / 0.3) * soft((u - 0.12) / 0.12))
+      a = soft((1 - u) / 0.36) * (0.44 + 0.2 * soft((bar - 0.35) / 0.3) * soft((u - 0.12) / 0.12))
     } else a = 0.62 * soft((1 - Math.hypot((x + 0.5 - n * 0.75) / (n / 4), (y + 0.5) / (n / 2) - 1)) / 0.7)
     const i = (y * n + x) * 4
     img.data[i] = img.data[i + 1] = img.data[i + 2] = 255
@@ -87,8 +88,8 @@ export function tyreMarks(): Marks {
           const s0 = Math.min(far, i ? ends[i - 1] : 0), s1 = Math.min(far, ends[i])
           follow(w.stand, w.push, s0, p); follow(w.stand, w.push, s1, p2)
           const a = onBike(p, along, 0), b = onBike(p2, along, 0), len = Math.hypot(b[0] - a[0], b[1] - a[1])
-          // (across it: square to the way that wheel goes there, about the middle it's turned round)
-          const mid = onBike(w.stand, 0, 1 / w.push[0].k), over = (q: readonly [number, number]): [number, number] => { const x = q[0] - mid[0], z = q[1] - mid[1], l = Math.hypot(x, z) || 1; return [(x / l) * HALF, (z / l) * HALF] }
+          // (across it: square to the way that wheel goes there, about the middle it's turned round; to its left, whichever way round that is: the other way it'd lie face down, not drawn)
+          const { k } = w.push[0], mid = onBike(w.stand, 0, 1 / k), over = (q: readonly [number, number]): [number, number] => { const x = q[0] - mid[0], z = q[1] - mid[1], l = -Math.sign(k) * (Math.hypot(x, z) || 1); return [(x / l) * HALF, (z / l) * HALF] }
           const [ax, az] = over(a), [bx, bz] = over(b)
           quad(DENTS + i * 2 + n, a, b, ax, az, bx, bz, 0.01, 0.49, v, v + len / TREAD)
           v += len / TREAD
