@@ -58,10 +58,12 @@ export const DOOR = keep(import.meta.hot, 'DOOR_BOXES', {
   /** the stock keeper as his own frame last had him; whether the owner could leave what he's at for it, as guestbar/boxRound last had it */
   stock: { in: false, rest: false, free: false } as Hand, stockAt: -1e9,
   ownerFree: false, ownerAt: -1e9,
+  /** (item 2029) the part-timers as guestbar/partPort last had them: whether one of them's in, and has a hand free */
+  part: { in: false, free: false } as Hand, partAt: -1e9,
   /** (ms) who's in past the counter's end with a stack just now, or on their way out again: one at a time there */
   inside: '', insideAt: -1e9,
-  /** (ms) and who's on the ground before the stacks (BEFORE); the owner about to come out past the bar's gate to them */
-  stand: '', standAt: -1e9, comingAt: -1e9,
+  /** (ms) and who's on the ground before the stacks (BEFORE); who of them is about to come out past the bar's gate to them (the owner; item 2029: or a part-timer) */
+  stand: '', standAt: -1e9, comingAt: -1e9, comingBy: 'owner' as Porter,
   /** (ms) who's in the front doorway or on its steps, on their way out or in */
   step: '', stepOut: false, stepAt: -1e9,
 })
@@ -70,13 +72,14 @@ const FRESH = 500
 /** the owner up, and down in the shop: at his place, or out on whichever of his rounds */
 const ABOVE = new Set(['up', 'upstairs', 'bathUp', 'bathing', 'visitUp', 'visiting', 'safeUp', 'safing'])
 const ownerIn = () => BOSS_BODY.bed === 'off' && !ABOVE.has(OWNER_VIEW.phase)
-/** the three who may see to it, as things stand */
+/** those who may see to it, as things stand */
 export function handsNow(): Hands {
   const now = performance.now(), gone: Hand = { in: false, free: false }
   return {
     manager: managerSat() ? { in: true, free: TILL_STATE.k < 0 } : gone,
     owner: { in: ownerIn(), free: now - DOOR.ownerAt < FRESH && DOOR.ownerFree },
     stock: now - DOOR.stockAt < FRESH ? DOOR.stock : gone,
+    part: now - DOOR.partAt < FRESH ? DOOR.part : gone,
   }
 }
 /** ... and for putting their name to it: one with a stack in his arms, or down to one, isn't free to till that's put down (the owner in the stock room with

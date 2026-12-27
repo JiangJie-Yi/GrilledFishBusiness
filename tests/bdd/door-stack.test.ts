@@ -15,9 +15,9 @@ const unload = (orders: Orders, id: number): Orders => {
   const o = orders.list.find((x) => x.id === id)!, at = placesFor(orders.list, o)!
   return lotsOf(o.boxes).reduce((all, ks, i) => setDown(all, id, ks, at[i]), orders)
 }
-const about = (manager: Partial<Hands['manager']> | null, owner: Partial<Hands['owner']> | null, stock: Partial<Hands['stock']> | null): Hands => {
+const about = (manager: Partial<Hands['manager']> | null, owner: Partial<Hands['owner']> | null, stock: Partial<Hands['stock']> | null, part?: Partial<Hands['stock']> | null): Hands => {
   const h = (x: Partial<Hands['manager']> | null) => (x ? { in: true, rest: false, free: true, ...x } : { in: false, free: false })
-  return { manager: h(manager), owner: h(owner), stock: h(stock) }
+  return { manager: h(manager), owner: h(owner), stock: h(stock), ...(part === undefined ? {} : { part: h(part) }) }
 }
 
 feature('貨送到門口（第 1999 項）', () => {
@@ -107,6 +107,27 @@ feature('貨送到門口（第 1999 項）', () => {
       expect(toTheDoor(about(null, null, null), false)).toBe(false)
     })
     and('營業中老闆有空、或倉儲在，就放門口', () => { expect(toTheDoor(about(null, {}, null), true)).toBe(true); expect(toTheDoor(about(null, { free: false }, {}), true)).toBe(true) })
+  })
+
+  // (item 2029, the owner's 「因為是工讀生多半是打雜(打掃、洗碗、搬貨)，較全能一些」)
+  scenario('有工讀生在：跟倉儲一起搬；沒有倉儲就由他搬，老闆不用放下烤爐；他不簽收', ({ then, and, but }) => {
+    then('倉儲也在：開店前、營業中都是兩個人一起搬', () => { for (const open of [false, true]) expect(whoCarries(about(null, {}, {}, {}), TOGETHER, open)).toEqual(['stock', 'part']) })
+    but('只剩一疊，倉儲自己來；倉儲正抱著前一疊、或在忙別的，工讀生順手搬', () => {
+      expect(whoCarries(about(null, {}, {}, {}), 1, true)).toEqual(['stock'])
+      expect(whoCarries(about(null, {}, {}, {}), 1, true, 1)).toEqual(['stock', 'part'])
+      expect(whoCarries(about(null, {}, { free: false }, {}), 1, true)).toEqual(['stock', 'part'])
+    })
+    and('工讀生正忙著外場的事，倉儲先搬；還沒開店就找老闆一起', () => {
+      expect(whoCarries(about(null, {}, {}, { free: false }), 3, true)).toEqual(['stock'])
+      expect(whoCarries(about(null, {}, {}, { free: false }), 3, false)).toEqual(['stock', 'owner'])
+    })
+    and('沒有倉儲（沒班、去休息）：是工讀生的，手上那件做完就來，排在老闆前面', () => {
+      for (const stock of [null, { rest: true }]) for (const free of [true, false]) expect(whoCarries(about({}, {}, stock, { free }), 3, true)).toEqual(['part'])
+    })
+    and('還沒開店、貨很多，老闆跟他一起搬', () => { expect(whoCarries(about(null, {}, null, {}), TOGETHER, false)).toEqual(['part', 'owner']); expect(whoCarries(about(null, {}, null, {}), 1, false)).toEqual(['part']) })
+    and('工讀生去吃飯，換回老闆', () => { expect(whoCarries(about(null, {}, null, { rest: true }), 3, true)).toEqual(['owner']) })
+    and('只有他在、老闆離不開爐子：送貨員照樣放門口', () => { expect(toTheDoor(about(null, { free: false }, null, {}), true)).toBe(true); expect(toTheDoor(about(null, { free: false }, null, null), true)).toBe(false) })
+    but('簽收還是掌櫃、老闆、倉儲，輪不到他', () => { expect(whoSigns(about(null, { free: false }, null, {}), 3)).toBe('wait'); expect(whoSigns(about(null, { free: false }, null, {}), SIGN_WAIT.all)).toBeNull(); expect(whoSigns(about(null, {}, {}, {}))).toBe('owner') })
   })
 
   scenario('先搬食材，冰的最先；別人手上的不搶', ({ given, then, and }) => {

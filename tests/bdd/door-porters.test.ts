@@ -9,7 +9,7 @@ import { lotsOf } from '@/game/stock/vanRun'
 import { SHOP } from '@/game/world/shopState'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { atStacks, BEFORE, byLantern, COL, DOOR, drawDoor, IN_BY, MEET, onStand, onStep, ROUND, signersNow, standMine, stepMine } from '@/shops/grill/guestbar/doorBoxes'
-import { newPort, portAsHeComes, portStep, portWanted, type PortTrip } from '@/shops/grill/guestbar/porter'
+import { newPort, portAsHeComes, portStep, portWanted, roomOut, type PortTrip } from '@/shops/grill/guestbar/porter'
 import { comersIn, holdAt, newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Walk } from '@/shops/grill/guestbar/courierWalk'
 import { YARD_PLACE } from '@/shops/grill/guestbar/yardPlace'
 import { SIGNING, SIGNS } from '@/shops/grill/guestbar/vanNow'
@@ -22,10 +22,12 @@ const PTS = [P(-4.35, 5.1), P(-3.79, 4.95), P(BEFORE.driver.x, BEFORE.driver.z),
 const SPOTS = [P(-3.36, -5.3), P(-3.71, -5.3), P(-3.36, -5.07), P(-3.71, -5.07)], HOME = P(-3.5, -4.62)
 const FOOD = { Salmon: 40, Aji: 40, Saury: 40, Rice: 40, Chicken: 40, 'season:salt': 30 }, DRINKS = { 'drink:beer': 48, 'drink:cola': 24, 'drink:tea': 24 }
 
+/** (a clock of its own for each run, later than the last one's: who was last in the lane, the aisle, on the step, is told by the time) */
+let clock0 = 0
 /** the shop as they're run in it: the clock (ms) in `at`, what's on order `all`; put back as it was after */
 function inTheShop<X>(all: Order[], go: (w: { at: (ms?: number) => number; frame: THREE.Group; put: (o: Order) => void }) => X): X {
   const doc = globalThis as unknown as { document?: unknown }, had = doc.document, clock = performance.now, wasBed = BOSS_BODY.bed, wasOpen = SHOP.open, wasGround = YARD_PLACE.ground
-  let t = 1e6
+  let t = (clock0 += 1e6)
   performance.now = () => t
   doc.document = { documentElement: { lang: 'zh-TW' }, hidden: false, addEventListener() {} }
   BOSS_BODY.bed = 'off'; SHOP.open = false; YARD_PLACE.ground = [-4.7, 3.9, 2.87, 6.4]
@@ -43,36 +45,46 @@ function inTheShop<X>(all: Order[], go: (w: { at: (ms?: number) => number; frame
   }
 }
 const order = (id: number, van: Order['van'], goods: Record<string, number>): Order => ({ id, van, boxes: packed(goods), paid: 1, at: 0, due: 900 })
-const HANDS = (t: number, stock: boolean, owner: boolean) => { ON_ORDER.seenAt = t; DOOR.stock = { in: stock, free: true, rest: false }; DOOR.stockAt = t; DOOR.ownerFree = owner; DOOR.ownerAt = t }
+const HANDS = (t: number, stock: boolean, owner: boolean, part = false) => {
+  ON_ORDER.seenAt = t; DOOR.stock = { in: stock, free: true, rest: false }; DOOR.stockAt = t; DOOR.ownerFree = owner; DOOR.ownerAt = t; DOOR.part = { in: part, free: part }; DOOR.partAt = t
+}
 
 type Run = { near: number; at: string; left: number; seconds: number; inside: number; signedBy: string | undefined }
-/** the two of them at it from the first, a second lot to be signed for as they carry the first in; how near they ever came to each other, and how it ended */
-function runIt(who: ('owner' | 'stock')[]): Run {
+/** those of them at it from the first, a second lot to be signed for as they carry the first in; how near any two ever came to each other, and how it ended (item 2029: `part`, a part-timer; `after`,
+ * the stock keeper in only so many seconds later; `open`, the doors open) */
+function runIt(who: readonly Porter[], { after = 0, open = false }: { after?: number; open?: boolean } = {}): Run {
   const all: Order[] = [order(1, 'food', FOOD), order(2, 'drinks', DRINKS)]
   return inTheShop(all, ({ at: clock, put }) => {
     put(all[0]); signBy(1, 'driver')
-    const trips: Partial<Record<'owner' | 'stock', PortTrip>> = {}, figure = { owner: new THREE.Group(), stock: new THREE.Group() }
+    const trips: Partial<Record<Porter, PortTrip>> = {}, figure = { owner: new THREE.Group(), stock: new THREE.Group(), part: new THREE.Group() }
     let near = 9, at = '', inside = 0, down = false, signedBy: string | undefined, seconds = 0
+    SHOP.open = open
     for (let i = 0; i < 60 * 150; i++) {
       const t = clock(1000 / 60); seconds += 1 / 60
-      HANDS(t, who.includes('stock'), who.includes('owner'))
+      HANDS(t, who.includes('stock') && seconds >= after, who.includes('owner'), who.includes('part'))
       // (the next van's, once there's room for all of it: its driver asks for a name)
       const next = ON_ORDER.orders.list.find((o) => o.id === 2)
-      if (!down && next && placesFor(ON_ORDER.orders.list, next) && standMine('driver')) { put(next); down = true; SIGNING.ask = { id: 2, who: 'owner', here: false, t: -1, done: false, at: t, tip: P(0, 0), k: 0 } }
+      if (!down && next && placesFor(ON_ORDER.orders.list, next) && standMine('driver')) {
+        put(next); down = true
+        const signs = who.includes('owner') ? 'owner' : who.includes('stock') ? 'stock' : null
+        if (signs) SIGNING.ask = { id: 2, who: signs, here: false, t: -1, done: false, at: t, tip: P(0, 0), k: 0 }; else { signBy(2, 'driver'); signedBy = 'driver' }
+      }
       const ask = SIGNING.ask
       if (ask && ask.t < 0 && ask.here) ask.t = 0
-      else if (ask && ask.t >= 0 && (ask.t += 1 / 60) >= SIGNS.done) { ask.done = true; signBy(2, 'owner'); signedBy = ON_ORDER.orders.list.find((o) => o.id === 2)?.signed; SIGNING.ask = null }
-      if (who.includes('owner') && !trips.owner && portWanted('owner')) trips.owner = newPort('owner', 'the-owner', P(IN_BY.x, IN_BY.z), 0, IN_BY.i, null)
-      if (who.includes('stock') && !trips.stock && portWanted('stock')) trips.stock = newPort('stock', 'the-stock-keeper', HOME.clone(), 0, 17.5, { p: HOME.clone(), i: 17.5 })
+      else if (ask && ask.t >= 0 && (ask.t += 1 / 60) >= SIGNS.done) { ask.done = true; signBy(2, ask.who); signedBy = ON_ORDER.orders.list.find((o) => o.id === 2)?.signed; SIGNING.ask = null }
+      // (the two who come out of the kitchen past the bar's gate, each once there's room for him there)
+      if (who.includes('owner') && !trips.owner && portWanted('owner') && roomOut(t, 'owner')) trips.owner = newPort('owner', 'the-owner', P(IN_BY.x, IN_BY.z), 0, IN_BY.i, null)
+      if (who.includes('part') && !trips.part && portWanted('part') && roomOut(t, 'part')) trips.part = newPort('part', 'the-part-timer', P(IN_BY.x, IN_BY.z), 0, IN_BY.i, null)
+      if (who.includes('stock') && seconds >= after && !trips.stock && portWanted('stock')) trips.stock = newPort('stock', 'the-stock-keeper', HOME.clone(), 0, 17.5, { p: HOME.clone(), i: 17.5 })
       for (const w of who) if (trips[w] && !portStep(trips[w]!, figure[w], 1 / 60, t)) trips[w] = undefined
-      const a = trips.owner, b = trips.stock
-      if (a && b) {
+      const all3 = [trips.owner, trips.part, trips.stock].filter((x): x is PortTrip => !!x)
+      for (const [n, a] of all3.entries()) for (const b of all3.slice(n + 1)) {
         const d = Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z)
-        if (d < near) { near = d; at = `${a.phase}>${a.aim} (${a.at.x.toFixed(2)}, ${a.at.z.toFixed(2)}) / ${b.phase}>${b.aim} (${b.at.x.toFixed(2)}, ${b.at.z.toFixed(2)})` }
+        if (d < near) { near = d; at = `${a.who} ${a.phase}>${a.aim} (${a.at.x.toFixed(2)}, ${a.at.z.toFixed(2)}) / ${b.who} ${b.phase}>${b.aim} (${b.at.x.toFixed(2)}, ${b.at.z.toFixed(2)})` }
         if (a.load?.up && b.load?.up && a.at.z < 1.6 && b.at.z < 1.6) inside++
       }
       drawDoor(1 / 60, null)
-      if (!ON_ORDER.orders.list.length && !a && !b && !DOOR.floor.length) break
+      if (!ON_ORDER.orders.list.length && !all3.length && !DOOR.floor.length) break
     }
     return { near, at, left: ON_ORDER.orders.list.length + DOOR.held.size + DOOR.floor.length, seconds, inside, signedBy }
   })
@@ -118,6 +130,25 @@ feature('一起把門口的貨搬進倉庫（第 1999 項）', () => {
     and('全部進倉庫，沒有漏掉的，也沒有還佔著的', (w) => { expect((w.run as Run).left).toBe(0) })
     and('第二台車簽的是老闆的名字', (w) => { expect((w.run as Run).signedBy).toBe('owner') })
     and('五疊在一分半鐘的時鐘裡搬完', (w) => { expect((w.run as Run).seconds).toBeLessThan(90) })
+  })
+  // (item 2029, the owner's 「工讀生多半是打雜(打掃、洗碗、搬貨)」)
+  scenario('工讀生跟倉儲一起搬，營業中也一樣', ({ when, then, and }) => {
+    when('兩人從頭一起搬五疊', (w) => { w.runs = [false, true].map((open) => runIt(['stock', 'part'], { open })); w.alone = runIt(['stock'], { open: true }) })
+    then('沒有人從另一個人身上走過去', (w) => { for (const r of w.runs as Run[]) expect(r.near, r.at).toBeGreaterThan(BODY) })
+    and('走道裡一次只有一個人抱著貨，全部進倉庫', (w) => { for (const r of w.runs as Run[]) { expect(r.inside).toBe(0); expect(r.left).toBe(0) } })
+    and('比倉儲一個人搬快', (w) => { expect((w.runs as Run[])[1].seconds).toBeLessThan((w.alone as Run).seconds * 0.85) })
+  })
+  scenario('沒有倉儲：工讀生自己搬；還沒開店，老闆跟他一起', ({ when, then, and }) => {
+    when('從頭搬五疊', (w) => { w.runs = [runIt(['part'], { open: true }), runIt(['part', 'owner'])] })
+    then('全部進倉庫，沒有人從另一個人身上走過去', (w) => { for (const r of w.runs as Run[]) { expect(r.left).toBe(0); expect(r.inside).toBe(0); expect(r.near, r.at).toBeGreaterThan(BODY) } })
+    and('一個人也在兩分鐘的時鐘裡搬完', (w) => { expect((w.runs as Run[])[0].seconds).toBeLessThan(110) })
+  })
+  // (the third of them walked through the one next in at the aisle's corner, and two of them stood on one spot by the counter's end; the stock keeper out to sign, through the part-timer in with a box)
+  scenario('搬到一半倉儲才來：接手、出來簽收，三個人也不會撞在一起', ({ when, then }) => {
+    when('倉儲第 5、9、15、22、41 秒才進來', (w) => {
+      w.runs = [5, 9, 15, 22, 41].flatMap((after) => [runIt(['part', 'owner', 'stock'], { after }), runIt(['part', 'stock'], { after, open: true })])
+    })
+    then('全部進倉庫，沒有人從另一個人身上走過去', (w) => { for (const r of w.runs as Run[]) { expect(r.left).toBe(0); expect(r.inside).toBe(0); expect(r.near, r.at).toBeGreaterThan(BODY) } })
   })
   scenario('只有老闆一個人在，也搬得完', ({ when, then }) => {
     when('老闆自己來', (w) => { w.run = runIt(['owner']) })

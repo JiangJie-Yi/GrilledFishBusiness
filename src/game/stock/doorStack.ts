@@ -64,10 +64,11 @@ export function signFor(orders: Orders, id: number, who: Signer): Orders {
 // ---- who sees to it
 /** one of the shop's as things stand: in for the day; off for a break; free to leave what they're at (the owner: nothing on his fire that needs him; the manager: nobody paying) */
 export type Hand = { in: boolean; rest?: boolean; free: boolean }
-export type Hands = { manager: Hand; owner: Hand; stock: Hand }
+export type Hands = { manager: Hand; owner: Hand; stock: Hand; part?: Hand }
 export type Asked = 'manager' | 'owner' | 'stock'
-/** ... and who carries: the manager doesn't (off her chair with somebody come to pay there'd be nobody at the till; the driver's own way in is there for it) */
-export type Porter = 'owner' | 'stock'
+/** ... and who carries: the manager doesn't (off her chair with somebody come to pay there'd be nobody at the till; the driver's own way in is there for it). (Item 2029, the owner's
+ * 「工讀生多半是打雜(打掃、洗碗、搬貨)」) A part-timer does, and never signs */
+export type Porter = 'owner' | 'stock' | 'part'
 const about = (h: Hand) => h.in && !h.rest
 /** how long the driver waits (s) for the manager with a customer to see to, and for anyone at all */
 export const SIGN_WAIT = { manager: 9, all: 14 } as const
@@ -82,18 +83,19 @@ export function whoSigns(h: Hands, waited = 0): Asked | 'wait' | null {
 }
 /** with the doors not open yet and as many stacks as this left, the owner carries along with the stock keeper */
 export const TOGETHER = 2
-/** who carries them in just now (`left` stacks signed for and spoken for by nobody, `going` in somebody's arms or about to be): the stock keeper; the owner while there's none in, or with him
- * before the doors open (the last one too, the stock keeper in there with the one before it, or at something else of his: he doesn't walk in past it with his hands empty). None: they stay
- * where they are till somebody can */
+/** who carries them in just now (`left` stacks signed for and spoken for by nobody, `going` in somebody's arms or about to be), two of them at the most: the stock keeper, with a part-timer
+ * whose hands are free, the doors open or not (item 2029); with none in, the part-timer; the owner while there's neither, or with the one there is before the doors open (the last one
+ * too, that one in there with the one before it, or at something else of his: he doesn't walk in past it with his hands empty). None: they stay where they are till somebody can */
 export function whoCarries(h: Hands, left: number, open: boolean, going = 0): Porter[] {
   if (left <= 0) return []
-  const owner = about(h.owner) && h.owner.free
-  if (!about(h.stock)) return owner ? ['owner'] : []
-  return owner && !open && (left + going >= TOGETHER || !h.stock.free) ? ['stock', 'owner'] : ['stock']
+  const owner = about(h.owner) && h.owner.free, stock = about(h.stock), part = !!h.part && about(h.part), first: Porter | null = stock ? 'stock' : part ? 'part' : owner ? 'owner' : null
+  if (!first) return []
+  const second: Porter | null = stock && part && h.part!.free ? 'part' : first !== 'owner' && owner && !open ? 'owner' : null
+  return second && (left + going >= TOGETHER || !h[first]!.free) ? [first, second] : [first]
 }
 /** a van come: whether it's put down by the door (there's someone in to carry it from there: before the doors open, the owner with something else in hand just now comes to it as he's done), or
  * its driver takes it all the way in himself as before (the manager to sign, or nobody) */
-export const toTheDoor = (h: Hands, open: boolean) => about(h.stock) || (about(h.owner) && (h.owner.free || !open))
+export const toTheDoor = (h: Hands, open: boolean) => about(h.stock) || (!!h.part && about(h.part)) || (about(h.owner) && (h.owner.free || !open))
 
 const FIRST: Readonly<Record<Van, number>> = { food: 0, drinks: 1, goods: 2 }
 /** the next to be carried in: signed for, nothing on top of it, nobody at that column just now; what's kept cold first, the food before the rest, those there longest. `held`: those somebody's

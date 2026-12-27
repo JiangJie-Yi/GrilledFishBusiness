@@ -21,7 +21,7 @@ import { DOOR, IN_BY, leftOut } from './doorBoxes'
 import { standAt, staffStand, type OwnerPose } from './doorStand'
 import { STAFF_SCALE } from './fixedSizes'
 import { along, facing, onFloor, runOf } from './ownerTrip'
-import { carriedBy, endPort, GATE, newPort, portStep, portWanted, roomOut, type PortTrip } from './porter'
+import { carriedBy, comesOutBy, endPort, GATE, newPort, portStep, portWanted, roomOut, type PortTrip } from './porter'
 import { SPEED } from './walking'
 
 /** how often he looks whether he's wanted (ms); open, not till the first moments are over; out on it no longer than this (s of the game: a morning's three vans); home, the longest he's
@@ -142,9 +142,9 @@ export function boxRound(o: THREE.Object3D, par: THREE.Object3D, dt: number, now
   if (r.leg && !r.back) {
     // (out past the bar's gate once the stock keeper's by there with his; he, not come out of the aisle yet, lets him out before him)
     const len = r.leg.cum[r.leg.cum.length - 1], per = sc.frame.getWorldScale(W).x / (par.getWorldScale(Q).x || 1), gate = len - GATE.short * per
-    const stop = r.leg.d > len - GATE.from * per && r.leg.d <= gate + 1e-3 && r.stood < GATE_WAIT && !roomOut(now) ? gate : Infinity
+    const stop = r.leg.d > len - GATE.from * per && r.leg.d <= gate + 1e-3 && r.stood < GATE_WAIT && !roomOut(now, 'owner') ? gate : Infinity
     if (r.leg.d >= gate - 1e-3 && stop < Infinity) r.stood += dt
-    else if (r.leg.d > gate) DOOR.comingAt = now
+    else if (r.leg.d > gate) comesOutBy('owner', now)
     if (!walkLeg(r.leg, o, par, dt, now, shade, stop)) return true
     // (a few steps in from the door: from here on at the boxes, in the floor's frame)
     gatesLeft(GATE_TURNS, LANTERN_WALKER)
