@@ -63,6 +63,14 @@ function edgeAt(P: Float64Array, x: number) {
 /** how long it is along a column of its own (`i`), from row `a` to `b` */
 const longAt = (P: Float64Array, i: number, a = 0, b = R - 1) => { let s = 0; for (let j = a; j < b; j++) s += far(P, j * C + i, (j + 1) * C + i); return s }
 const MID = (C - 1) / 2
+/** how much its edge's strip is turned from one place across it to the next, at the most (rad; an even fold: little; over it on one side of a place and beside it on the other, twisted there: a
+ * third of the way round and more) */
+function twist(P: Float64Array) {
+  const way = (i: number) => { const e = (R - 1) * C + i, f = (R - 4) * C + i, l = far(P, e, f); return [0, 1, 2].map((k) => (P[e * 3 + k] - P[f * 3 + k]) / l) }
+  let most = 0
+  for (let i = 0; i + 1 < C; i++) { const a = way(i), b = way(i + 1); most = Math.max(most, Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) }
+  return most
+}
 /** three shakes half a second apart, `t` s after the first: how long ago each was (those to come: none) */
 const shaken = (t: number, n = 3) => { const ago = Array.from({ length: n }, (_, i) => t - i * 0.5).filter((x) => x >= 0); return [...Array(3 - ago.length).fill(Infinity), ...ago] as number[] }
 
@@ -182,13 +190,21 @@ feature('老闆睡覺的棉被：蓋到鼻子下、看得到身體、搖醒時�
         expect(least, `${side} ${k}`).toBeGreaterThan(HANDS.off * 0.7)
       }
     })
-    and('最後搭在被子邊上（離邊不到半個手掌），在臉頰兩側', (w) => {
+    and('睡前自己拉被子上來時，手抓著被子邊一起上來，也沒有穿過手', () => {
+      for (const side of [1, -1]) for (let up = 0.7; up <= 1.0001; up += 0.02) {
+        const p = { up, turned: 0, face: 0.54 }, P = laid(p), h = handOn(pose(p), OVER_OWNER, 1, side)
+        let least = 9
+        for (let i = 0; i < R * C; i++) least = Math.min(least, Math.hypot(P[i * 3] - h.x, P[i * 3 + 1] - h.y, P[i * 3 + 2] - h.z))
+        expect(least, `${side} ${up}`).toBeGreaterThan(HANDS.off * 0.7)
+      }
+    })
+    and('最後搭在被子邊上（離邊不到半個手掌），在下巴外側、肩膀前面', (w) => {
       for (const side of [1, -1]) {
         const h = handOn(w.p, OVER_OWNER, 1, side)
         let least = 9
         for (let i = (R - 1) * C; i < R * C; i++) least = Math.min(least, Math.hypot(w.P[i * 3] - h.x, w.P[i * 3 + 1] - h.y, w.P[i * 3 + 2] - h.z))
         expect(least).toBeLessThan(0.1)
-        expect(h.x * side).toBeGreaterThan(0.15); expect(h.x * side).toBeLessThan(0.33)
+        expect(h.x * side).toBeGreaterThan(0.25); expect(h.x * side).toBeLessThan(0.4); expect(h.z).toBeGreaterThan(0.6)
       }
     })
   })
@@ -211,6 +227,11 @@ feature('老闆睡覺的棉被：蓋到鼻子下、看得到身體、搖醒時�
       expect(P[((R - 1) * C + MID) * 3 + 2]).toBeLessThan(P[(back * C + MID) * 3 + 2])
       const under = topAt(P, 0, P[((R - 1) * C + MID) * 3 + 2])!
       expect(under - HALF).toBeCloseTo(P[((R - 1) * C + MID) * 3 + 1], 2)
+    })
+    and('掀開時整條邊一起翻過來，一路翻到兩側碰到墊被的地方，不會在半腰扭成一團', (w) => {
+      for (let i = 0; i <= 40; i++) expect(twist(w.at(Math.min(1, i / 17), Math.max(0, (i - 17) / 23)).P), `${i}`).toBeLessThan(0.7)
+      const { P } = w.at(0.4, 0), hem = (R - 1) * C
+      expect(P[hem * 3 + 1]).toBeGreaterThan(topAt(P, P[hem * 3] * 0.98, P[hem * 3 + 2])! - HALF - 0.02)
     })
     and('越掀露出的白裡越多', () => { let was = 0; for (const up of [0.8, 0.65, 0.5, 0.35, LAP.up]) { foldsOf(pose({ up })); const over = QUILT.long - FOLD.back; expect(over).toBeGreaterThan(was); was = over } })
     and('坐好以後被子在腰以下，蓋著腿', (w) => { const { P } = w.at(1, 1); let far = 0; for (let i = 2; i < P.length; i += 3) far = Math.max(far, P[i]); expect(far).toBeLessThan(0.66); expect(far).toBeGreaterThan(OVER_OWNER.waist[0]) })
@@ -238,6 +259,7 @@ feature('老闆睡覺的棉被：蓋到鼻子下、看得到身體、搖醒時�
     const far2 = (P: Float64Array, Q: Float64Array, i: number) => Math.hypot(P[i * 3] - Q[i * 3], P[i * 3 + 1] - Q[i * 3 + 1], P[i * 3 + 2] - Q[i * 3 + 2])
     then('從腳邊的三摺拉上來蓋好', () => { step((k) => ({ up: k, turned: 0 }), 0.05) })
     and('翻下去、收回腳邊的三摺', () => { step((k) => ({ up: 1 - k, turned: 1 }), 0.09) })
+    and('收回去時那條邊也是整條摺，不會扭', () => { for (let k = 0; k <= 1.0001; k += 0.04) expect(twist(laid({ up: LAP.up * (1 - k), sit: LAP.sat * (1 - k) })), k.toFixed(2)).toBeLessThan(0.7) })
     and('蓋好時、摺好時，兩種摺法是同一個樣子（換過去看不出來）', () => { for (const up of [0, 1]) { const a = laid({ up, turned: 0 }), b = laid({ up, turned: 1 }); let d = 0; for (let i = 0; i < R * C; i++) d = Math.max(d, far2(a, b, i)); expect(d, `${up}`).toBeLessThan(0.002) } })
     and('摺好時在腳邊佔不到四分之一的長度，三層疊起來不高', () => { const P = laid({ up: 0 }); for (let i = 0; i < P.length; i += 3) { expect(P[i + 2]).toBeLessThan(0.28); expect(P[i + 1]).toBeLessThan(0.15) } })
   })
@@ -247,14 +269,25 @@ feature('老闆睡覺的棉被：蓋到鼻子下、看得到身體、搖醒時�
     then('被子邊停在鼻子下緣，嘴巴在被子裡', (w) => { const e = edgeAt(w.P, 0); expect(e).toBeLessThanOrEqual(STAFF_NOSE + 0.004); expect(e).toBeGreaterThan(STAFF_NOSE - 0.02) })
     and('身體沒有穿出來', (w) => { for (const [z, ...ys] of STAFF) ys.forEach((y, i) => { if (y) for (const s of [1, -1]) expect(topAt(w.P, s * OUT[i], z)! - y, `z ${z} x ${s * OUT[i]}`).toBeGreaterThan(0) }) })
     and('比老闆瘦，被子也低一截，不是撐著老闆的肚子', (w) => { expect(topAt(w.P, 0, 0.55)!).toBeLessThan(topAt(laid(), 0, 0.55)! - 0.1) })
+    and('兩個人一床、沒地方放寬時，兩側少垂一截，不會壓在手臂上；中間一樣蓋著', (w) => {
+      const P = laid({ short: 0.5 }, OVER_STAFF)
+      expect(topAt(P, 0, 0.45)!).toBeCloseTo(topAt(w.P, 0, 0.45)!, 3)
+      for (const s of [1, -1]) expect(topAt(P, s * 0.33, 0.45)! - topAt(w.P, s * 0.33, 0.45)!).toBeGreaterThan(0.08)
+    })
     and('兩側一樣斜著往下，看得到肩膀', (w) => { expect(edgeAt(w.P, 0) - w.P[(R - 1) * C * 3 + 2]).toBeGreaterThan(0.18) })
   })
 
-  scenario('模型的版型（blender/futon_quilt.json）跟現在的蓋法一致，花紋才會是正的', ({ then }) => {
+  scenario('模型的版型（blender/futon_quilt.json）跟現在的蓋法一致，花紋才會是正的', ({ then, and }) => {
     then('重算一次跟檔案裡的一樣（改了蓋法要重跑 scripts/quilt-flat.mjs 與 blender/futon.py）', () => {
       const was = JSON.parse(readFileSync(new URL('../../blender/futon_quilt.json', import.meta.url), 'utf8')), now = quiltFlat()
       expect(was.across).toEqual(now.across)
       for (const who of ['owner', 'staff']) for (const k of ['x', 'z']) now[who][k].forEach((r: number[], j: number) => r.forEach((v, i) => expect(Math.abs(v - was[who][k][j][i]), `${who} ${k} ${j},${i}`).toBeLessThan(2e-3)))
+    })
+    and('花紋的圖只畫一半，從正中間往兩側對映，中間沒有一條白線', () => {
+      const glb = readFileSync(new URL('../../public/models/futon.glb', import.meta.url)), j = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)))
+      const kakes = j.materials.filter((m: { name: string }) => m.name.startsWith('FutonKake'))
+      expect(kakes.length).toBe(3)
+      for (const m of kakes) expect(j.samplers[j.textures[m.pbrMetallicRoughness.baseColorTexture.index].sampler].wrapS, m.name).toBe(33648)
     })
   })
 })

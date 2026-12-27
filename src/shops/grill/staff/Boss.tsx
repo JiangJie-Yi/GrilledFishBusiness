@@ -917,11 +917,12 @@ export const holdW = (k: number, lap: number) => THREE.MathUtils.lerp(THREE.Math
 const QUILT_P = new THREE.Vector3()
 /**
  * (item 2030, the owner's 「棉被會蓋到鬍子以上一點，會比較有可愛感。」) his moustache under the quilt pressed down to `press` of its size, `down` toward his chin and `into` his face
- * (his model's units: its ends turn up either side of his nose, past the quilt's edge), out at its own again as the quilt slips off it: sprung (`stiff`, `damp` a second), a
+ * (his model's units: its ends turn up either side of his nose, past the quilt's edge; all of it in out of sight, a shake's slip of the quilt off it: a dark speck of it on his
+ * cheek otherwise), out at its own again as the quilt slips off it: sprung (`stiff`, `damp` a second), a
  * touch past it and back. Its bone where it rests to begin with (put there each frame), before his head's turned. `short`, how far short of under his nose the quilt is (sleepQuilt's edgeShort; Infinity: none
  * over him); `at`, its own (0 .. 1 and past it, and how fast)
  */
-const TACHE = { press: 0.45, down: 0.035, into: 0.026, from: 0.045, to: 0.07, stiff: 260, damp: 17 }
+const TACHE = { press: 0.45, down: 0.035, into: 0.045, from: 0.045, to: 0.07, stiff: 260, damp: 17 }
 export const newTache = () => ({ k: 1, v: 0 })
 export function pressTache(tache: THREE.Object3D | undefined, at: { k: number; v: number }, short: number, dt: number) {
   const to = TACHE.press + (1 - TACHE.press) * THREE.MathUtils.smoothstep(short, TACHE.from, TACHE.to)
@@ -5304,11 +5305,13 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         }
       } else if (bd.phase === 'relie') {
         // (item 750: back down onto his back, the quilt pulled up over him, and asleep again; wanted on the way down, up he sits again)
+        // (item 2030: with the quilt's fold in his hands all the way, as he sat up out of it (coverSat): left at his lap till he'd lain down, his arms were drawn out to it half as
+        // long again)
         bd.t += dt
         const beat = relieBeat(bd.t)
         if (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since) { bd.phase = 'rise'; bd.t = 0; bd.sitOnly = false }
-        else if (beat.phase === 'lie') { ff.cover = COVER_SIT; bd.legs = 1; bd.lie = SIT_LIE + (1 - SIT_LIE) * easeIO(beat.k) }
-        else if (beat.phase === 'cover') { bd.lie = 1; bd.legs = 1; ff.cover = COVER_SIT + (1 - COVER_SIT) * easeIO(beat.k) }
+        else if (beat.phase === 'lie') { const down = easeIO(beat.k); ff.cover = coverSat(1, 1 - down); bd.legs = 1; bd.lie = SIT_LIE + (1 - SIT_LIE) * down }
+        else if (beat.phase === 'cover') { bd.lie = 1; bd.legs = 1; ff.cover = coverSat(1 - easeIO(beat.k), 0) }
         else { bd.lie = 1; bd.legs = 1; ff.cover = 1; bd.phase = 'sleep'; bd.toss = undefined; bd.wakeRoll = 0; BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now(); setAsleep(true) }
       } else if (bd.phase === 'waking') {
         // (item 1568, the owner's 「起床瞬間要有合適的動畫」: woken of a morning (it was the quilt thrown back and up he sat in 0.9 s, his eyes open

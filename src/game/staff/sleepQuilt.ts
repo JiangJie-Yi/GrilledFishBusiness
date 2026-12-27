@@ -196,8 +196,12 @@ function onLine(s: number) {
 
 // ---- its folds: where each place along the cloth is along that line, and how far off it
 /** where along the cloth it's folded back on itself, and where forward again (past its end: not at all); half of how far apart its layers are there; how
- * much it's gathered along the line, from how far up from its foot on; how far it's opened out (0 folded away, pressed down flat) */
-export const FOLD = { back: 0, on: 0, loop: 0, gather: 1, foot: 0, open: 1 }
+ * much it's gathered along the line, from how far up from its foot on; how far it's opened out (0 folded away, pressed down flat); how much of its edge's cut down his sides each
+ * of the two folds goes along with (`bent`, `bentOn`: as its edge first comes over there, all the way down to its hems with it, straight across once there's enough of it over) */
+export const FOLD = { back: 0, on: 0, loop: 0, gather: 1, foot: 0, open: 1, bent: 0, bentOn: 0 }
+/** at the least so much of it turned over at its hems as well, from the start (straight across from the start, its edge crossed from over it to beside it half way down his sides,
+ * twisted into spikes there) */
+const TURNED = 0.1
 export function foldsOf(p: QuiltPose) {
   const L = QUILT.long, up = clamp(p.up), off = L + 2.2 * QUILT.soft, never = L * 1.2
   // (drawn out of its fold in three: its bottom third stays where it is, its edge comes up over it)
@@ -210,6 +214,7 @@ export function foldsOf(p: QuiltPose) {
   FOLD.gather = lerp(lerp(GATHERED, 1, smooth(0, 0.6, up)), lying ? lerp(1, LAP.gather, down) : lerp(LAP.gather, GATHERED, away), p.turned)
   FOLD.foot = p.turned * LAP.foot * (lying ? 1 : 1 - away)
   FOLD.open = smooth(0, 0.2, up)
+  FOLD.bent = clamp(1 - (L - FOLD.back - TURNED) / QUILT.back); FOLD.bentOn = clamp(1 - (L - FOLD.on - TURNED) / QUILT.back)
   return FOLD
 }
 /** folded away at his feet, how much it's gathered: a third of it over as much of the mattress as the old one took up there (0.247), what he
@@ -265,7 +270,7 @@ const ROLLED = { up: 0.22, from: 0.15, along: [0.5, 0.64, 0.86, 1] as const }
 /** its middle surface as it lies: for each of its rows (`V`, along the cloth) and columns (`A`, across), a point (x, y, z), into `out` */
 export function layQuilt(p: QuiltPose, o: QuiltOver, V: ArrayLike<number>, A: ArrayLike<number>, out: Float64Array) {
   foldsOf(p); layLine(o, p, FOLD.open); foldLine()
-  const L = QUILT.long, fit = lerp(1, lainOver(o).long / L, FOLD.open), { foot, gather } = FOLD, carried = clamp(CARRIED.by * p.face, -0.3, 0.3), nose = clamp(NOSE.round * p.face, -0.45, 0.45)
+  const L = QUILT.long, fit = lerp(1, lainOver(o).long / L, FOLD.open), { foot, gather, bent, bentOn } = FOLD, between = (FOLD.back + FOLD.on) / 2, carried = clamp(CARRIED.by * p.face, -0.3, 0.3), nose = clamp(NOSE.round * p.face, -0.45, 0.45)
   for (let j = 0, m = 0; j < V.length; j++) {
     const along = V[j] / L, cut = QUILT.back * smooth(CUT.along, 1, along), dip = NOSE.dip * smooth(0.85, 1, along), round = carried * smooth(CARRIED.along[0], CARRIED.along[1], along)
     const arm = p.roll ? ROLLED.up * smooth(ROLLED.along[0], ROLLED.along[1], along) * (1 - smooth(ROLLED.along[2], ROLLED.along[3], along)) : 0
@@ -273,8 +278,9 @@ export function layQuilt(p: QuiltPose, o: QuiltOver, V: ArrayLike<number>, A: Ar
     for (const t of p.shakes) if (t < SHAKE.over) { crease += creaseAt(t, along); sway += quiltSway(t, along) }
     for (let i = 0; i < A.length; i++, m += 3) {
       const a = A[i], at = a + round * (1 - Math.abs(a)), t = Math.abs(at), g = Math.sign(at)
-      const v = V[j] - cut * smooth(CUT.from, CUT.to, Math.abs(a)) - dip * Math.exp(-(((at - nose) / NOSE.wide) ** 2)), k = clamp(v / L) * PARTS, k0 = Math.min(PARTS - 1, Math.floor(k))
-      const w = lerp(FW[k0], FW[k0 + 1], k - k0)
+      const aside = cut * smooth(CUT.from, CUT.to, Math.abs(a)), own = V[j] - aside - dip * Math.exp(-(((at - nose) / NOSE.wide) ** 2)), b = aside * bent, n = aside * bentOn
+      // (its folds that much nearer its foot here: the same line, so far along; past the second of them, what's between the two that much shorter)
+      const past = own > between - (b + n) / 2, k = clamp((own + (past ? n : b)) / L) * PARTS, k0 = Math.min(PARTS - 1, Math.floor(k)), w = lerp(FW[k0], FW[k0 + 1], k - k0) + (past ? n - 2 * b : -b)
       const q = onLine((w > foot ? foot + (w - foot) * gather : w) * fit + drawn - p.slip), f = fell(q.high / QUILT.half, t, q.snug)
       const hung = q.z < 0 ? smooth(0, HANG.by, -q.z) : 0, down = f.down * (1 - p.short) * q.high
       let off = lerp(FO[k0], FO[k0 + 1], k - k0) + crease * (1 - t * t)
@@ -295,13 +301,14 @@ export const coverSat = (back: number, up: number) => 1 - (1 - LAP.up) * (SAT.fi
 /** drawn up over himself, his hands take hold of its edge once it's come up past them where they lie at his sides (so far drawn up) */
 export const PASSES = 0.56
 /**
- * His hands at its edge: `a` out across it (of half its width), beside his cheeks; `off` a mitten's middle off the cloth's (the cloth between his thumb under
- * it and his fingers over it), so far in from its edge (`hold`); under it from beside him (`from`, of the way along it), out round its edge and over onto it, by
- * `round` (rad, from straight under its edge); `reach` s about it, `let` s back. As it's turned back off him (all of it by so far down, `crest`: up to .. from): on the crest of
- * its fold, from his own side of it, `past` where it's turned back; pushed down there with them, and they lie on it at his lap. (Nowhere further from his shoulders than his short
- * arms go, 0.3 of his own measure, as they're kept)
+ * His hands at its edge: `a` out across it (of half its width), below his cheeks and before his shoulders (nearer his face, his mittens came through his cheeks on their way and
+ * his sleeves up through the quilt); `off` a mitten's middle off the cloth's (the cloth between his thumb under it and his fingers over it), so far in from its edge (`hold`);
+ * under it from beside him (`from`, of the way along it, `by` out across it), out round its edge (`wide` of that further off it half way round) and over onto it, by `round` (rad, from straight
+ * under its edge); `reach` s about it, `let` s back. As it's turned back off him (all of it by so far down, `crest`: up to .. from): on the crest of its fold (`on` out across it), from his own side of it,
+ * `past` where it's turned back; pushed down there with them, and they lie on it at his lap. (Nowhere further from his shoulders than his short arms go, 0.3 of his own measure,
+ * as they're kept)
  */
-export const HANDS = { a: 0.47, off: 0.07, hold: 0.04, from: 0.5, round: 2.85, reach: 0.4, let: 0.5, crest: [0.84, 0.94], past: 0.03 }
+export const HANDS = { a: 0.6, by: 0.78, on: 0.4, off: 0.07, wide: 0.3, hold: 0.04, from: 0.64, round: 2.85, reach: 0.4, let: 0.5, crest: [0.7, 0.9], past: 0.02 }
 const HAND_V = [0, 0], HAND_A = [0, 0], FOUR = new Float64Array(12), HELD = { x: 0, y: 0, z: 0 }
 /** a point of the cloth `v` along it, `a` across it (`side` 1 or -1), and off it by `up` on its top's side and `on` further along it, into HELD */
 function offCloth(p: QuiltPose, o: QuiltOver, v: number, a: number, side: number, up: number, on: number) {
@@ -321,12 +328,15 @@ export function handOn(p: QuiltPose, o: QuiltOver, k: number, side: number) {
   // (as it's turned back, under its edge and not round it: on the side of it that comes up, what's turned back never goes through them)
   k = Math.min(k, 1 - 0.5 * p.turned * (1 - smooth(0.8, 1, p.up)))
   const L = QUILT.long, lap = crestOf(p.up, p.turned), under = clamp(k / 0.55), out = clamp((k - 0.45) / 0.55), q = -Math.PI / 2 + HANDS.round * out * out * (3 - 2 * out)
-  offCloth(p, o, lerp(HANDS.from * L, L - HANDS.hold, under * under * (3 - 2 * under)), HANDS.a, side, HANDS.off * Math.sin(q), (HANDS.off + HANDS.hold * Math.cos(q)) * Math.cos(q) * smooth(0.5, 1, under))
+  // (drawn up out of its fold in three: from its edge itself as that comes up to them, not from what of it's still at his feet)
+  const wide = 1 + HANDS.wide * Math.sin(Math.PI * out), from = lerp(HANDS.from * L, L - HANDS.hold, (1 - p.turned) * clamp((1 - p.up) / (1 - PASSES)))
+  offCloth(p, o, lerp(from, L - HANDS.hold, under * under * (3 - 2 * under)), lerp(HANDS.by, HANDS.a, smooth(0.6, 1, k)), side,
+    HANDS.off * wide * Math.sin(q), (HANDS.off + HANDS.hold * Math.cos(q)) * wide * Math.cos(q) * smooth(0.5, 1, under))
   if (lap > 0) {
     const { x, y, z } = HELD
     foldsOf(p)
     // (what's turned back there has its underside up)
-    offCloth(p, o, Math.min(L, FOLD.back + HANDS.past), HANDS.a, side, -HANDS.off, 0)
+    offCloth(p, o, Math.min(L, FOLD.back + HANDS.past), HANDS.on, side, -HANDS.off, 0)
     HELD.x = lerp(x, HELD.x, lap); HELD.y = lerp(y, HELD.y, lap); HELD.z = lerp(z, HELD.z, lap)
   }
   return HELD

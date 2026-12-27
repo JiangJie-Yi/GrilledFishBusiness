@@ -193,6 +193,11 @@ M = {"shiki": pbr("FutonShiki", (1, 1, 1), tex=SHIKI_TEX, rough=0.9),
      "pillow": pbr("FutonMakura", (1, 1, 1), tex=PIL_TEX, rough=0.85)}
 for _name, _tex in PRINTS.items():
     M["kake" + _name] = pbr("FutonKake" + _name, (1, 1, 1), tex=_tex, rough=0.9)
+# (the picture's one half of a quilt from its middle out: mirrored past its edge there, or the white at its other side bled in along the quilt's middle, a pale line down it)
+for _mat in (M["kake"], *(M["kake" + _name] for _name in PRINTS)):
+    for _node in _mat.node_tree.nodes:
+        if _node.type == "TEX_IMAGE":
+            _node.extension = "MIRROR"
 parts = []
 
 
