@@ -11,7 +11,7 @@ import * as THREE from 'three'
 import { delayOf, NOD_S, paceOf } from '@/game/staff/commute'
 import { DOOR_SHOVE_S, DOOR_SHOVED, doorShoveBeat } from '@/game/world/slideDoor'
 import { makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnClear, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
-import { STAFF_IDLE, idleTick, paceOfStaff } from '@/game/world/shopState'
+import { STAFF_IDLE, STOCK_TILL, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { StaffFigure, TRAY_AT as HELD_AT } from '@/scene/people/StaffFigure'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { mergedAway } from '@/scene/render/worldMerge'
@@ -2066,7 +2066,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         // (item 1117: ordered once the shop's open, the day's books begun: not before it, in its getting ready)
         // (item 1645: past nought on the suppliers' credit, SHOP_PURSE's budget)
         // (item 1977: put down with everything else that's ordered, and paid for with it: a drink nearly out at once, the rest at closing time for the day after)
-        const phase = SHOP.open ? (SHOP.closing ? 'close' : buyPhase(getClock().minute)) : null
+        const phase = SHOP.open ? (SHOP.closing ? 'close' : buyPhase(getClock().minute, STOCK_TILL.at)) : null
         // (item 2029: not a part-timer's to buy in)
         const want = phase && !lent && drinksToOrder(DRINK_BACK.back, ids, drinksComing(), phase !== 'close')[0]
         if (want && SHOP_PURSE.budget() >= caseCost(want)) {

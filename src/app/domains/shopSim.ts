@@ -6,7 +6,7 @@ import { buyerIn, keeperIn } from '@/game/stock/stocker'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { setCharmPull } from '@/game/staff/charm'
 import { nerveOf, STRAIN } from '@/game/staff/nerve'
-import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK, NIGHT_OFF, SENT_HOME } from '@/game/world/shopState'
+import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK, NIGHT_OFF, SENT_HOME, STOCK_TILL } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { LINES } from '@/data/lines'
 import { BUYING } from '@/shops/grill/till/paying'
@@ -116,7 +116,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         const now = Date.now()
         // (item 1977: at the last call, or as the shop shuts up early, tomorrow's put through, once a night whenever their last round was: the vans bring it before the next
         // opening; the rest of the night only what won't last till one could come (game/stock/usePace's buyPlan))
-        const clock = getClock(), plan = buyPlan(clock.minute, SHOP.closing), tonight = businessDay(clock.day, clock.minute)
+        const clock = getClock(), plan = buyPlan(clock.minute, SHOP.closing, STOCK_TILL.at), tonight = businessDay(clock.day, clock.minute)
         const tomorrows = plan?.phase === 'close' && closingOrder.current !== tonight
         // (their pace in the shop's own time (item 630: by the clock on the wall, at x2 one round in an hour and a half of the shop's))
         if (!tomorrows && now - (lastRound.current[d.id] ?? 0) < keeperEvery(buyer.speed, fatigue, GAME_SPEED.value) * 1000) continue
@@ -246,6 +246,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         // (those sent home early on a quiet night, off for the rest of it; and out on their break, one after another once the busiest's over, someone in to stand in for them
         // (game/staff/mealBreak): off the list for as long as it is, so they walk out and in again as anyone does whose hours begin or end in the night)
         const on = down.filter((h) => hours.has(h.id) && SENT_HOME.get(h.id) !== tonight)
+        // (item 1999: till when the stock keeper's at it: the evening's last van to have come by then (game/stock/usePace's buyPhase))
+        STOCK_TILL.at = on.reduce<number | null>((till, h) => (h.role === 'stock' ? Math.max(till ?? 0, atItFor(h.role, hours.get(h.id))![1]) : till), null)
         const whereNow = (id: string): Seen => (ON_DUTY.out.has(id) ? 'out' : !ON_DUTY.in.has(id) ? PREP_CREW.came.has(id) ? 'coming' : 'else' : SHOP.walking.has(id) ? 'going' : 'in')
         if (opened && !SHOP.closing && !SHOP.leaving) breaksNow(BREAKS, on, hours, breakPlan(on, hours), nowM, tonight, whereNow)
         else if (BREAKS.out.size || BREAKS.ends?.size) { BREAKS.out.clear(); BREAKS.ends?.clear() }

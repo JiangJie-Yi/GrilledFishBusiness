@@ -5,7 +5,7 @@ import {
   APART, BOXES_MOST, DAY_LEAD, FIRST_LEAD, LATE_MOST, LEAD_SPREAD, LOADS, NIGHT_LEAD, UNLOADS, boxesLeft, carryIn, coming, drinkGoods, goodsOfOrder, nextOf, noOrders,
   ordersText, overdue, packed, place, readOrders, skippedTo, stageOf, vanOf, withComing, type Orders,
 } from '@/game/stock/deliveries'
-import { buyPhase, buyPlan, likely, NIGHT_HOURS, PACE_NEW, paceAfter, wantedFrom, WANTED_AT } from '@/game/stock/usePace'
+import { buyPhase, buyPlan, likely, NIGHT_HOURS, NIGHT_IN, PACE_NEW, paceAfter, wantedFrom, WANTED_AT } from '@/game/stock/usePace'
 import { DISHES } from '@/data/menu'
 import { goodsOf, LEAN_PAR, restockOrder, topUpOrder, type Stock } from '@/game/money/economy'
 import type { Entry } from '@/data/recipes'
@@ -121,6 +121,13 @@ feature('叫貨會算等貨的時間（第 1977 項：「自動經營不會因�
       expect(buyPhase(20 * 60)).toBe('night')
       expect(buyPhase(1 * 60)).toBeNull()
       expect(buyPhase(9 * 60)).toBeNull()
+    })
+    and('晚上叫的，最晚一車在倉儲下班前就到、搬得完；沒有倉儲的晚上照剩下的時間算（第 1999 項）', () => {
+      const till = 23 * 60 + 30, ends = (keeper: number | null) => { let m = 18 * 60; while (buyPhase(m % 1440, keeper) === 'night') m++; return m - 1 }
+      expect(ends(till) + NIGHT_LEAD + LEAD_SPREAD + NIGHT_IN).toBe(till)
+      expect(ends(null)).toBeGreaterThan(ends(till))
+      expect(buyPhase(2 * 60 + 5, till)).toBe('close')
+      expect(buyPlan(20 * 60)!.lead * 60).toBeCloseTo(NIGHT_LEAD + NIGHT_IN)
     })
     and('收店前叫的，明天下午兩點四十五分到；中午以後叫的照車程', () => {
       expect(wantedFrom(at(4, 2, 5))).toBe(at(4, 0) + WANTED_AT)
