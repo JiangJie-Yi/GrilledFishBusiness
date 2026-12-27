@@ -17730,7 +17730,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {given && fridges && <DrinkAskHand />}
       {given && fridges && stocker && <Stocker key={stocker.id} counters={counters} fridges={fridges} who={stocker} />}
       {/* (item 1977: what's been ordered brought: a supplier's truck at the front, its driver in and out with the boxes) */}
-      {given && <Delivery counters={counters} />}
+      {given && <Delivery counters={counters} wallKeep={wallKeep} />}
       {/* (item 1181: the cockroaches and rats a messy shop draws) */}
       {given && <Pests counters={counters} />}
       {/* (item 696: his companion down with him while the shop's shut by day, sat at the bar by his fire with her tea) */}
