@@ -177,6 +177,8 @@ const newWalk = (door: DoorId, inward: boolean, who: THREE.Object3D): DoorWalk =
   door, inward, who, pass: newPass(), toStop: 0, toPast: 0, seen: 0, sees: newSees(), does: newDoes(), slide: 0, stand: 0, by: 1, there: false, rest: new THREE.Vector3(), off: new THREE.Vector3(), slid: 0, last: 0, near: 0, hold: Infinity, side: 1, grip: 0, at: new THREE.Vector3(),
   turns: false, face: new THREE.Vector3(), act: null, said: { id: 'slideOpen', t: 0 }, pin: null, per: 1,
 })
+/** done with it, on their own way again (those who stood aside for them still wait till they're by) */
+export const doneAtDoor = (w: DoorWalk) => w.pass.step === 'done' || (w.pass.step === 'away' && w.pass.turned <= 0 && w.pass.beat < 0)
 /** gone from it: what they had of it let go of; shut after them, if they've left it open with no one else there and it wasn't theirs to leave */
 export function leaveDoor(w: DoorWalk | null | undefined) {
   if (!w) return

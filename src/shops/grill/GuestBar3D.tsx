@@ -77,7 +77,7 @@ import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnClea
 import { tripDoor, tripFaces, tripHands } from '@/shops/grill/staff/tripDoor'
 import { actsOn, PAYS_U } from '@/shops/grill/guestbar/guestActs'
 import { folkAtDoor, frontStep, standAtDoor, wcDoorStep, type AtFront } from '@/shops/grill/guestbar/guestDoor'
-import { leaveDoor } from '@/shops/grill/staff/doorRun'
+import { doneAtDoor, leaveDoor } from '@/shops/grill/staff/doorRun'
 import { carryHand } from '@/scene/people/cleanTools'
 import { StaffWords, TiredBadges } from '@/shops/grill/staff/StaffWords'
 import { CREW_LOAD, GAZE, HEARING, SHOP_BUSY, SPEAKERS, STAFF_GAZE, STAFF_SAY, STAFF_TALK, TILL_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
@@ -9191,7 +9191,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       TOILETS[who].passing = shown.filter((x) => x.wc?.who === who && (x.phase === 'wcGo' || x.phase === 'wcBack')
         && (groups.current.get(x.id)?.position.distanceTo(wcs[who].front) ?? 9) < 1.3).length + (STOCKER_WC.who === who && STOCKER_WC.near ? 1 : 0)
       // (item 2026: from its door shut behind them)
-      TOILETS[who].inside = shown.filter((x) => x.wc?.who === who && (x.phase === 'wcIn' || x.phase === 'wcWash' || (x.phase === 'wcGo' && x.wc.door?.pass.step === 'done'))).length + (STOCKER_WC.who === who && STOCKER_WC.inside ? 1 : 0)
+      TOILETS[who].inside = shown.filter((x) => x.wc?.who === who && (x.phase === 'wcIn' || x.phase === 'wcWash' || (x.phase === 'wcGo' && !!x.wc.door && doneAtDoor(x.wc.door)))).length + (STOCKER_WC.who === who && STOCKER_WC.inside ? 1 : 0)
     }
     // (the ids held as they are now: the update may run later, once `done` below is a new empty list, and then it took nobody out; those out of
     // the door stayed listed, holding their stool's number, asking every frame to be taken out and drawing the bar again each time)

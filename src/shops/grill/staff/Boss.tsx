@@ -360,7 +360,7 @@ import { keep } from '@/game/system/hotKeep'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { TONGS_AIM, TONGS_HAND, TONGS_OFF, TONGS_TIP, handFor, holdTongs, openOn, lieAt, restTongs, turnTongs } from './bossTongs'
 import { bossActs, bossLooks, newBossActing, type BossActing, type FireNow } from './bossActing'
-import { DOOR_FROM, doorPlace, doorYaw, goThrough, leaveDoor, type DoorWalk, type How } from './doorRun'
+import { DOOR_FROM, doneAtDoor, doorPlace, doorYaw, goThrough, leaveDoor, type DoorWalk, type How } from './doorRun'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 import { money } from '@/data/currency'
 import { hookRender } from '@/scene/kit/sceneHook'
@@ -4716,7 +4716,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         if (gateNow?.face != null) s.yaw = gateNow.face
         const doorFace = atDoor && m.parent ? doorYaw(atDoor, m.parent) : null
         if (doorFace !== null) turnOn(doorFace)
-        if (bd.d >= bd.len - 1e-6 && !(atDoor && atDoor.pass.step !== 'done')) {
+        if (bd.d >= bd.len - 1e-6 && !(atDoor && !doneAtDoor(atDoor))) {
           // (item 1352: up to her with his bath had tonight, in his day's clothes still: into his nightwear on the stair, out of sight, before
           // the room upstairs has him by her (OwnerBeside's figure dressed as he is))
           if (bd.phase === 'up' && !DRESS.yukata && bathedTonight(BATH_NIGHT, OWNER_BATH, minutesNow())) setBossYukata(true)

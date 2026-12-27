@@ -45,7 +45,7 @@ import { RECYCLE_LIDS } from './recycleCart'
 import { FOOD_DRUM_LID, pourIn } from './foodDrum'
 import { SCRAPS, SCRAP_ROUND, GARNISH_MAT } from './service'
 import { standStaff } from './doorStand'
-import { DOOR_FROM, doorHands, doorPlace, doorYaw, goThrough, leaveDoor, newPin, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
+import { DOOR_FROM, doneAtDoor, doorHands, doorPlace, doorYaw, goThrough, leaveDoor, newPin, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 import { tripDoor, tripFaces, tripHands } from '@/shops/grill/staff/tripDoor'
 import { StockerLoad, STOCKER_LOAD, holdHands, inArms, loadDone, loadUp, putActs, PUTS, putStep, stepIn, unload } from './stockerLoad'
 import { tick } from '@/scene/kit/speed'
@@ -2706,7 +2706,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       const w = wcs[c.who]
       STOCKER_WC.near = s.pos.distanceTo(w.front) < 1.3 && !(s.phase === 'work')
       // (item 2026: from its door shut behind him)
-      STOCKER_WC.inside = s.phase === 'work' || (s.phase === 'go' && wcDoor.current?.pass.step === 'done')
+      STOCKER_WC.inside = s.phase === 'work' || (s.phase === 'go' && !!wcDoor.current && doneAtDoor(wcDoor.current))
     } else { STOCKER_WC.near = false; STOCKER_WC.inside = false }
     const atWc = c?.kind === 'roll' ? wcDoor.current : null
     if (!atWc && wcDoor.current) { leaveDoor(wcDoor.current); wcDoor.current = null }

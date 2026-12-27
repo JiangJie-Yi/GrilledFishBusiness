@@ -5,7 +5,7 @@ import { NOD_S } from '@/game/staff/commute'
 import type { DoorId } from '@/game/world/doorHands'
 import type { Pin } from '@/scene/people/pinnedHand'
 import { turnToward, type Trip, type TripPose } from './commuteWalk'
-import { doorHands, doorOnWay, doorPlace, doorYaw, leaveDoor, newPin, type DoorWalk } from './doorRun'
+import { doneAtDoor, doorHands, doorOnWay, doorPlace, doorYaw, leaveDoor, newPin, type DoorWalk } from './doorRun'
 
 const STAIR: readonly DoorId[] = ['stair'], FRONT: readonly DoorId[] = ['front']
 export type TripDoor = { at: DoorWalk | null; pin: Pin }
@@ -20,7 +20,7 @@ export function tripDoor(o: THREE.Object3D, tr: Trip, dt: number): DoorWalk | nu
   h.at = doorOnWay(h.at, tr.stair !== undefined ? STAIR : FRONT, o, tr.way, tr.d, dt, undefined, nods ? 0.4 : 0)
   if (!h.at) return null
   tr.most = tr.d + h.at.hold / h.at.per
-  tr.atDoor = h.at.pass.step !== 'done'
+  tr.atDoor = !doneAtDoor(h.at)
   return h.at
 }
 /** after it: stood where they're to be for it (`p`, where their step has them, moved there), and which way they face (`was`: a frame's turn on from it) */
