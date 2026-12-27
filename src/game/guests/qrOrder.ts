@@ -35,6 +35,12 @@ export function paysByPhone(id: number, mate?: number, manned = true): boolean {
   if (isChild(id)) return mate !== undefined && !isChild(mate) && paysByPhone(mate, undefined, manned)
   return byPhone(id) || (paysByCard(id) && unit2(id, 1965) < CARD_SHARE) || (!manned && (SHARE[kindOf(id).kind] ?? 0.5) >= KNOWS_HOW && unit2(id, 1966) < UNMANNED_SHARE)
 }
+/**
+ * (item 1965) One who'd had all they ordered while they were off their stool (at the toilet, the fridge, on a call by the wall): whether they sit at it again before they go, their bill to pay
+ * on their phone there (`owes`, `pays`), or that phone in the drawer at their place yet (`phone`). Not one off in a huff (`content` false). All of them went straight up to the till: over a
+ * night 13 of 36 where six pay at it, somebody called over from the floor for each, twenty of the game's minutes a time
+ */
+export const sitsAgain = (s: { content: boolean; owes: boolean; pays: boolean; phone: boolean }) => s.content && ((s.owes && s.pays) || s.phone)
 /** (a child's got none of their own out: it's on the grown-up's) */
 export const hasPhoneOut = (id: number) => !isChild(id)
 

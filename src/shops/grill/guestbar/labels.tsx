@@ -276,7 +276,7 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
   return <Suspense fallback={null}><FolkFigure id={s.id} eating={eating} eats={eats} walking={s.phase !== 'sit' && !s.wcSit} still={() => !!s.still} sat={() => s.phase === 'sit' || !!s.wcSit} clock={clock} talk={talk} partner={mate} gassho={() => s.gassho ?? -1} mood={mood}
     toast={() => (s.phase === 'sit' && s.toast && s.sipAt !== undefined ? toastK(clock.current - s.sipAt, SIP_S) : -1)}
     gear={() => s.gearAt ?? null} gearScale={1 / (FOLK_FIT * folkSpec(s.id).size * PEOPLE_SCALE)}
-    fade={() => s.fade ?? 1} slippers={() => s.slippers ?? true} pose={atFridge ? 'Fetch' : atWater ? WATER_POSE[beat ?? ''] : s.phase === 'wcWash' ? 'Wash' : s.phase === 'sit' && s.wipeAt && !s.gave && !((s.stretchAt ?? -1) >= 0) ? 'Wipe' : undefined} fit={FOLK_FIT}
+    fade={() => s.fade ?? 1} slippers={() => s.slippers ?? true} pose={atFridge ? 'Fetch' : atWater ? WATER_POSE[beat ?? ''] : s.phase === 'wcWash' ? 'Wash' : s.phase === 'sit' && s.wipeAt && !s.gave && !s.again && !((s.stretchAt ?? -1) >= 0) ? 'Wipe' : undefined} fit={FOLK_FIT}
     washAt={() => (s.phase === 'wcWash' && (s.wc?.who === 'm' || s.wc?.who === 'f') ? WASH_SPOT[s.wc.who] : null)}
     // (item 1138: and their first second sat again (their clock begins again as they sit down from the toilet or the fridge): their figure's
     // `walking` is told at its next drawing, a frame or two on, and what they'd left by the stool was taken up into their hand that while;

@@ -2718,9 +2718,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // and that they do is told (FETCHER.due), so that he comes back for them)
     // (item 1393: nor one off today, finishing up to go home, nor one not in at the board yet: they wait for him; item 1975: nor the third cook, the second in again: back to his own work)
     // (item 1562: nor while he's at the torch, over at the owner's place at the fire or on his way there or back)
-    const out = PLATER_OUT.id === FETCHER.id, on = T.phase !== 'idle'
+    // (item 1965: out for the floor he's told of them as well, not only at the plating's jobs: the only cook in, she looks at what's to be done the moment she's back)
+    const out = PLATER_OUT.id === FETCHER.id || HELPER_OUT.id === FETCHER.id, on = T.phase !== 'idle'
     FETCHER.due = null
-    if (!(seenLately(T.seenAt) || out) || HELPER_OUT.id === FETCHER.id || TORCH.who === 'second' || !ON_DUTY.in.has(FETCHER.id ?? '') || crew.some((m) => m.id === FETCHER.id && (m.off || m.turns))) return
+    if (!(seenLately(T.seenAt) || out) || TORCH.who === 'second' || !ON_DUTY.in.has(FETCHER.id ?? '') || crew.some((m) => m.id === FETCHER.id && (m.off || m.turns))) return
     // (no more than the board has room for (game/fireSlots): its raw skewers waiting there counted; full, he waits by it. Item 1844: whether
     // it's run down goes by all that's raw on it, the rice balls and the mochi lying loose along its back too: as much there to be put on)
     let onBoard = 0, raw = 0

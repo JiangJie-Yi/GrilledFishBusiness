@@ -260,7 +260,7 @@ import { BAR_MENUS, DOWN as MENU_DOWN, FIND, GET as MENU_GET, LAY as MENU_LAY, m
 import { MenusOut } from './guestbar/menuPile'
 import { cardInstead, menuAt, onPile, wantsMenu } from '@/game/service/menus'
 import { QrPhones } from './guestbar/qrPhones'
-import { byPhone, hasPhoneOut, paysByPhone, type QrAct } from '@/game/guests/qrOrder'
+import { byPhone, hasPhoneOut, paysByPhone, sitsAgain, type QrAct } from '@/game/guests/qrOrder'
 import { cardAt } from './roasting/lipPlan'
 import { servedWarm } from '@/game/stock/fridgeTemp'
 import { arrivals, buyCase, caseCost } from '@/game/stock/drinkStock'
@@ -4371,8 +4371,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     s.qr = undefined
     return false
   }
-  /** whether `s`, done, is to stop at the till: something to pay, and not on their phone */
-  const tillDue = (s: Shown) => paysAtTill(GUEST_BILLS.of(s.id)) && !(GUEST_BILLS.of(s.id) && paysOn(s))
+  /** whether `s`, done, is to stop at the till: something to pay, and not on their phone at their place (item 1965: up and off with it still to pay, in a huff, as anyone) */
+  const tillDue = (s: Shown) => paysAtTill(GUEST_BILLS.of(s.id)) && !(GUEST_BILLS.of(s.id) && s.phase !== 'leave' && paysOn(s))
+  /** (item 1965) back at their stool, done while they were off it: whether onto it again before they go (game/guests/qrOrder's sitsAgain) */
+  const backOnStool = (s: Shown) => sitsAgain({ content: !!s.doneAway, owes: !TILL_CASH.paid.has(s.id) && !!GUEST_BILLS.of(s.id) && paysAtTill(GUEST_BILLS.of(s.id)), pays: paysOn(s),
+    phone: SEAT_TRAYS.phones.get(s.seat) === s.id && !forgetsPhone(s.id) })
   /** where a seat's drink stands on the bar, in the bar's frame (its sake cup a little nearer the customer than the bottle) */
   const drinkSpot = useCallback((seat: number, cup: boolean) => {
     const st = seats[seat], c = counters[st.counter]
@@ -6953,7 +6956,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     for (const g of guests) {
       const s = shownRef.current.find((x) => x.id === g.id)
       if (!s || g.state === 'waiting' || g.state === 'eating' || s.phase === 'leave' || s.leaving || s.wipeAt) continue
-      if (s.phase.startsWith('wc')) s.leaving = true
+      if (s.phase.startsWith('wc')) { s.leaving = true; s.doneAway = g.state === 'done' }
       // (done: first down to their drawer for a tissue, then it to their mouth (item 269))
       // (item 1565: once their chopsticks are back on their rest: FolkFigure lays them down as they've done, the frame's 'sit' begins it then)
       else if (s.phase === 'sit' && g.state === 'done') { if (chopsOut(CHOP_HOLDS.get(s.id)) || DASHING.has(s.id)) continue; s.wipeAt = performance.now(); DRAWER_KICK.set(s.seat, s.wipeAt) }
@@ -7882,6 +7885,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             w.yaw0 = g?.rotation.y ?? 0
             redraw()
           }
+          if (s.phase === 'wcBack' && s.leaving && backOnStool(s)) { s.leaving = false; s.again = true; s.wipeAt = performance.now() - WIPE_MOUTH_MS - 1 }
           s.phase = s.phase === 'wcGo' ? 'wcIn' : s.leaving ? 'leave' : 'sit'
           // (item 1526: sat again, what they'd have said while they were off it (Roasting's verdict) said now)
           if (s.phase === 'sit' || s.phase === 'leave') { const said = SAY_SEATED.lines.get(s.id); if (said !== undefined) { SAY_SEATED.lines.delete(s.id); SAY_SEATED.say(s.id, said) } }
@@ -9841,7 +9845,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             away(true)
           }
           if (pl.phase !== 'idle' && theirs) FETCHER.trips = 0
-          if (pl.phase !== 'idle' || FETCHER.go) HELPER_OUT.carried = 0
+          if (pl.phase !== 'idle' || FETCHER.go) HELPER_OUT.own++
         }
       } else if (pl.phase === 'toBay') walk(() => { pl.phase = 'coal' })
       else if (pl.phase === 'coal') atIrons()
@@ -12623,7 +12627,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           {
             // (item 1965)
             const k = readySlot()
-            HELPER_OUT.carry = HELPER_OUT.wanted && k >= 0 && carriesFirst({ wait: firstFor.current[k], plated: PLATING.slots.reduce((n, x) => n + (x ? 1 : 0), 0), serversBusy, owed: toMake(), carried: HELPER_OUT.carried })
+            HELPER_OUT.carry = HELPER_OUT.wanted && k >= 0 && carriesFirst({ wait: firstFor.current[k], plated: PLATING.slots.reduce((n, x) => n + (x ? 1 : 0), 0), serversBusy, owed: toMake(), own: HELPER_OUT.own })
           }
           if (free) {
             const gone = () => { crewAway(HELPER_OUT, aide.id); HELPER_OUT.heldFrom = -1 }
@@ -12644,7 +12648,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               }
               // (what's plated and has waited, both servers busy: over to the plating place for it, and out with it)
               if (job === 'food') {
-                HELPER_OUT.carried++
+                HELPER_OUT.own = 0
                 w.first = HELPER_OUT.carry
                 w.slot = ready
                 w.seat = PLATING.slots[ready]!.seat

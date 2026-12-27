@@ -18,7 +18,9 @@ export const platerFree = (isFetcher: boolean, fetching: boolean) => !(isFetcher
 const BOARD_LOW = 1
 /**
  * (item 1844) what's made of the orders waiting in their stores with room for them on the board (`trip`): the second cook sent for them (`go`), or
- * told that they wait (`bare`: no more than BOARD_LOW raw on the board, nor any coming; `some`): he's at something else (`out`) or out for others of
+ * told that they wait (`bare`: no more than BOARD_LOW raw on the board, nor any coming; `some`): he's at something else (`out`: at the plating's jobs, or out on the floor lending a hand; item 1965:
+ * not told while out on the floor, the only cook in came back from every plate she carried knowing of none, and took a dish or the next plate: an hour and more at two in the morning with seven
+ * orders in their stores, the board and the fire bare) or out for others of
  * them (`on`), or on his own with all else there is for him as well (`lone`: no third cook), when he goes as it's their turn (`called`, by
  * `fetchTurn`), not whenever the grill looks round: between two of his jobs it sent him off before the soup there wasn't a drop of
  */
@@ -88,16 +90,17 @@ export const seatsFirst = (s: { bench: number; dirty: number; serversBusy: boole
 
 /** (item 842) how long a customer's bowls or tokkuri wait on the busy third cook before a free hand fills or pours them (the game's minutes) */
 export const HELP_AFTER = 10
-/** (item 1965) this many plates side by side at the plating place: a long row of it */
-const MANY_PLATED = 4
+/** (item 1965) all three places at the plating place taken: what comes off the fire for a fourth customer can only wait beside it (up to an hour and a quarter, and as often as not its customer
+ * was gone by then); and how many jobs of her own come between two she carries out, one only with it full */
+const PLACES_FULL = 3, OWN_BETWEEN = 2
 /**
  * (item 1965) whether the only cook in carries what's plated out before her own next job, the oldest of it having stood `wait` minutes, the floor all at something. With orders or a dish of hers
- * somebody waits on (`owed`) turn about with those (`carried`, how many she's taken out since), two running with a long row of it. Over four nights with one server in and her the only cook, what
- * came off the fire stood there 33 minutes on average and 96 at the most, ten plates at three in the morning, while she washed skewers, filled the low rack and put the next pot of rice on: a dish
- * there's ten minutes from its customer, one still in its store three quarters of an hour
+ * somebody waits on (`owed`) turn about with those (`own`, how many of them she's done since she last carried one), OWN_BETWEEN to each, one with the plating place full: one out and back is nine minutes
+ * for one dish, a trip to the stores six for two or three customers'. Over four nights with one server in and her the only cook, what came off the fire stood there 33 minutes on average and 96 at
+ * the most, ten plates at three in the morning, while she washed skewers, filled the low rack and put the next pot of rice on
  */
-export const carriesFirst = (s: { wait: number; plated: number; serversBusy: boolean; owed: boolean; carried: number }) =>
-  s.serversBusy && s.wait >= HELP_AFTER && (!s.owed || s.carried < (s.plated >= MANY_PLATED ? 2 : 1))
+export const carriesFirst = (s: { wait: number; plated: number; serversBusy: boolean; owed: boolean; own: number }) =>
+  s.serversBusy && s.wait >= HELP_AFTER && (!s.owed || s.own >= (s.plated >= PLACES_FULL ? 1 : OWN_BETWEEN))
 /** (item 1037, the Tester window's 890) how long a customer's bowls wait on the busy third cook before the second cook leaves his board to
  * fill them himself (the game's minutes; the servers lend a hand at HELP_AFTER): at HELP_AFTER he was out for them 34 to 47 times an
  * evening, the orders waiting on him to be fetched and skewered meanwhile, every grilled dish the later to the plating place (from the

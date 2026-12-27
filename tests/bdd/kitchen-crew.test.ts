@@ -85,7 +85,8 @@ feature('內場分工：老闆掌爐、二廚取料穿串、三廚擺盤顧火',
     and('料理板上只剩一串時算快沒有了：等他拿回來，那一串已經上火', () => { expect(fetchSays({ ...FREE, onBoard: 1 })).toBe('bare') })
     and('輪到拿料就馬上去', () => { expect(fetchSays({ ...FREE, called: true })).toBe('go') })
     but('有三廚時，爐台看到有單子就叫他去', () => { expect(fetchSays({ ...FREE, lone: false })).toBe('go') })
-    and('在忙別的、或正在拿別的單時，也只記下來', () => {
+    // (item 1965, 2 o'clock in the morning: she came back from every plate she carried out knowing of no order, seven in their stores and the fire bare for an hour)
+    and('在忙別的（顧盤子、出去端菜都算）、或正在拿別的單時，也只記下來，忙完一回來就知道有單子', () => {
       expect(fetchSays({ ...FREE, out: true, called: true })).toBe('bare'); expect(fetchSays({ ...FREE, lone: false, on: true })).toBe('some')
     })
     and('沒有單子在等就沒有這回事', () => { expect(fetchSays({ ...FREE, trip: false, called: true })).toBeNull() })
@@ -101,10 +102,10 @@ feature('內場分工：老闆掌爐、二廚取料穿串、三廚擺盤顧火',
   })
   // (item 1965, measured over four nights: ten plates side by side at three in the morning, the oldest there an hour and a half, the one server walking all the time and her washing skewers and filling the low rack)
   scenario('廚房只剩一位、外場都走不開，做好的菜擺了十分鐘沒人端：先端出去，再做下一件', ({ then, but, and }) => {
-    const NIGHT = { wait: HELP_AFTER, plated: 1, serversBusy: true, owed: false, carried: 0 }
-    then('沒有別的事在等，一盤一盤端到沒有為止', () => { expect([0, 1, 5].map((carried) => carriesFirst({ ...NIGHT, carried }))).toEqual([true, true, true]) })
-    and('自己也有單子要拿，就一盤、一趟輪流', () => { expect([0, 1].map((carried) => carriesFirst({ ...NIGHT, owed: true, carried }))).toEqual([true, false]) })
-    and('排了一長排，連端兩盤再回來', () => { expect([0, 1, 2].map((carried) => carriesFirst({ ...NIGHT, owed: true, plated: 4, carried }))).toEqual([true, true, false]) })
+    const NIGHT = { wait: HELP_AFTER, plated: 1, serversBusy: true, owed: false, own: 0 }
+    then('沒有別的事在等，一盤一盤端到沒有為止', () => { expect([0, 0, 0].map((own) => carriesFirst({ ...NIGHT, own }))).toEqual([true, true, true]) })
+    and('自己也有單子要拿，端一盤、做兩件自己的事輪流（端一趟只有一道，拿一趟料是兩三位的）', () => { expect([0, 1, 2].map((own) => carriesFirst({ ...NIGHT, owed: true, own }))).toEqual([false, false, true]) })
+    and('擺盤的三格都滿了（下一位的只能擱在火邊），端一盤、做一件輪流', () => { expect([0, 1].map((own) => carriesFirst({ ...NIGHT, owed: true, plated: 3, own }))).toEqual([false, true]) })
     but('才剛擺好、或外場有人有空，讓外場端', () => { expect([carriesFirst({ ...NIGHT, wait: HELP_AFTER - 1 }), carriesFirst({ ...NIGHT, wait: -1 }), carriesFirst({ ...NIGHT, serversBusy: false })]).toEqual([false, false, false]) })
   })
   scenario('剛進門、還沒走到位置上的外場，不算有空的人手', ({ then, but }) => {

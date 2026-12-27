@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { byPhone, newQrBeat, paysByPhone, QR_BEATS, QR_S, qrBeat, type QrAct } from '@/game/guests/qrOrder'
+import { byPhone, newQrBeat, paysByPhone, QR_BEATS, QR_S, qrBeat, sitsAgain, type QrAct } from '@/game/guests/qrOrder'
 import { comesAt, isChild, kindOf } from '@/data/guests'
 import { paysAtTill, paysByCard, type Tab } from '@/game/money/till'
 
@@ -40,6 +40,14 @@ feature('座位的 QR 碼：拿手機掃一下就點餐，吃完也用手機付'
     then('十位裡只剩一兩位去櫃台', (w) => { const n = w.till.length / w.all.length; expect(n).toBeGreaterThan(0.06); expect(n).toBeLessThan(0.2) })
     and('有人在櫃台時會在座位上付的，沒人在時也一樣', (w) => { for (const id of w.all) if (paysByPhone(id)) expect(paysByPhone(id, undefined, false)).toBe(true) })
     but('阿公阿嬤多半還是走到櫃台', () => { const old = of('grandpa', 'grandma', 'ama', 'monk'); expect(old.filter((id) => paysByPhone(id, undefined, false)).length / old.length).toBeLessThan(0.45) })
+  })
+  // (item 1965: 13 of a night's 36 at the till, where six pay at it: done at the toilet, the fridge or on a call, they'd gone straight up to it from there)
+  scenario('最後一口吃完時人正好離開座位（洗手間、冰箱、講電話）', ({ then, and, but }) => {
+    const BACK = { content: true, owes: true, pays: true, phone: false }
+    then('回來先坐下用手機付款，再起身，不用到櫃台叫人', () => { expect(sitsAgain(BACK)).toBe(true) })
+    and('手機還在座位的抽屜裡，也先坐下拿', () => { expect(sitsAgain({ ...BACK, owes: false, phone: true })).toBe(true) })
+    but('要付現金的直接去櫃台；付過了、東西也帶著的直接走', () => { expect(sitsAgain({ ...BACK, pays: false })).toBe(false); expect(sitsAgain({ ...BACK, owes: false })).toBe(false) })
+    and('等太久生氣要走的，不會再坐回來', () => { expect(sitsAgain({ ...BACK, content: false, phone: true })).toBe(false) })
   })
   scenario('掃碼點餐的一整段動作', ({ given, when, then, and }) => {
     const run = (what: QrAct) => Array.from({ length: 401 }, (_, i) => ({ k: i / 400, ...qrBeat(what, i / 400, newQrBeat()) }))
