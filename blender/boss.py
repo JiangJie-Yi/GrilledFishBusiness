@@ -1489,6 +1489,9 @@ _body = _body + (1 - _body) * (np.clip(_bh, 0, 1.2)[..., None] * 0.025)
 # (item 1730, the owner's 「袖口內給些暗面處理」: lighter at the lip, darker in (common.sleeve_band))
 # (item 1735, the owner's 「老闆袖口內不染黑好了」: on him that shading read as the inside dyed black. His own inside the cloth's back alone,
 # 0.92 all the way in, the opening shown by his cuff's turned-up fold (common.sleeve's `fold`); the staff's as item 1730 had them)
+# (item 2029: a part-timer's neck, bare in the T-shirt's round collar, goes on up his picture into that band: the shirt's green over it there, the insides the cloth's back all over)
+if PART:
+    _body = np.where((_bv > SLEEVE_BAND)[..., None], np.array(COAT, np.float32), _body)
 _body = sleeve_band(_body, _bv, (0.92, 0.92, 0.92) if not CREW else SLEEVE_SHADE)
 # (item 1739, the owner's 「袖口跟他上藍色，搭一下」: his turned-up cuffs the indigo of his under-collar (PANTS), a patch of it in that band
 # (inside his head) at his back (u 0.5), between where the sleeves' insides take theirs; its own part (0: not his coat's, as the collar isn't))

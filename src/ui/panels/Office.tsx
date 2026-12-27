@@ -203,12 +203,12 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
   // upstairs there and then while there's a bed; all of them taken, said so by the button, and they can be taken on without. Not given it, they ask for it once they've worked a night or two)
   const wishTag = (w: Worker) => SAYS_FIRST.has(w.role) && wantsLodging(w.id, w.role) && ((why) => (
     <em className="ofc-lodge is-ask" title={t3(`${why.zh}：雇用時就能一起答應，沒答應的話，上班兩晚後會來問`, `${why.ja}：雇うときに一緒に決められる。決めなければ二晩働いたあとに願い出る`,
-      `${why.en}: settle it as you hire, or they'll ask after two nights`)}>{t3('希望供住', '住み込み希望', 'Wants to live in')}</em>))(lodgeWhy(w.id, w.role))
+      `${why.en}: settle it as you hire, or they'll ask after two nights`)}>{t3('希望供住', '住込み希望', 'Wants a room')}</em>))(lodgeWhy(w.id, w.role))
   const hireBy = (w: Worker, full = false, then?: () => void) => {
     const room = full ? null : lodgeAtHiring(w.id, w.role, lodgers), take = (lodged?: boolean) => { onHire(w, lodged); then?.() }
     return (<>
       {room === 'offer' && <button type="button" onClick={() => take(true)} title={t3(`二樓還有 ${DORM_CAP - lodgers} 張床：今天就搬進來`, `二階はあと ${DORM_CAP - lodgers} 床：今日から住み込み`, `${DORM_CAP - lodgers} beds free upstairs: moves in today`)}>
-        <Glyph id="home" size={12} className="is-lead" />{t3('雇用並供住', '住み込みで雇う', 'Hire, with a room')}</button>}
+        <Glyph id="home" size={12} className="is-lead" />{t3('雇用並供住', '住み込みで雇う', 'Hire + room')}</button>}
       <button type="button" className={room === 'offer' ? 'is-plain' : undefined} disabled={full} onClick={() => take()}>
         <Glyph id="hire" size={12} className="is-lead" />{room === 'offer' ? t3('只雇用', '通いで雇う', 'Hire only') : t('雇用', '雇う')}</button>
       {room === 'full' && <small className="ofc-full" title={t3('先雇用也可以，有床空出來再邀', '先に雇って、空いたら誘える', 'Take them on now, and offer it when a bed is free')}>{t3('二樓住滿了', '二階は満室', 'Upstairs is full')}</small>}
@@ -357,8 +357,8 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                   {can.map((w) => (
                     <li key={w.id}>
                       <Avatar id={w.id} look={w.look} role={w.role} size={30} />
-                      <span className="ofc-pick-who"><FitLine>{personName(w, lang)}</FitLine><small>{w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</small>
-                        <span className="ofc-pick-traits"><NatureTag w={w} lang={lang} /><CharmTag w={w} lang={lang} /><Traits w={w} lang={lang} />{wishTag(w)}</span></span>
+                      <span className="ofc-pick-who"><FitLine>{personName(w, lang)}</FitLine><small>{w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}{wishTag(w)}</small>
+                        <span className="ofc-pick-traits"><NatureTag w={w} lang={lang} /><CharmTag w={w} lang={lang} /><Traits w={w} lang={lang} /></span></span>
                       {/* (their three, and their nerve (item 1914), as bars, as on their card below (the owner's: a glance shows the strong and the weak)) */}
                       <span className="ofc-pick-stats ofc-stars">
                         <Stat label={t('手藝', '腕')} v={w.skill} />
