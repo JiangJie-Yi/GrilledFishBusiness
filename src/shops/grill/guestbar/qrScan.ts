@@ -27,13 +27,13 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 export const QR_MOST = 4
 
 /** where the phone's middle is, from their place's middle (along the bar, up from its top, over it): in their pocket (down by their right side, under the bar's edge); before their eyes;
- * and how far off the card it's held, how far it's leant back as it's looked at */
-const POCKET = [-0.13, -0.09, -0.47] as const, EYES = [-0.045, 0.165, -0.335] as const, OFF = 0.125, LEAN = 0.5
+ * how far off the card it's held, how far over that's middle, leant back so far that its lenses look down at it; how far it's leant back as it's looked at */
+const POCKET = [-0.13, -0.09, -0.47] as const, EYES = [-0.045, 0.165, -0.335] as const, OFF = 0.125, OVER = 0.045, AIM = 0.35, LEAN = 0.5
 /** a mitten's middle on it: under its foot and behind it, so that it stands up out of the hand */
-const GRIP = [-0.004, -0.062, 0.02] as const
+const GRIP = [-0.004, -0.076, 0.02] as const
 /** (item 1966) lying in the drawer (across it, up off its felt or off the menu there, back from its front), its glass up, its head to the kitchen; half as long as it is; and a hand's middle on
  * it there, at its foot */
-const IN_DRAWER = [0.012, 0.0125, 0.083] as const, HALF = 0.066, FOOT = [0, -0.074, -0.012] as const
+const IN_DRAWER = [0.012, 0.0125, 0.1015] as const, HALF = 0.0845, FOOT = [0, -0.0925, -0.012] as const
 const P = new THREE.Vector3(), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), M = new THREE.Matrix4(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0)
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
 /** how far an act is: which part of it (up out of the drawer, the act itself, into the drawer), so far into that (s) and into the act (0 .. 1); all of it done, over */
@@ -67,9 +67,9 @@ export function qrPhoneAt(a: Act, now: number, m: THREE.Matrix4) {
   }
   // (up out of the pocket clear of the bar's edge first, then in over it)
   const rise = Math.min(1, b.up * 1.35), over = Math.max(0, b.up * 1.35 - 0.35)
-  const w = (i: 0 | 1 | 2) => mix(mix(POCKET[i], EYES[i], i === 2 ? over : rise), i === 2 ? c[2] - OFF : i === 1 ? c[1] + 0.012 : c[0], b.over)
+  const w = (i: 0 | 1 | 2) => mix(mix(POCKET[i], EYES[i], i === 2 ? over : rise), i === 2 ? c[2] - OFF : i === 1 ? c[1] + OVER : c[0], b.over)
   P.copy(a.seat.mid).addScaledVector(a.seat.along, w(0)).addScaledVector(a.seat.lay, w(2) + 0.006 * b.tap).setY(a.seat.top + w(1) - 0.004 * b.tap)
-  Q.setFromAxisAngle(Y, Math.atan2(a.seat.lay.x, a.seat.lay.z)).multiply(T.setFromAxisAngle(X, mix(mix(1.2, LEAN, b.up), 0.12, b.over) - 0.06 * b.tap))
+  Q.setFromAxisAngle(Y, Math.atan2(a.seat.lay.x, a.seat.lay.z)).multiply(T.setFromAxisAngle(X, mix(mix(1.2, LEAN, b.up), AIM, b.over) - 0.06 * b.tap))
   m.compose(P, Q, S)
   return b
 }

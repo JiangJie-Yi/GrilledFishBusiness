@@ -144,7 +144,7 @@ function phonePose(t: number, seat: number, o: THREE.Object3D, H: { left: THREE.
   PQ.slerp(QG.copy(Q2).multiply(SHOW_Q), up).slerp(QG.copy(Q2).multiply(POCKET_Q), away)
   p.m.compose(PP, PQ, PS.setScalar(BAR_MENUS.size)).premultiply(PM.copy(st.frame.matrixWorld).invert())
   p.shown = away < 0.98
-  H.right.copy(PP).addScaledVector(V2.set(0, -1, 0).applyQuaternion(PQ), 0.05 * size2())
+  H.right.copy(PP).addScaledVector(V2.set(0, -1, 0).applyQuaternion(PQ), 0.072 * size2())
   if (t > F.pocket) H.right.lerp(RH, span(t, F.pocket, F.s))
   H.left.lerpVectors(LH, V, span(t, F.up - 0.35, F.up) * (1 - span(t, F.shut, F.shut + 0.25)))
 }

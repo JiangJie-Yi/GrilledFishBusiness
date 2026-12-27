@@ -11,8 +11,8 @@ import { useCarriedFrame } from './carried'
 import { phoneInTray, QR, QR_MOST, qrPhoneAt } from './qrScan'
 import { SEAT_TRAYS, type PlaceAt } from './seatTrays'
 
-/** how wide one's drawn (the bar's units), and what makes its model's so */
-const WIDE = 0.064, K = WIDE / PHONE.w
+/** how wide one's drawn (the bar's units: as big as in anyone's hand, item 1951's), and what makes its model's so */
+const WIDE = 0.085, K = WIDE / PHONE.w
 /** its screen's pages, side by side in one picture (px a page) */
 const PAGES: readonly QrPage[] = ['camera', 'found', 'menu', 'done', 'off'], PW = 128, PH = 256
 /** the pages: pictures only, nothing to read in one language or another */

@@ -1,7 +1,8 @@
 // The shop's menu (item 1964, the owner's 「元寶往左移，然後增加一疊menu，總共12份」): an A5 folder bound in indigo cloth, twelve of them in the pile by the till, one lying open before a
 // customer choosing. Its cover: お品書き on a slip of washi pasted on the cloth, a sweetfish on its skewer over the fire before a red sun, a gold line round it all. Inside, what the shop
 // does, each with its picture: off the charcoal on the left, from the sea, the bowls and what to drink on the right (no prices: they're the player's to set). Drawn with the placemats'
-// pen (scripts/placemat-art.mjs), so the two on the bar are one hand's.
+// pen (scripts/placemat-art.mjs), so the two on the bar are one hand's; its pages dark, soot and indigo, lettered in cream: on cream paper with the fire on it, laid open on a placemat of
+// the same, the one couldn't be told from the other.
 //
 //   node scripts/menu-art.mjs [--show <dir>]   → public/textures/barmenu.webp, 1024 square: the cover, the left page | the right page, the back | the cloth, the pages' edges
 //
@@ -53,8 +54,10 @@ function back() {
 
 /** a page's head: its title in brush on a slab of vermilion across it, gold under */
 const head = (s, size = 58) => fill([[34, 40], [478, 36], [480, 122], [36, 126]], RED) + text(s, 257, 101, size, PALE, { gap: 6 }) + rect(34, 136, 446, 3, GOLD) + rect(34, 143, 446, 1.4, GOLD)
-/** what it's called, right of its picture, a dotted line to the red dot at the page's edge */
-const name = (s, sub, x, y, size = 40) => text(s, x, y, size, INK, { anchor: 'start' }) + text(sub.replace('&', '&amp;'), x + 2, y + 27, 19, '#7a5a3f', { anchor: 'start', font: 'Georgia' }) + circle(484, y - 11, 6, RED)
+/** a page's paper, from its head to its foot, a gold line in from its edge */
+const page = (...tones) => rect(0, 0, W, H, graded(tones)) + line(13, 13, W - 26, H - 26, GOLD, 2.4, 'opacity="0.85"')
+/** what it's called, right of its picture, a red dot at the page's edge */
+const name = (s, sub, x, y, size = 40) => text(s, x, y, size, PALE, { anchor: 'start' }) + text(sub.replace('&', '&amp;'), x + 2, y + 27, 19, '#dcb682', { anchor: 'start', font: 'Georgia' }) + circle(484, y - 11, 6, '#e2532a')
 /** a bowl from the side, what's in it heaped over its rim */
 function bowl(x, y, w, h, body, rimmed, heap, inner = '') {
   const b = curve([[x - w / 2, y], [x - w * 0.42, y + h * 0.55], [x - w * 0.2, y + h], [x + w * 0.2, y + h], [x + w * 0.42, y + h * 0.55], [x + w / 2, y]], 8)
@@ -64,9 +67,9 @@ const steam = (x, y, s) => [0, 1, 2].map((i) => stroke([[x + (i - 1) * 24 * s, y
 
 function left() {
   const rnd = seeded(31)
-  let g = head('炭火燒')
+  let g = page([0, '#3c211b'], [0.55, '#2c1613'], [1, '#1f0e0c'])
   // (a warm glow up from the foot of the page, the coals along it)
-  g += rect(0, 560, W, 166, graded([[0, '#e98a45', 0], [1, '#e2622f', 0.5]]))
+  g += rect(14, 500, W - 28, 212, graded([[0, '#e2622f', 0], [1, '#e2622f', 0.75]])) + head('炭火燒')
   g += ayu(40, 232, -0.1, 0.92, 12, rnd) + name('鹽燒香魚', 'Salt-grilled ayu', 300, 236, 40)
   g += skewer(56, 336, -0.03, ['chicken', 'scallion', 'chicken', 'scallion', 'chicken'], rnd) + name('鶏葱串燒', 'Chicken & leek', 300, 340, 40)
   g += skewer(56, 448, 0.02, ['shiitake', 'pepper', 'shiitake', 'pepper'], rnd) + name('香菇青椒', 'Shiitake & pepper', 300, 446, 40)
@@ -76,8 +79,7 @@ function left() {
   return g
 }
 function right() {
-  let g = head('海味・飯・酒', 50)
-  g += waves(610, 34, '#2c5c8c', 0.55)
+  let g = page([0, '#26416d'], [0.6, '#1d3154'], [1, '#14223d']) + waves(610, 34, '#7ea0d2', 0.5) + head('海味・飯・酒', 50)
   g += bream(46, 214, 0.06, 0.62) + name('炭火鮮魚', 'Fish of the day', 300, 236, 40)
   // (a bowl of rice heaped, a lacquer one of miso soup)
   const heap = (x, y, r) => { const p = curve([[x - r, y + 4], [x - r * 0.8, y - r * 0.42], [x - r * 0.3, y - r * 0.72], [x + r * 0.3, y - r * 0.7], [x + r * 0.8, y - r * 0.4], [x + r, y + 4]], 7); return fill(p, '#fffdf6') + rim(p, 2.8) + [[-0.4, -0.3], [-0.05, -0.48], [0.35, -0.34], [0.1, -0.14], [-0.3, -0.06], [0.55, -0.1]].map(([u, v]) => stroke([[x + u * r - 5, y + v * r], [x + u * r + 5, y + v * r - 3]], even(2.6), '#d9cfb8', { n: 2 })).join('') }
