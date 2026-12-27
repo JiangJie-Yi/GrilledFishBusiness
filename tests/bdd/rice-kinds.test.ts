@@ -131,6 +131,13 @@ feature('米有七種（第 2021 項）', () => {
     and('下一次倒完，袋子就空了', () => { h = pouredIn({ ...h, stock: 80 }, 60, 20); expect(openIn(h)).toHaveLength(0) })
   })
 
+  scenario('只差一點點就倒得完：整袋倒下去，桶裡尖一點，不會留一碗米在袋子裡', ({ given, then, but }) => {
+    let h: RiceHeld = { sacks: 0, stock: 0 }
+    given('桶裡剩 23 份，前面開著一袋 5 公斤的日之光（還放得下 57 份）', () => { h = opened(sacksCame({ sacks: 0, stock: 23 }, ['hino']), 0)! })
+    then('整袋 60 份都倒進去，袋子空了', () => { expect(pourOf(h, 0)).toBe(60); expect(openIn(pouredIn(h, 60, 23))).toHaveLength(0) })
+    but('差得多就只倒到滿', () => { expect(pourOf(opened(sacksCame({ sacks: 0, stock: 30 }, ['hino']), 0)!, 0)).toBe(50) })
+  })
+
   scenario('店員自己開袋：先開平常補的那種，玩家特別買的留給玩家', ({ given, then, and }) => {
     let h: RiceHeld = { sacks: 0, stock: 0 }
     given('後面有日之光、日之光、龍之瞳', () => { h = sacksCame(h, ['hino', 'hino', 'inochi']) })

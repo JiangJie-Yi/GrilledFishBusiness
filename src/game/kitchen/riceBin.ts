@@ -80,7 +80,9 @@ export function heldNow(was: RiceHeld | null, stock: number, out: number): RiceH
   return heldOf(stock, sewn, open, mix, chosen)
 }
 /** less than this left in a sack (portions: some forty grams), it's empty: shaken out with the rest */
-const CRUMBS = 0.5
+export const CRUMBS = 0.5
+/** no more than this over what there's room for (portions), it's all shaken in, the bin a little heaped: nobody carries a cupful back in its sack */
+const HEAPED = 4
 
 /** (item 2021) sacks brought in, each of its own rice: sewn up, the stock that much more */
 export const sacksCame = (h: RiceHeld, kinds: readonly RiceId[]): RiceHeld => heldOf(tidy(h.stock + sewnHold(kinds)), [...sewnIn(h), ...kinds], openIn(h), h.mix, h.chosen)
@@ -116,7 +118,8 @@ const rawBin = (h: RiceHeld, out: number) => h.stock - sewnHold(sewnIn(h)) - ope
 /** how much of the next sack goes in: all that's left in it, or as much as there's room for (none opened: of the top one, once it is) */
 export function pourOf(h: RiceHeld, out: number): number {
   const i = nextOpen(h), left = i >= 0 ? openIn(h)[i].left : h.sacks ? sackHolds(sewnIn(h)[h.sacks - 1]) : 0
-  return Math.min(left, Math.max(0, tidy(BIN_MOST - Math.max(0, rawBin(h, out)))))
+  const room = Math.max(0, tidy(BIN_MOST - Math.max(0, rawBin(h, out))))
+  return left <= room + HEAPED ? left : room
 }
 /** how far up its window that is (0..1) */
 export const binLevel = (portions: number) => Math.min(1, Math.max(0, portions / BIN_MOST))

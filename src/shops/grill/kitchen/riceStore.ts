@@ -13,7 +13,7 @@ import { keptText } from '@/ui/kit/saveStore'
 import { RICE_PLAIN, type RiceId } from '@/data/rice'
 import { RICE_FULL, setOn, type Kama } from '@/game/kitchen/rice'
 import {
-  asKept, asNext, BIN_MOST, heldNow, inBinPouring, LYING_MOST, nextOpen, nextSewn, oneOpen, onMat, opened, openIn, pouredIn, pourOf, readUsual, RICE_KEY, riceText, sacksCame, sewnIn, tippedOut, wantsPour,
+  asKept, asNext, BIN_MOST, CRUMBS, heldNow, inBinPouring, LYING_MOST, nextOpen, nextSewn, OPEN_MOST, oneOpen, onMat, opened, openIn, pouredIn, pourOf, readUsual, RICE_KEY, riceText, sacksCame, sewnIn, tippedOut, wantsPour,
   type RiceHeld,
 } from '@/game/kitchen/riceBin'
 import { pure, riceIn, RICE_LEAST, RICE_STOCK, sackHolds, tidy, type RiceMix } from '@/game/kitchen/riceKinds'
@@ -43,7 +43,7 @@ export type Bag = { id: number; kind: RiceId; at: 'pile' | 'front' | 'arms'
   under: number
   /** how much of what it holds is in it (0..1) */
   full: number
-  /** being opened: how far on in it (s of the shop's own time; less than 0: it isn't), and by whom ('': the player) */
+  /** being opened: how far on in it (s of the shop's own time; less than 0: it isn't), and by whom ('': the player); or who's sliding it over the mat to its other place just now */
   t: number; by: string
   /** come since the page opened, and not seen down on the pile yet */
   comes: boolean
@@ -59,6 +59,8 @@ export const RICE_BIN = keep(import.meta.hot, 'RICE_BIN', {
   mat: -1,
   /** (item 2021) those seen: lying, from the bottom up; at the front, as they were opened (`held.open`, one for one); the one in somebody's arms, till it's put by */
   pile: [] as Bag[], front: [] as Bag[], arms: null as Bag | null, next: 1,
+  /** (item 2021) the opened one somebody's set out to pour, till it's empty or stood back; the one that lies there the player's clicked meanwhile, opened once that's done */
+  claimed: null as Bag | null, wants: null as Bag | null,
   /** measured out of the bin and not in the cooker yet (portions): the washing bowl's; how much there'll be, once it's all out; and what it is */
   out: 0, pot: 0, potMix: undefined as RiceMix | undefined,
   /** a sack being poured in: its rice out of it so far (0..1 of what's to go in, `amount`), on what was in there (`was`, portions) */
@@ -163,11 +165,12 @@ export function nextBag(): Bag | null {
   const i = nextOpen(h)
   return i >= 0 ? RICE_BIN.front[i] ?? null : RICE_BIN.pile[nextSewn(h, sacksBy(), RICE_BIN.usual)] ?? null
 }
-/** the one to be opened and stood there once the front's bare, by whoever's just emptied the last: of the rice that's bought in as a rule (another's the player's own, bought for when they
- * say so: null) */
+/** the one to be opened and stood there once the front's bare, by whoever's just emptied the last: the one the player's asked for meanwhile, or one of the rice that's bought in as a rule
+ * (another's the player's own, bought for when they say so: null) */
 export function sackToOpen(): Bag | null {
-  const h = RICE_BIN.held
+  const h = RICE_BIN.held, asked = RICE_BIN.wants
   if (!h || openIn(h).length) return null
+  if (asked && RICE_BIN.pile.includes(asked)) return asked
   const b = RICE_BIN.pile[nextSewn(h, sacksBy(), RICE_BIN.usual)]
   return b?.kind === RICE_BIN.usual ? b : null
 }
@@ -184,18 +187,22 @@ export const bagHas = (b: Bag) => tidy(b.full * sackHolds(b.kind))
 
 /**
  * (item 2021, 「通過觸發來打開米袋」) One of those lying there opened, `by` whom ('': the player's click): its seam pulled off, stood at the front, its neck rolled down (dining/riceSacks plays
- * it, game/kitchen/sackOpen's). The player's is the one used next, before what was open already: they opened it to have it. False: there are two at the front already, or it isn't lying there
+ * it, game/kitchen/sackOpen's). The player's is the one used next, before what was open already: they opened it to have it. False: there are two at the front already, or it isn't lying there;
+ * or somebody's at the one there is, no room beside them, and it's opened as soon as they're done (`wants`)
  */
 export function opensSack(b: Bag, by = ''): boolean {
   const B = RICE_BIN, k = B.pile.indexOf(b), after = B.held && k >= 0 ? opened(B.held, k) : null
   if (!after) return false
+  if (B.claimed) { B.wants = b; return false }
+  if (B.wants === b) B.wants = null
   const next = by === '' && openIn(after).length > 1 ? asNext(after, openIn(after).length - 1) : after
   b.under = B.pile.length - 1 - k
   B.held = next
   B.pile = B.pile.filter((x) => x !== b)
   B.front = [...B.front, b]
   B.opens++
-  b.at = 'front'; b.place = -1; b.t = 0; b.by = by; b.comes = false
+  // (one of the crew's hands reach no further than the near place)
+  b.at = 'front'; b.place = by && B.front.length === 1 ? 0 : -1; b.t = 0; b.by = by; b.comes = false
   // (one gone from the mat: what's counted there with it)
   if (B.mat > 0) B.mat--
   SEEN.sacks = next.sacks
@@ -203,10 +210,21 @@ export function opensSack(b: Bag, by = ''): boolean {
   tell()
   return true
 }
+/** whether somebody's at one of those at the front, or on their way to it: which is next has to wait */
+export const sackBusy = () => !!RICE_BIN.claimed
+/** one of them's somebody's now (the bin's theirs already): they've set out to pour it */
+export const claimsSack = (b: Bag) => { RICE_BIN.claimed = b; tell() }
+/** ... slid over the mat to the other place at the front, their hands on it (one on its own: dining/riceSacks moves it) */
+export function slidesSack(b: Bag, place: 0 | 1, by: string) { if (b.t >= 0) b.t = -1; b.place = place; b.by = by; b.under = 0 }
+/** ... and in their arms: they move it from now on */
+export function takesSack(b: Bag) {
+  RICE_BIN.arms = b; RICE_BIN.moved = RICE_BIN.clock
+  b.at = 'arms'; b.t = -1; b.by = ''; b.under = 0
+}
 /** the player's word: this one next (it changes places with the one that was) */
 export function sackNext(b: Bag) {
   const B = RICE_BIN, i = B.front.indexOf(b)
-  if (!B.held || i < 0 || B.arms) return false
+  if (!B.held || i < 0 || B.claimed) return false
   B.held = asNext(B.held, i)
   seesTo(B.held)
   tell()
@@ -230,7 +248,7 @@ export function takesBin(who: string) {
   RICE_BIN.at = RICE_BIN.clock
   return true
 }
-export const leavesBin = (who: string) => { if (RICE_BIN.by === who) RICE_BIN.by = '' }
+export const leavesBin = (who: string) => { if (RICE_BIN.by === who) { RICE_BIN.by = ''; if (RICE_BIN.claimed) { RICE_BIN.claimed = null; tell() } } }
 
 /** somebody's set out to pour the next sack in, or is at it (said each frame of it): nobody else sets out to, and the pot's rice waits for it */
 export const comesWithSack = () => { RICE_BIN.coming = RICE_BIN.clock }
@@ -268,13 +286,16 @@ export function tipsPot() {
   if (n > 0) RICE_BIN.onTip?.(n, RICE.mix)
 }
 
-/** a sack's begun to run in: how much of it goes in, all there's room for (guestbar/ricePour) */
-export function pourRuns() {
-  if (!RICE_BIN.held || RICE_BIN.pouring) return
+/** a sack's begun to run in: how much of it goes in, all there's room for (`RICE_BIN.amount`; guestbar/ricePour). Whether there's some left in it then */
+export function pourRuns(): boolean {
+  const h = RICE_BIN.held
+  if (!h || RICE_BIN.pouring) return false
   RICE_BIN.was = riceInBin()
-  RICE_BIN.amount = pourOf(RICE_BIN.held, riceOut())
+  RICE_BIN.amount = pourOf(h, riceOut())
   RICE_BIN.ran = 0
   RICE_BIN.pouring = true
+  const i = nextOpen(h)
+  return i >= 0 && openIn(h)[i].left - RICE_BIN.amount >= CRUMBS
 }
 /** what's to go in is all in: the bin that much fuller (what it's drawn with as it was: it's been going up all the while), the sack that much lighter, one fewer if that was all of it */
 export function sackIn() {
@@ -287,14 +308,14 @@ export function sackIn() {
   B.poured++
   if (from) {
     const left = openIn(B.held)
-    if (left.length < B.front.length) { B.front = B.front.filter((_, k) => k !== i); from.full = 0 } else from.full = left[i].left / sackHolds(from.kind)
+    if (left.length < B.front.length) { B.front = B.front.filter((_, k) => k !== i); from.full = 0; B.claimed = null } else from.full = left[i].left / sackHolds(from.kind)
   }
   tell()
 }
 /** the sack in their arms set down where it stands, what's left in it; an empty one put by, gone */
 export function sackDown() {
   const b = RICE_BIN.arms
-  RICE_BIN.arms = null
+  RICE_BIN.arms = RICE_BIN.claimed = null
   if (b && RICE_BIN.front.includes(b)) b.at = 'front'
   if (b) tell()
 }
@@ -303,6 +324,7 @@ export function binDropped() {
   if (RICE_BIN.pouring) { if (RICE_BIN.ran > 0) sackIn(); else RICE_BIN.pouring = false }
   if (RICE_BIN.arms) sackDown()
   RICE_BIN.by = ''
+  RICE_BIN.claimed = null
 }
 
 const SEEN = { stock: NaN, out: NaN, sacks: 0 }
@@ -321,6 +343,8 @@ export function riceTick(dt: number) {
   RICE_BIN.mat = onMat(RICE_BIN.mat, SEEN.sacks, sewn, !SHOP.open, LYING_MOST)
   SEEN.sacks = sewn
   if (seesTo(RICE_BIN.held!)) tell()
+  // (the one the player's asked for while somebody was at the front, and hasn't been opened by them: now they're done)
+  if (RICE_BIN.wants && !atBin()) { const b = RICE_BIN.wants; RICE_BIN.wants = null; if (RICE_BIN.front.length < OPEN_MOST) opensSack(b) }
   const want = Math.min(BIN_MOST, riceInBin())
   RICE_BIN.level = RICE_BIN.level < 0 ? want : RICE_BIN.level + (want - RICE_BIN.level) * (1 - Math.exp(-dt * (RICE_BIN.pouring ? 12 : 3.5)))
 }

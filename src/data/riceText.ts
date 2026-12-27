@@ -26,6 +26,7 @@ export const SACK_HINTS = {
   open: { zh: '點一下打開', ja: 'クリックで開ける', en: 'Click to open' },
   look: { zh: '點一下看看', ja: 'クリックで見る', en: 'Click for a look' },
   two: { zh: '前面兩袋先用', ja: '手前の2袋を先に使う', en: 'Use up the two in front first' },
+  after: { zh: '倒完這袋就打開它', ja: 'この袋を移したら開ける', en: 'Opened right after this pour' },
   busy: { zh: '正在倒進米桶', ja: '米びつに移している', en: 'Being poured into the bin' },
 } as const
 

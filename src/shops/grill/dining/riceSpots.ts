@@ -17,10 +17,18 @@ export const RICE_SPOTS = {
   pile: { at: [3.31, 2.812], big: [-0.3, 0.19], lies: [{ turn: -1, by: [0, 0] }, { turn: -3, by: [0, 0.004] }, { turn: -1.5, by: [-0.004, -0.008] }] },
   /** the opened ones' feet, their prints out to the room */
   front: [{ at: [3.1, 3.182], turn: -39 }, { at: [3.442, 3.176], turn: -56 }],
+  /** whoever fills the bin, all of it on the mat's open side and before it, never behind the screen. From the bin's middle: where they stand to the sacks, as far in as the bin and the barrels leave
+   * them room, and which way they're turned there: to the opened one next to them, to the far place, to the pile; the ways between, round the bin, and with a sack in their arms, straight out from
+   * between the bin and the barrel first; and where they stand to pour, the bin at their left hand, turned from it to fold the empty */
+  crew: {
+    at: { by: [0.09, 0.488], turn: [38, 22], pile: 62 },
+    round: [[-0.5, 0.27], [-0.26, 0.46]], withIt: [[-0.12, 0.64], [-0.38, 0.49]],
+    pour: { by: [-0.519, 0.18], turn: -17, fold: -62 },
+  },
 } as const
 
 /** which way along the counter is, as a turn */
-const alongYaw = (c: Counter) => Math.atan2(c.along.x, c.along.z)
+export const alongYaw = (c: Counter) => Math.atan2(c.along.x, c.along.z)
 const E = new THREE.Euler(), U = new THREE.Vector3()
 const put = (c: Counter, along: number, lay: number, up: number, out: THREE.Vector3) => out.copy(c.at).addScaledVector(c.along, along + (c.slid ?? 0)).addScaledVector(c.lay, lay).setY(c.at.y + up)
 
@@ -42,17 +50,19 @@ export function standsAt(c: Counter, i: number, size: SackSize, at: THREE.Vector
   put(c, s.at[0], s.at[1], SACK.stands * size.l, at)
   turn.setFromEuler(E.set(0, alongYaw(c) + s.turn * D, 0, 'YXZ'))
 }
+/** `go` of the way over the mat from one place at the front to the other (one that's slid): by the pile's side of the barrel that bulges out between them */
+export function slidesTo(c: Counter, from: THREE.Vector3, to: THREE.Vector3, go: number, at: THREE.Vector3) { return at.lerpVectors(from, to, go).addScaledVector(c.lay, -0.03 * Math.sin(Math.PI * go)) }
 const part = (x: number, a: number, b: number) => Math.min(1, Math.max(0, (x - a) / (b - a)))
 /**
  * Where one that's being opened is (game/kitchen/sackOpen's `o`) on its way from where it lay to where it stands: the top one (`under` 0) up over the heads of those at the front, turning onto its
- * foot, and down in its place; one with others on it, those knocked up off it (sackOpen's SACK_HOP), stood up where it was and stepped out to the front before they're down again. How far it's up
- * on its foot (its shape's `stood`)
+ * foot, and down in its place (lower in somebody's hands, `carried`); one with others on it, those knocked up off it (sackOpen's SACK_HOP), stood up where it was and stepped out to the front before
+ * they're down again. How far it's up on its foot (its shape's `stood`)
  */
-export function sackGoes(o: Readonly<SackOpen>, c: Counter, under: number, from: THREE.Vector3, fromTurn: THREE.Quaternion, to: THREE.Vector3, toTurn: THREE.Quaternion, at: THREE.Vector3, turn: THREE.Quaternion): number {
+export function sackGoes(o: Readonly<SackOpen>, c: Counter, under: number, from: THREE.Vector3, fromTurn: THREE.Quaternion, to: THREE.Vector3, toTurn: THREE.Quaternion, at: THREE.Vector3, turn: THREE.Quaternion, carried = false): number {
   if (!under) {
     // (as high from wherever it lay: over what stands at the front; up before it's on its way)
     at.lerpVectors(from, to, ease(part(o.go, 0.2, 1)))
-    at.y += o.lift * Math.max(0.3, 0.62 + c.at.y - (from.y + to.y) / 2)
+    at.y += o.lift * Math.max(carried ? 0.27 : 0.3, (carried ? 0.5 : 0.62) + c.at.y - (from.y + to.y) / 2)
     turn.slerpQuaternions(fromTurn, toTurn, o.up)
     return o.up
   }

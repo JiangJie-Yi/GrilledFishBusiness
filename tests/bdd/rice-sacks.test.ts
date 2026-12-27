@@ -9,7 +9,7 @@ import { boxesLeft, carryIn, coming, place, withComing, type Orders } from '@/ga
 import { ONIGIRI_TRAY, RICE, SUPPLIES } from '@/shops/grill/bar'
 import { ballInCase, ballsFromCase, dishUp, riceDoes, riceWord } from '@/shops/grill/kitchen/riceServed'
 import {
-  binMix, nextBag, opensSack, potIn, potOn, measured, pourRuns, RICE_BIN, riceInBin, riceNow, riceTick, sackDown, sackIn, sacksIn, sackToOpen, setUsual, sackNext,
+  binMix, claimsSack, leavesBin, nextBag, opensSack, potIn, potOn, measured, pourRuns, RICE_BIN, riceInBin, riceNow, riceTick, sackBusy, sackDown, sackIn, sacksIn, sackToOpen, setUsual, sackNext, slidesSack, takesBin, takesSack,
 } from '@/shops/grill/kitchen/riceStore'
 
 const at = (day: number, h: number, m = 0) => day * 1440 + h * 60 + m
@@ -48,7 +48,7 @@ const shop = { stock: 0 }
 function begin(kinds: Parameters<typeof sacksIn>[0], inBin: number) {
   SUPPLIES.has = (id: string) => (id === 'Onigiri' ? shop.stock : 0)
   shop.stock = inBin
-  Object.assign(RICE_BIN, { held: null, usual: 'hino', mat: -1, pile: [], front: [], arms: null, next: 1, out: 0, pouring: false, ran: 0, level: -1, by: '', bin: null })
+  Object.assign(RICE_BIN, { held: null, usual: 'hino', mat: -1, pile: [], front: [], arms: null, claimed: null, wants: null, next: 1, out: 0, pouring: false, ran: 0, level: -1, by: '', bin: null })
   Object.assign(RICE, { rice: 0, kama: emptyKama(), batch: 0, mix: undefined, washing: false })
   ONIGIRI_TRAY.n = 0; ONIGIRI_TRAY.mix = undefined
   RICE_BIN.held = { sacks: 0, stock: inBin }
@@ -76,6 +76,28 @@ feature('草蓆上的每一袋（第 2021 項）', () => {
     when('用掉 60 份，再倒一次', (w) => { shop.stock -= 60; riceTick(0.016); RICE_BIN.arms = w.b; w.b.at = 'arms'; pourRuns(); RICE_BIN.ran = 1; sackIn(); w.empty = w.b.full; sackDown(); riceTick(0.016) })
     then('這袋空了，前面沒有袋子了，要開的是平常補的日之光', (w) => { expect(w.empty).toBe(0); expect(RICE_BIN.front).toEqual([]); expect(sackToOpen()?.kind).toBe('hino') })
     and('玩家特別買的米不會自己被打開', () => { setUsual('koshi'); expect(sackToOpen()).toBeNull(); setUsual('hino') })
+  })
+  scenario('有人正要倒前面那一袋，這時點越光：不會開到他腳邊，倒完換它', ({ given, when, then, and }) => {
+    given('前面開著一袋日之光，倉儲過來要倒它', (w) => {
+      begin(['hino', 'koshi', 'hino'], 10); opensSack(RICE_BIN.pile[2]); riceTick(0.016)
+      w.hino = RICE_BIN.front[0]; w.koshi = RICE_BIN.pile.find((b) => b.kind === 'koshi'); expect(takesBin('stock')).toBe(true); claimsSack(w.hino)
+    })
+    when('點越光', (w) => { expect(opensSack(w.koshi)).toBe(false); riceTick(0.016) })
+    then('先記著；前面還是那一袋，也不能這時候換順序', (w) => { expect(RICE_BIN.wants).toBe(w.koshi); expect(RICE_BIN.front).toEqual([w.hino]); expect(sackBusy()).toBe(true); expect(sackNext(w.hino)).toBe(false) })
+    when('那一袋倒完了', (w) => { takesSack(w.hino); pourRuns(); RICE_BIN.ran = 1; takesBin('stock'); sackIn(); expect(RICE_BIN.front).toEqual([]) })
+    then('他接著開的是越光，不是平常補的日之光；先開在手邊，再推到看得到的地方', (w) => {
+      expect(sackToOpen()).toBe(w.koshi); expect(opensSack(w.koshi, 'stock')).toBe(true); expect(RICE_BIN.wants).toBeNull(); expect(w.koshi.place).toBe(0)
+      slidesSack(w.koshi, 1, 'stock'); riceTick(0.016); expect(w.koshi.place).toBe(1); expect(RICE_BIN.front).toEqual([w.koshi])
+    })
+    and('一克都沒少', () => { sackDown(); leavesBin('stock'); riceTick(0.016); expect(all()).toBeCloseTo(shop.stock, 6) })
+  })
+  scenario('有人在米桶旁邊時點了一袋，他沒有動手開就走了：那一袋自己打開', ({ given, when, then }) => {
+    given('倉儲在倒前面那一袋，點了越光', (w) => {
+      begin(['koshi', 'hino'], 10); opensSack(RICE_BIN.pile[1]); riceTick(0.016); takesBin('stock'); claimsSack(RICE_BIN.front[0])
+      w.koshi = RICE_BIN.pile[0]; opensSack(w.koshi); expect(RICE_BIN.front).toHaveLength(1)
+    })
+    when('他走了', () => { leavesBin('stock'); riceTick(0.016) })
+    then('越光打開，接著用它', (w) => { expect(RICE_BIN.front).toContain(w.koshi); expect(nextBag()).toBe(w.koshi); expect(w.koshi.place).toBe(0) })
   })
   scenario('新送來的疊在後面，超過三袋的收進櫃子', ({ given, then }) => {
     given('四袋', () => { begin(['hino', 'hino', 'koshi', 'koshi'], 10) })

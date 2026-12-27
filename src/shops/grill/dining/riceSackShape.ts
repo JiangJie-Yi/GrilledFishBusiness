@@ -39,8 +39,17 @@ export function shapeAtRest(out: SackShape, stands: boolean, over: boolean, full
   return out
 }
 
+/** how big the measure in one is beside the model's: the one measure for them all, but a small one in the little sack's mouth */
+export const measureSize = (size: SackSize) => Math.min(1, 0.2 + 0.8 * size.w)
+/** where the measure's middle is in one's own frame, and how it's turned, so far let down into its rice (0 over it, 1 stood in it), `full` of that left in it: one put in it comes so, whoever by */
+export function measureIn(size: SackSize, full: number, down: number, at: THREE.Vector3, turn: THREE.Quaternion) {
+  const up = 1 - down, fall = (1 - smooth3(full)) * DOWN
+  at.set(SACK.masu[0] * size.w, (SACK.masu[1] - fall) * size.l + 0.2 * up, SACK.masu[2] * size.w + 0.05 * up)
+  turn.setFromEuler(E.set(0.5 * up, 0, -0.4 * up))
+}
+
 const W: Record<ShapeId, number> = { Lying: 1, Over: 0, Shut: 0, Open: 0, Rolled: 0, Empty: 0 }
-const M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), O = new THREE.Vector3(), E = new THREE.Euler()
+const M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler()
 const smooth3 = (k: number) => Math.min(1, Math.max(0, k))
 
 /** a sack's points: `p`, the way they face `n`, and the way its line goes out from them (`line`: the same, but round the hard corners of the wood and the packet) */
@@ -69,8 +78,7 @@ export function sackPoints(model: SackModel, kind: RiceId) {
     return out
   }
   const corners = [null, null, null, null, round(model.RiceMasu), round(model.RiceFold)]
-  /** (the one measure for them all, but a small one in the little sack's mouth) */
-  const cupSize = Math.min(1, 0.2 + 0.8 * wide)
+  const size = sackSize(kind), cupSize = measureSize(size)
   /** a part all drawn up at one point (nothing of it seen) */
   const gone = (i: number, x: number, y: number, z: number) => { for (let j = starts[i] * 3, e = j + parts[i].p.length; j < e; j += 3) { p[j] = x; p[j + 1] = y; p[j + 2] = z } }
   /** a part as it's made, moved by `M` */
@@ -139,9 +147,8 @@ export function sackPoints(model: SackModel, kind: RiceId) {
     if (cup) { M.copy(cup).multiply(MASU_IN); moved(4) } else if (s.cup <= 0.02 || packed) gone(4, 0, packed ? 0 : -0.1, 0)
     else {
       // (let down into it from over it, turning as it comes)
-      const up = 1 - s.cup, big = ease(s.cup / 0.25) * cupSize
-      O.set(...SACK.masu)
-      M.compose(V.set(O.x * wide, (O.y - fall) * long + 0.2 * up, O.z * wide + 0.05 * up), Q.setFromEuler(E.set(0.5 * up, 0, -0.4 * up)), S.setScalar(big)).multiply(MASU_IN)
+      measureIn(size, s.full, s.cup, V, Q)
+      M.compose(V, Q, S.setScalar(ease(s.cup / 0.25) * cupSize)).multiply(MASU_IN)
       moved(4)
     }
     // ---- the packet it's folded to

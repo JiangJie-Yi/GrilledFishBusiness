@@ -14,7 +14,7 @@ import { useClock } from '@/ui/kit/clockStore'
 import { FitLine } from '@/ui/kit/FitLine'
 import { useEsc } from '@/ui/kit/useEsc'
 import { usePanelSound } from '@/ui/kit/uiSound'
-import { bagBy, bagHas, nextBag, RICE_BIN, riceInBin, sackNext, useSacks, type Bag } from '@/shops/grill/kitchen/riceStore'
+import { bagBy, bagHas, nextBag, RICE_BIN, riceInBin, sackBusy, sackNext, useSacks, type Bag } from '@/shops/grill/kitchen/riceStore'
 
 const OPEN = keep(import.meta.hot, 'sackCard', { id: 0, subs: new Set<() => void>() })
 const set = (id: number) => { OPEN.id = id; OPEN.subs.forEach((f) => f()) }
@@ -34,7 +34,7 @@ const Figure = ({ label, value, sub }: { label: string; value: string; sub?: str
 function Card({ lang, bag, onClose }: { lang: Lang; bag: Bag; onClose: () => void }) {
   // (what's in the bin as it's scooped out: looked at again each of the clock's minutes)
   useClock((c) => c.day * 1440 + Math.floor(c.minute))
-  const r = RICE_KINDS[bag.kind], ui = sackCardUi(lang), next = nextBag(), isNext = next === bag, busy = !!RICE_BIN.arms
+  const r = RICE_KINDS[bag.kind], ui = sackCardUi(lang), next = nextBag(), isNext = next === bag, busy = sackBusy()
   const at = RICE_BIN.held ? poursAt(RICE_BIN.held) : 0, bin = riceInBin()
   const says = bag.at === 'arms' ? SACK_HINTS.busy[lang] : !isNext && next ? ui.after(next.kind) : bin <= at ? ui.soon : ui.when(riceSaid(bin), riceSaid(at))
   return (

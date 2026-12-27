@@ -17,7 +17,7 @@ import { bagHas, eachBag, opensSack, RICE_BIN, useSacks, type Bag, type SackPart
 import { riceSound } from '@/shops/grill/sounds/riceSound'
 import { openSackCard } from '@/shops/grill/stock/SackCard'
 import { newSackShape, SACK_PARTS, sackPoints, sackSize, shapeAtRest, type SackModel, type SackPart, type SackSize } from './riceSackShape'
-import { liesAt, sackGoes, standsAt } from './riceSpots'
+import { liesAt, sackGoes, slidesTo, standsAt } from './riceSpots'
 
 /**
  * The sacks of rice by the bin (items 1952, 2021, the owner's 「米袋要這樣放(圖1)，然後可以通過觸發來打開米袋…也用不同的包裝袋」; blender/ricesacks.py): those sewn up lie one on another at the back,
@@ -46,18 +46,18 @@ type Life = {
   up: number; give: number; gives: number
   /** on its way: from where; as far as it's been heard; how far on it was a frame ago, and how long it's been left so by whoever was opening it */
   from: THREE.Vector3; fromTurn: THREE.Quaternion; on: boolean; heard: number; t: number; hung: number
-  /** changing places with the other at the front (0..1; less than 0: it isn't), over its head or under it */
-  trade: number; over: boolean
+  /** changing places with the other at the front (0..1; less than 0: it isn't), over its head or under it; or slid to its other place in somebody's hands */
+  trade: number; over: boolean; slid: boolean
   /** drawn as it'll stay till something of it changes */
   still: boolean
 }
 const newLife = (): Life => ({ at: new THREE.Vector3(), turn: new THREE.Quaternion(), shape: newSackShape(), was: '', place: -1, full: -1, up: 0, give: 0, gives: 0,
-  from: new THREE.Vector3(), fromTurn: new THREE.Quaternion(), on: false, heard: 0, t: -1, hung: 0, trade: -1, over: false, still: false })
+  from: new THREE.Vector3(), fromTurn: new THREE.Quaternion(), on: false, heard: 0, t: -1, hung: 0, trade: -1, over: false, slid: false, still: false })
 
 const AT = new THREE.Vector3(), TURN = new THREE.Quaternion(), HEARD = new THREE.Vector3(), OPENS = newSackOpen()
 const part = (x: number, a: number, b: number) => Math.min(1, Math.max(0, (x - a) / (b - a)))
-/** how high over the pile a new one's let go of; how long two take to change places (s) */
-const DROPS = 0.3, TRADES_S = 0.95
+/** how high over the pile a new one's let go of; how long two take to change places (s), one's slid over the mat */
+const DROPS = 0.3, TRADES_S = 0.95, SLIDES_S = 0.6
 /** the sack's soft: how stiffly what it's pressed down by is given back (a second, squared), and how soon that dies away */
 const STIFF = 300, DAMP = 21
 const goesOf = (b: Bag) => part(b.t / (b.by ? OPEN_CREW_S : OPEN_S), OPEN_AT.up, OPEN_AT.there)
@@ -144,7 +144,7 @@ export const RiceSacks = memo(function RiceSacks({ c }: { c: Counter }) {
   }
   /** one that's being opened: off the pile to its place at the front (sackOpen's, by the time its opener says; the player's click by the clock) */
   const opening = (b: Bag, L: Life, dt: number) => {
-    if (!L.on) { L.on = true; L.from.copy(L.at); L.fromTurn.copy(L.turn); L.heard = L.hung = 0; L.t = -1; L.give = L.gives = 0 }
+    if (!L.on) { L.on = true; L.was = 'front'; L.place = b.place; L.trade = -1; L.from.copy(L.at); L.fromTurn.copy(L.turn); L.heard = L.hung = 0; L.t = -1; L.give = L.gives = 0 }
     if (!b.by) b.t += dt
     // (whoever had it is gone from it: it finishes by itself)
     else if (b.t !== L.t) L.hung = 0
@@ -152,24 +152,32 @@ export const RiceSacks = memo(function RiceSacks({ c }: { c: Counter }) {
     L.t = b.t
     const k = Math.min(1, b.t / (b.by ? OPEN_CREW_S : OPEN_S)), o = sackOpenAt(k, OPENS), s = L.shape
     standsAt(c, b.place, sackSize(b.kind), AT, TURN)
-    s.stood = sackGoes(o, c, b.under, L.from, L.fromTurn, AT, TURN, L.at, L.turn)
+    s.stood = sackGoes(o, c, b.under, L.from, L.fromTurn, AT, TURN, L.at, L.turn, !!b.by)
     s.pulled = o.pulled; s.open = o.open; s.rolled = o.rolled; s.cup = o.cup; s.full = b.full; s.empty = s.folded = 0
     s.squash = b.under && o.go < 1 ? 0 : o.squash
     draws(b, L, false)
     while (L.heard < OPEN_HEARD.length && k >= OPEN_HEARD[L.heard][0]) says(b, OPEN_HEARD[L.heard++][1])
     if (k < 1) return
     b.t = -1; b.by = ''; b.under = 0
-    L.on = false; L.was = 'front'; L.place = b.place; L.over = false; L.trade = -1
+    L.on = false; L.place = b.place
   }
-  /** one that stands open at the front: in its place, or changing places with the other (the one that's to be next up over its head, the other under it) */
+  /** one that stands open at the front: in its place, or changing places with the other (the one that's to be next up over its head, the other under it), or slid to the other by one of the crew */
   const standing = (b: Bag, L: Life, dt: number) => {
     if (L.still && L.was === 'front' && L.place === b.place && L.full === b.full) return
     standsAt(c, b.place, sackSize(b.kind), AT, TURN)
     if (!L.was) { L.at.copy(AT); L.turn.copy(TURN) }
-    else if (L.was === 'front' && L.place >= 0 && L.place !== b.place) { L.trade = 0; L.over = b.place === 0; L.from.copy(L.at); L.fromTurn.copy(L.turn) }
-    L.was = 'front'; L.place = b.place
+    else if (L.was === 'front' && L.place >= 0 && L.place !== b.place) { L.trade = 0; L.slid = !!b.by; L.over = b.place === 0; L.from.copy(L.at); L.fromTurn.copy(L.turn) }
+    L.was = 'front'; L.place = b.place; L.on = false
     let press = 0
-    if (L.trade >= 0) {
+    if (L.trade >= 0 && L.slid) {
+      // (it gives as it's taken hold of, and comes on after the hands; its weight on past them as it stops)
+      const was = L.trade, k = (L.trade = Math.min(1, was + dt / SLIDES_S)), go = ease(part(k, 0.22, 0.84))
+      slidesTo(c, L.from, AT, go, L.at); L.turn.slerpQuaternions(L.fromTurn, TURN, go)
+      press = 0.35 * Math.sin(Math.PI * part(k, 0, 0.3)) - 0.16 * Math.sin(Math.PI * part(k, 0.3, 0.84))
+      if (was < 0.22 && k >= 0.22) says(b, 'roll', 0.7)
+      if (was < 0.84 && k >= 0.84) L.gives += 5
+      if (k >= 1) { L.trade = -1; b.by = '' }
+    } else if (L.trade >= 0) {
       const was = L.trade, k = (L.trade = Math.min(1, was + dt / TRADES_S)), go = L.over ? part(k, 0.16, 0.74) : part(k, 0.33, 0.57)
       L.at.lerpVectors(L.from, AT, ease(go)); L.turn.slerpQuaternions(L.fromTurn, TURN, ease(go))
       if (L.over) {
@@ -222,8 +230,11 @@ export const RiceSacks = memo(function RiceSacks({ c }: { c: Counter }) {
     // (of ones alike it's the top one that goes)
     const same = RICE_BIN.pile.filter((x) => x.kind === b.kind), top = same[same.length - 1] ?? b
     if (opensSack(top)) { setTip({ title: name(), hint: '' }); return }
+    const gives = (x: Bag) => { const L = lives.current.get(x.id); if (L) { L.gives += 8; L.still = false; says(x, 'heave', 0.5) } }
+    // (somebody's at the one there is: it's opened by them, or as they've gone from it; it gives under the hand meanwhile)
+    if (RICE_BIN.wants === top) { gives(top); sayTip({ title: name(), hint: SACK_HINTS.after[lang] }); return }
     // (the two that are to be used up first say so themselves)
-    for (const x of RICE_BIN.front) { const L = lives.current.get(x.id); if (L && x.at === 'front') { L.gives += 8; L.still = false; says(x, 'heave', 0.5) } }
+    for (const x of RICE_BIN.front) if (x.at === 'front') gives(x)
     sayTip({ title: name(), hint: SACK_HINTS.two[lang], warn: true })
   }, [])
   const bags: Bag[] = []
