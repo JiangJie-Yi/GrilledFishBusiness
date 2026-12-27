@@ -1,34 +1,36 @@
 // (item 1712, the owner's 「增加光源的擬真感，及十字光暈」) how each of the shop's lamps glows to the eye (scene/effects/lightFlare: a hot white
-// middle, a halo in its colour, a four-pointed star on the bright ones by night), and who can stand between a lamp and the eye: the shop's
+// middle, a halo in its colour; out of doors by night, from some sides a streak across, from others a red haze), and who can stand between a lamp and the eye: the shop's
 // people (bar's FIGURES), each an upright as tall and as broad as they're drawn. Mounted once with the scene (app/Scene), from the first.
 import * as THREE from 'three'
 import { LightFlares, setFlareBlockers, type Blocker, type FlareLook } from '@/scene/effects/lightFlare'
 import { FIGURES } from '@/shops/grill/bar'
 
 /**
- * Each kind of lamp's glow (sizes in the scene's units: the room's walls are 2.3 high). The floodlight's white and sharp, the strongest,
- * its star long and thin (an LED's hard point); the paper lanterns' warm and soft, their stars short and broad (a flame behind paper).
- * (item 1726, the owner's 「十字光源淡一些。室內的不用」: the stars out of doors at half their strength and length (1712's flood 0.8 / 1.1,
- * fish 0.1 / 0.4, band 0.16 / 0.22, round 0.16 / 0.42); the lamps indoors (pendants, the andon, the exit sign, the hood's lamp, the store's
- * bulb) only their halo, no star (arm 0, so the quad's no bigger than the halo either).) The exit sign's green; the bare bulb's warm white. Seen from the side less, from behind none, for those that face one
- * way (the floodlight down its beam, the hood's lamp down into the hood's mouth); the exit sign lit both sides, gone only edge on.
+ * Each kind of lamp's glow (sizes in the scene's units: the room's walls are 2.3 high). The floodlight's white and sharp, the strongest, its streak the
+ * longest and thinnest (an LED's hard point); the paper lanterns' warm and soft, their streaks short and broad, their haze faint (a flame behind paper).
+ * (item 1998, the owner's 「光暈目前是十字，這部份改掉」, 「某些角度時而會有橫線光束，時而會有紅霞光」: the stars gone, and which of the two a lamp has by
+ * where it's seen from, each lamp by its own `turn`: the flood's streak is there from the first three of the game's views, and its haze a sixth of a turn round.)
+ * (item 1726, the owner's 「十字光源淡一些。室內的不用」: the lamps indoors (pendants, the andon, the exit sign, the hood's lamp, the store's bulb) only their
+ * glow (reach 0, so the quad's no bigger than the halo either), as they were.) The exit sign's green; the bare bulb's warm white. Seen from the side less, from
+ * behind none, for those that face one way (the floodlight down its beam, the hood's lamp down into the hood's mouth); the exit sign lit both sides, gone only
+ * edge on.
  */
+const INDOORS = { streak: 0, reach: 0, thin: 0, rosy: 0 } as const
 export const FLARE = {
-  flood: { colour: '#eef3ff', halo: 0.55, haloK: 0.3, core: 0.75, star: 0.4, arm: 0.55, thin: 0.12, twinkle: 0.8, backBy: -0.35 },
-  fish: { colour: '#ffcf96', halo: 0.3, haloK: 0.3, core: 0.22, star: 0.05, arm: 0.2, thin: 0.55, twinkle: 1 },
-  band: { colour: '#ffb46a', halo: 0.09, haloK: 0.4, core: 0.3, star: 0.08, arm: 0.11, thin: 0.6, twinkle: 1 },
-  pendant: { colour: '#ffd39a', halo: 0.26, haloK: 0.32, core: 0.45, star: 0, arm: 0, thin: 0.4, twinkle: 0.6 },
-  andon: { colour: '#ffc47a', halo: 0.2, haloK: 0.3, core: 0.35, star: 0, arm: 0, thin: 0.55, twinkle: 1 },
-  exit: { colour: '#59ff9c', halo: 0.2, haloK: 0.35, core: 0.25, star: 0, arm: 0, thin: 0.3, twinkle: 0.3, face: [0, 0, 1], both: true },
-  hood: { colour: '#ffdcae', halo: 0.22, haloK: 0.35, core: 0.6, star: 0, arm: 0, thin: 0.25, twinkle: 0.5, face: [0, -1, 0], backBy: -0.1 },
+  flood: { colour: '#eef3ff', halo: 0.66, haloK: 0.34, core: 0.85, streak: 0.72, reach: 1.25, thin: 0.12, rosy: 0.25, turn: 0.08, backBy: -0.35 },
+  fish: { colour: '#ffcf96', halo: 0.34, haloK: 0.30, core: 0.22, streak: 0.16, reach: 0.46, thin: 0.45, rosy: 0.15, turn: 0.3, stir: 1 },
+  band: { colour: '#ffb46a', halo: 0.1, haloK: 0.40, core: 0.28, streak: 0.12, reach: 0.17, thin: 0.5, rosy: 0.10, turn: 0.6, stir: 1 },
+  pendant: { colour: '#ffd39a', halo: 0.28, haloK: 0.34, core: 0.42, ...INDOORS, stir: 0.4 },
+  andon: { colour: '#ffc47a', halo: 0.22, haloK: 0.32, core: 0.33, ...INDOORS, stir: 1 },
+  exit: { colour: '#59ff9c', halo: 0.21, haloK: 0.36, core: 0.22, ...INDOORS, face: [0, 0, 1], both: true },
+  hood: { colour: '#ffdcae', halo: 0.24, haloK: 0.36, core: 0.55, ...INDOORS, face: [0, -1, 0], backBy: -0.1 },
   // (item 1713: the round red lantern under the fish, a flame behind red paper: warmer and redder than the fish's)
-  round: { colour: '#ffb488', halo: 0.24, haloK: 0.32, core: 0.28, star: 0.08, arm: 0.21, thin: 0.55, twinkle: 1 },
-  // (item 1648: the round lantern over the fish, a flame behind its cream washi: the red one's size and the outdoor star (item 1726's half),
-  // the fish's warm white)
-  top: { colour: '#ffd9a8', halo: 0.24, haloK: 0.32, core: 0.28, star: 0.08, arm: 0.21, thin: 0.55, twinkle: 1 },
-  // (item 1976: the street lamp's globe over the yard behind: a cool white, broad and soft, its star an outdoor lamp's)
-  street: { colour: '#dff3ea', halo: 0.5, haloK: 0.32, core: 0.55, star: 0.22, arm: 0.42, thin: 0.3, twinkle: 0.25 },
-  bulb: { colour: '#ffe2b4', halo: 0.16, haloK: 0.4, core: 0.7, star: 0, arm: 0, thin: 0.2, twinkle: 0.7 },
+  round: { colour: '#ffb488', halo: 0.27, haloK: 0.32, core: 0.27, streak: 0.14, reach: 0.38, thin: 0.5, rosy: 0.17, turn: 0.55, stir: 1 },
+  // (item 1648: the round lantern over the fish, a flame behind its cream washi: the red one's size, the fish's warm white)
+  top: { colour: '#ffd9a8', halo: 0.27, haloK: 0.32, core: 0.27, streak: 0.14, reach: 0.38, thin: 0.5, rosy: 0.14, turn: 0.05, stir: 1 },
+  // (item 1976: the street lamp's globe over the yard behind: a cool white, broad and soft)
+  street: { colour: '#dff3ea', halo: 0.6, haloK: 0.35, core: 0.6, streak: 0.42, reach: 0.95, thin: 0.2, rosy: 0.24, turn: 0.35 },
+  bulb: { colour: '#ffe2b4', halo: 0.18, haloK: 0.4, core: 0.62, ...INDOORS, stir: 0.5 },
 } satisfies Record<string, FlareLook>
 
 /** a figure drawn at its own scale 1 is this tall and this broad (the scene's units, its feet at its group's place) */

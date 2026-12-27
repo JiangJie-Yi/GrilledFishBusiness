@@ -1,36 +1,45 @@
 // (item 1712, the owner's 「增加光源的擬真感，及十字光暈」, his shot the floodlight on the shop front by night: a flat white face with only a faint
-// dim ring round it) the glow every lit lamp in the shop gives the eye: a hot white middle, a soft halo out round it in the lamp's own
-// colour, and on the bright ones a four-pointed star (two long thin streaks across, as a camera's lens makes of a bright point by night).
+// dim ring round it) the glow every lit lamp in the shop gives the eye. Since item 1998 (the owner's 「光暈目前是十字，這部份改掉有點陽春老套 ; 有點高級感的
+// 光源，像3A大作一樣，某些角度時而會有橫線光束，時而會有紅霞光」) the four-pointed star's gone; what a good film lens makes of a lamp by night is there:
+//   - always: a hot middle, and round it the glow in the lamp's own colour, bright close in and thinning a long way out, no edge to it
+//   - from some sides of it a streak across: long, a hair thin, cold white going to blue, gone at both its ends
+//   - from others a red haze round it: orange within, deep red out, fuller on the side toward the picture's middle
+// Which of the two, and how much, comes from where the lamp's seen from alone (game/world/lensLook): they come and go as the view goes round, and
+// stand still when it does.
 // All of them one mesh, one program (a quad for each lamp, drawn added, turned to the camera in its program), made as the page loads (rule 7:
 // none made in service); no light of its own (rule 6). Each lamp puts itself in (useFlare) with where it is, its look and how lit it is; each
-// frame the quads are laid out here: as lit as the lamp, less seen from its side or behind it (a floodlight's, a sign's), the star only by
-// night and only on what's lit, and dimmed as someone stands between it and the eye (their upright, measured every few frames against the
+// frame the quads are laid out here: as lit as the lamp, less seen from its side or behind it (a floodlight's, a sign's), the streak and the haze only
+// by night and only on what's lit, and dimmed as someone stands between it and the eye (their upright, measured every few frames against the
 // line to each lamp: no ray cast into the scene). What's in front of a lamp hides its glow there as it does any other thing (drawn against
 // the depth), the quad brought a little toward the eye so the lamp's own body and the wall behind it don't cut it.
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { lensLook } from '@/game/world/lensLook'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { warmLater } from '@/scene/render/Prewarm'
 
-/** how a lamp's glow looks: its colour; its halo's radius (the scene's units) and strength; its hot middle's strength (white); its star's
- * strength, the length of each of its arms (the scene's units) and how thin (0 a hair .. 1 broad); how much it twinkles; the way it faces
- * in its own frame (none: alike all round) and how far round to its side it's still seen (the cosine its glow's gone by: -1 seen from
+/** how a lamp's glow looks: its colour; its halo's radius (the scene's units) and strength; its hot middle's strength (white); its streak's strength at its
+ * brightest, how far it reaches to either side (the scene's units; 0: none, a lamp indoors) and how thick it is (0 a hair .. 1 a finger); its red haze's
+ * strength at its brightest; `turn`: its own share of a turn (which sides of it they're seen from: game/world/lensLook); how much its glow stirs (a flame's);
+ * the way it faces in its own frame (none: alike all round) and how far round to its side it's still seen (the cosine its glow's gone by: -1 seen from
  * behind too, 0 gone side on); `both`: lit on both its faces (a sign's pane), only its edge not seen */
 export type FlareLook = {
   colour: string
   halo: number
   haloK: number
   core: number
-  star: number
-  arm: number
+  streak: number
+  reach: number
   thin: number
-  twinkle?: number
+  rosy: number
+  turn?: number
+  stir?: number
   face?: THREE.Vector3Tuple
   backBy?: number
   both?: boolean
 }
-type Flare = { at: THREE.Object3D; off: THREE.Vector3; look: FlareLook; colour: THREE.Color; face: THREE.Vector3 | null; lit: () => number; k: number; vis: number; phase: number }
+type Flare = { at: THREE.Object3D; off: THREE.Vector3; look: FlareLook; colour: THREE.Color; face: THREE.Vector3 | null; lit: () => number; k: number; vis: number; streak: number; rosy: number }
 /** a figure that can stand between a lamp and the eye: its feet, how tall and how broad (the scene's units) */
 export type Blocker = { x: number; y: number; z: number; h: number; r: number }
 
@@ -45,8 +54,9 @@ const MAX = 96
 const PULL = 0.22
 /** how often (frames) who's in the way is measured, and how fast the glow follows it (a second's share) */
 const BLOCK_EVERY = 3, BLOCK_EASE = 10
-/** how fast the night comes into the stars (by the hour: the page's data-theme), and a lamp's glow follows its switch (a second's share) */
-const DARK_EASE = 1.5, LIT_EASE = 8
+/** how fast the night comes into the streaks and the haze (by the hour: the page's data-theme), a lamp's glow follows its switch, and its streak and its haze
+ * follow the view as it goes round (a second's share) */
+const DARK_EASE = 1.5, LIT_EASE = 8, LENS_EASE = 9
 
 const vert = /* glsl */ `
 attribute vec4 aShape;
@@ -54,49 +64,68 @@ attribute vec4 aAmp;
 attribute vec3 aColour;
 uniform float uTime;
 varying vec2 vAt;
-varying vec4 vShape;
+varying vec3 vShape;
 varying vec4 vAmp;
 varying vec3 vColour;
+varying vec2 vMid;
 void main() {
   vec4 mv = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
   float d = length(mv.xyz);
   // (brought toward the eye, its size kept as it's seen)
-  float pull = min(aShape.w, d * 0.5);
+  float pull = min(${PULL.toFixed(2)}, d * 0.5);
   vec3 near = mv.xyz - normalize(mv.xyz) * pull;
   float k = length(near) / max(d, 1e-4);
-  float tw = 1.0 + aAmp.w * (0.06 * sin(uTime * 2.3 + aColour.r * 17.0 + aShape.x * 41.0) + 0.04 * sin(uTime * 5.9 + aShape.y * 23.0));
-  // (a lens draws its star about as long however near the lamp: up close it doesn't outgrow a share of the view; the halo, the air's
-  // glow round the lamp, may fill more of it; item 1726: the star's share halved with its length, 0.2 to 0.1)
-  float arm = min(aShape.y, d * 0.1) * tw;
+  // (a flame's glow stirs a little; a lamp's stands still)
+  float stir = 1.0 + aShape.w * (0.022 * sin(uTime * 2.3 + aColour.g * 17.0 + aShape.x * 41.0) + 0.014 * sin(uTime * 5.9 + aShape.y * 23.0));
+  // (a lens draws its streak about as long however near the lamp: up close it's never more than a share of the view, nor is the glow)
+  float reach = min(aShape.y, d * 0.24);
   float halo = min(aShape.x, d * 0.3);
-  float R = max(halo, arm);
-  vAt = position.xy * R;
-  vShape = vec4(halo, arm, aShape.z, R);
-  vAmp = vec4(aAmp.xyz, tw);
+  // (as wide as the streak, no taller than the glow: nothing drawn over the sky for nothing)
+  vec2 half2 = vec2(max(halo, reach * step(0.004, aAmp.z)), halo);
+  vAt = position.xy * half2;
+  vShape = vec3(halo, max(reach, 1e-4), aShape.z);
+  vAmp = vec4(aAmp.x * stir, aAmp.yzw);
   vColour = aColour;
-  gl_Position = projectionMatrix * vec4(near + vec3(position.xy * R * k, 0.0), 1.0);
+  vec4 c = projectionMatrix * vec4(near, 1.0);
+  // (which way the picture's middle is from it, and how far)
+  vMid = -c.xy / max(c.w, 1e-4);
+  gl_Position = projectionMatrix * vec4(near + vec3(position.xy * half2 * k, 0.0), 1.0);
 }`
 const frag = /* glsl */ `
 varying vec2 vAt;
-varying vec4 vShape;
+varying vec3 vShape;
 varying vec4 vAmp;
 varying vec3 vColour;
+varying vec2 vMid;
 void main() {
-  float r = length(vAt), h = max(vShape.x, 1e-4);
-  float q = r / h;
-  // (the halo: a soft round glow, a long faint skirt under a brighter middle)
-  float halo = vAmp.x * (0.55 * exp(-q * q * 4.5) + 0.45 * exp(-q * 3.2));
-  // (the hot middle: white, small)
-  float core = vAmp.y * exp(-q * q * 60.0);
-  // (the star: a streak along each of the view's axes, thin, fading out to its tip)
-  float L = max(vShape.y, 1e-4), w = L * (0.006 + 0.03 * vShape.z);
-  float sx = exp(-abs(vAt.y) / w) * pow(max(0.0, 1.0 - abs(vAt.x) / L), 2.2);
-  float sy = exp(-abs(vAt.x) / w) * pow(max(0.0, 1.0 - abs(vAt.y) / L), 2.2);
-  float star = vAmp.z * (sx + sy) * vAmp.w;
-  // (nothing past the quad's edge)
-  float edge = 1.0 - smoothstep(0.85, 1.0, r / vShape.w);
-  vec3 c = vColour * (halo + star) + vec3(core + star * 0.35);
-  gl_FragColor = vec4(c * edge, 1.0);
+  float r = length(vAt), q = r / max(vShape.x, 1e-4);
+  // (out to nothing by the glow's own edge: no rim to be seen)
+  float win = max(0.0, 1.0 - q * q); win *= win;
+  // (the glow: close in it falls as light does with the distance, then a long thin skirt)
+  float glow = vAmp.x * (0.70 / (1.0 + q * q * 70.0) + 0.42 * exp(-q * 3.3)) * win;
+  // (the hot middle: white, its edge soft)
+  float core = vAmp.y * (exp(-q * q * 95.0) + 0.30 * exp(-q * 13.0)) * win;
+  vec3 c = vColour * glow + mix(vColour, vec3(1.0), 0.75) * core;
+  // (the streak: thickest at the lamp, drawn out to nothing; never thinner than the screen can show, so it doesn't crawl)
+  if (vAmp.z > 0.002) {
+    float u = min(1.0, abs(vAt.x) / vShape.y), thick = vShape.y * (0.0055 + 0.020 * vShape.z) * (1.0 - 0.6 * u);
+    float w = max(thick, fwidth(vAt.y) * 0.75), y = vAt.y / w, out1 = 1.0 - u;
+    float line = exp(-y * y) * out1 * out1 * (0.30 + 0.70 / (1.0 + u * u * 26.0));
+    float veil = exp(-abs(y) * 0.22) * 0.13 * out1 * out1 * out1 * win;
+    vec3 cold = mix(vec3(0.42, 0.66, 1.0), mix(vColour, vec3(1.0), 0.55), exp(-u * 4.5));
+    c += vAmp.z * (line * cold + veil * vec3(0.40, 0.62, 1.0));
+  }
+  // (the haze: a broad soft ring, orange within and deep red out, fuller toward the picture's middle, never quite even round)
+  if (vAmp.w > 0.002) {
+    float e = (q - 0.47) / 0.27, ring = exp(-e * e), a = atan(vAt.y, vAt.x);
+    float side = dot(vAt / max(r, 1e-4), vMid / max(length(vMid), 1e-4)) * min(1.0, length(vMid) * 1.6);
+    float even = (0.72 + 0.34 * side) * (0.93 + 0.07 * sin(a * 3.0 + vColour.g * 9.0));
+    vec3 red = mix(vec3(1.0, 0.40, 0.15), vec3(0.86, 0.07, 0.06), smoothstep(0.30, 0.78, q));
+    c += vAmp.w * win * (ring * even * red * 1.25 + 0.60 * exp(-q * 3.4) * vec3(1.0, 0.30, 0.14));
+  }
+  // (a grain too fine to see, so the long skirt doesn't step on a dark wall)
+  c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  gl_FragColor = vec4(max(c, 0.0), 1.0);
 }`
 
 const MATERIAL = new THREE.ShaderMaterial({
@@ -112,7 +141,7 @@ MATERIAL.name = 'LightFlare'
 /** put a lamp's glow in while it's drawn: at `at` (its object, and `off` in its frame), looking `look`, lit `lit()` (0 out .. 1 lit) */
 export function addFlare(at: THREE.Object3D, look: FlareLook, lit: () => number, off: THREE.Vector3Tuple = [0, 0, 0]) {
   const f: Flare = { at, off: new THREE.Vector3(...off), look, colour: new THREE.Color(look.colour), face: look.face ? new THREE.Vector3(...look.face).normalize() : null,
-    lit, k: -1, vis: 1, phase: Math.random() }
+    lit, k: -1, vis: 1, streak: -1, rosy: 0 }
   FLARES.push(f)
   return () => { const i = FLARES.indexOf(f); if (i >= 0) FLARES.splice(i, 1) }
 }
@@ -130,9 +159,9 @@ export function useFlare(ref: RefObject<THREE.Object3D | null>, look: FlareLook,
   }, [ref])
 }
 
-/** (dev) how many are lit, and each one's place, lit, seen and blocked */
-const seen = { n: 0, list: [] as { at: number[]; lit: number; vis: number }[] }
-if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __flares?: unknown }).__flares = () => ({ n: seen.n, of: FLARES.length, list: seen.list })
+/** (dev) how many are lit, and each one's place, lit, seen and blocked, its streak's and its haze's share from here */
+const seen = { n: 0, list: [] as { at: number[]; lit: number; vis: number; colour: string; streak: number; rosy: number }[] }
+if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __flares?: unknown }).__flares = () => ({ n: seen.n, of: FLARES.length, list: seen.list, raw: FLARES })
 
 /** (segSeg's answer, one kept: nothing made each frame) how near, and how far along the eye's line (0 the eye .. 1 the lamp) */
 const NEAR = { d: 0, s: 0 }
@@ -169,13 +198,15 @@ export function LightFlares() {
     return m
   }, [])
   useEffect(() => { warmLater(mesh); return () => { mesh.geometry.dispose() } }, [mesh])
-  const w = useMemo(() => ({ p: new THREE.Vector3(), cam: new THREE.Vector3(), dir: new THREE.Vector3(), to: new THREE.Vector3(), m: new THREE.Matrix4(), q: new THREE.Quaternion(),
+  const w = useMemo(() => ({ p: new THREE.Vector3(), cam: new THREE.Vector3(), dir: new THREE.Vector3(), to: new THREE.Vector3(), look: new THREE.Vector3(), m: new THREE.Matrix4(), lens: { streak: 0, rosy: 0 },
     frame: 0, dark: -1, block: [] as Blocker[] }), [])
   useFrame(({ camera, clock }, dt) => {
     MATERIAL.uniforms.uTime.value = clock.elapsedTime
     const night = typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 1 : 0
     w.dark = w.dark < 0 ? night : w.dark + (night - w.dark) * Math.min(1, dt * DARK_EASE)
     camera.getWorldPosition(w.cam)
+    camera.getWorldDirection(w.look)
+    const ahead = Math.atan2(w.look.x, w.look.z)
     const measure = (w.frame++ % BLOCK_EVERY) === 0
     let nb = 0
     if (measure) { while (w.block.length < 64) w.block.push({ x: 0, y: 0, z: 0, h: 0, r: 0 }); nb = blockers(w.block) }
@@ -194,9 +225,10 @@ export function LightFlares() {
       w.p.copy(f.off).applyMatrix4(f.at.matrixWorld)
       // (seen from before it all of it, from its side less, from behind it none)
       let face = 1
+      w.to.subVectors(w.cam, w.p).normalize()
       if (f.face) {
         w.dir.copy(f.face).transformDirection(f.at.matrixWorld)
-        const cos = w.dir.dot(w.to.subVectors(w.cam, w.p).normalize())
+        const cos = w.dir.dot(w.to)
         face = f.look.both ? THREE.MathUtils.smoothstep(Math.abs(cos), 0.05, 0.5) : THREE.MathUtils.smoothstep(cos, f.look.backBy ?? -0.2, 0.6)
       }
       // (someone between it and the eye: their upright nearer than their breadth to the line, short of the lamp)
@@ -213,13 +245,23 @@ export function LightFlares() {
       const k = lit * face * f.vis
       if (k <= 0.003) continue
       const L = f.look
+      // (its streak and its haze by where it's seen from; followed over a moment, so one view flown to from another doesn't snap)
+      if (L.reach > 0) {
+        const round = Math.atan2(w.to.x, w.to.z)
+        let across = round + Math.PI - ahead
+        across -= Math.round(across / (Math.PI * 2)) * Math.PI * 2
+        const lens = lensLook(round, Math.asin(THREE.MathUtils.clamp(w.to.y, -1, 1)), across, L.turn ?? 0, w.lens), e = f.streak < 0 ? 1 : Math.min(1, dt * LENS_EASE)
+        f.streak = Math.max(0, f.streak) + (lens.streak - Math.max(0, f.streak)) * e
+        f.rosy += (lens.rosy - f.rosy) * e
+      } else f.streak = 0
       w.m.makeTranslation(w.p.x, w.p.y, w.p.z)
       mesh.setMatrixAt(n, w.m)
-      S[n * 4] = L.halo; S[n * 4 + 1] = L.arm; S[n * 4 + 2] = L.thin; S[n * 4 + 3] = PULL
-      // (by day a lamp's halo is faint against the day's light and it has no star)
-      A[n * 4] = L.haloK * k * (0.35 + 0.65 * w.dark); A[n * 4 + 1] = L.core * k * (0.4 + 0.6 * w.dark); A[n * 4 + 2] = L.star * k * w.dark; A[n * 4 + 3] = L.twinkle ?? 1
+      S[n * 4] = L.halo; S[n * 4 + 1] = L.reach; S[n * 4 + 2] = L.thin; S[n * 4 + 3] = L.stir ?? 0
+      // (by day a lamp's halo is faint against the day's light and it has neither streak nor haze)
+      A[n * 4] = L.haloK * k * (0.35 + 0.65 * w.dark); A[n * 4 + 1] = L.core * k * (0.4 + 0.6 * w.dark)
+      A[n * 4 + 2] = L.streak * f.streak * k * w.dark; A[n * 4 + 3] = L.rosy * f.rosy * k * w.dark
       C[n * 3] = f.colour.r; C[n * 3 + 1] = f.colour.g; C[n * 3 + 2] = f.colour.b
-      if (import.meta.env?.DEV) seen.list.push({ at: [+w.p.x.toFixed(2), +w.p.y.toFixed(2), +w.p.z.toFixed(2)], lit: +lit.toFixed(2), vis: +f.vis.toFixed(2) })
+      if (import.meta.env?.DEV) seen.list.push({ at: [+w.p.x.toFixed(2), +w.p.y.toFixed(2), +w.p.z.toFixed(2)], lit: +lit.toFixed(2), vis: +f.vis.toFixed(2), colour: L.colour, streak: +f.streak.toFixed(2), rosy: +f.rosy.toFixed(2) })
       n++
     }
     seen.n = n
