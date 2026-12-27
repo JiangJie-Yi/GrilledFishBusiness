@@ -123,6 +123,13 @@ feature('草蓆上的每一袋（第 2021 項）', () => {
     when('他走了', () => { leavesBin('stock'); riceTick(0.016) })
     then('越光打開，接著用它', (w) => { expect(RICE_BIN.front).toContain(w.koshi); expect(nextBag()).toBe(w.koshi); expect(w.koshi.place).toBe(0) })
   })
+  scenario('剛開的店第一次送米來，看得到袋子落到草蓆上', ({ given, when, then, and }) => {
+    const opens = () => { Object.assign(RICE_BIN, { shown: false, pile: [], front: [], next: 1 }); riceTick(0.016) }
+    given('一粒米都沒有的新店', () => { begin([], 0); opens(); expect(RICE_BIN.pile).toEqual([]) })
+    when('第一批米搬進來，兩袋', () => { comes(['hino', 'koshi']) })
+    then('兩袋都是剛放下的，不是憑空出現', () => { expect(RICE_BIN.pile.map((b) => b.comes)).toEqual([true, true]) })
+    and('下次打開遊戲，本來就在那裡的不再落一次', () => { opens(); expect(RICE_BIN.pile.map((b) => [b.kind, b.comes])).toEqual([['hino', false], ['koshi', false]]) })
+  })
   scenario('新送來的疊在後面，超過三袋的收進櫃子', ({ given, then }) => {
     given('四袋', () => { begin(['hino', 'hino', 'koshi', 'koshi'], 10) })
     then('草蓆上三袋', () => { expect(RICE_BIN.pile).toHaveLength(LYING_MOST); expect(new Set(RICE_BIN.pile.map((b) => b.id)).size).toBe(LYING_MOST) })

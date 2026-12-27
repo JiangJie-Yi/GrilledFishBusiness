@@ -59,6 +59,8 @@ export const RICE_BIN = keep(import.meta.hot, 'RICE_BIN', {
   mat: -1,
   /** (item 2021) those seen: lying, from the bottom up; at the front, as they were opened (`held.open`, one for one); the one in somebody's arms, till it's put by */
   pile: [] as Bag[], front: [] as Bag[], arms: null as Bag | null, next: 1,
+  /** those there as the page opened have been seen to: any more come in since, and are seen to */
+  shown: false,
   /** (item 2021) the opened one somebody's set out to pour, till it's empty or stood back; the one that lies there the player's clicked meanwhile, opened once that's done */
   claimed: null as Bag | null, wants: null as Bag | null,
   /** measured out of the bin and not in the cooker yet (portions): the washing bowl's; how much there'll be, once it's all out; and what it is */
@@ -146,7 +148,7 @@ function matched(had: readonly Bag[], kinds: readonly RiceId[], make: (kind: Ric
 function seesTo(h: RiceHeld): boolean {
   const B = RICE_BIN, by = sacksBy(), S = AGREED
   if (S.held === h && S.by === by && S.pile === B.pile && S.front === B.front && S.arms === B.arms && S.pouring === B.pouring) return false
-  const lying = sewnIn(h).slice(0, by), open = openIn(h), first = B.next === 1
+  const lying = sewnIn(h).slice(0, by), open = openIn(h), first = !B.shown
   let news = false
   if (B.pile.length !== lying.length || B.pile.some((b, i) => b.kind !== lying[i])) { news = true; B.pile = matched(B.pile, lying, (kind) => bagOf(kind, 'pile', 0, !first)) }
   B.pile.forEach((b, i) => { b.at = 'pile'; b.place = i; b.full = 1 })
@@ -160,6 +162,7 @@ function seesTo(h: RiceHeld): boolean {
   if (B.front.length > 1) B.front.forEach((b, k) => { b.place = k === i ? 0 : 1 })
   else if (B.front.length && B.front[0].place < 0) B.front[0].place = 1
   S.held = h; S.by = by; S.pile = B.pile; S.front = B.front; S.arms = B.arms; S.pouring = B.pouring
+  B.shown = true
   return news
 }
 /** what they were as they last agreed */
