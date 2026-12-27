@@ -4,7 +4,8 @@ import { DISHES, type Dish as DishInfo } from '@/data/menu'
 import { startingSupplies, isSupply } from '@/game/stock/supplies'
 import { SAVED } from '@/app/saved'
 import { type Lot, lotsFrom, stalest } from '@/game/stock/lots'
-import { keepsDry, canServe, costOf, retire, RETIRED, takeNeed, CUTS } from '@/game/money/economy'
+import { keepsDry, canServe, costOf, fairPrice, retire, RETIRED, takeNeed, CUTS } from '@/game/money/economy'
+import { isTreat } from '@/game/guests/purse'
 import { type OrderSaid, orderSaid, withOrder } from '@/game/kitchen/orderTally'
 import { emptyTable, openedFresh, type OrderTables } from '@/game/kitchen/dayOrders'
 import { tallyNames } from '@/data/lines'
@@ -79,9 +80,9 @@ export function useKitchenCore(chatCore: ChatCore, moneyCore: MoneyCore, shopCor
     })
   }
   const shiftStockRef = useRef(shiftStock)
-  /** whether a customer could order anything at the grill now (only what's on the menu, and in stock) */
+  /** whether a customer could order anything at the grill now (only what's on the menu, and in stock; item 2024: with nothing left but a lobster it's sold out all the same: few come for one) */
   function sellable(d: DishInfo) {
-    return entriesOf(d.id).some((e) => canServe(e, stock))
+    return entriesOf(d.id).some((e) => !isTreat(fairPrice(e)) && canServe(e, stock))
   }
   const MAX_PORTIONS = 99
   // the fire only holds so many skewers; past that, take something off before ordering more
