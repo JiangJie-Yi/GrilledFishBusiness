@@ -3,7 +3,7 @@
 // frame, so a hand that's to touch touches. Written with poseKit's words; pure numbers, as dormPoses.
 import type { Pt } from './dormPlaces'
 import { sceneLong, type SceneAct } from './heartScenes'
-import { O, PI, abs, at, both, bump, cos, floor, laugh, max, min, mix, put, seg, sin, to, type HandLie, type HomePose, type PoseIn } from './poseKit'
+import { O, PI, abs, armOut, at, both, bump, cos, floor, laugh, max, min, mix, put, seg, sin, to, type HandLie, type HomePose, type PoseIn } from './poseKit'
 
 type Place = Pt & { yaw: number }
 /** a figure's own measure in the room's metres (DormRoom's FIG_SCALE) */
@@ -22,10 +22,10 @@ function theirs(who: Place, x: number, y: number, z: number) {
   return P
 }
 const gap = () => Math.hypot(YOU.x - ME.x, YOU.z - ME.z) / FIG
-/** a hand gone `k` of the way to a place, its sleeve drawn out with it, kept there as they lean */
-const reach = (h: HandLie, k: number, p: { x: number; y: number; z: number }, arm = 0.6, rx = -0.9) => { to(h, k, p.x, p.y, p.z, rx); h.arm = mix(h.arm, arm, k); h.on = k }
+/** a hand gone `k` of the way to a place, its sleeve drawn out with it (all the way as it's far out: a hand with no arm to it looks cut off), kept there as they lean */
+const reach = (h: HandLie, k: number, p: { x: number; y: number; z: number }, arm = 0.6, rx = -0.9) => { to(h, k, p.x, p.y, p.z, rx); h.arm = mix(h.arm, max(arm, armOut(h, h === O.r ? 1 : -1)), k); h.on = k }
 /** arms folded */
-const folded = (k = 1) => { to(O.l, k, 0.055, 0.405, 0.3, -0.2); to(O.r, k, -0.055, 0.365, 0.32, -0.2); O.l.arm = mix(O.l.arm, 0.3, k); O.r.arm = mix(O.r.arm, 0.3, k); O.l.on = O.r.on = 0 }
+const folded = (k = 1) => { O.l.k = max(O.l.k, k); O.r.k = max(O.r.k, k); to(O.l, k, 0.055, 0.405, 0.3, -0.2); to(O.r, k, -0.055, 0.365, 0.32, -0.2); O.l.arm = mix(O.l.arm, 0.3, k); O.r.arm = mix(O.r.arm, 0.3, k); O.l.on = O.r.on = 0 }
 /** a hand on the hip */
 const hip = (h: HandLie, side: number, k = 1) => { to(h, k, side * 0.275, 0.3, 0.07, 0.2) }
 const mark = (m: typeof O.mark, level = 1) => { O.mark = m; O.level = level }
@@ -150,7 +150,9 @@ function hands(q: PoseIn, t: number, L: number) {
   const inner = SG > 0 ? O.r : O.l, outer = SG > 0 ? O.l : O.r, half = gap() / 2, on = seg(t, 0.8, 1.6) * (1 - seg(t, L - 1, L - 0.3)), w = t * 2.1
   both(0.27, 0.28, 0.08, -0.1)
   // (out for the other's first, a little shy of it)
-  to(inner, on, SG * (half - 0.012), 0.26 + 0.02 * cos(2 * w), 0.13 + 0.085 * sin(w) * seg(t, 2, 3.4), -0.5); inner.on = on; inner.arm = 0.35 * on
+  // (the one's over the back of the other's)
+  const over = leads(q)
+  to(inner, on, SG * (half - (over ? 0.03 : -0.012)), (over ? 0.24 : 0.285) + 0.02 * cos(2 * w), (over ? 0.115 : 0.145) + 0.085 * sin(w) * seg(t, 2, 3.4), -0.5); inner.on = on; inner.arm = 0.35 * on
   outer.z += 0.02 * sin(w)
   const mine = leads(q) ? bump(t, 2.6, 3.2, 6, 6.6) + bump(t, 11, 11.6, 14.4, 15) : bump(t, 4.2, 4.8, 7.6, 8.2) + bump(t, 11.6, 12.2, 15, 15.6)
   O.a.sway = 0.035 * sin(w) * on; O.a.ht = SG * 0.6 * mine + 0.08 * sin(t * 0.7); O.a.hs = SG * 0.1 * mine; O.a.up = 0.006 * abs(sin(w)) * on

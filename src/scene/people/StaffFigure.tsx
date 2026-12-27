@@ -1545,6 +1545,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     const mood = CREW_MOOD.get(id)
     if (!asked && mood && mood.until > now && face !== 'panic') face = mood.face
+    // (item 1960: a word upstairs said with the face they have on for what they're at: cross, cross)
+    else if (!asked && home && job?.face) face = job.face
     else if (!asked && face === 'idle' && STAFF_TIRED.has(id)) face = 'tired'
     // (and their mood's face over their idle one (item 381): set to it pressed, glad humming, a sigh, cross with it)
     else if (!asked && face === 'idle' && feeling) face = feeling.emote === 'sweat' ? 'panic' : feeling.emote === 'note' ? 'happy' : feeling.emote === 'gloom' ? 'tired' : feeling.emote === 'anger' ? 'mad' : face
@@ -1646,7 +1648,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (a little nod of the head and shoulders as they start to say something, as one does greeting or serving (item 183))
     // (item 1409: saying what she'd been given as the till's drawer came out before her, a cashier's belly went 4 cm through its front)
     giveK.current += ((job?.tight ? TIGHT_GIVE : 1) - giveK.current) * Math.min(1, dt * 14)
-    if (word) fig.body.rotation.x += Math.max(0, Math.sin(Math.min(1, (t - fw.saidAt) / 0.55) * Math.PI)) * 0.16 * giveK.current
+    // (item 1960: hardly any of it upstairs: what they're at there has its own way of saying things, and brow to brow it put the one's face through the other's)
+    if (word) fig.body.rotation.x += Math.max(0, Math.sin(Math.min(1, (t - fw.saidAt) / 0.55) * Math.PI)) * (home ? 0.02 : 0.16) * giveK.current
     // (item 1613: woken by someone (a colleague's hand or call, the owner, the player's click), a bob of the head in sorry as the start's
     // over; and the one who woke them nodding back before they go (game/staff/dozeNudge))
     const dzb = dozeS.current, mine = nudgeBy(id)
@@ -1740,7 +1743,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       if (fig.waist) fig.waist.rotation.x += cell.pose.lean * phoneK
       fig.body.position.y += 0.006 * (1 + d.shake) * Math.min(1, Math.abs(d.shake) * 4) * phoneK
       // (on their feet: a step or two of it)
-      if (satK <= 0 && !cell.laid) {
+      if (satK <= 0 && !cell.laid && (cell.e?.stance ?? 'stand') === 'stand') {
         fig.body.position.x = PHONE_STEP * d.pace * phoneK
         fig.body.position.y += 0.022 * d.step * phoneK
         fig.body.rotation.y += 0.22 * d.pace * phoneK
@@ -2192,7 +2195,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const tucked = who.female ? WAIST.f : WAIST.m, toCloth = !job?.cloth ? 0 : clothAt.current.late > 0 ? 1 : Math.min(1, job.cloth.at)
     if (fig.handR && toCloth > 0.001) { toWaist(fig.handR, tucked, toCloth); offHead(fig.handR.position, tucked, toCloth, handWas.current.R.y) }
     // (item 1951: at their phone: both hands to it from wherever they are otherwise (at their sides, on the till's counter, on their tray's rim), and back; the tray under their arm meanwhile)
-    cell.tuck += ((phoning && cell.stow < 0 ? 1 : 0) - cell.tuck) * Math.min(1, dt * PHONE_TUCK)
+    cell.tuck += ((phoning && cell.stow < 0 && !home ? 1 : 0) - cell.tuck) * Math.min(1, dt * PHONE_TUCK)
     if (cell.tuck < 0.002) cell.tuck = 0
     if (fig.handR && fig.handL && fig.phone && fig.point) {
       if (phoning) phoneHands(cell, cell.e?.stance ?? (satK < 1 ? 'stand' : job?.counter ? 'counter' : 'sit'), fig.handR, fig.handL, fig.phone, fig.point, fig.head, t, (trays && holder && !job?.trayDown) || role === 'stock' ? UNDER_HAND : null)

@@ -1902,6 +1902,7 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     // laid; the lamp lit while anybody's up and it's dark out, eased up and down)
     AT_HOME.table = !anyone
     AT_HOME.asleep = LAIN.some((l, k) => l && k < living.length) || DORM_FUTONS.on
+    for (let k = 0; k < living.length; k++) AT_HOME.abed[k] = !!LAIN[k]
     AT_HOME.tvOff = DORM_TV.hold.manual === false
     if (!anyone) layBeds(marks, living)
     const up = AT_HOME.h.who.size > 0 || living.some((m, k) => !LAIN[k] && AT_HOME.walkers.has(m.id)) || (OWNER_UP.walking || SAFE_TRIP.on)

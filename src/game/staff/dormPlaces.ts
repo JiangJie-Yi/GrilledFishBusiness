@@ -54,10 +54,10 @@ export const SPOTS = {
   dock: { x: -1.44, z: -0.6, yaw: -2.1 },
   /** on the open mat, to the room's front */
   mat: { x: 0.12, z: 0.86, yaw: 0 },
-  /** lying on the open mat with a comic: the feet end, the head off to the left and to the front */
-  lie: { x: 0.42, z: 0.92, yaw: -1.37 },
+  /** lying on the open mat with a comic: the feet end (clear of whoever's at the wastebasket), the head off to the left and to the front */
+  lie: { x: 0.31, z: 0.92, yaw: -1.37 },
   /** the same, on their back: turned about, so their head's at the same end */
-  lieBack: { x: 0.36, z: 0.93, yaw: Math.PI - 1.37 },
+  lieBack: { x: 0.27, z: 0.93, yaw: Math.PI - 1.37 },
   /** folding the washing on the spare cushion, the basket and the pile before them */
   fold: { x: -1.18, z: 0.74, yaw: 0 },
   /** before the towels' rack */

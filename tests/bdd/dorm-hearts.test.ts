@@ -126,6 +126,17 @@ feature('熟悉、打情罵俏、曖昧、交往，一步一步來', () => {
       }
     })
   })
+  scenario('關係走到哪一步，在二樓看一刻鐘就看得到，不必靠運氣', ({ given, when, then }) => {
+    given('兩個人的關係各在一個階段，跟第三個人住在一起，下午兩點', (w) => { w.acts = ['flirt', 'near', 'sweet', 'row', 'huff', 'amends'] as SceneAct[] })
+    when('每個階段各看四次，每次一刻鐘', (w) => {
+      w.seen = w.acts.map((act: SceneAct) => [11, 88, 165, 242].filter((seed) => {
+        const ctx: HomeCtx = { ...AT_NOON, minute: 14 * 60, bond: () => 72, scene: (x, y) => (x !== 'c' && y !== 'c' ? { act, apart: act === 'row' || act === 'huff' } : { act: null, apart: false }) }
+        const h = newHome(seed); newDay(h, 3, 14 * 60); for (const [k, id] of ['a', 'b', 'c'].entries()) enterHome(h, id, k, null, ctx)
+        return seenIn(h, ctx, 900).has(act)
+      }).length)
+    })
+    then('打情罵俏、曖昧、恩愛、吵架、冷戰、和好，每一次都看到了', (w) => { expect(w.seen).toEqual(w.acts.map(() => 4)) })
+  }, 60000)
   scenario('跟老闆也是同一條路，看老闆做了什麼', ({ given, when, then, and }) => {
     given('一位喜歡老闆的女員工住在二樓', (w) => { w.crew = (bond: number) => [mate('she', { female: true, years: 31, charm: 80, bond })] })
     when('一個月裡老闆天天關心她，另一個月什麼都沒做', (w) => { const k = pairKey(OWNER, 'she'); w.k = k; w.cared = days(30, { crew: w.crew(82), did: { [k]: 3 } }); w.not = days(30, { crew: w.crew(56) }) })

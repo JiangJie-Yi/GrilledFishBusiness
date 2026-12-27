@@ -158,6 +158,8 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, night
   const telling = lines.filter((l) => l.look).sort((x, y) => STAND_ORDER.indexOf(x.is.stand) - STAND_ORDER.indexOf(y.is.stand) || y.v - x.v)
   const marks = placeMarks(telling.map((l) => ({ a: l.from, b: l.to })), [{ x: MID, y: MID, r: FACE / 2 + 9 }, ...spots.map((s) => ({ x: s.x, y: s.y, r: FACE / 2 + 9 })),
     ...spots.filter((s) => scoldsWithin(hired[s.w.id].scolds, today) > 0).map((s) => ({ x: s.x + (MID - s.x) * 0.36, y: s.y + (MID - s.y) * 0.36, r: 17 }))])
+  const feel = (l: { key: string; a: string; b: string }) => ({ onPointerEnter: () => setOver(l.key), onPointerLeave: () => setOver((k) => (k === l.key ? null : k)),
+    onClick: () => setPick({ id: l.a === OWNER || l.b === sel?.id ? l.b : l.a, at: performance.now() }) })
   const told = lines.find((l) => l.key === over) ?? telling.find((l) => l.a === sel?.id || l.b === sel?.id) ?? null
   /** the owner's part in the three of them: his answer to give, or his to step back from */
   const his = !three ? null : three.x === OWNER ? (three.k === 3 ? 'answer' : null) : three.a === OWNER || three.b === OWNER ? 'bow' : null
@@ -179,11 +181,9 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, night
             })}
             {/* (item 1960: something between them: their stage's colour, over the rest, and its mark; the pointer's anywhere near a line, not on its two pixels) */}
             {telling.map((l) => <line key={l.key} x1={l.from.x} y1={l.from.y} x2={l.to.x} y2={l.to.y} stroke={l.look!.ink} strokeWidth={l.look!.w + (l.key === over ? 1 : 0)} strokeDasharray={l.look!.dash} strokeLinecap="round" />)}
-            {lines.map((l) => (
-              <line key={l.key} x1={l.from.x} y1={l.from.y} x2={l.to.x} y2={l.to.y} className="rel-feel" onPointerEnter={() => setOver(l.key)} onPointerLeave={() => setOver((k) => (k === l.key ? null : k))}
-                onClick={() => setPick({ id: l.a === OWNER || l.b === sel?.id ? l.b : l.a, at: performance.now() })} />
-            ))}
-            {telling.map((l, k) => <g key={l.key} className="rel-stand-at">{standMark(marks[k].x, marks[k].y, l.look!)}</g>)}
+            {/* (those with something to tell felt over the rest where they cross, and their marks over those: a heart pointed at is what's told of) */}
+            {[...lines.filter((l) => !l.look), ...telling].map((l) => <line key={l.key} x1={l.from.x} y1={l.from.y} x2={l.to.x} y2={l.to.y} className="rel-feel" {...feel(l)} />)}
+            {telling.map((l, k) => <g key={l.key} className="rel-stand-at" {...feel(l)}>{standMark(marks[k].x, marks[k].y, l.look!)}</g>)}
             {/* (item 1694: and on it, a cross little face by each told off by him this past week) */}
             {spots.filter((s) => scoldsWithin(hired[s.w.id].scolds, today) > 0).map((s) => (
               <g key={`s-${s.w.id}`}>{scoldMark(s.x + (MID - s.x) * 0.36, s.y + (MID - s.y) * 0.36, scoldedOften(hired[s.w.id].scolds, today))}</g>

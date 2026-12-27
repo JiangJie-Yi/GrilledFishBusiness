@@ -3,7 +3,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import type { NatureId } from '@/data/natures'
-import { CHORES, HANGS, needsOf, weightOf, type HomeAct, type HomeNow } from '@/game/staff/dormActs'
+import { CHORES, HANGS, beatsOf, needsOf, weightOf, type HomeAct, type HomeNow } from '@/game/staff/dormActs'
 import { callAway, enterHome, leaveHome, newDay, newHome, setAct, stepHome, wakeHome, type Home, type HomeCtx } from '@/game/staff/dormHome'
 import { BODY_R, SPOTS, STAIR_TOP, clearAt, lengthOfWay, spotAt, stepAlong, wayBetween, type SpotId } from '@/game/staff/dormPlaces'
 import { LAST_LIGHT, SIT_UP, lightsOut } from '@/game/staff/dormLife'
@@ -63,7 +63,9 @@ feature('二樓的日常', () => {
             const a = needsOf(l[i].act ?? 'tea'), b = needsOf(l[j].act ?? 'tea')
             // (the console's the two's at it together, from when they've sat down to it till they've got up)
             const at = (p: (typeof l)[number]) => !needsOf(p.act ?? 'tea').includes('console') || !!p.beats[p.n]?.main
-            if (a.some((p) => b.includes(p)) && at(l[i]) && at(l[j]) && !(l[i].pair && l[i].pair === l[j].pair)) w.places++
+            // (nor somebody practising with whoever's sitting down beside them for a game)
+            const with_ = (p: (typeof l)[number]) => p.pair ?? p.next?.pair
+            if (a.some((p) => b.includes(p)) && at(l[i]) && at(l[j]) && !(with_(l[i]) && with_(l[i]) === with_(l[j]))) w.places++
           }
           frames++
           if (new Set(l.map((p) => p.act)).size === 1 && l[0].act && !l[0].pair) same++
@@ -190,6 +192,42 @@ feature('二樓的日常', () => {
     })
     and('再晚也不超過早上六點半', () => { expect(lightsOut(LAST_LIGHT, 390, [up(true), up(false)])).toBe(true) })
   })
+
+  scenario('四個人都在（連老闆）：各有各的坐墊，丟垃圾、拿東西要排隊，不擠到別人身上', ({ given, when, then, and }) => {
+    given('三個人住在一起，老闆也上來，下午兩點', (w) => {
+      w.ctx = { minute: 14 * 60, of: (id: string) => ({ nature: WHO[id] ?? 'sunny', worn: false }), bond: () => 72, tvOff: false, table: true, asleep: false } satisfies HomeCtx
+      w.rooms = [5, 82, 159, 236, 313, 390, 467, 544].map((seed) => { const h = newHome(seed); newDay(h, 3, 14 * 60); for (const [k, id] of ['a', 'b', 'c', 'owner'].entries()) enterHome(h, id, k, null, w.ctx); return h })
+    })
+    when('每一間都看一刻鐘', (w) => {
+      w.close = 0; w.all = 0; w.shared = 0
+      for (const h of w.rooms as Home[]) for (let t = 0; t < 900; t += 0.1) {
+        w.ctx.minute = (14 * 60 + t) % 1440; stepHome(h, 0.1, w.ctx); w.all++
+        const l = [...h.who.values()]
+        for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+          if (Math.hypot(l[i].x - l[j].x, l[i].z - l[j].z) < 0.38) w.close++
+          if (l[i].seat >= 0 && l[i].seat === l[j].seat && l[i].stance === 'sit' && l[j].stance === 'sit' && l[i].low >= 1 && l[j].low >= 1) w.shared++
+        }
+      }
+    })
+    then('從沒有兩個人坐在同一個坐墊上', (w) => { expect(w.shared).toBe(0) })
+    and('兩個人的中心靠近到 38 公分以內的時刻不到千分之五（從坐著的人旁邊擠過去）', (w) => { expect(w.close / w.all).toBeLessThan(0.005) })
+  }, 60000)
+
+  scenario('滑手機：坐在桌邊，或墊子空著時躺下來；講電話的不會被叫走', ({ given, when, then, and }) => {
+    given('沒有人在墊子上', () => {})
+    when('一個人拿出手機', (w) => { w.free = Array.from({ length: 40 }, (_, i) => beatsOf('phone', i / 40)[0]); w.taken = Array.from({ length: 40 }, (_, i) => beatsOf('phone', i / 40, false)[0]) })
+    then('有時坐著、有時躺著', (w) => { const l = w.free.filter((b: { at: string }) => b.at === 'lieBack').length; expect(l).toBeGreaterThan(8); expect(l).toBeLessThan(28) })
+    and('墊子上有人時都坐著', (w) => { for (const b of w.taken) expect(b.stance).toBe('sit') })
+    and('正在講電話的人，別人不會來找他打電動', () => {
+      const { h, ctx } = room(4, 2, 14 * 60)
+      setAct(h, 'b', 'phone', null, ctx, true); setAct(h, 'a', 'tea', null, ctx, true)
+      const b = h.who.get('b')!
+      b.beats = [{ at: 'seat', stance: 'sit', pose: 'phone', s: 200, main: true }]; b.call = true
+      let asked = false
+      go(h, ctx, 120, () => { if (b.next || b.pair) asked = true })
+      expect(asked).toBe(false); expect(b.act).toBe('phone')
+    })
+  }, 60000)
 
   scenario('房裡的事不分是不是家事，都有自己的位子', ({ then }) => {
     then('從樓梯口走得到每一處', () => { for (const s of spots) expect(lengthOfWay(wayBetween(STAIR_TOP, spotAt(s)))).toBeLessThan(6) })

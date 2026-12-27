@@ -127,6 +127,7 @@ export function phoneHands(H: CrewPhoneAt, stance: PhoneStance, right: THREE.Obj
   n.rest.copy(right.position); n.other.copy(left.position)
   if (under) n.other.lerp(under, H.tuck)
   n.head = head?.quaternion
+  n.over = H.laid ? undefined : H.e?.over
   n.lie = H.laid && right.parent ? laidIn(right.parent, H.lie) : null
   phonePose('staff', stance, H.does, n, p)
   // (one that lies there: turned to it as the hand gets to it, back as it goes; whole at once, they twitched round where they lay)

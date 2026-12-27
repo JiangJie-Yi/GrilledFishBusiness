@@ -39,7 +39,7 @@ function lying(): { name: string; at: THREE.Matrix4 | null }[] {
   return out
 }
 /** the box half packed, named when it's pointed at: what it means, and that there's something to be done about it yet */
-const BOX_TIP = nameOver('收到一半的私物箱', '住這裡的兩個人處不來，有人在找房子了。點他們其中一個，找兩人談談還來得及')
+const BOX_TIP = nameOver('收到一半的私物箱', '有人在找房子了。點他們其中一個，找兩人談談')
 /** the washing's basket this full (of nine) shows each of its lumps, the lowest first, and the sleeve over its rim */
 const LUMPS = [1, 3, 5, 8, 6]
 /** one of the lists drawn (the shapes or their lines): all of it, and where each thing's part of it is */
@@ -107,8 +107,8 @@ export function LooseThings({ life, mat, living }: { life: Life; mat: THREE.Mate
     if (pads < 1) on('LifePad1')
     for (let k = 0; k < Math.min(3, living.length); k++) {
       const p = h.who.get(living[k].id)
-      // (their phone on the charger while they're up here and not at it, with them at work; their mug on the table while it's out)
-      if (AT_HOME.here[k] && p?.hold !== 'phone') on(`LifePhone${k}`)
+      // (their phone on the charger while they're abed, in their pocket or their hand otherwise; their mug on the table while it's out)
+      if (AT_HOME.abed[k]) on(`LifePhone${k}`)
       if (AT_HOME.table && p?.hold !== 'mug') on(`LifeMug${k}`)
     }
     if (!vac) { on('LifeVac'); on('LifeVacHead') }

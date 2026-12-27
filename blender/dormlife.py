@@ -2,7 +2,7 @@
 …一起打遊戲(新增一台PS5主機)，整體很生活化」): a low shelf of comics and books under the window with the snacks, the phones on their charger and
 the pads on their stand on it; a games console (烤站 YakiStation, the shop's own name; a tall white one with two flared sides) by the television; a
 towels' rack and a basket of washing in the front corner; a stick vacuum in its dock; the cleaning rota on the wall; and the things they take
-in their hands: a comic, a book, a phone, a notebook and its pen, a mug each, a cloth, crisps, cup noodles and chopsticks, a rice ball in four stages
+in their hands: a comic, a book, a notebook and its pen, a mug each, a cloth, crisps, cup noodles and chopsticks, a rice ball in four stages
 of being eaten, a fish to hug, a pad, the washing being folded and a towel being hung; for what they're seen at by how it stands between them, a stick of
 dango in three stages, a hair dryer, a towel held out to somebody; and a box half packed by the stair, one of them about to move out.
 
@@ -353,9 +353,11 @@ def noodles(sh, open_):
 
 S.m = turn(-0.415, TOP, -1.25)
 noodles(S, False)
-# (the phones' charging tray at the front, its cord up behind to the wall)
+# (the phones' stand at the front, where they charge: stood in it leaning back on its rest; its cord up behind to the wall)
 S.m = Matrix.Identity(4)
-S.box((-0.375, TOP, -1.2), (-0.105, TOP + 0.012, -1.106), "slate", ch=0.003, under="none")
+S.box((-0.385, TOP, -1.2), (-0.095, TOP + 0.015, -1.112), "slate", ch=0.003, under="none")
+S.box((-0.38, TOP + 0.014, -1.1255), (-0.1, TOP + 0.026, -1.1165), "slate", ch=0.003, under="none")
+S.box((-0.38, TOP + 0.014, -1.177), (-0.1, TOP + 0.072, -1.1605), "slate", ch=0.003, under="none")
 S.tube([(-0.36, TOP + 0.006, -1.2), (-0.385, TOP + 0.006, -1.25), (-0.38, TOP + 0.02, -1.33), (-0.38, 0.62, -1.343)], 0.0035, "white", n=4, close=False)
 S.box((-0.405, 0.6, -1.349), (-0.355, 0.66, -1.336), "white", ch=0.004, back="none")
 # (the pads' stand behind it: two sloped rests)
@@ -447,19 +449,12 @@ pad(q)
 made.append(q.make())
 
 
-def phone(sh, back):
-    sh.box((-0.036, -0.074, -0.0055), (0.036, 0.074, 0.0055), back, ch=0.0035, front=("phone",))
-    sh.box((-0.028, 0.035, -0.0085), (-0.004, 0.064, -0.005), "black", ch=0.0015, front="none")
-
-
-for i, (x_, col) in enumerate(((-0.332, "pink"), (-0.242, "teal"), (-0.152, "yellow"))):
-    q = Shape(f"LifePhone{i}", (x_, TOP + 0.012, -1.153))
-    q.m = turn(x_, TOP + 0.0205, -1.153, rx=-math.pi / 2, s=0.58)
-    phone(q, col)
-    made.append(q.make())
-for i, col in enumerate(("pink", "teal", "yellow")):
-    q = Shape(f"HeldPhone{i}")
-    phone(q, col)
+# (their phones as they charge: as big as in the hand (scene/people/phoneLook's PHONE, in the room's metres), a battery filling on the glass; in anyone's hand it's the shop's own phone)
+LEAN = 0.3
+for i, (x_, col) in enumerate(((-0.334, "pink"), (-0.24, "teal"), (-0.146, "yellow"))):
+    q = Shape(f"LifePhone{i}", (x_, TOP + 0.016, -1.135))
+    q.m = turn(x_, TOP + 0.016 + 0.0866 * math.cos(LEAN) + 0.0017, -1.135 - 0.0866 * math.sin(LEAN), rx=-LEAN, s=0.823)
+    q.box((-0.053, -0.10525, -0.00675), (0.053, 0.10525, 0.00675), col, ch=0.0045, front=("phone",))
     made.append(q.make())
 
 # ---------------------------------------------------------------- the towels' rack and the washing, in the front corner

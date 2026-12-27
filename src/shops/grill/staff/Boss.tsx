@@ -2382,8 +2382,9 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, join
   useFrame(({ clock, camera }, dt) => {
     const T = clock.elapsedTime
     const want = faceOf?.() ?? face, played = acting?.() ?? null
-    // (item 1828: nothing else moves him or his hands here, so they're put back as they stood before each frame's acting)
-    const s = acting ? (stood.current ??= [obj, obj.getObjectByName('BossHandR'), obj.getObjectByName('BossHandL')].map((o) => (o ? { o, p: o.position.clone(), q: o.quaternion.clone() } : null))) : null
+    // (item 1828: nothing else moves him or his hands here, so they're put back as they stood before each frame's acting; item 1960: nor his head, with his moustache: turned a little
+    // further each frame, it went round and round)
+    const s = acting ? (stood.current ??= [obj, ...['BossHandR', 'BossHandL', 'BossHeadBone', 'BossMoustache'].map((n) => obj.getObjectByName(n))].map((o) => (o ? { o, p: o.position.clone(), q: o.quaternion.clone() } : null))) : null
     if (s) for (const x of s) if (x) { x.o.position.copy(x.p); x.o.quaternion.copy(x.q) }
     // (item 1827: what he feels acted out: out on the floor, as his own figure's (what he's at there leaves him so much room, userData.actRoom:
     // guestbar/ownerWalker, which lays it on over how it moves him); on the character viewer's stand (`waistFan`), each face asked for, once.
@@ -2410,7 +2411,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, join
     const F = (waistFan ? (faceT.current += Math.min(0.1, dt)) : faceTime()), fl = (life.current ??= newFaceLife(4.2, want, F))
     if (faceOnly) holdFace(fl, F, want)
     if (showing && A.face) { holdFace(fl, F, A.face); setFace(obj, A.face) } else {
-      const now = performance.now(), word = shown && !waistFan ? STAFF_TALK.find((w) => w.id === 'owner' && now < w.out) : undefined
+      const now = performance.now(), word = (shown || acting) && !waistFan ? STAFF_TALK.find((w) => w.id === 'owner' && now < w.out) : undefined
       const work = want === 'focused', f = faceNow(fl, F, want, { free: want === 'idle' || work, work, talk: !!word, mouth: word && mouthAt(word.mouth, now - word.at) })
       setFace(obj, crewFrame(f.face as CrewFace, f))
     }

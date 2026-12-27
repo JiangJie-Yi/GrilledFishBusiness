@@ -85,6 +85,9 @@ export const both = (x: number, y: number, z: number, rx = -0.5, arm = 0, on = 0
 /** a hand on from where it's been put toward a place */
 export const to = (h: HandLie, k: number, x: number, y: number, z: number, rx = h.rx) => { h.x = mix(h.x, x, k); h.y = mix(h.y, y, k); h.z = mix(h.z, z, k); h.rx = mix(h.rx, rx, k) }
 
+/** how far a hand's sleeve is drawn out to it by how far it is from its shoulder (`side` 1 the +x one; scene/people/sleeves' SLEEVE_ARM): none of it about where it hangs, all as it's an arm's length off */
+export const armOut = (h: Lie, side: 1 | -1) => seg(Math.hypot(h.x - side * 0.21, h.y - 0.475, h.z), 0.32, 0.46)
+
 /** the table's top and its edge before one sat at it; the mug's place on it (their right), the shelf's top before one stood at it, the
  * towels' bar before one at the rack: all in their own frame */
 export const TOP = 0.298, EDGE = 0.279, MUG_AT = [-0.122, TOP, 0.365] as const

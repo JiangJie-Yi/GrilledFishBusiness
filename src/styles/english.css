@@ -107,8 +107,8 @@ html[lang='en'] .menu-title-en { display: none; }
 .rel-dorm-key path { fill: #d9a441; stroke: #6b4a30; stroke-width: 1; }
 /* (his companion's heart (item 696), by her face and in the key; one asking him something, a bubble by hers) */
 .rel-heart { fill: #d9546e; stroke: #7a2a3a; stroke-width: 0.8; }
-/* (item 1960) how two of them stand: their stage's mark on their line (ui/panels/relStand), the pointer let through to the line under it; that line felt a finger's breadth each side */
-.rel-stand-at { pointer-events: none; }
+/* (item 1960) how two of them stand: their stage's mark on their line (ui/panels/relStand), felt as their line is; that line felt a finger's breadth each side */
+.rel-stand-at { cursor: pointer; }
 .rel-stand-shell { fill: var(--rel-paper); stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
 .rel-stand-disc { stroke: var(--rel-paper); stroke-width: 1.4; }
 .rel-stand-fill { fill: var(--rel-paper); }
@@ -139,7 +139,10 @@ html[lang='en'] .menu-title-en { display: none; }
 .rel-ask-mark circle { fill: #6b4a30; }
 /* (a face on the chart: a button, the one shown in full ringed (item 696)) */
 .rel-face { position: absolute; display: grid; justify-items: center; padding: 0; border: 0; border-radius: 50%; background: none; font: inherit; cursor: pointer; }
-.rel-face.is-off { opacity: 0.45; }
+/* (item 1960: what's faint is their picture, over a round of the paper: the lines behind it showed through one off for the day) */
+.rel-face.is-off { isolation: isolate; }
+.rel-face.is-off::before { content: ''; position: absolute; z-index: -1; top: 0; left: 0; width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--rel-paper); }
+.rel-face.is-off > * { opacity: 0.45; }
 .rel-face.is-sel > :first-child { border-radius: 50%; box-shadow: 0 0 0 3px #d9a441, 0 0 8px rgb(217 164 65 / 0.7); }
 .rel-face small { margin-top: -6px; padding: 0 4px; border-radius: 6px; background: rgb(255 255 255 / 0.9); font-size: 11px; font-weight: 800; }
 .rel-face.is-owner { filter: drop-shadow(0 0 4px rgb(217 164 65 / 0.8)); }
@@ -177,7 +180,8 @@ html[lang='en'] .menu-title-en { display: none; }
 .rel-ask button, .rel-mate button { padding: 3px 10px; }
 .rel-ask button.is-yes { background: #d9546e; border-color: #a3324a; color: #fff; }
 /* (item 1960: his answer to two of them: neither's button put before the other's) */
-.rel-ask.is-three { width: min(100%, 520px); }
+.rel-ask.is-three { flex-wrap: wrap; width: min(100%, 520px); }
+.rel-ask.is-three p { flex: 1 0 100%; }
 .rel-ask p { min-width: 0; }
 .rel-ask button:disabled, .rel-gift:disabled { opacity: 0.45; cursor: default; }
 .rel-gifts p { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; white-space: nowrap; }

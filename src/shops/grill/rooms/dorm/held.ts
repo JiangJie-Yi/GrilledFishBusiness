@@ -71,7 +71,6 @@ export function makeHeld(life: Life, mat: THREE.Material): Held {
           show(`${n}Leaf`, other)
           break
         }
-        case 'phone': show(`HeldPhone${k % 3}`, at); break
         case 'diary': show('HeldDiary', at); if (there === 'diary') show('HeldPen', lieAt(pose.q, b, other)); break
         case 'mug': show(`LifeMug${k % 3}`, at); break
         case 'cloth': show('HeldCloth', at); break

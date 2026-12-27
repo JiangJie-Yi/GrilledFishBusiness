@@ -29,7 +29,6 @@ function carry(hold: HoldId | null, t: number, after = false) {
     case 'noodle': both(0.07, 0.4 + b, 0.35, -0.6); put(O.p, 0, 0.42 + b, 0.38); put(O.q, 0, 0.5, 0.38, 0.35, 0, 0, 0.5); O.w = 0; break
     case 'mug': both(0.055, 0.4 + b, 0.35, -0.6); put(O.p, 0, 0.38 + b, 0.38); break
     case 'cloth': at(O.l, -0.16, 0.36 + b, 0.29, -0.6); put(O.p, -0.16, 0.34 + b, 0.34, 0.3); break
-    case 'phone': at(O.l, -0.12, 0.42 + b, 0.33, -0.7); put(O.p, -0.12, 0.47 + b, 0.34, -1, 0, PI); break
     case 'onigiri': at(O.l, -0.12, 0.4 + b, 0.32, -0.7); put(O.p, -0.12, 0.45 + b, 0.35); O.v = after ? 0.9 : 0; break
     // (upright by its stick, the dumplings clear of the hand; a towel laid across both hands; the dryer by its grip, its mouth down)
     case 'dango': at(O.r, 0.16, 0.4 + b, 0.32, -0.6); put(O.p, 0.16, 0.42 + b, 0.35, 0.12); O.v = after ? 1 : 0; break
@@ -50,7 +49,7 @@ function shelf(t: number, hold: HoldId | null, back: boolean) {
   if (free && t > 1.2) l.k = 1 - seg(t, 1.2, 1.5)
   if (big) { if (!O.r.k) { put(O.r, 0.3, 0.28, 0.08, -0.3); O.r.k = 1 } to(O.r, k, 0.09, SHELF_Y + 0.05, SHELF_Z, -1); O.r.arm = mix(O.r.arm, 0.7, k) }
   // (what's in the hand comes and goes with it)
-  if (hold) { const p = O.p; p.x = mix(p.x, big ? 0.02 : -0.05, k); p.y = mix(p.y, SHELF_Y + 0.07, k); p.z = mix(p.z, SHELF_Z + 0.03, k); p.rx = mix(p.rx, hold === 'phone' ? -PI / 2 : 0, k) }
+  if (hold) { const p = O.p; p.x = mix(p.x, big ? 0.02 : -0.05, k); p.y = mix(p.y, SHELF_Y + 0.07, k); p.z = mix(p.z, SHELF_Z + 0.03, k); p.rx = mix(p.rx, 0, k) }
 }
 
 /** `out` as they are at that moment of it */
@@ -73,7 +72,9 @@ export function homePose(q: PoseIn, out: HomePose): HomePose {
     case 'book': book(q, false); break
     case 'manga': case 'mangaBack': lyingManga(q, q.pose === 'manga'); break
     case 'nap': nap(w); break
-    case 'phone': phone(q, w); break
+    // (their phone: their hands, their head and their face its own (scene/people/crewPhone); here how they sit or lie at it)
+    case 'phone': rest(q.seat); O.a.sway = 0.02 * sin(w * 0.5); O.a.hs = 0.05 * sin(w * 0.35); break
+    case 'phoneBack': O.a.sway = 0.03 * sin(w * 0.7); O.a.squash = 0.012 * sin(w * 1.6); break
     case 'diary': diary(q); break
     case 'tea': tea(q); break
     case 'tv': tv(q, w); break
@@ -180,18 +181,6 @@ function nap(w: number) {
   both(0.13, 0.42, 0.4 + 0.012 * b, -1.1, 0.8)
   O.a.squash = 0.018 * b; O.a.hs = 0.14; O.a.ht = 0.16; O.a.hn = 0.05
   O.face = 'blink'
-}
-/** their phone: a flick up it, a smile at something, both thumbs at an answer */
-function phone(q: PoseIn, w: number) {
-  const T = 9 + 3 * odd(q.seed, 4), u = (q.t + q.seed * 7) % T, typing = bump(u, T - 3.4, T - 3, T - 0.5, T)
-  O.a.hn = 0.28; O.a.hs = 0.07 * sin(w * 0.35); O.a.bend = 0.04; O.a.sway = 0.02 * sin(w * 0.5)
-  put(O.p, 0.02, 0.515, 0.375, -1, 0, PI)
-  at(O.r, 0.075, 0.465, 0.375, -0.7); at(O.l, -0.085, 0.45, 0.375, -0.7)
-  // (a thumb up the glass and off it)
-  const f = (q.t * 0.72) % 1, flick = f < 0.35 ? seg(f, 0, 0.35) : 0
-  O.l.x = mix(-0.085, -0.035, 1 - typing); O.l.y = mix(0.47, 0.455 + 0.07 * flick, 1 - typing); O.l.z = mix(0.37, 0.4 + 0.02 * (1 - flick), 1 - typing)
-  O.l.y += 0.012 * typing * max(0, sin(q.t * 17)); O.r.y += 0.012 * typing * max(0, sin(q.t * 15 + 1.5))
-  O.face = typing > 0.4 ? 'happy' : u > 3 && u < 4.4 ? (odd(q.seed, floor((q.t + q.seed * 7) / T)) < 0.5 ? 'surprised' : 'happy') : 'focused'
 }
 /** the day put down in their notebook, line by line, the pen to their chin as they think */
 function diary(q: PoseIn) {

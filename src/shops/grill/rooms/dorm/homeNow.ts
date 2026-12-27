@@ -3,7 +3,7 @@
 // handed to their figure, and what the rest of the room asks of it (is the table out, is the light on, who's in the way). Gone down from and soon up to again,
 // they're where they were; else found in the middle of something.
 import type * as THREE from 'three'
-import { natureBy } from '@/game/staff/nature'
+import { CREW_WOMEN, natureBy } from '@/game/staff/nature'
 import { pairKey, pairNow } from '@/game/staff/affinity'
 import { OWNER_SOUL, soulOf, type Soul } from '@/game/staff/charm'
 import { mayCourt } from '@/game/staff/courtship'
@@ -16,7 +16,11 @@ import type { GameId } from '@/data/dormGames'
 import { matchAt, newMatch, type Match } from '@/game/staff/dormGame'
 import { OWNER_AT_HOME, endGame, gameAlone, gamePair, newDay, newHome, setAct, stepHome, type Home, type HomeCtx, type HomePerson } from '@/game/staff/dormHome'
 import { PAIR_ACTS, type HomeAct } from '@/game/staff/dormActs'
-import { blendPose, copyPose, homePose, newPose, type HomeFace, type HomePose, type PoseIn } from '@/game/staff/dormPoses'
+import { PHONE_CALLS, type CallScript } from '@/data/phoneCalls'
+import { callFits, callLen } from '@/game/guests/guestCalls'
+import { CALLED, phoneHabit } from '@/game/people/phoneActs'
+import { CREW_PHONE, dealFit, newPack } from '@/game/staff/idleActs'
+import { TOP, blendPose, copyPose, homePose, newPose, type HomeFace, type HomePose, type PoseIn } from '@/game/staff/dormPoses'
 import { facing, type Pt } from '@/game/staff/dormPlaces'
 import { keep } from '@/game/system/hotKeep'
 import { TIES_NOW } from '@/game/world/dormNow'
@@ -42,8 +46,10 @@ export const AT_HOME = keep(import.meta.hot, 'AT_HOME_1960', {
   walkers: new Map<string, Pt & { at: number }>(),
   /** no futon's laid: the table's out; someone's asleep; the television's held off by the player */
   table: true, asleep: false, tvOff: false,
-  /** whether each of those living in (by their place) is seen up there just now */
-  here: [] as boolean[],
+  /** whether each of those living in (by their place) is seen up there just now; and lying in their futon */
+  here: [] as boolean[], abed: [] as boolean[],
+  /** those at their phone just now: the call it is, if it's one, and how far app/domains/dormTalk's got with what's said at it (the beat, the line) */
+  phones: new Map<string, { call: CallScript | null; beat: number; line: number }>(), calls: newPack(),
   /** the light's out for the night; and how much of the lamp is lit just now (0..1, eased) */
   out: false, lamp: 1,
   /** told as a comic gets a laugh out of one of them, and as one at the game by themselves has won it or lost it (app/domains/dormTalk has it said) */
@@ -139,6 +145,31 @@ function crossed(h: Home, p: HomePerson, to: HomePose) {
   if (!x?.pair?.on || x.pair !== other?.pair || p.pair === x.pair || !mayBe(p.id, t.x)) return
   crossLook(to, h.t + p.seed * 8, facing(p, x) - p.yaw)
 }
+/** (the shop's own for the staff: game/staff/idleActs' CREW_PHONE, scene/people/crewPhone) one in how many of the times one sits down to their phone it's somebody on the line; how high their hands
+ * go over the table's top */
+const CALLS = 0.24, OVER_TABLE = TOP + 0.07
+const atPhone = (p: HomePerson) => { const b = p.beats[p.n]; return p.act === 'phone' && !!b?.main && !p.way && p.low >= 1 && p.stance === b.stance }
+/** each of them sat or laid down to their phone has it out, in the middle of it if they are; and away again as soon as they're off it */
+function phones(h: Home, minute: number) {
+  const A = AT_HOME
+  for (const id of A.phones.keys()) { const p = h.who.get(id); if (p && atPhone(p)) continue; CREW_PHONE.delete(id); A.phones.delete(id); if (p) p.call = false }
+  for (const p of h.who.values()) {
+    if (!atPhone(p) || A.phones.has(p.id)) continue
+    const seed = Math.floor(p.r * 1e6), n = p.stance === 'sit' && p.t < 1 && (p.r * 17) % 1 < CALLS ? dealFit(A.calls, PHONE_CALLS.home.length, (i) => callFits(PHONE_CALLS.home[i], minute), Math.random) : -1
+    const call = n < 0 ? null : PHONE_CALLS.home[n], way = (p.r * 29) % 1 < 0.6 ? 'in' : 'out'
+    // (a call's as long as what's said in it)
+    if (call) p.beats[p.n] = { ...p.beats[p.n], s: p.t + callLen(call, way) }
+    p.call = !!call
+    A.phones.set(p.id, { call, beat: -9, line: 0 })
+    CREW_PHONE.set(p.id, { seed, at: call ? 0 : p.t, len: call ? callLen(call, way) : p.beats[p.n].s, habit: phoneHabit(seed, { female: CREW_WOMEN.has(p.id), nature: natureBy(p.id) }), own: true, stance: p.stance === 'back' ? 'lie' : 'sit',
+      over: p.stance === 'sit' && p.seat < 3 ? OVER_TABLE : undefined, ...(call ? { call: way, who: CALLED[call.who] } : {}) })
+  }
+}
+/** the room looked away from: none of their phones out any more (they're soon somebody at work down in the shop) */
+export function phonesDown() {
+  for (const id of AT_HOME.phones.keys()) CREW_PHONE.delete(id)
+  AT_HOME.phones.clear()
+}
 /** what counts between two of them for having done it together (the rest of heartScenes' are what's come of it) */
 const COUNTS: ReadonlySet<HomeAct> = new Set<HomeAct>([...PAIR_ACTS, 'flirt', 'near', 'sweet'])
 /** everything of theirs on by `dt` (the scene's step, at the game's speed): `day` the clock's day, `all` those living in, whether each is up here and their turn in the bath
@@ -161,6 +192,7 @@ export function stepAtHome(dt: number, nowS: number, all: readonly SitsUp[], sit
   // (the set switched off on them at it: the pads down)
   if (A.tvOff && (gamePair(h)?.on || gameAlone(h))) endGame(h, true)
   stepHome(h, dt, c)
+  phones(h, ck.minute)
   for (const s of h.shared) if (COUNTS.has(s.act)) { const k = pairKey(s.ids[0], s.ids[1]); A.did[k] = (A.did[k] ?? 0) + 1 }
   h.shared.length = 0
   // (the owner between two of them: how it goes, settled as he's heard them both)

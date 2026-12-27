@@ -9,9 +9,13 @@ import { personName } from '@/data/people'
 import { DORM_TALK } from '@/data/dormTalk'
 import type { GameId } from '@/data/dormGames'
 import { HEART_LANG, type HeartLine } from '@/data/heartTalk'
+import { PHONE_MUTTER, type Say3 } from '@/data/idleTalk'
+import { CALL_MORE } from '@/data/phoneCalls'
 import { DORM_LATE, HOME_ALONE, HOME_BOSS, HOME_LAUGH, HOME_TALK, type BossTopic, type HomeLine } from '@/data/homeTalk'
 import type { Lang } from '@/data/i18n'
+import { callAt, newPhoneSpan, phoneAt } from '@/game/people/phoneActs'
 import { pairKey, pairNow, WORN_AT } from '@/game/staff/affinity'
+import { CREW_PHONE, deal, newPack, type Pack } from '@/game/staff/idleActs'
 import { natureOf } from '@/game/staff/nature'
 import { callName } from '@/game/staff/closedTalk'
 import { CHAT_MOST, chatGap, dormTopic, opener, type DormTopic } from '@/game/staff/dormChat'
@@ -24,13 +28,14 @@ import { CANDIDATES } from '@/game/staff/hiring'
 import type { Rota } from '@/game/staff/shifts'
 import { DORM_SAT, TIES_NOW } from '@/game/world/dormNow'
 import { SMALL } from '@/game/staff/moodCues'
-import { moodFor, SHOP } from '@/game/world/shopState'
+import { moodFor, SHOP, STAFF_TALK } from '@/game/world/shopState'
+import { crewWord } from '@/game/world/speechPace'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import type { Visit } from '@/game/guests/reputation'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { sayOver } from '@/shops/grill/staff/crewTalk'
 import { HOME_VISIT } from '@/shops/grill/bar'
-import { AT_HOME, mayBe } from '@/shops/grill/rooms/dorm/homeNow'
+import { AT_HOME, mayBe, phonesDown } from '@/shops/grill/rooms/dorm/homeNow'
 import { getClock } from '@/ui/kit/clockStore'
 import type { Worker } from '@/data/staff'
 import type { ChatCore } from '@/app/core/chat'
@@ -45,13 +50,16 @@ const ROOM_GAP = 2600
 const AHEAD = 560
 /** the room not looked at for this long, nothing's said in it (ms) */
 const LOOKED = 1500
+/** a word under one's breath at one's phone: how likely as it makes them laugh; none of those that are only said at work */
+const MUTTERS = 0.6, AT_WORK = /下班/
+const SPAN = newPhoneSpan()
 /** (in development, `__dormTalk()`: the words said upstairs, who to whom, of what, when; `__dormTalkNow()` has the next pair's word at once) */
 const LOG: { a: string; b: string; topic: string; at: number; text: [string, string] }[] = []
 
 export function useDormTalk(chatCore: ChatCore, hiredNow: { current: Record<string, Record<string, Rota>> }, pairsNow: { current: Record<string, number> },
   tiesNow: { current: Ties }, visitsNow: { current: Visit[] }) {
   const { langRef, talk } = chatCore
-  const st = useRef({ pairs: new Map<string, { day: number; k: number; next: number; last: number }>(), roomAt: -1e9, said: new Map<string, number>(), used: new Map<string, number[]>(),
+  const st = useRef({ packs: new Map<string, Pack>(), pairs: new Map<string, { day: number; k: number; next: number; last: number }>(), roomAt: -1e9, said: new Map<string, number>(), used: new Map<string, number[]>(),
     /** the owner's up there with them; and they've said their goodbyes */
     boss: false, bye: false,
     /** the scene going on, its lines, how many of them are said; and how the owner's talking to them has gone, said */
@@ -163,8 +171,31 @@ export function useDormTalk(chatCore: ChatCore, hiredNow: { current: Record<stri
       }
       return on
     }
+    /** (items 1951, 1960) those at their phones: what they say into it on a call, line by line as it goes; else a word to themselves, low, as something on it makes them laugh */
+    const atPhones = (now: number) => {
+      const n = HEART_LANG[langRef.current] - 2, packs = st.current.packs, dealt = (key: string, list: readonly Say3[]) => { let p = packs.get(key); if (!p) packs.set(key, (p = newPack())); return list[deal(p, list.length, Math.random)] }
+      for (const [id, x] of AT_HOME.phones) {
+        const e = CREW_PHONE.get(id)
+        if (!e) continue
+        const s = e.call ? callAt(e.seed, e.at, e.len, e.call, SPAN) : phoneAt(e.seed, e.at, e.len, e.habit, SPAN)
+        if (s.n === x.beat) continue
+        x.beat = s.n
+        let l: Say3 | null = null
+        if (x.call) l = s.beat === 'hello' ? x.call.hello : s.beat === 'bye' ? x.call.bye : s.beat === 'talk' ? x.call.says[x.line++] ?? dealt('more', CALL_MORE) : null
+        else if (s.beat === 'laugh' && (s.app === 'short' || s.app === 'chat' || s.app === 'feed' || s.app === 'game' || s.app === 'news') && now > st.current.roomAt && Math.random() < MUTTERS) {
+          l = dealt(`mutter-${s.app}`, PHONE_MUTTER[s.app])
+          if (AT_WORK.test(l[0])) l = null
+        }
+        if (!l) continue
+        const w = crewWord(now + Math.random(), id, l[n], 1700, now)
+        STAFF_TALK.push({ ...w, soft: true })
+        // (nobody else begins over it)
+        st.current.roomAt = Math.max(st.current.roomAt, w.out - ROOM_GAP + 900)
+      }
+    }
     const tick = (force = false) => {
       const now = performance.now(), s = st.current
+      if (now - AT_HOME.seen > LOOKED) phonesDown(); else atPhones(now)
       if (now - AT_HOME.seen > LOOKED && !force) return
       // (the owner come up to them, or off down again: a word as he does, before anything else's said)
       const boss = AT_HOME.h.who.has(OWNER_AT_HOME), near = [...DORM_SAT.keys()].find((id) => id !== OWNER_AT_HOME)

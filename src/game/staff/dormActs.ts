@@ -29,11 +29,11 @@ export const ON_TABLE: ReadonlySet<HomeAct> = new Set<HomeAct>(['diary', 'tea', 
 const A_DAY: Partial<Record<HomeAct, number>> = { vacuum: 1, fold: 1, towels: 1, wipe: 2 }
 
 /** what's in their hands */
-export type HoldId = 'book' | 'manga' | 'phone' | 'diary' | 'mug' | 'cloth' | 'vacuum' | 'chips' | 'noodle' | 'onigiri' | 'bundle' | 'wash' | 'fish' | 'pad' | 'dango' | 'dryer' | 'towel'
+export type HoldId = 'book' | 'manga' | 'diary' | 'mug' | 'cloth' | 'vacuum' | 'chips' | 'noodle' | 'onigiri' | 'bundle' | 'wash' | 'fish' | 'pad' | 'dango' | 'dryer' | 'towel'
 /** how they're down: stood, sat on their cushion, or lying on the mat on their front or their back */
 export type Stance = 'stand' | 'sit' | 'belly' | 'back'
 /** the look of what they're at (game/staff/dormPoses has each) */
-export type PoseId = SoloAct | PairAct | 'mangaBack' | 'take' | 'put' | 'grab' | 'dock' | 'scoop' | 'pour' | 'toss' | 'idle' | 'wait' | 'beaten' | 'won' | 'lay' | 'roll'
+export type PoseId = SoloAct | PairAct | 'mangaBack' | 'phoneBack' | 'take' | 'put' | 'grab' | 'dock' | 'scoop' | 'pour' | 'toss' | 'idle' | 'wait' | 'beaten' | 'won' | 'lay' | 'roll'
 /** which way they turn: as the place has it, to the television, to whoever they're with, to the room's open front */
 export type TurnTo = 'spot' | 'tv' | 'them' | 'front'
 
@@ -46,14 +46,15 @@ export const PUT: Beat = { at: 'shelf', stance: 'stand', pose: 'put', s: 1.2 }
 /** what's left of a late bite into the wastebasket */
 export const TOSS: Beat = { at: 'bin', stance: 'stand', pose: 'toss', s: 1.3 }
 
-/** what doing it comes to, a stretch at a time (`r`: 0..1 of its own for this once: how long, which of its ways) */
-export function beatsOf(act: SoloAct, r: number): Beat[] {
+/** what doing it comes to, a stretch at a time (`r`: 0..1 of its own for this once: how long, which of its ways; `mat`: the open mat's free to lie on) */
+export function beatsOf(act: SoloAct, r: number, mat = true): Beat[] {
   const long = 20 + 22 * r
   switch (act) {
     case 'book': return [TAKE('book'), { at: 'seat', stance: 'sit', pose: 'book', s: long + 6, hold: 'book', main: true }, PUT]
     case 'manga': return [TAKE('manga'), (r * 7) % 1 < 0.6 ? { at: 'lie', stance: 'belly', pose: 'manga', s: long + 6, hold: 'manga', main: true }
       : { at: 'lieBack', stance: 'back', pose: 'mangaBack', s: long + 6, hold: 'manga', main: true }, PUT]
-    case 'phone': return [TAKE('phone'), { at: 'seat', stance: 'sit', pose: 'phone', s: long, hold: 'phone', main: true }, PUT]
+    // (their own phone, out of a pocket and back in it (scene/people/crewPhone): sat at the table, or laid on their back with it over their face)
+    case 'phone': return [mat && (r * 9) % 1 < 0.4 ? { at: 'lieBack', stance: 'back', pose: 'phoneBack', s: long + 4, main: true } : { at: 'seat', stance: 'sit', pose: 'phone', s: long, main: true }]
     case 'diary': return [TAKE('diary'), { at: 'seat', stance: 'sit', pose: 'diary', s: long, hold: 'diary', main: true }, PUT]
     case 'tea': return [{ at: 'seat', stance: 'sit', pose: 'pour', s: 3.4, hold: 'mug' }, { at: 'seat', stance: 'sit', pose: 'tea', s: 14 + 12 * r, hold: 'mug', main: true }]
     case 'stretch': return [{ at: 'mat', stance: 'stand', pose: 'stretch', s: 15, main: true }]
