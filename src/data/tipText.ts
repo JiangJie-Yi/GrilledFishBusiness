@@ -5,6 +5,26 @@ import type { Lang } from './i18n'
 import { CONSOLE_NAME, GAMES, GAME_NAMES } from './dormGames'
 import { TV_LIST } from './tvChannels'
 
+/** (item 2010, the owner's 「有6成比例的活動地點都在後院」) the cats that live in the yard behind, each of the four by its coat, and what one's at as it's pointed at: at home there, round at the
+ * front (items 1192, 1204, 1281, 1974), two of them at it (item 1208) */
+const CAT_COATS_SAID = [['茶虎', '茶トラ', 'ginger tabby'], ['虎斑', 'キジトラ', 'brown tabby'], ['三花', '三毛猫', 'calico'], ['黑白賓士', 'ハチワレ', 'black-and-white cat']] as const
+const CAT_DOES: readonly (readonly [zh: string, ja: string, en: string])[] = [
+  ['住在後院的@貓，正在巡地盤', '裏庭に住む@。縄張りを見回り中', 'The @ that lives in the yard, doing its rounds'],
+  ['後院的@貓，窩在紙箱堆上睡覺', '裏庭の@。段ボールの束の上で寝ている', 'The @ from the yard, asleep on the stack of cardboard'],
+  ['後院的@貓，在翻廚餘桶找吃的', '裏庭の@。残飯のバケツをあさっている', 'The @ from the yard, rummaging in the food waste for a bite'],
+  ['後院的@貓，坐在矮牆上看巷子', '裏庭の@。低い塀の上から路地を眺めている', 'The @ from the yard, up on the low wall, watching the lane'],
+  ['後院的@貓，在遮雨棚下躲雨', '裏庭の@。ひさし屋根の下で雨宿り中', 'The @ from the yard, out of the rain under the canopy'],
+  ['後院的@貓，跳到子母垃圾桶的蓋子上歇著', '裏庭の@。ゴミ収集箱のふたの上でひと休み', 'The @ from the yard, resting on the dumpster\'s lid'],
+  ['後院的@貓，鑽進後院的紙箱裡玩', '裏庭の@。段ボール箱にもぐって遊んでいる', 'The @ from the yard, at play in the cardboard box'],
+  ['後院的@貓，繞到店門口走走', '裏庭の@。店の前まで散歩に来た', 'The @ from the yard, round at the front for a stroll'],
+  ['後院的@貓，在門口討魚吃', '裏庭の@。店の前で魚をねだっている', 'The @ from the yard, at the door asking for a fish'],
+  ['後院的@貓，在屋簷下躲雨', '裏庭の@。軒下で雨宿り中', 'The @ from the yard, out of the rain under the eaves'],
+  ['後院的@貓，鑽到菜單看板下躲雨', '裏庭の@。メニュー看板の下で雨宿り中', 'The @ from the yard, out of the rain under the menu board'],
+  ['後院的@貓，正在跟別的貓搶地盤', '裏庭の@。ほかの猫と縄張り争いをしている', 'The @ from the yard, squaring up to another cat over its patch'],
+]
+const CAT_TIPS: Record<string, [ja: string, en: string]> = Object.fromEntries(CAT_COATS_SAID.flatMap(([z, j, e]) =>
+  CAT_DOES.map(([zh, ja, en]): [string, [ja: string, en: string]] => [zh.replace('@', z), [ja.replace('@', j), en.replace('@', e)]])))
+
 export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   // ---- names
   '2F 員工休息室／倉庫': ['2F 休憩室／倉庫', '2F staff room / store'],
@@ -533,32 +553,11 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '開運招福：保佑生意興隆': ['開運招福：商売繁盛', 'Good luck: may trade prosper'],
   空瓶空罐分類回收: ['空き瓶・空き缶の分別回収', 'Empty bottles and cans, sorted for recycling'],
   空的寶特瓶丟這裡: ['空のペットボトルはここへ', 'Empty PET bottles go in here'],
-  '附近的茶虎貓，偶爾從店門口經過': ['近所の茶トラ。ときどき店の前を通っていく', 'A ginger tabby from the neighbourhood, now and then passing the shop'],
-  '附近的虎斑貓，偶爾從店門口經過': ['近所のキジトラ。ときどき店の前を通っていく', 'A brown tabby from the neighbourhood, now and then passing the shop'],
-  '附近的三花貓，偶爾從店門口經過': ['近所の三毛猫。ときどき店の前を通っていく', 'A calico from the neighbourhood, now and then passing the shop'],
-  '附近的黑白賓士貓，偶爾從店門口經過': ['近所のハチワレ。ときどき店の前を通っていく', 'A black-and-white cat from the neighbourhood, now and then passing the shop'],
-  // (item 1976: one in the yard behind, by the bins)
-  '附近的茶虎貓，偶爾到後院的垃圾桶邊轉轉': ['近所の茶トラ。ときどき裏庭のゴミ箱のあたりをうろつく', 'A ginger tabby from the neighbourhood, now and then nosing about the bins out the back'],
-  '附近的虎斑貓，偶爾到後院的垃圾桶邊轉轉': ['近所のキジトラ。ときどき裏庭のゴミ箱のあたりをうろつく', 'A brown tabby from the neighbourhood, now and then nosing about the bins out the back'],
-  '附近的三花貓，偶爾到後院的垃圾桶邊轉轉': ['近所の三毛猫。ときどき裏庭のゴミ箱のあたりをうろつく', 'A calico from the neighbourhood, now and then nosing about the bins out the back'],
-  '附近的黑白賓士貓，偶爾到後院的垃圾桶邊轉轉': ['近所のハチワレ。ときどき裏庭のゴミ箱のあたりをうろつく', 'A black-and-white cat from the neighbourhood, now and then nosing about the bins out the back'],
-  // (item 1204: one sat at the door calling to be fed)
-  '附近的茶虎貓，在門口討魚吃': ['近所の茶トラ。店の前で魚をねだっている', 'A ginger tabby from the neighbourhood, at the door asking for a fish'],
-  '附近的虎斑貓，在門口討魚吃': ['近所のキジトラ。店の前で魚をねだっている', 'A brown tabby from the neighbourhood, at the door asking for a fish'],
-  '附近的三花貓，在門口討魚吃': ['近所の三毛猫。店の前で魚をねだっている', 'A calico from the neighbourhood, at the door asking for a fish'],
-  '附近的黑白賓士貓，在門口討魚吃': ['近所のハチワレ。店の前で魚をねだっている', 'A black-and-white cat from the neighbourhood, at the door asking for a fish'],
-  // (item 1208: two squaring up to each other on the street)
-  '附近的茶虎貓，正在跟別的貓搶地盤': ['近所の茶トラ。ほかの猫と縄張り争いをしている', 'A ginger tabby from the neighbourhood, squaring up to another cat over its patch'],
-  '附近的虎斑貓，正在跟別的貓搶地盤': ['近所のキジトラ。ほかの猫と縄張り争いをしている', 'A brown tabby from the neighbourhood, squaring up to another cat over its patch'],
-  '附近的三花貓，正在跟別的貓搶地盤': ['近所の三毛猫。ほかの猫と縄張り争いをしている', 'A calico from the neighbourhood, squaring up to another cat over its patch'],
-  '附近的黑白賓士貓，正在跟別的貓搶地盤': ['近所のハチワレ。ほかの猫と縄張り争いをしている', 'A black-and-white cat from the neighbourhood, squaring up to another cat over its patch'],
-  // (item 1786: one at play in the cardboard box by the steps; the box itself, empty or with a kitten in it, and what a click on it does)
-  '附近的茶虎貓，鑽進門口旁的紙箱裡玩': ['近所の茶トラ。入口わきの段ボール箱にもぐって遊んでいる', 'A ginger tabby from the neighbourhood, at play in the cardboard box by the door'],
-  '附近的虎斑貓，鑽進門口旁的紙箱裡玩': ['近所のキジトラ。入口わきの段ボール箱にもぐって遊んでいる', 'A brown tabby from the neighbourhood, at play in the cardboard box by the door'],
-  '附近的三花貓，鑽進門口旁的紙箱裡玩': ['近所の三毛猫。入口わきの段ボール箱にもぐって遊んでいる', 'A calico from the neighbourhood, at play in the cardboard box by the door'],
-  '附近的黑白賓士貓，鑽進門口旁的紙箱裡玩': ['近所のハチワレ。入口わきの段ボール箱にもぐって遊んでいる', 'A black-and-white cat from the neighbourhood, at play in the cardboard box by the door'],
+  // (item 2010: the cat that lives in the yard, by what it's at)
+  ...CAT_TIPS,
+  // (item 1786: the cardboard box itself, empty or with a kitten in it, and what a click on it does)
   紙箱: ['段ボール箱', 'Cardboard box'],
-  '門口旁的空紙箱，附近的小貓偶爾會鑽進來玩': ['入口わきの空き段ボール箱。近所の子猫がときどきもぐって遊ぶ', 'An empty cardboard box by the door; a kitten from the neighbourhood now and then climbs in to play'],
+  '後院的空紙箱，貓偶爾會鑽進來玩': ['裏庭の空き段ボール箱。猫がときどきもぐって遊ぶ', 'An empty cardboard box in the yard; the cat now and then climbs in to play'],
   小貓在紙箱裡玩: ['子猫が箱の中で遊んでいる', 'A kitten is playing in the box'],
   '點一下，牠會探出頭來看你': ['クリックすると顔を出してこちらを見る', 'Click: it pops its head out to look at you'],
   '店裡的可燃垃圾，綁好袋子丟這裡': ['店の燃えるゴミは袋を縛ってここへ', 'The shop’s burnable rubbish goes in here, bagged and tied'],
@@ -569,10 +568,15 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   後門: ['裏口', 'Back door'],
   '通往後院：垃圾桶都在外面': ['裏庭へ：ゴミ箱はみな外にある', 'Out to the yard, where the bins are'],
   '倉儲出去倒垃圾，回來會關上': ['倉庫係がゴミ出し中、戻ったら閉める', 'The stock keeper is out at the bins and will shut it after'],
-  後院盆栽: ['裏庭の鉢植え', 'Yard pots'],
+  種菜區: ['菜園の鉢植え', 'Herb and vegetable pots'],
   '青蔥、紫蘇與蘆薈，拿保麗龍箱和舊盆子種的': ['青ねぎ、紫蘇、アロエ。発泡スチロールの箱や古い鉢で育てている', 'Spring onions, shiso and an aloe, in a fish box and old pots'],
   水管與水桶: ['ホースとバケツ', 'Hose and bucket'],
-  '沖洗後院、澆花用，接在水表旁的水龍頭': ['裏庭の掃除と水やり用、水道メーター横の蛇口につないである', 'For washing the yard down and the pots, on the tap by the water meter'],
+  '澆花、沖洗門口用，用完盤好收在牆邊': ['水やりと店先の掃除用。使い終わったら巻いて壁ぎわへ', 'For the pots and for washing down the front; coiled up by the wall after'],
+  // (item 2011: the cardboard's corner of the yard, the roof over the recycling)
+  紙箱回收區: ['段ボール回収置き場', 'Cardboard for recycling'],
+  '壓平折好、用麻繩十字綁成一捆，等回收車來收': ['たたんで麻ひもで十字に縛り、回収車を待つ', 'Folded flat and tied crosswise with jute, waiting for the collection truck'],
+  回收區遮雨棚: ['回収置き場の雨よけ屋根', 'Recycling shelter'],
+  '透明浪板搭的，雨天倒垃圾不用淋雨，貓也愛躲在底下': ['透明の波板を張った屋根。雨の日のゴミ出しも濡れず、猫も雨宿りに来る', 'Clear corrugated sheets: nobody gets wet at the bins, and the cats like to sit out the rain under it'],
   門前的石頭與南天竹: ['店先の石と南天', 'Stones and a nandina'],
   '南天竹諧音「難轉」，日本人家種在門口擋厄運': ['南天は「難を転ずる」に通じ、厄除けに玄関先へ植える', 'Its name sounds like “turning trouble away”: planted by the door in Japan for luck'],
   路燈: ['街灯', 'Street lamp'],

@@ -13,7 +13,7 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { outlineOf, type Rect } from '@/game/world/groundLayout'
-import { ROAD_GUTTER, ROAD_Y, SLAB_Y, type YardPlan } from '@/game/world/yard'
+import { ROAD_GUTTER, ROAD_Y, SLAB_Y, roofOver, type YardPlan } from '@/game/world/yard'
 import { normalFromHeight } from '@/scene/render/normalFromHeight'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { EARTH_Y } from './fixedSizes'
@@ -114,7 +114,7 @@ function paint(road: Sheet, lane: Sheet, slab: Sheet, K: number, plan: YardPlan,
     const D = plan.boxes.dumpster, F = plan.boxes.drum
     g.fillStyle = 'rgba(84,76,62,0.34)'; g.beginPath(); g.ellipse(X((D[0] + D[2]) / 2), Z(D[1] + 0.12), 0.44 * K, 0.2 * K, 0, 0, Math.PI * 2); g.fill()
     g.fillStyle = 'rgba(88,78,56,0.36)'; g.beginPath(); g.ellipse(X((F[0] + F[2]) / 2), Z(F[1] + 0.02), 0.2 * K, 0.16 * K, 0, 0, Math.PI * 2); g.fill()
-    g.fillStyle = 'rgba(96,92,82,0.28)'; g.fillRect(X(plan.green.x[1] - 0.5), Z(plan.wall.z[1]), 0.6 * K, 0.9 * K)
+    g.fillStyle = 'rgba(96,92,82,0.28)'; g.fillRect(X(plan.paper.x[1] - 0.5), Z(plan.wall.z[1]), 0.6 * K, 0.9 * K)
     g.restore()
     for (let i = 0; i < (w * h) / 26; i++) {
       const k = rnd()
@@ -221,6 +221,8 @@ class Mesh {
 
 /** the white line, this far past the gutter */
 const LINE_OUT = 0.075
+/** (item 2011) how far in under the roof's edges it's wet all the same */
+const DRY_IN = 0.05
 
 /** `all` the ground's square and how round its corners are; `from` where the road starts (its z); `more` what else stands on the slab (darker under it) */
 export const Paving = memo(function Paving({ all, round, from, plan, more }: { all: Rect; round: number; from: number; plan: YardPlan; more: Rect[] }) {
@@ -289,22 +291,31 @@ export const Paving = memo(function Paving({ all, round, from, plan, more }: { a
     const mat = new THREE.MeshToonMaterial({ color: '#ffffff', map: tex, normalMap: nrm, vertexColors: true })
     mat.normalScale.set(0.55, 0.55)
     mat.name = 'ShopPaving'
-    return { geo: m.done(), mat, tex, nrm }
+    // (item 2011) the slab under the roof over the recycling, a hair over it, as it is dry: shown while the rest is wet; the drops off the roof's edge wet it a hand in
+    const [rx0, rz0, rx1] = roofOver(plan), back = Math.min(...plan.slab.map((r) => r[3])) - 0.002, d: Rect = [rx0 + DRY_IN, rz0 + DRY_IN, rx1 - DRY_IN, back], y = SLAB_Y + 0.0012
+    const under = new Mesh()
+    under.quad([d[0], y, d[3]], [d[2], y, d[3]], [d[2], y, d[1]], [d[0], y, d[1]], UP, [uv(slab, d[0], d[3]), uv(slab, d[2], d[3]), uv(slab, d[2], d[1]), uv(slab, d[0], d[1])])
+    const dryMat = mat.clone()
+    dryMat.polygonOffset = true; dryMat.polygonOffsetFactor = dryMat.polygonOffsetUnits = -1
+    return { geo: m.done(), mat, tex, nrm, dryGeo: under.done(), dryMat }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
-  useEffect(() => () => { if (made) { made.geo.dispose(); made.mat.dispose(); made.tex.dispose(); made.nrm.dispose() } }, [made])
+  useEffect(() => () => { if (made) { made.geo.dispose(); made.mat.dispose(); made.tex.dispose(); made.nrm.dispose(); made.dryGeo.dispose(); made.dryMat.dispose() } }, [made])
   // (darker as it's wet, as the earth and the gravel are)
-  const wet = useRef(-1)
+  // (item 2011: but for what's under the roof over the recycling: dry whatever the weather)
+  const wet = useRef(-1), dry = useRef<THREE.Mesh>(null)
   useFrame(() => {
     if (!made || Math.abs(GROUND_WET.k - wet.current) < 1e-3) return
     wet.current = GROUND_WET.k
     const k = GROUND_WET.k
     made.mat.color.setRGB(1 - 0.36 * k, 1 - 0.35 * k, 1 - 0.32 * k)
+    if (dry.current) dry.current.visible = k > 0.01
   })
   if (!made) return null
   return (
     <>
       <mesh name="shop-paving" geometry={made.geo} material={made.mat} receiveShadow raycast={NO_RAY} />
+      <mesh ref={dry} name="paving-dry" visible={false} geometry={made.dryGeo} material={made.dryMat} receiveShadow raycast={NO_RAY} />
       <Suspense fallback={null}><RoadLid at={[ROAD_LID.x, ROAD_Y, from + ROAD_LID.out]} /></Suspense>
     </>
   )

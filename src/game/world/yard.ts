@@ -38,6 +38,22 @@ export const BIN_ROW = { off: 0.03, first: 0.08, gap: 0.08, drum: 0.06 } as cons
 /** the crates to the steps' other side, their ends to the lane: how wide each lot is, how far apart they and the steps are */
 export const CRATES = { wide: 0.3, apart: 0.04, gap: 0.05, deep: 0.39 } as const
 
+/** (item 2011, the owner's 「增加紙箱回收區域…並且資源回收區有遮雨棚」) the cardboard's corner beside the bins, where the pots stood (by the building's side now): the
+ * flat stack on its pallet (`top`: its top over the slab, a cat's nest), the cats' box's middle (its front to the lane), the big carton laid on its side (its
+ * mouth to the lane: `h` high, its board `t`). x along the house from the food drum's end, z from the bins' backs' line, less than 0 out to the lane
+ * (blender/cardboardarea.py's PILE, DEN) */
+export const PAPER = {
+  pile: { x: [0.016, 0.446], z: [-0.462, -0.024], top: 0.165 }, box: [0.783, -0.2], den: { x: [1.0205, 1.38], z: [-0.515, -0.03], h: 0.285, t: 0.007 },
+} as const
+/** and the roof over it and the recycling (the dumpster's lids swing up: left out from under it), in the same frame: its ends, its low edge (over the slab at `y`,
+ * rising `fall` for one in toward the house), its back edge; its posts two and two in the gaps between the bins, half a post's width */
+export const YARD_ROOF = { x: [-1.69, 1.466], drip: -0.677, back: 0.063, y: 1.5, fall: 0.243, posts: [-1.629, -0.052, 1.418], rows: [-0.407, -0.007], post: 0.025 } as const
+
+/** (item 2011, his 「把側邊的紙箱與種菜區對調」) the kitchen's pots, the bucket and the hose along the foot of the building's side by the door, where the cats' box was:
+ * where each stands back from the strip's front, and how far out from the foot its middle; how much of the strip they take, back and out (none of its
+ * tufts there; the cats' line along it further out) */
+export const SIDE_PLOT = { onions: [0.22, 0.118], aloe: [0.475, 0.105], shiso: [0.655, 0.13], bucket: [0.86, 0.135], hose: [1.12, 0.155], back: 1.44, out: 0.36 } as const
+
 export interface YardPlan {
   /** the back door: its middle, its clear way's two sides, its wall's inside and outside; how far its leaf slides (toward +x) */
   door: { x: number; clear: [number, number]; inside: number; outside: number; slide: number }
@@ -53,8 +69,8 @@ export interface YardPlan {
   boxes: { dumpster: Rect; cart: Rect; drum: Rect }
   /** the beer and milk crates by the steps, moved out from where the door is now: their stretch (the beer's the far half), their backs' line */
   crates: { x: [number, number]; back: number }
-  /** the pots and the hose by the tap: from the drum's end to short of the meters */
-  green: { x: [number, number]; back: number }
+  /** (item 2011) the cardboard's: from the drum's end to short of the meters, its back the bins' (the pots and the hose by the tap till then) */
+  paper: { x: [number, number]; back: number }
   /** the street lamp: its pole's foot, its head over the yard */
   lamp: { pole: [number, number]; head: [number, number, number]; top: number }
   /** the line the stock keeper walks along the yard, between the bins' fronts and the wall */
@@ -99,12 +115,24 @@ export function yardPlan(b: BackLines, sizes: { dumpster: PieceSize; cart: Piece
     wall: { z: [wallOut, wallIn], runs: [[L, gap[0]], [gap[1], R]], gap },
     dumpster: D.at, cart: C.at, drum: F.at, boxes: { dumpster: D.box, cart: C.box, drum: F.box },
     crates: { x: [sx[0] - CRATES.gap - 2 * CRATES.wide - CRATES.apart, sx[0] - CRATES.gap], back },
-    green: { x: [F.box[2] + 0.12, (meter ? meter[0] : R) - 0.06], back: gutter - 0.03 },
+    paper: { x: [F.box[2] + 0.12, (meter ? meter[0] : R) - 0.06], back: gutter - 0.03 },
     lamp: { pole, head: [pole[0] + 0.55, 1.95, wallIn + 0.02], top: 2.7 },
     lane: (Math.min(D.box[1], edges[edges.length - 1]) + wallIn) / 2 + 0.02,
     foot: { back: foot, inner: b.back - b.plinthOut, turn: b.stock[1] + b.plinthOut },
   }
 }
+
+/** (item 2011) a rect of the cardboard's corner's (PAPER, YARD_ROOF) in the floor's frame; the box's ground its flaps' as well (blender/cardboardbox.py's, turned to
+ * the lane); what stands on the slab there: the stack, the box, the big carton, the roof's posts; and what the roof keeps dry */
+const inPaper = (p: YardPlan, x: readonly [number, number], z: readonly [number, number]): Rect => [p.paper.x[0] + x[0], p.paper.back + z[0], p.paper.x[0] + x[1], p.paper.back + z[1]]
+export function paperRects(p: YardPlan): { pile: Rect; box: Rect; den: Rect; posts: Rect[] } {
+  const { pile, box, den } = PAPER, R = YARD_ROOF, w = R.post + 0.011
+  return {
+    pile: inPaper(p, pile.x, pile.z), box: inPaper(p, [box[0] - 0.311, box[0] + 0.219], [box[1] - 0.208, box[1] + 0.17]), den: inPaper(p, den.x, den.z),
+    posts: R.posts.flatMap((x) => R.rows.map((z) => inPaper(p, [x - w, x + w], [z - w, z + w]))),
+  }
+}
+export const roofOver = (p: YardPlan): Rect => inPaper(p, YARD_ROOF.x, [YARD_ROOF.drip, YARD_ROOF.back])
 
 /** how high the foot stands behind the shop at (x, z): from the stock room's floor out over the landing and down its steps to the slab (each step's edge eased
  * over a hand's breadth: the foot goes down onto the next tread, it doesn't fall to it), the slab to either side of them; null where that's not the yard
