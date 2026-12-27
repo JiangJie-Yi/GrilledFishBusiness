@@ -44,8 +44,8 @@ feature('滑鼠指著東西時的標籤（日文、英文）', () => {
       expect(sackTitle('mizukagami', 'zh', '3.2 kg')).toBe('水鏡 滋賀 剩 3.2 kg')
       expect(sackTitle('koshi', 'ja', '940 g')).toBe('コシヒカリ 兵庫・丹波篠山 残り 940 g')
       expect(sackTitle('inochi', 'en')).toBe('Inochi-no-Ichi, Kawachinagano, 2 kg')
-      expect(binHints('koshi', '3.1 kg', 2, 'zh')).toEqual(['越光 剩 3.1 kg', '旁邊 2 袋沒開'])
-      expect(binHints('hino', null, 0, 'zh')).toEqual(['桶裡沒有米了', '沒有沒開的米袋'])
+      expect(binHints('koshi', '3.1 kg', 2, 'zh')).toEqual(['越光 剩 3.1 kg', '還有 2 袋沒開'])
+      expect(binHints('hino', null, 0, 'zh')).toEqual(['桶裡沒有米了', '沒有整袋的米了'])
       for (const id of RICE_IDS) {
         const words = (l: 'zh' | 'ja' | 'en') => {
           const card = sackCardUi(l), shelf = shelfUi(l)

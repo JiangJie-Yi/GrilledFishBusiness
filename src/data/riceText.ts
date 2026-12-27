@@ -30,10 +30,10 @@ export const SACK_HINTS = {
   busy: { zh: '正在倒進米桶', ja: '米びつに移している', en: 'Being poured into the bin' },
 } as const
 
-/** over the bin: which rice, how much of it, how many sacks by it aren't opened */
+/** over the bin: which rice, how much of it, how many sacks aren't opened (by it, and in the cupboard) */
 export const binHints = (id: RiceId, left: string | null, sewn: number, lang: Lang): string[] => [
   left === null ? of(lang, '桶裡沒有米了', '米びつは空', 'The bin’s empty') : of(lang, `${RICE_KINDS[id].zh} 剩 ${left}`, `${RICE_KINDS[id].ja} 残り ${left}`, `${RICE_KINDS[id].en}, ${left} left`),
-  sewn ? of(lang, `旁邊 ${sewn} 袋沒開`, `未開封 ${sewn} 袋`, `${sewn} unopened sack${sewn === 1 ? '' : 's'}`) : of(lang, '沒有沒開的米袋', '未開封の袋なし', 'No unopened sacks'),
+  sewn ? of(lang, `還有 ${sewn} 袋沒開`, `未開封 ${sewn} 袋`, `${sewn} unopened sack${sewn === 1 ? '' : 's'}`) : of(lang, '沒有整袋的米了', '未開封の袋なし', 'No unopened sacks'),
 ]
 export const BIN_NAME = { zh: '白米桶', ja: '米びつ', en: 'Rice bin' } as const
 export const BIN_HINT = { zh: '點一下看米的貨架', ja: 'クリックで米の棚を見る', en: 'Click for the rice shelf' } as const
