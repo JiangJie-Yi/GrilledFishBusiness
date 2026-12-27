@@ -455,7 +455,7 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
         <span className="tally-buy">
           {([['avg', tl(lang, '補到平均', '平均まで補充', 'Up to average'), tl(lang, '低於平均的食材補到平均', '平均より少ないものを平均まで', 'Bring anything below average up to average')],
             ['each', tl(lang, '各補 5', '各 +5', '+5 each'), tl(lang, '每樣多 5 份', 'すべて5つずつ', '5 more of each')],
-            ['full', tl(lang, '補滿', '満タン', 'Fill up'), tl(lang, `每樣補到 ${PAR} 份，調味料補到 ${SEASON_PAR} 份`, `すべて${PAR}まで（調味料は${SEASON_PAR}）`, `Everything up to ${PAR}, the seasonings to ${SEASON_PAR}`)]] as [Restock, string, string][]).map(([k, label, title]) => (
+            ['full', tl(lang, '補滿', '満タン', 'Fill up'), tl(lang, `每樣補到 ${PAR} 份，調味料補到 ${SEASON_PAR} 份（貴的食材不算，要自己叫）`, `すべて${PAR}まで（調味料は${SEASON_PAR}、高い食材は別に注文）`, `Everything up to ${PAR}, the seasonings to ${SEASON_PAR} (the dear ones are ordered one at a time)`)]] as [Restock, string, string][]).map(([k, label, title]) => (
             <button key={k} type="button" className={`tally-restock is-${k}${cash < p.restockCost[k] ? ' is-off' : ''}`} disabled={!p.restockCost[k]} aria-disabled={cash < p.restockCost[k] || undefined}
               onClick={(e) => spent(e, cash >= p.restockCost[k] && p.onRestock(k))} title={title}>
               <Glyph id={RESTOCK_ICON[k]} size={13} />{label}{p.restockCost[k] > 0 && <small className="money">{money(p.restockCost[k])}</small>}
