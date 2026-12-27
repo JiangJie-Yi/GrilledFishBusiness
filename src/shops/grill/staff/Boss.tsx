@@ -6332,7 +6332,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         rh.turn = Math.atan2(REST_AT.x - s.x, REST_AT.z - s.z) * REST_HAND.turn
       }
       // (what the floor's jobs wait for as they ask for him: his hands empty, or he's not to be seen here)
-      OWNER_DUE.clear = !REST_IS.seen || (tongsDone(ts) && !OWNER_GRILL.toDo && !fs.move && fs.at !== 'hand' && !cordPull.current && act !== 'lids')
+      OWNER_DUE.clear = !REST_IS.seen || (tongsDone(ts) && !OWNER_GRILL.toDo && !fs.move && fs.at !== 'hand' && !cordPull.current && act !== 'lids' && act !== 'bow')
     }
 
     // ---- (item 1829, the owner's 「目前的動作太過拘束、死板，尤其是正在燒烤的時候」) what he acts out over it (staff/bossActing): the whole of him first, before

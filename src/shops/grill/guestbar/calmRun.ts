@@ -25,6 +25,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { ticketCross, ticketDown, ticketDraft, ticketSend } from '@/ui/kit/ticketStore'
 import { calmDoneSound, calmTapSound } from '@/ui/kit/uiSound'
 import { CALM_ASK, FUMING, KITCHEN, OWNER_GRILL, OWNER_OUT, SAY_SEATED, seatLabel } from '@/shops/grill/bar'
+import { TONGS_HAND } from '@/shops/grill/staff/bossTongs'
 
 type Pool = Parameters<typeof STAFF_SAY.say>[1]
 
@@ -97,7 +98,8 @@ const LOST_MS = 1500, DRINK_MOST = 90000
 const HANDS_FULL: ReadonlySet<string> = new Set(['hold', 'pierce', 'dab', 'taste', 'drink', 'cord', 'lids'])
 
 const ownerIn = (now: number) => now - OWNER_AT.hereAt < STALE && !OWNER_OUT.on
-const ownerIdle = (now: number) => ownerIn(now) && !HANDS_FULL.has(OWNER_AT.act) && !OWNER_GRILL.on && !OWNER_GRILL.fanning
+/** (nor with his hand on its way to his tongs' rest or from it) */
+const ownerIdle = (now: number) => ownerIn(now) && !HANDS_FULL.has(OWNER_AT.act) && !OWNER_GRILL.on && !OWNER_GRILL.fanning && TONGS_HAND.move === null
 /** `by` says it: each of the lines in its turn (App picks one a night (commute's lineOf), the same for everybody seen to that evening) */
 function says(by: string, pool: Pool) {
   const n = S.said++, on = <T,>(a: readonly T[]) => (a.length > 1 ? [...a.slice(n % a.length), ...a.slice(0, n % a.length)] : a)
