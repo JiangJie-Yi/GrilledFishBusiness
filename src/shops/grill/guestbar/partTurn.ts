@@ -12,13 +12,13 @@ export const FIRST_PART = PLACES.server
 export const WALKERS: readonly number[] = Array.from({ length: PLACES.server + PLACES.part + 1 }, (_, i) => i)
 
 /**
- * Where each stands with nothing to do (the first counter's frame, along it and away from it; the bar's units), and the gate they go out by from there: off everybody's way to and from the
- * sink, the racks, the plating place and the fire (measured: the first 0.57 from the nearest of them, by the sink's far end, their work beside them; the second 0.37, by the vegetable crates,
- * a step from the side counter's gate). Stood clear of what's on the floor there as the servers' places are (GuestBar3D's clearHome)
+ * Where each stands with nothing to do (the first counter's frame, along it and away from it; the bar's units), and the gate they go out by from there: along the kitchen's open side by the
+ * till, their work beside them (the sink, the bins), off everybody's way to and from the sink, the racks, the plating place, the crates and the fire (measured: 0.55 and 0.34 from the nearest
+ * of them). Stood clear of what's on the floor there as the servers' places are (GuestBar3D's clearHome)
  */
 export const PART_AT: readonly { along: number; lay: number; gate: number; face: readonly [number, number] }[] = [
-  { along: 2.3, lay: 3.4, gate: 0, face: [0, -1] },
-  { along: -0.97, lay: 2.84, gate: 1, face: [1, 0] },
+  { along: 2.36, lay: 3.42, gate: 0, face: [-0.45, -0.89] },
+  { along: 2.42, lay: 2.74, gate: 0, face: [-0.2, -0.98] },
 ]
 
 /** what the sink wants of them (partTime's `sink`), given what's to be done at it next (plates' nextChore, for the one at the dishes): `now`, a kind of bowl or the skewers run short, the racks
