@@ -36,8 +36,6 @@ export type Room = { slow?: number; top: number; lean: number; tall: number; squ
 const AT_HEAD = 0.1
 /** stood, after something (a hook on the wall, a shelf): a step to it, and all the rest */
 export const REACHING: Room = { top: 0, lean: 0.75, tall: 0.3, squat: 0.2, toes: 0.07, hop: 0.75, turn: 0.7, step: 0.25, own: AT_HEAD }
-/** in the air already (game/guests/fridgeHop) */
-export const HOPPING: Room = { ...REACHING, toes: 0, hop: 0, step: 0 }
 /** in at an open fridge: sideways, that arm's shoulder first, and drawn out long: their head's wider than its opening (a child's isn't: they lean in); in the air already if they jump
  * (game/guests/fridgeHop); nothing under them to lie over (`top`); their eyes on the drink (a cap's peak round with their shoulder went out through the fridge's side) */
 export const FETCHING: Room = { ...REACHING, top: 0.01, lean: 0.2, tall: 0.42, hop: 0, turn: 0.95, step: 0, look: 1 }, CHILD_FETCHING: Room = { ...FETCHING, lean: 0.4 }
