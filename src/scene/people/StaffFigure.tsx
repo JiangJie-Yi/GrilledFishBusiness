@@ -865,6 +865,10 @@ const HOME_HINT: Record<DormDoing, readonly [string, string, string]> = {
   wipe: ['在擦桌子', 'ちゃぶ台を拭いている', 'Wiping the table'],
   fold: ['在摺衣服', '洗濯物をたたんでいる', 'Folding the washing'],
   towels: ['在晾毛巾', 'タオルを干している', 'Hanging up towels'],
+  // (item 2015: out on the balcony)
+  air: ['在曬衣服', '洗濯物を干している', 'Hanging out the washing'],
+  bringIn: ['在收衣服', '洗濯物を取り込んでいる', 'Taking in the washing'],
+  breeze: ['在陽台吹風', 'ベランダで涼んでいる', 'Out for some air'],
   nap: ['在打盹', 'うたた寝中', 'Having a nap'],
   chat: ['在聊天', 'おしゃべり中', 'Chatting'],
   supper: ['在吃宵夜', '夜食中', 'Having a late bite'],

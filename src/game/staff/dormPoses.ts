@@ -2,9 +2,10 @@
 // head, their hands and what's in them, a moment at a time. In a figure's own frame (it stands 0.97 tall on y 0, its front to +z, its round belly
 // 0.26 out, its face 0.27); `l` the hand to its -x (their right hand, the one they write and eat with), `r` the one to its +x. Pure numbers; the room
 // (shops/grill/rooms/dorm) puts them on the figures.
-import type { HoldId } from './dormActs'
+import { AIR, BRING, DROP_AT, type HoldId } from './dormActs'
+import { CLOTHES } from './dormPlaces'
 import { heartPose } from './heartPoses'
-import { MUG_AT, O, PI, TOP, abs, at, both, bump, clamp, cos, floor, laugh, max, min, mix, odd, put, rest, seg, sin, to, write, type HomePose, type PoseIn } from './poseKit'
+import { MUG_AT, O, PI, TOP, abs, armOut, at, both, bump, clamp, cos, floor, laugh, max, min, mix, odd, put, rest, seg, sin, to, write, type HomePose, type PoseIn } from './poseKit'
 export { EDGE, MUG_AT, TOP, blendPose, copyPose, newPose, type HandLie, type HomeFace, type HomePose, type Lie, type PoseIn } from './poseKit'
 
 const SHELF_Y = 0.5, SHELF_Z = 0.47, BAR_Y = 0.662, BAR_Z = 0.46
@@ -58,6 +59,7 @@ export function homePose(q: PoseIn, out: HomePose): HomePose {
   const { t, seed } = q, w = t + seed * 40
   switch (q.pose) {
     case 'walk': carry(q.hold, t, q.after); break
+    case 'sidle': overArm(); both(0.13, 0.4, 0.32, -0.7); break
     // (on their way down onto the cushion or up off it, the thing held to them)
     case 'down': carry(q.hold, 0, q.after); if (!q.hold) both(0.2, 0.3, 0.24, -0.4); break
     case 'take': shelf(t, t > 0.7 ? q.hold : null, false); break
@@ -65,6 +67,7 @@ export function homePose(q: PoseIn, out: HomePose): HomePose {
     case 'toss': toss(t, q.hold); break
     case 'grab': case 'dock': atDock(t, q.pose === 'dock'); break
     case 'scoop': scoop(t); break
+    case 'drop': drop(t); break
     case 'pour': pour(t); break
     case 'idle': rest(q.seat); O.a.ht = 0.3 * sin(w * 0.45) * sin(w * 0.17); O.a.hs = 0.05 * sin(w * 0.6); break
     // (waiting for the other to come and sit: a look about for them, a finger tapping)
@@ -84,6 +87,9 @@ export function homePose(q: PoseIn, out: HomePose): HomePose {
     case 'vacuum': vacuum(t); break
     case 'fold': fold(t, q); break
     case 'towels': towels(t); break
+    case 'air': hangOut(t, q.piece ?? 0); break
+    case 'bringIn': takeIn(t, q.piece ?? 0); break
+    case 'breeze': breeze(t, w, seed); break
     case 'handheld': O.a.sway = 0.05 * sin(w * 0.9) * sin(w * 0.37); O.a.ht = O.a.sway * 0.8; break
     case 'chat': chat(q); break
     case 'supper': supper(q); break
@@ -119,6 +125,15 @@ function scoop(t: number) {
   to(O.l, k, HEAP[0] - 0.13, HEAP[1] + 0.05, HEAP[2] - 0.02, -1.1); to(O.r, k, HEAP[0] + 0.05, HEAP[1] + 0.05, HEAP[2], -1.1)
   O.l.on = O.r.on = k; O.l.arm = O.r.arm = 0.8 * k
   if (t > 0.9) { O.p.x = mix(O.p.x, HEAP[0] - 0.04, k); O.p.y = mix(O.p.y, HEAP[1] + 0.03, k); O.p.z = mix(O.p.z, HEAP[2], k); O.p.on = k }
+}
+/** (item 2015) an armful of the washing down into its basket */
+function drop(t: number) {
+  const k = bump(t, 0.05, 0.52, 0.66, 1.15)
+  if (t < DROP_AT) carry('bundle', 0); else both(0.2, 0.32, 0.25, -0.5)
+  O.a.nod = 0.2 * k; O.a.bend = 0.7 * k; O.a.twist = 0.42 * k; O.a.hn = 0.05 * k; O.a.squash = 0.06 * bump(t, 0, 0.2, 0.25, 0.6) + 0.1 * k
+  to(O.l, k, HEAP[0] - 0.13, HEAP[1] + 0.05, HEAP[2] - 0.02, -1.1); to(O.r, k, HEAP[0] + 0.05, HEAP[1] + 0.05, HEAP[2], -1.1)
+  O.l.on = O.r.on = k; O.l.arm = O.r.arm = 0.8 * k
+  if (t < DROP_AT) { O.p.x = mix(O.p.x, HEAP[0] - 0.04, k); O.p.y = mix(O.p.y, HEAP[1] + 0.03, k); O.p.z = mix(O.p.z, HEAP[2], k); O.p.on = k } else O.face = 'happy'
 }
 /** their mug taken up off the table, warm between their hands, blown on */
 function pour(t: number) {
@@ -335,6 +350,84 @@ function towels(t: number) {
   put(O.q, mix(0, x, up), mix(0.46 + 0.07 * snap, BAR_Y, up), mix(0.38, BAR_Z, up), 0, up)
   O.a.up = 0.006 * up; O.a.hn = 0.12 - 0.16 * up; O.a.nod = -0.03 * snap + 0.03 * up; O.a.ht = x * 0.8 * up
   O.face = rub > 0.4 ? 'happy' : null
+}
+/** (item 2015, the owner's 「且要曬衣服，二樓得有個陽台吧!」; item 2012, his 「手臂短短的是本遊戲的風格取向，如果遇到東西太高或太遠，看要不要拉長身子or跳躍來拿」) the balcony's pole before one stood under it
+ * (blender/dorm.py's LINE_Y, dormPlaces' lineAt): higher than a hand goes, so it's a little hop up to it, not an arm drawn out; how high that is (their own height's 0.97), how far off the pole is
+ * with a thing on a hanger (its shoulders across the pole, one of them toward them) and with a towel pegged along it */
+export const POLE = { y: 0.905, hanger: 0.474, towel: 0.377, hop: 0.27 } as const
+const TALL = 0.97
+/** the two snaps a piece is given to shake it out, `t` into hanging it (heard: rooms/dorm/Airing) */
+export const SNAPS = [0.72, 1] as const
+/** how far up it they are (0..1) `t` into it */
+const hopAt = (t: number, h: readonly [number, number]) => { const f = clamp((t - h[0]) / (h[1] - h[0])); return 4 * f * (1 - f) }
+/** what's left of the washing over their left arm */
+const overArm = () => { put(O.p, 0.235, 0.35, 0.215) }
+/** up off their feet by `up` of the hop: down on their knees before it, drawn out as they leave the floor, down on them again as they land */
+function hop(t: number, h: readonly [number, number]) {
+  const up = hopAt(t, h)
+  O.a.up = (POLE.hop / TALL) * up
+  O.a.squash = 0.1 * bump(t, h[0] - 0.32, h[0] - 0.08, h[0] - 0.05, h[0] + 0.03) - 0.06 * bump(t, h[0], h[0] + 0.07, h[0] + 0.1, h[0] + 0.2) + 0.09 * bump(t, h[1] - 0.02, h[1] + 0.07, h[1] + 0.1, h[1] + 0.32)
+  return up
+}
+/** the washing hung out: a piece off the armful, shaken out, up to the pole with it and over; down again, and a tug at it straight */
+function hangOut(t: number, n: number) {
+  const towel = n >= CLOTHES, far = towel ? POLE.towel : POLE.hanger, high = POLE.y - POLE.hop
+  const take = bump(t, 0.02, AIR.taken - 0.02, AIR.taken + 0.04, AIR.out), snap = bump(t, SNAPS[0] - 0.1, SNAPS[0], SNAPS[0] + 0.04, SNAPS[0] + 0.18) + bump(t, SNAPS[1] - 0.1, SNAPS[1], SNAPS[1] + 0.04, SNAPS[1] + 0.18), rise = seg(t, AIR.hop[0] - 0.2, AIR.at - 0.03), let_ = seg(t, AIR.at, AIR.at + 0.2), tug = bump(t, 2.28, 2.42, 2.62, 2.85)
+  overArm()
+  hop(t, AIR.hop)
+  // (held up before them by its two top corners; turned edge on as it goes up onto its hanger's hook, a towel left square to them)
+  const x = towel ? 0.105 : mix(0.13, 0.05, rise), y = mix(0.545 + 0.05 * snap, high - (towel ? 0.01 : 0.055), rise), z = mix(0.36, far - (towel ? 0.03 : 0.1), rise)
+  both(x, y, z, -0.8)
+  O.a.bend = (towel ? 0.13 : 0.24) * rise * (1 - let_)
+  // (out of the crook of their other arm first)
+  to(O.l, take, 0, 0.42, 0.31, -1); O.a.twist = 0.12 * take
+  if (t < AIR.taken) { const k = 1 - seg(t, 0, AIR.taken); to(O.l, k, -0.13, 0.4, 0.32, -0.7); to(O.r, k, 0.13, 0.4, 0.32, -0.7) }
+  // (let go of it, down past it as they come down; then its hem pulled straight)
+  if (let_ > 0) for (const h of [O.l, O.r]) { const s = h === O.l ? -1 : 1; to(h, let_, s * 0.17, 0.42, 0.33, -0.7); to(h, tug, s * (towel ? 0.09 : 0.05), 0.5 - 0.04 * abs(sin((t - 2.3) * 9)), 0.355, -0.9) }
+  if (t < AIR.at) {
+    const out = seg(t, AIR.taken, AIR.out)
+    put(O.q, mix(0.05, 0, out), mix(0.42, mix(0.55, high, rise) + 0.05 * snap, out), mix(0.31, mix(0.375, far, rise), out), 0.12 * snap, 0, towel ? 0 : -(PI / 2) * rise)
+    O.v = t < AIR.taken ? 0 : t < AIR.out ? 0.5 : 1
+  }
+  O.a.nod = -0.04 * snap; O.a.hn = 0.08 - 0.2 * bump(t, 1.35, 1.7, 2, 2.3); O.a.ht = 0.12 * take
+  O.l.arm = armOut(O.l, -1); O.r.arm = armOut(O.r, 1)
+  O.face = tug > 0.4 ? 'happy' : t > AIR.hop[0] && t < AIR.at ? 'focused' : null
+}
+/** taken in: up to it, off the pole, in against them with the rest */
+function takeIn(t: number, n: number) {
+  const towel = n >= CLOTHES, far = towel ? POLE.towel : POLE.hanger, high = POLE.y - POLE.hop
+  const rise = seg(t, 0.05, BRING.at - 0.05), down = seg(t, BRING.at + 0.03, BRING.in), in_ = seg(t, BRING.in - 0.12, 1.2)
+  overArm()
+  hop(t, BRING.hop)
+  O.a.bend = (towel ? 0.13 : 0.24) * rise * (1 - down); O.a.twist = 0.1 * in_
+  both(0.13, 0.4, 0.32, -0.7)
+  for (const h of [O.l, O.r]) {
+    const s = h === O.l ? -1 : 1
+    to(h, rise, s * (towel ? 0.105 : 0.045), high - (towel ? 0.01 : 0.055), far - (towel ? 0.03 : 0.1), -0.8)
+    to(h, down, s * 0.1, 0.5, 0.36); to(h, in_, s < 0 ? -0.01 : 0.15, 0.41, 0.31)
+  }
+  if (t >= BRING.at && t < 1.24) {
+    put(O.q, mix(0, 0.08, in_), mix(mix(high, 0.5, down), 0.41, in_), mix(mix(far, 0.38, down), 0.3, in_), 0, 0, towel ? 0 : -(PI / 2) * (1 - down))
+    O.v = t < BRING.in ? 1 : 0.5
+  }
+  O.a.hn = 0.05 - 0.18 * bump(t, 0.1, 0.45, 0.7, 1)
+  O.l.arm = armOut(O.l, -1); O.r.arm = armOut(O.r, 1)
+  O.face = t > 0.3 && t < BRING.at ? 'focused' : null
+}
+/** (item 2015) out at the balcony's rail, their hands on it: the street looked up and down, the sky, a long breath of it with their eyes shut; up on their toes to see over, now and then */
+function breeze(t: number, w: number, seed: number) {
+  const T = 7.5, u = (t + seed * 6) % T, n = floor((t + seed * 6) / T), m = odd(seed, n + 3)
+  both(0.13, 0.615, 0.375, -0.5, 0, 1)
+  O.a.nod = 0.07; O.a.bend = 0.07; O.a.sway = 0.03 * sin(w * 0.6); O.a.ht = 0.3 * sin(w * 0.42) * sin(w * 0.19 + 1); O.a.hs = 0.05 * sin(w * 0.5); O.a.hn = 0.03
+  O.face = 'idle'
+  if (m < 0.45) {
+    // (a breath in, up with it; and out)
+    const k = bump(u, 2, 3, 3.5, 4.6)
+    O.a.squash = -0.04 * k; O.a.nod -= 0.09 * k; O.a.hn -= 0.16 * k; O.a.ht *= 1 - k
+    if (k > 0.25) O.face = 'blink'; else if (u > 4.3 && u < 5.8) O.face = 'happy'
+  } else if (m < 0.75) { const k = bump(u, 1.6, 2.2, 4.6, 5.2); O.a.up = 0.03 * k; O.a.nod += 0.09 * k; O.a.hn += 0.08 * k; O.a.ht = mix(O.a.ht, (odd(seed, n) < 0.5 ? 0.5 : -0.5) * k, k); if (k > 0.5) O.face = 'happy' }
+  else { const k = bump(u, 1.5, 2.4, 5, 5.8); O.a.hn -= 0.24 * k; O.a.nod -= 0.04 * k; if (k > 0.4) O.face = 'happy' }
+  O.l.arm = armOut(O.l, -1); O.r.arm = armOut(O.r, 1)
 }
 /** having a chat: whose turn it is by the clock the two share, a hand going with what they say; the other nodding, leaning in, the both of them laughing */
 export function chatTurn(pt: number, seed: number) {

@@ -221,7 +221,7 @@ import { getEdit, offsetOf, setLocked } from './edit'
 import { WASH_GUIDE, basinHint, guideOff, guideOn } from '@/shops/grill/kitchen/Sink'
 import { paysAtTill } from '@/game/money/till'
 import { CARRY, RACK_FULL, dryerPhase, DRY_S, DRYER_CAP, LOW_FULL, PLATES_ALL, STACK_CAP, dryerTick, leftOnPlace, lowGoes, lowToBring, nextChore, nextToTake, CLEARS_ON, clearedNext, plateSource, platerGoes, platesBeforeDish, platesToBring, playerLoad, START_DRAIN, unload, UNLOAD_CARRY, DRAIN_BAYS, DRAIN_CAP, drainBay, drainRow, drainSays, drainTick, handOne, unbasket, CLEAN_AT, DIRT_BASE, plateDirt, soakStep, waitsBy, washerBusy, washerCalls, fitsWasher, sinkFirst, sinkSplit, stackSink } from '@/game/service/plates'
-import { kitchenPath, kitchenPathThrough, midNarrowsAt, outOfPieces, reachSpot, reachableNear, standClear, type Rect } from '@/game/kitchen/kitchenPath'
+import { roundCounter, legIn, kitchenPath, kitchenPathThrough, midNarrowsAt, outOfPieces, reachSpot, reachableNear, standClear, type Rect } from '@/game/kitchen/kitchenPath'
 import { PER_RACK } from '@/shops/grill/kitchen/PlateRack'
 import { RICE_FULL, RICE_GO_AFTER_MS, SCOOP_S, SHAPE_EACH, TRAY_MAX, WASH_S, emptyKama, kamaTick, riceErrandDue, riceGoes, riceKeptAtOpen, setOn, takeRice, trayWants } from '@/game/kitchen/rice'
 import { businessDay, dryAhead, weatherOf } from '@/game/world/weather'
@@ -262,7 +262,7 @@ import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, 
 import { BASKET_TOP, TISSUE_R } from './roasting/bins'
 import { laidOn } from './roasting/morsel'
 import { MOP_KIT, SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
-import { LIP_H, STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AFOOT, FRIDGE_LEAVES, takeAt, bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, DASHING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, READY_AT, PLATE_STACK_AT, type PlatingAt, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, fridgePick, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, crewAway, ownerFree, ownerBack, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack, TAKEOUT_NIGHT, SOUP_HAND, SOUP_LID, payYaw } from './bar'
+import { gateCut, LIP_H, STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AFOOT, FRIDGE_LEAVES, takeAt, bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, DASHING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, READY_AT, PLATE_STACK_AT, type PlatingAt, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, fridgePick, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, crewAway, ownerFree, ownerBack, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack, TAKEOUT_NIGHT, SOUP_HAND, SOUP_LID, payYaw } from './bar'
 import { CAT_FEED, CAT_MEAL, COAL_ROUND, FRIDGE_MODEL, SEEN, SELF_DRINK, drinkGone, emptyOf, pullOut, seenLately } from './bar'
 import { CALM_ASK, PREP_JOB, RICE_ERRAND, SIDE_EATING, kidTreat, seatAlong, WATER_DISP, UTILITY } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
@@ -1316,6 +1316,22 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const h = wi === H ? helperDoors[helperGate.current] ?? homeOf(wi) : homeOf(wi)
     const out = h.way.length < 2 ? [aisleBeside(n), besideSeat(n)] : backPathOf(h, n).slice(1)
     return [...kitchenRoute(from, h.at), ...out]
+  }
+  /** (item 2004) the counters' solid, each in its own frame (along it, across it), as far as its gate, a little in from its faces; and how much of the way straight from `a` to `b` is in them */
+  const barSolids = useMemo(() => counters.map((c, i) => {
+    const g = given ? BAR_GATES[i] : undefined, hinge = g ? g.end * ((c.length + 0.2) / 2 - gateCut(g)) : 0, half = (c.length + 0.3) / 2
+    return { c, r: { x0: (g && g.end < 0 ? hinge : -half) + 0.05, x1: (g && g.end > 0 ? hinge : half) - 0.05, z0: -0.28, z1: 0.24 } }
+  }), [counters, given])
+  const barIn = (a: THREE.Vector3, b: THREE.Vector3) => barSolids.reduce((sum, { c, r }) => {
+    const at = (p: THREE.Vector3): [number, number] => [(p.x - c.at.x) * c.along.x + (p.z - c.at.z) * c.along.z, (p.x - c.at.x) * c.lay.x + (p.z - c.at.z) * c.lay.z]
+    return sum + legIn(at(a), at(b), r)
+  }, 0)
+  /** (item 2004, the owner's 「注意角色穿牆」) a way of server `wi`'s with a leg through a counter (home from beside a customer, a job called off there, laid as from the kitchen's floor): out by their
+   * gate and along the aisle instead (kitchenPath's roundCounter). In dev the console's told whose it was, and at what (`what`) */
+  const offBars = (wi: number, path: THREE.Vector3[], what: string) => {
+    const way = roundCounter(path, barIn, inKitchenAt, (inner, outer) => [...outWay(wi, inner, nearestSeat(outer)).slice(0, -1), outer.clone()])
+    if (way !== path && import.meta.env.DEV) console.info(`item 2004: server ${wi}, ${what}: through the bar as laid, by the gate instead`)
+    return way
   }
   /** (item 1842) closing up, whether they go by the gate at the counter of the place they're for, whoever's it is: by their own each time, one went the length of the other's aisle and back,
    * the first counter's one body wide; and the way out by `door` (that one), from where they are in the kitchen */
@@ -4961,7 +4977,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const area = { x0: k.along[0], z0: k.lay[0], x1: k.along[1], z1: k.lay[1] }, blocks = kitchenBlocks()
     // (its two ends, where one's set inside a piece itself, moved out to stand up against it (game/kitchenPath's outOfPieces, item 333): no
     // way walks into or out of the middle of the warmer, the low rack or the cook table)
-    const end = (v: THREE.Vector3) => { const q = flat(v), o = outOfPieces(q, blocks, PASS_ROOM); return o === q ? v : back(o) }
+    const end = (v: THREE.Vector3) => { const q = flat(v), o = outOfPieces(q, blocks, PASS_ROOM, undefined, area); return o === q ? v : back(o) }
     const start = end(from)
     const stops = [start, ...viaStops(from, to), end(to)]
     let out: THREE.Vector3[] = []
@@ -11579,7 +11595,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (their way bent in past what stands out from the first counter's wall (item 387: aisleSqueeze); the way back's walked from its end,
       // where they are: bent from there)
       // (item 1406: `side`: sideways along the bar, facing it)
-      const go = (path: THREE.Vector3[], phase: WaiterPhase, side = false) => {
+      const go = (laid: THREE.Vector3[], phase: WaiterPhase, side = false) => {
+        const path = offBars(wi, laid, `${w.phase} > ${phase}`)
         w.side = side; w.offBar = AT_SQUARE.has(w.phase); w.queued = 0; w.sweepOn = false; w.follow = 0
         // (item 1965: from the till, the sink, the bins and the rest of it too, but with the broom in hand)
         w.onward = phase === 'back' && !w.broom
@@ -12207,7 +12224,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const roundNext = (from?: OnFloor): { r: Round; n: number } | null => {
         let n = -1
         const near = from ? from.c : nearGate(w.pos)
-        const due = nextRound(barNow(wi), roundSince, minutesNow(), near, (r, c) => (n = canRound(r, c, from)) >= 0)
+        const due = nextRound(barNow(wi), roundSince, minutesNow(), near, (r, c) => (n = canRound(r, c, from)) >= 0, closeTime())
         return due && { r: due.r, n }
       }
       /** (item 1842) the plates left along the counter from place `n` on, the nearest the way they go along it first, as many as go on the one tray (clearFor) */
@@ -12452,8 +12469,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         PART_ROUND.at = minutesNow(); PART_ROUND.used = true
         return true
       }
-      /** (item 1304) in from before the doorway along the lane to the stand */
-      const kitIn = () => { const kw = kitWay(); if (kw) go(kw.lane, 'kitIn'); else kitDrop() }
+      /** (item 1304) in from before the doorway along the lane to the stand. Item 1996: not for the aisle's sweep with no time left for any more of it as they get there: home, not in for the broom
+       * to put it straight back */
+      const kitIn = () => { const kw = kitWay(); if (kw && (w.kitNext !== 'tidy' || floorOnFor(wi))) go(kw.lane, 'kitIn'); else kitDrop() }
       /** (item 1710) from where the sets hang over to the mop's bucket (a step along the wall), to take it out or wring it */
       const mopOver = () => {
         const f = frame.current
