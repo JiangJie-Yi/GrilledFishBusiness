@@ -47,6 +47,8 @@ export type PoseIn = {
   seat: number
   /** the pair's own clock (s; -1 not begun: waiting for the other), and which of them */
   pt: number; side: 0 | 1
+  /** what they came for is behind them (what they had is eaten: only its stick or its wrapper left) */
+  after?: boolean
   /** saying something out loud just now (a word over their head) */
   says: boolean; hears: boolean
   /** at the game (dormGame): how hard they're steering (-1..1), how tense it is (0..1), and how it's gone (1 won, -1 lost, 0 on), for how long (s) */
@@ -92,7 +94,7 @@ function laugh(t: number, s: number, big = 1) {
   if (k > 0.3) O.face = 'laugh'
 }
 /** how they carry what's in their hands as they walk */
-function carry(hold: HoldId | null, t: number) {
+function carry(hold: HoldId | null, t: number, after = false) {
   const b = sin(t * 9) * 0.008
   switch (hold) {
     case null: return
@@ -104,7 +106,7 @@ function carry(hold: HoldId | null, t: number) {
     case 'mug': both(0.055, 0.4 + b, 0.35, -0.6); put(O.p, 0, 0.38 + b, 0.38); break
     case 'cloth': at(O.l, -0.16, 0.36 + b, 0.29, -0.6); put(O.p, -0.16, 0.34 + b, 0.34, 0.3); break
     case 'phone': at(O.l, -0.12, 0.42 + b, 0.33, -0.7); put(O.p, -0.12, 0.47 + b, 0.34, -1, 0, PI); break
-    case 'onigiri': at(O.l, -0.12, 0.4 + b, 0.32, -0.7); put(O.p, -0.12, 0.45 + b, 0.35); O.v = 0; break
+    case 'onigiri': at(O.l, -0.12, 0.4 + b, 0.32, -0.7); put(O.p, -0.12, 0.45 + b, 0.35); O.v = after ? 0.9 : 0; break
     // (a book, a pad, a bag of crisps: held to them in the one hand)
     default: at(O.l, -0.15, 0.36 + b, 0.31, -0.7); put(O.p, -0.13, 0.41 + b, 0.345, 0.25, 0, PI, 0.15); O.v = 0
   }
@@ -134,9 +136,9 @@ export function homePose(q: PoseIn, out: HomePose): HomePose {
   O.v = 0; O.w = 0; O.face = null
   const { t, seed } = q, w = t + seed * 40
   switch (q.pose) {
-    case 'walk': carry(q.hold, t); break
+    case 'walk': carry(q.hold, t, q.after); break
     // (on their way down onto the cushion or up off it, the thing held to them)
-    case 'down': carry(q.hold, 0); if (!q.hold) both(0.2, 0.3, 0.24, -0.4); break
+    case 'down': carry(q.hold, 0, q.after); if (!q.hold) both(0.2, 0.3, 0.24, -0.4); break
     case 'take': shelf(t, t > 0.7 ? q.hold : null, false); break
     case 'put': shelf(t, q.hold, true); break
     case 'toss': toss(t, q.hold); break
@@ -229,7 +231,7 @@ function lyingManga(q: PoseIn, front: boolean) {
     // arms were two long planks out past their head)
     const [py, pz] = ahead(0.04, 1.06), [hy, hz] = ahead(0.065, 1.04)
     put(O.p, 0.13, py, pz, BELLY.tip - 1.3, 0, PI)
-    at(O.l, -0.01, hy, hz, -1.5, 0.9)
+    at(O.l, -0.01, hy, hz, -1.5, 1)
     O.a.hn = BELLY.head; O.a.ht = 0.48
     at(O.r, 0.262, 0.66, 0.06, 0.5, 0.7)
   } else {

@@ -5,7 +5,7 @@
 import { BODY_R, CUSHIONS, STAIR_TOP, VACUUM_WAY, alongWay, clearAt, clearOfAll, facing, lengthOfWay, spotAt, stepAlong, wayBetween, TV_AT, type Pt, type SpotId } from './dormPlaces'
 import { OPENING, RESULT, gameOf } from './dormGame'
 import type { GameId } from '@/data/dormGames'
-import { CHORES, FOLD_S, HANG_S, LEAVES, ON_TABLE, PAIR_ACTS, SOLO_ACTS, TOO_LOUD, beatsOf, needsOf, pairBeats, pairLong, pick, together, weightOf, type Beat, type HoldId, type HomeAct, type HomeNow, type HomeWho,
+import { CHORES, FOLD_S, HANG_S, LEAVES, ON_TABLE, PAIR_ACTS, PUT, SOLO_ACTS, TOO_LOUD, TOSS, beatsOf, needsOf, pairBeats, pairLong, pick, together, weightOf, type Beat, type HoldId, type HomeAct, type HomeNow, type HomeWho,
   type PairAct, type SoloAct, type Stance } from './dormActs'
 
 /** the two at something together: who, whether both are there yet, how long they've been at it and are to be */
@@ -174,8 +174,9 @@ function beginPair(h: Home, p: HomePerson, pair: HomePair, side: 0 | 1) { p.pair
 function closeUp(p: HomePerson) {
   const main = p.beats.findIndex((b) => b.main)
   if (main < 0 || p.n > main) return
-  // (not in their hands yet: nothing to put away)
-  p.beats = p.hold ? [p.beats[p.n], ...p.beats.slice(main + 1)] : [p.beats[p.n]]
+  // (not in their hands yet: nothing to put away; not begun on: back where it was, not into the bin)
+  const rest = p.n < main ? p.beats.slice(main + 1).map((b) => (b === TOSS ? PUT : b)) : p.beats.slice(main + 1)
+  p.beats = p.hold ? [p.beats[p.n], ...rest] : [p.beats[p.n]]
   p.beats[0] = { ...p.beats[0], s: 0, gate: false, round: false }
   p.n = 0
 }

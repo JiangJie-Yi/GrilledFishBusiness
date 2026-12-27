@@ -39,9 +39,9 @@ export type TurnTo = 'spot' | 'tv' | 'them' | 'front'
 export type Beat = { at?: SpotId | 'seat'; stance: Stance; pose: PoseId; s: number; turn?: TurnTo; hold?: HoldId; round?: boolean; gate?: boolean; main?: boolean }
 
 const TAKE = (hold: HoldId): Beat => ({ at: 'shelf', stance: 'stand', pose: 'take', s: 1.5, hold })
-const PUT: Beat = { at: 'shelf', stance: 'stand', pose: 'put', s: 1.2 }
+export const PUT: Beat = { at: 'shelf', stance: 'stand', pose: 'put', s: 1.2 }
 /** what's left of a late bite into the wastebasket */
-const TOSS: Beat = { at: 'bin', stance: 'stand', pose: 'toss', s: 1.3 }
+export const TOSS: Beat = { at: 'bin', stance: 'stand', pose: 'toss', s: 1.3 }
 
 /** what doing it comes to, a stretch at a time (`r`: 0..1 of its own for this once: how long, which of its ways) */
 export function beatsOf(act: SoloAct, r: number): Beat[] {

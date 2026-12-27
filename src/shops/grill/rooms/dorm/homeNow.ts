@@ -89,7 +89,7 @@ function poseOf(h: Home, p: HomePerson, dt: number, now: number): Drawn {
   const b = p.beats[p.n], walking = !!p.way && !b?.round, down = !p.way && (p.low < 1 || p.stance !== b?.stance) && p.stance !== 'stand'
   IN.pose = walking ? 'walk' : down ? 'down' : b?.gate && p.pair && !p.pair.on ? (b.pose === 'chat' ? 'wait' : b.pose) : b?.pose ?? 'idle'
   IN.t = walking ? h.t + p.seed * 9 : p.t; IN.s = b?.s ?? 1
-  IN.hold = p.hold; IN.seed = p.seed; IN.r = p.pair ? p.pair.seed : p.r; IN.seat = p.seat < 0 ? 3 : p.seat
+  IN.after = !!p.beats[p.n - 1]?.main; IN.hold = p.hold; IN.seed = p.seed; IN.r = p.pair ? p.pair.seed : p.r; IN.seat = p.seat < 0 ? 3 : p.seat
   IN.pt = p.pair?.on ? p.pair.t : -1; IN.side = p.side
   IN.says = saying(p.id, now); IN.hears = !!p.pair && saying(p.pair.ids[1 - p.side], now)
   // (at the game: how the match has them)
