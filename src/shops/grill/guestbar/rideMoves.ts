@@ -3,10 +3,11 @@
 // of it all, how long each step takes and every way it goes are game/stock/scooterRide's. Nothing of the shop's asked for here (`env` has it), so it can be run through without a picture.
 //
 // Everything's in the room floor's frame and units (scooterRide's); his own lengths as he's drawn: 0.905 tall, his face to his front. Stood on its street side he faces it across: his left hand's
-// toward its bars, his right toward its box. His arms are short: he steps in to a thing or tosses it, they don't grow.
+// toward its bars, his right toward its hind end. His arms are short: he steps in to a thing or tosses it, they don't grow. Whoever's looking on (the shop's overview) is behind him and to his
+// left: what he carries off it he has on that side.
 import * as THREE from 'three'
 import {
-  AT_BOX, AT_HELMET, AT_LIFT, BESIDE, BIKE, CATCHES, DOFF, HOLDS, KICKS, LEANT, LEAP, RIDE, SAT, TAKES, TOSS, WAITS, follow, heave, jolt, leanOf, lengthOf, nextOf, newPose, nodOf, onBike, rollTo, steerOf,
+  AT_BOX, AT_HELMET, BESIDE, BIKE, CATCHES, DOFF, HOLDS, KICKS, LEANT, LEAP, RIDE, SAT, TAKES, TOSS, WAITS, follow, heave, jolt, leanOf, lengthOf, nextOf, newPose, nodOf, onBike, rollTo, steerOf,
   thrown, wheelUp, type Pose, type RideStep, type Roll, type Ways,
 } from '@/game/stock/scooterRide'
 import { smooth } from '@/game/stock/vanRun'
@@ -32,18 +33,21 @@ export type RideEnv = {
 export type Grip = { on: 'bike' | 'bars' | 'lid' | 'helmet' | 'crate' | 'him'; x: number; y: number; z: number }
 const grip = (on: Grip['on'], x: number, y: number, z: number): Grip => ({ on, x, y, z })
 const held = (h: { along: number; left: number; up: number }, on: Grip['on'] = 'bike') => grip(on, h.left, h.up, h.along)
-/** its near grip and its far one (and the near one as he's stood beside it: by its end, from under), the seat's near edge, its lock; its box's lid by its hind corner on the street's side */
+/** its near grip and its far one (and the near one as he's stood beside it: by its end, from under), the seat's near edge, its lock; its box's lid by its fore corner on his side, and by that side */
 const BAR_L = held(HOLDS.grip, 'bars'), BESIDE_L = grip('bars', HOLDS.grip.left + 0.025, HOLDS.grip.up - 0.02, HOLDS.grip.along), BAR_R = grip('bars', -HOLDS.grip.left, HOLDS.grip.up, HOLDS.grip.along), SEAT = held(HOLDS.seat), LOCK = held(HOLDS.key, 'bars')
-const LID_R = held(HOLDS.lid, 'lid'), LID_L = grip('lid', 0.158, 0.6, -0.25)
-/** the helmet's rim nearest him as it hangs, by each hand (worked out as he comes to it); his own (his arms go up as far as his cheeks): both hands thrown up after it, at his ears pulling it down on
- * him, at his chin, up at his band, at the back of his neck */
+const LID_L = held(HOLDS.lid, 'lid'), LID_R = held(HOLDS.shut, 'lid')
+/** the helmet's rim nearest him as it sits on the box, by each hand (worked out as he comes to it); his own (his arms go up as far as his cheeks): both hands thrown up after it, at his ears
+ * pulling it down on him, at his chin, up at his band, at the back of his neck; his right hand out to his side as he hops with his left arm full, and on its way round to the box after it */
 const RIM_L = grip('helmet', 0, 0, 0), RIM_R = grip('helmet', 0, 0, 0)
 const UP_L = grip('him', 0.24, 0.565, 0.16), UP_R = grip('him', -0.24, 0.565, 0.16), PAT_L = grip('him', 0.255, 0.62, 0.03), PAT_R = grip('him', -0.255, 0.62, 0.03)
 const CHIN_L = grip('him', 0.052, 0.468, 0.222), CHIN_R = grip('him', -0.052, 0.468, 0.222)
-const BAND_L = grip('him', 0.255, 0.62, 0), BAND_R = grip('him', -0.255, 0.62, 0), KNOT_L = grip('him', 0.215, 0.575, -0.11), KNOT_R = grip('him', -0.215, 0.575, -0.11)
-/** the box of fish by its near end as he lifts it, by its two ends in his arms, and on one hand under it */
-const BOX_L = grip('crate', 0.09, 0.07, 0.096), BOX_R = grip('crate', 0.09, 0.07, -0.096), END_L = grip('crate', 0.152, 0.052, 0.01), END_R = grip('crate', -0.152, 0.052, 0.01), HUG_R = grip('crate', -0.085, -0.012, -0.01), HUG_L = grip('crate', 0.085, -0.012, -0.01)
-export const CRATE_GRIPS = { left: END_L, right: END_R, under: HUG_L } as const
+const BAND_L = grip('him', 0.255, 0.62, 0), BAND_R = grip('him', -0.255, 0.62, 0), KNOT_L = grip('him', 0.215, 0.575, -0.11), KNOT_R = grip('him', -0.215, 0.575, -0.11), OUT_R = grip('him', -0.38, 0.47, 0.06), NEAR_R = grip('him', -0.25, 0.5, 0.2)
+/** the box of fish by the top of its near end as he reaches in for it, by its sides as it's up; by its two ends in his arms, on one hand under it; by its far side, on his hip */
+const TOP_L = grip('crate', 0.115, 0.13, 0.055), TOP_R = grip('crate', 0.115, 0.13, -0.055), BOX_L = grip('crate', 0.125, 0.05, 0.1), BOX_R = grip('crate', 0.125, 0.05, -0.1)
+const END_L = grip('crate', 0.152, 0.052, 0.01), END_R = grip('crate', -0.152, 0.052, 0.01), HUG_L = grip('crate', 0.085, -0.012, -0.01), HIP_L = grip('crate', -0.03, 0.02, 0.1)
+export const CRATE_GRIPS = { left: END_L, right: END_R, under: HUG_L, hip: HIP_L } as const
+/** his headcloth down over his head, and tied behind it, by each hand */
+export const CLOTH_GRIPS = { down: [BAND_L, BAND_R], tie: [KNOT_L, KNOT_R] } as const
 
 /** him, this frame: where he stands (`up` how high his round bottom is, `air` off that in a hop or on his toes), which way he faces; leant forward, his head bowed and turned to his left (radians), pressed down (+) or stretched up (-); on
  * the seat, held as it is */
@@ -54,8 +58,8 @@ export type Moves = {
   /** the scooter: where, how far along its way and how fast, how it's held, its rear wheel lifted; its engine on, how it's revving (1 ticking over) */
   at: Pose; roll: Roll; q: Stance; rear: number; engine: boolean; revs: number
   him: Him; l: Grip | null; r: Grip | null; hands: readonly [HandAt, HandAt]
-  /** the helmet: on its mirror, in the air, on his head; what's on his head besides: his headband, his own hair, as tall as it's pressed */
-  hat: 'mirror' | 'air' | 'head'; band: number; hair: number; bandUp: number
+  /** the helmet: over its box, in the air, on his head; what's on his head besides: his headband, his own hair, as tall as it's pressed */
+  hat: 'box' | 'air' | 'head'; band: number; hair: number; bandUp: number
   /** the box of fish: in its box behind the seat, in his arms */
   crate: 'none' | 'box' | 'arms'
   waited: number; done: Set<string>; p0: THREE.Vector3; q0: THREE.Quaternion; p1: THREE.Vector3; q1: THREE.Quaternion
@@ -81,10 +85,10 @@ const turnOn = (cur: number, to: number, dt: number, rate = 11) => { const d = M
 const FACE = -Math.PI / 2, WHEELING = 0.3
 /** how much of a hop it is up onto the seat, and down off it; how long a hand takes from one place to the next (s) */
 const HOP = 0.13, HAND_S = 0.17
-/** the helmet's middle, about which it turns in the air; tipped so far toward him as it's lifted off its mirror; its rim on his head, over where he stands */
-const HAT_MID = new THREE.Vector3(0, 0.05, 0), TIPPED = 0.35, HAT_UP = 0.805
-/** the box of fish in his arms: its foot so high, its middle so far before him */
-export const IN_ARMS = { up: 0.335, ahead: 0.315 } as const
+/** the helmet's middle, about which it turns in the air; tipped so far toward him as it's lifted off the box; its rim on his head, over where he stands */
+const HAT_MID = new THREE.Vector3(0, 0.05, 0), TIPPED = 0.2, HAT_UP = 0.805
+/** the box of fish in his arms: its foot so high, its middle so far before him; or on his hip, under his left arm, its long side the way he faces: as far round to his left (radians) */
+export const IN_ARMS = { up: 0.335, ahead: 0.315, hip: 1.25 } as const
 /** kicked: his foot up over the lever and down with it */
 const KICK_S = 0.4
 
@@ -92,7 +96,7 @@ export function newMoves(bike: Scooter, ways: Ways): Moves {
   return {
     step: 'helmet', t: 0, ways, bike, at: newPose(ways.stand), roll: { s: 0, v: 0, a: 0 }, q: newStance(), rear: 0, engine: false, revs: 0,
     him: { x: 0, z: 0, up: 0, air: 0, yaw: 0, lean: 0, bow: 0, look: 0, press: 0, sat: false }, l: null, r: null, hands: [newHand(), newHand()],
-    hat: 'mirror', band: 1, hair: 0, bandUp: 0, crate: 'none', waited: 0, done: new Set(),
+    hat: 'box', band: 1, hair: 0, bandUp: 0, crate: 'none', waited: 0, done: new Set(),
     p0: new THREE.Vector3(), q0: new THREE.Quaternion(), p1: new THREE.Vector3(), q1: new THREE.Quaternion(),
   }
 }
@@ -111,17 +115,17 @@ function by(m: Moves, along: number, left: number) { const [x, z] = onBike(m.at,
 const placeOf = (m: Moves, key: ScooterPart) => m.bike.part[key].getWorldPosition(new THREE.Vector3())
 
 // ---- the helmet
-/** where the helmet hangs over its mirror (the floor's frame), as the scooter's held now */
-function hungAt(m: Moves, env: RideEnv, p: THREE.Vector3, q: THREE.Quaternion) {
+/** where the helmet sits over its box (the floor's frame), as the scooter's held now */
+function sitsAt(m: Moves, env: RideEnv, p: THREE.Vector3, q: THREE.Quaternion) {
   const h = homeOf(m.bike, 'helmet')
   h.on.updateWorldMatrix(true, false); env.floor.updateWorldMatrix(true, false)
   M.compose(h.at, h.turn, V.set(1, 1, 1)).premultiply(h.on.matrixWorld).premultiply(M2.copy(env.floor.matrixWorld).invert())
   M.decompose(p, q, V)
 }
 const M2 = new THREE.Matrix4()
-/** the two places on its rim his hands take, stood as he is before it hung there */
+/** the two places on its rim his hands take, stood as he is before it there */
 function rims(m: Moves, env: RideEnv) {
-  hungAt(m, env, C0, Q)
+  sitsAt(m, env, C0, Q)
   const { yaw } = m.him, inv = Q.invert()
   for (const [g, s] of [[RIM_L, 0.115], [RIM_R, -0.115]] as const) {
     // (across him by `s`, and the rim's as much nearer him as it's round there)
@@ -155,7 +159,7 @@ export const DRAWN = 0.84
 function fly(m: Moves, k: number, way: 1 | -1, over: number, lead = 0) {
   const p = m.bike.part.helmet, { yaw } = m.him
   ACROSS.set(Math.cos(yaw), 0, -Math.sin(yaw))
-  const turn = way < 0 ? 1 - (1 - Math.min(1, k / 0.86)) ** 1.5 : Math.max(0, (k - 0.2) / 0.8) ** 1.2
+  const turn = way < 0 ? 1 - (1 - Math.min(1, k / 0.86)) ** 1.5 : smooth((k - 0.16) / 0.68)
   Q.setFromAxisAngle(ACROSS, way * mix(lead, 2 * Math.PI, turn))
   Q2.slerpQuaternions(m.q0, m.q1, smooth(k)).premultiply(Q)
   C0.copy(HAT_MID).applyQuaternion(Q.setFromAxisAngle(ACROSS, way * lead).multiply(m.q0)).add(m.p0)
@@ -169,24 +173,26 @@ function fly(m: Moves, k: number, way: 1 | -1, over: number, lead = 0) {
 type Does = (m: Moves, env: RideEnv, dt: number) => boolean
 const kickAt = (t: number, i: number) => { const u = t - KICKS[i]; return u < 0 || u > KICK_S ? 0 : hump(u, 0.12, 0.2, 0.24, 0.38) }
 
+/** come to it from the door: he's turned to it before he puts his hands out (s) */
+const TURNED_AT = 0.1
 const helmet: Does = (m, env, dt) => {
   const { him: h, q } = m, face = m.at.yaw + FACE, t0 = m.t
-  // (a last half step in to it as he comes: walked right up to there, his ear would brush its rim as he turned)
+  // (a last half step in to it as he comes)
   by(m, AT_HELMET.along, mix(AT_HELMET.from, AT_HELMET.left, seg(t0, 0, 0.2)))
   h.yaw = turnOn(h.yaw, face, dt)
   // (turned to it first)
-  if (m.hat === 'mirror' && t0 >= LEAP.from * 0.5 && Math.abs(Math.atan2(Math.sin(face - h.yaw), Math.cos(face - h.yaw))) > 0.12) m.t = Math.min(t0, LEAP.from * 0.5)
+  if (m.hat === 'box' && t0 >= TURNED_AT && Math.abs(Math.atan2(Math.sin(face - h.yaw), Math.cos(face - h.yaw))) > 0.12) m.t = Math.min(t0, TURNED_AT)
   const t = m.t
-  // (gathered, up after it, and it flung on up from the top of his jump; down again, and there it is on him)
+  // (both hands to its rim, down a little under it, and up with a hop, it flung on over him from the top of that; down again, and there it is on him)
   h.air = leap(t, LEAP.from, LEAP.to, LEAP.high)
-  h.press = 0.11 * hump(t, 0.04, 0.17, 0.19, LEAP.from + 0.03) - 0.09 * hump(t, LEAP.from, LEAP.from + 0.08, TOSS.go, LEAP.to) + 0.07 * knock(t, LEAP.to, 3, 0.2) + 0.13 * knock(t, TOSS.land, 2.7, 0.42)
-  h.lean = 0.03 * hump(t, 0.24, 0.34, 0.4, 0.5) - 0.05 * hump(t, 0.5, 0.6, 0.72, 0.86)
-  h.bow = -0.12 * hump(t, 0, 0.16, 0.3, 0.42) - 0.3 * hump(t, 0.42, 0.52, 0.68, 0.84) + 0.12 * knock(t, TOSS.land, 2.4, 0.4)
+  h.press = 0.08 * hump(t, 0.16, 0.3, 0.33, LEAP.from + 0.03) - 0.09 * hump(t, LEAP.from, LEAP.from + 0.08, TOSS.go, LEAP.to) + 0.06 * knock(t, LEAP.to, 3, 0.2) + 0.13 * knock(t, TOSS.land, 2.7, 0.42)
+  h.lean = 0.045 * hump(t, 0.1, 0.24, 0.3, 0.4) - 0.05 * hump(t, 0.52, 0.62, 0.74, 0.88)
+  h.bow = 0.12 * hump(t, 0.04, 0.18, 0.28, 0.4) - 0.3 * hump(t, 0.44, 0.54, 0.7, 0.86) + 0.12 * knock(t, TOSS.land, 2.4, 0.4)
   Object.assign(q, PARKED)
-  q.lean = LEANT + 0.012 * jolt(t - TOSS.hold - 0.1, 3.2, 0.4)
+  q.lean = LEANT + 0.012 * jolt(t - TOSS.hold - 0.06, 3.2, 0.4)
   // (the two places on its rim, once he's turned square to it)
-  if (once(m, 'rims', LEAP.from)) rims(m, env)
-  if (t < LEAP.from + 0.01) m.l = m.r = null
+  if (once(m, 'rims', TURNED_AT + 0.01)) rims(m, env)
+  if (t < TURNED_AT + 0.02) m.l = m.r = null
   else if (t < TOSS.go) { m.l = RIM_L; m.r = RIM_R } else if (t < TOSS.land - 0.06) { m.l = UP_L; m.r = UP_R } else if (t < TOSS.strap - 0.24) { m.l = PAT_L; m.r = PAT_R }
   else if (t < TAKES.helmet - 0.14) { m.l = CHIN_L; m.r = CHIN_R } else m.l = m.r = null
   if (once(m, 'hold', TOSS.hold)) { loose(m, env, 'helmet'); m.hat = 'air' }
@@ -196,7 +202,7 @@ const helmet: Does = (m, env, dt) => {
     // (his head as it is to be when it lands on him)
     m.p1.set(h.x, h.up + HAT_UP, h.z); m.q1.setFromAxisAngle(UPWARD, h.yaw)
     if (t < TOSS.go) {
-      const up = 0.075 * Math.min(1, (t - TOSS.hold) / (TOSS.go - TOSS.hold)) ** 1.5, tip = TIPPED * seg(t, TOSS.hold, TOSS.go), p = m.bike.part.helmet
+      const up = 0.115 * Math.min(1, (t - TOSS.hold) / (TOSS.go - TOSS.hold)) ** 1.3, tip = TIPPED * seg(t, TOSS.hold + 0.07, TOSS.go), p = m.bike.part.helmet
       ACROSS.set(Math.cos(h.yaw), 0, -Math.sin(h.yaw))
       Q.setFromAxisAngle(ACROSS, -tip)
       p.quaternion.copy(m.q0).premultiply(Q)
@@ -411,12 +417,13 @@ const swing: Does = (m, env) => {
   by(m, BESIDE.along, BESIDE.left)
   h.yaw = m.at.yaw + FACE + WHEELING * (1 - k)
   // (each: gathered, up with it, set down)
-  h.press = 0.015 * hump(n, 0, 0.18, 0.22, 0.34) - 0.07 * hump(n, 0.24, 0.42, 0.6, 0.8); h.air = 0.03 * hump(n, 0.24, 0.42, 0.6, 0.8); h.lean = 0.08 + 0.04 * hump(n, 0, 0.2, 0.5, 0.8); h.bow = 0; h.look = 0
+  h.press = 0.015 * hump(n, 0, 0.18, 0.22, 0.34) - 0.07 * hump(n, 0.24, 0.42, 0.6, 0.8); h.air = 0.03 * hump(n, 0.24, 0.42, 0.6, 0.8); h.lean = 0.06 + 0.03 * hump(n, 0, 0.2, 0.5, 0.8); h.bow = 0; h.look = 0
   m.l = BESIDE_L; m.r = SEAT
   for (const i of [0, 1]) if (once(m, `down${i}`, ((i + 0.84) / 2) * (TAKES.heave - 0.06))) env.hear('heave', placeOf(m, 'wheelR'))
   return t >= TAKES.heave
 }
 
+/** on its stand; and his hands free of it, his helmet's strap undone */
 const stand: Does = (m, env) => {
   const { him: h, q, t } = m
   m.at.x = m.ways.stand.x; m.at.z = m.ways.stand.z; m.at.yaw = m.ways.stand.yaw; m.rear = 0
@@ -424,27 +431,102 @@ const stand: Does = (m, env) => {
   q.stand = seg(t, 0.02, 0.2)
   q.lean = LEANT * seg(t, 0.2, 0.44) + 0.02 * jolt(t - 0.42, 3, 0.4)
   by(m, BESIDE.along, BESIDE.left)
-  h.yaw = m.at.yaw + FACE; h.lean = 0.1 * (1 - seg(t, 0.3, 0.5)); h.bow = 0.14 * hump(t, 0, 0.12, 0.3, 0.5); h.press = 0.03 * hump(t, 0.18, 0.3, 0.36, 0.5); h.look = 0
-  m.l = BESIDE_L; m.r = t < 0.4 ? SEAT : null
+  h.yaw = m.at.yaw + FACE; h.lean = 0.1 * (1 - seg(t, 0.3, 0.5)); h.bow = 0.14 * hump(t, 0, 0.12, 0.3, 0.5) - 0.12 * hump(t, 0.46, 0.58, DOFF.undone, 0.92); h.press = 0.03 * hump(t, 0.18, 0.3, 0.36, 0.5); h.look = 0
+  m.l = t < 0.46 ? BESIDE_L : t < DOFF.undone + 0.08 ? CHIN_L : null; m.r = t < 0.42 ? SEAT : t < DOFF.undone + 0.08 ? CHIN_R : null
   if (once(m, 'stand', 0.18)) env.hear('stand', placeOf(m, 'stand'))
+  if (once(m, 'strap', DOFF.undone)) { shows(m.bike, 'strap', false); env.hear('strap', placeOf(m, 'helmet')) }
   return t >= TAKES.stand
 }
 
-const doff: Does = (m, env, dt) => {
-  const { him: h, q, t } = m, k = seg(t, 0, 0.36)
-  by(m, mix(BESIDE.along, AT_HELMET.along, k), mix(BESIDE.left, AT_HELMET.left, k))
-  h.yaw = turnOn(h.yaw, m.at.yaw + FACE, dt)
-  h.look = 0
-  // (a nod with a hop in it, and off it goes; his hands out after it till it's still)
-  h.lean = 0
-  h.air = leap(t, DOFF.go - 0.1, DOFF.go + 0.2, 0.06)
-  h.press = 0.07 * hump(t, 0.42, 0.52, 0.54, 0.62) + 0.05 * knock(t, DOFF.go + 0.2, 2.8, 0.3)
-  h.bow = -0.16 * hump(t, 0.44, 0.56, 0.58, 0.64) + 0.46 * hump(t, 0.6, DOFF.go + 0.02, 0.76, 0.98) + 0.08 * hump(t, 0.98, 1.06, 1.12, 1.24)
+// ---- home: the box behind the seat, the fish in it, and his helmet off onto it
+/** its lid thrown up by its fore corner, over by itself to stand behind it: whoever's looking on sees in */
+const lid: Does = (m, env) => {
+  const { him: h, q, t } = m, k = seg(t, 0, 0.3)
+  by(m, mix(BESIDE.along, AT_BOX.along, k), mix(BESIDE.left, AT_BOX.left, k))
+  h.yaw = m.at.yaw + FACE
+  h.lean = 0.07 * hump(t, 0.12, 0.27, 0.31, 0.4) - 0.05 * hump(t, 0.34, 0.46, 0.56, 0.78); h.bow = 0.1 * hump(t, 0.06, 0.22, 0.29, 0.38) - 0.1 * hump(t, 0.34, 0.46, 0.6, 0.8); h.look = 0
+  h.press = 0.035 * hump(t, 0.18, 0.3, 0.33, 0.38) - 0.07 * hump(t, 0.34, 0.46, 0.54, 0.72)
+  m.l = t > 0.15 && t < 0.49 ? LID_L : null; m.r = null
   Object.assign(q, PARKED)
-  q.lean = LEANT + 0.016 * jolt(t - DOFF.hung, 3, 0.5); q.steer = BARS_PARKED + 0.05 * jolt(t - DOFF.hung, 3.4, 0.45)
-  m.l = t < 0.4 ? CHIN_L : t < DOFF.go - 0.04 ? PAT_L : t < DOFF.hung + 0.03 ? UP_L : t < DOFF.band[1] ? BAND_L : t < TAKES.doff - 0.06 ? KNOT_L : null
-  m.r = t < 0.4 ? CHIN_R : t < DOFF.go - 0.04 ? PAT_R : t < DOFF.hung + 0.03 ? UP_R : t < DOFF.band[1] ? BAND_R : t < TAKES.doff - 0.06 ? KNOT_R : null
-  if (once(m, 'strap', DOFF.strap)) { shows(m.bike, 'strap', false); env.hear('strap', placeOf(m, 'helmet')) }
+  q.lid = 0.3 * seg(t, 0.33, 0.5) + 0.7 * seg(t, 0.43, 0.66) + 0.045 * jolt(t - 0.66, 3.2, 0.3)
+  q.lean = LEANT - 0.01 * jolt(t - 0.68, 3, 0.35)
+  if (once(m, 'in')) { putBack(m.bike, 'crate'); shows(m.bike, 'crate', true); shows(m.bike, 'crateLid', true); m.crate = 'box' }
+  if (once(m, 'open', 0.36)) env.hear('open', placeOf(m, 'lid'))
+  return t >= TAKES.lid
+}
+
+/** both hands in for the foam box, up with it over the side, round over the seat and in under his left arm */
+const lift: Does = (m, env) => {
+  const { him: h, q, t } = m, p = m.bike.part.crate
+  by(m, AT_BOX.along, AT_BOX.left)
+  // (his shoulders go round with it)
+  h.yaw = m.at.yaw + FACE + 0.2 * hump(t, 0.42, 0.62, 0.72, 0.96)
+  h.lean = 0.07 * hump(t, 0, 0.18, 0.28, 0.44) - 0.06 * hump(t, 0.4, 0.54, 0.76, 0.96); h.bow = 0.1 * hump(t, 0, 0.16, 0.26, 0.4) - 0.14 * hump(t, 0.36, 0.5, 0.62, 0.8); h.look = 0.3 * hump(t, 0.4, 0.58, 0.7, 0.92)
+  h.press = 0.05 * hump(t, 0.12, 0.24, 0.27, 0.34) - 0.1 * hump(t, 0.3, 0.46, 0.6, 0.8) + 0.055 * knock(t, 0.84, 2.6, 0.3); h.air = 0.04 * hump(t, 0.32, 0.46, 0.6, 0.78)
+  m.l = t < 0.3 ? TOP_L : t < 0.6 ? BOX_L : HIP_L; m.r = t < 0.3 ? TOP_R : t < 0.58 ? BOX_R : null
+  Object.assign(q, PARKED)
+  q.lid = 1; q.lean = LEANT - 0.014 * jolt(t - 0.34, 2.8, 0.5)
+  if (once(m, 'hold', 0.26)) { loose(m, env, 'crate'); m.crate = 'arms'; env.hear('crate', placeOf(m, 'crate'), 0.6) }
+  if (m.crate === 'arms') {
+    // (up over the box's rim; to his left, still out before him, and only then in to his hip, round him; let down as it's clear of the box)
+    inArms(h, 1, C1, Q2)
+    const face = m.at.yaw + FACE, side = ACROSS.set(Math.cos(face), 0, -Math.sin(face)), d = V.subVectors(C1, m.p0), round_ = d.dot(side)
+    d.addScaledVector(side, -round_)
+    // (up the way the box it's in stands, leant as that is)
+    C0.set(0, RISE * seg(t, 0.26, 0.46), 0).applyQuaternion(m.q0).add(m.p0)
+    p.position.copy(C0).addScaledVector(side, round_ * seg(t, 0.43, 0.72)).addScaledVector(d, seg(t, 0.58, 0.9))
+    p.position.y = mix(C0.y, C1.y, seg(t, 0.64, 0.92))
+    p.quaternion.slerpQuaternions(m.q0, Q2, seg(t, 0.46, 0.8))
+  }
+  return t >= TAKES.lift
+}
+/** how far the foam box comes up to clear the rim of the one it's in */
+const RISE = 0.2
+/** where the box of fish is in his arms (the floor's frame): before him, its long side across him, its label out; `hip` of the way round onto his left hip, under that arm, its long side the way he faces */
+function inArms(h: Him, hip: number, p: THREE.Vector3, q: THREE.Quaternion) {
+  const a = h.yaw + hip * IN_ARMS.hip
+  p.set(h.x + Math.sin(a) * IN_ARMS.ahead, h.up + IN_ARMS.up, h.z + Math.cos(a) * IN_ARMS.ahead)
+  q.setFromAxisAngle(UPWARD, h.yaw + (hip * Math.PI) / 2)
+}
+/** in his arms for good: carried by his figure */
+export function hugs(m: Moves, env: RideEnv, hip = 0) {
+  const p = m.bike.part.crate, a = hip * IN_ARMS.hip, far = IN_ARMS.ahead / env.size
+  if (p.parent !== env.o) env.o.add(p)
+  p.scale.setScalar(1 / env.size)
+  p.position.set(Math.sin(a) * far, IN_ARMS.up / env.size, Math.cos(a) * far)
+  p.quaternion.setFromAxisAngle(UPWARD, (hip * Math.PI) / 2)
+  m.crate = 'arms'
+}
+
+const shut: Does = (m, env) => {
+  const { him: h, q, t } = m
+  by(m, AT_BOX.along, AT_BOX.left)
+  h.yaw = m.at.yaw + FACE - 0.16 * hump(t, 0, 0.14, 0.26, 0.44)
+  h.lean = 0.07 * hump(t, 0, 0.12, 0.17, 0.27) - 0.05 * hump(t, 0.2, 0.3, 0.38, 0.54); h.bow = 0.1 * hump(t, 0.36, 0.44, 0.48, 0.6); h.look = -0.24 * hump(t, 0, 0.12, 0.26, 0.42)
+  h.press = -0.06 * hump(t, 0, 0.14, 0.24, 0.38) + 0.035 * hump(t, 0.34, 0.42, 0.44, 0.56); h.air = 0
+  hugs(m, env, 1)
+  // (his right hand to its side, pulled over and let fall)
+  m.l = HIP_L; m.r = t < 0.36 ? LID_R : null
+  Object.assign(q, PARKED)
+  q.lid = 1 - 0.42 * seg(t, 0.17, 0.32) - 0.58 * Math.min(1, Math.max(0, (t - 0.29) / 0.13)) ** 2 + 0.04 * Math.max(0, jolt(t - 0.42, 4, 0.2))
+  q.lean = LEANT + 0.012 * jolt(t - 0.42, 3, 0.4)
+  if (once(m, 'shut', 0.42)) env.hear('shut', placeOf(m, 'lid'))
+  return t >= TAKES.shut
+}
+
+/** his arms full: drawn back, a nod with a hop in it, and off his head it goes, right over and onto the box; a hand to it as it lands */
+const doff: Does = (m, env) => {
+  const { him: h, q, t } = m, k = seg(t, 0, 0.22), hop = DOFF.go + 0.18
+  by(m, mix(AT_BOX.along, AT_HELMET.along, k), mix(AT_BOX.left, AT_HELMET.left, k))
+  h.yaw = m.at.yaw + FACE; h.look = 0; h.lean = 0
+  h.air = leap(t, DOFF.go - 0.1, hop, 0.06)
+  h.press = 0.07 * hump(t, 0.16, 0.27, 0.29, 0.36) + 0.05 * knock(t, hop, 2.8, 0.3)
+  h.bow = -0.16 * hump(t, 0.16, 0.29, 0.32, 0.38) + 0.46 * hump(t, 0.34, DOFF.go + 0.02, DOFF.go + 0.1, DOFF.go + 0.32) + 0.1 * hump(t, 0.8, 0.9, 0.98, TAKES.doff)
+  hugs(m, env, 1)
+  m.l = HIP_L; m.r = t < 0.18 || t > DOFF.still + 0.1 ? null : t < DOFF.go + 0.08 ? OUT_R : t < DOFF.land - 0.06 ? NEAR_R : RIM_R
+  Object.assign(q, PARKED)
+  q.lean = LEANT + 0.016 * jolt(t - DOFF.still, 3, 0.5)
+  if (once(m, 'rims')) rims(m, env)
   if (once(m, 'go', DOFF.go)) {
     env.o.updateWorldMatrix(true, true)
     loose(m, env, 'helmet')
@@ -452,90 +534,23 @@ const doff: Does = (m, env, dt) => {
     env.hear('hair', placeOf(m, 'helmet'))
   }
   if (m.hat === 'air') {
-    hungAt(m, env, m.p1, m.q1)
-    const low = seg(t, DOFF.land, DOFF.hung), y = m.p1.y
-    m.p1.y += 0.055 * (1 - low)
+    // (down onto the box, a little over it first; there, it's the scooter's again)
+    sitsAt(m, env, m.p1, m.q1)
+    const y = m.p1.y
+    m.p1.y += 0.03 * (1 - seg(t, DOFF.land, DOFF.still))
     fly(m, Math.min(1, (t - DOFF.go) / (DOFF.land - DOFF.go)), 1, DOFF.over)
     m.p1.y = y
-    if (t >= DOFF.hung) { putBack(m.bike, 'helmet'); m.bike.part.helmet.scale.setScalar(1); m.hat = 'mirror'; env.hear('pok', placeOf(m, 'helmet'), 0.6) }
+    if (t >= DOFF.still) { putBack(m.bike, 'helmet'); m.bike.part.helmet.scale.setScalar(1); m.hat = 'box'; apart(m.bike, false) }
   }
-  // (his hair flat from it, up again with a bounce; and his headband down over it, a little loose, settled)
-  const out = t - DOFF.go, [b0, b1] = DOFF.band
-  m.hair = t >= b1 ? 0 : 1 - (out < 0 ? 0 : 0.26 * Math.exp(-out * 5) * Math.cos(out * 21))
-  if (t > b0) m.hair *= 1 - 0.07 * seg(t, b0, b1)
-  m.band = t < b0 ? 0 : 1
-  m.bandUp = t < b0 ? 0 : 1 - seg(t, b0, b1)
-  if (t >= b1) m.hair = 0
+  if (once(m, 'on', DOFF.land)) env.hear('pok', placeOf(m, 'helmet'), 0.6)
+  // (his hair flat from it, up again with a bounce)
+  const out = t - DOFF.go
+  m.band = 0
+  m.hair = t >= TAKES.doff ? 1 : 1 - (out < 0 ? 0 : 0.26 * Math.exp(-out * 5) * Math.cos(out * 21))
   return t >= TAKES.doff
 }
 
-const lid: Does = (m, env) => {
-  const { him: h, q, t } = m, k = seg(t, 0, 0.6), back = seg(t, 0.84, 1.1)
-  // (along beside it to its box, out round the helmet on its mirror)
-  const a = mix(mix(AT_HELMET.along, 0, k), mix(0, AT_BOX.along, k), k), l = mix(mix(AT_HELMET.left, 0.74, k), mix(0.74, AT_BOX.left, k), k)
-  by(m, mix(a, AT_LIFT.along, back), mix(l, AT_LIFT.left, back))
-  h.yaw = m.at.yaw + FACE - 0.7 * hump(t, 0, 0.24, 0.34, 0.62)
-  h.lean = 0.08 * hump(t, 0.42, 0.54, 0.7, 0.82); h.bow = -0.12 * hump(t, 0.8, 0.9, 0.98, 1.1); h.look = 0
-  // (up on his toes to it, as tall as he goes)
-  h.press = -0.13 * hump(t, 0.4, 0.54, 0.76, 0.9); h.air = 0.05 * hump(t, 0.4, 0.54, 0.76, 0.9)
-  m.l = null; m.r = t > 0.5 && t < 0.8 ? LID_R : null
-  Object.assign(q, PARKED)
-  // (its corner up in his hand, then flipped right over by itself)
-  q.lid = 0.4 * seg(t, 0.64, 0.84) + 0.6 * seg(t, 0.78, 0.98) + 0.07 * jolt(t - 0.98, 3.2, 0.3)
-  if (once(m, 'in')) { putBack(m.bike, 'crate'); shows(m.bike, 'crate', true); shows(m.bike, 'crateLid', true); m.crate = 'box' }
-  if (once(m, 'open', 0.66)) env.hear('open', placeOf(m, 'lid'))
-  return t >= TAKES.lid
-}
-
-const lift: Does = (m, env) => {
-  const { him: h, q, t } = m, p = m.bike.part.crate
-  by(m, AT_LIFT.along, AT_LIFT.left)
-  h.yaw = m.at.yaw + FACE
-  h.lean = 0.08 * hump(t, 0, 0.2, 0.5, 0.74) - 0.04 * hump(t, 0.62, 0.76, 0.84, 1); h.bow = 0.22 * hump(t, 0, 0.16, 0.3, 0.44) - 0.18 * hump(t, 0.34, 0.46, 0.62, 0.8)
-  h.press = 0.05 * hump(t, 0.1, 0.24, 0.26, 0.34) - 0.12 * hump(t, 0.3, 0.46, 0.66, 0.86) + 0.05 * knock(t, 0.86, 2.6, 0.3); h.air = 0.05 * hump(t, 0.32, 0.46, 0.66, 0.84); h.look = 0
-  m.l = t < 0.58 ? BOX_L : END_L; m.r = t < 0.66 ? BOX_R : END_R
-  Object.assign(q, PARKED)
-  q.lid = 1; q.lean = LEANT - 0.014 * jolt(t - 0.34, 2.8, 0.5)
-  if (once(m, 'hold', 0.28)) { loose(m, env, 'crate'); m.crate = 'arms'; env.hear('crate', placeOf(m, 'crate'), 0.6) }
-  if (m.crate === 'arms') {
-    // (up over the box's side, and in to his chest as it's turned, its long side across him)
-    inArms(h, C1, Q2)
-    const up = seg(t, 0.28, 0.54), over = seg(t, 0.46, 0.86), rise = m.p0.y + 0.15 * up
-    p.position.set(mix(m.p0.x, C1.x, over), mix(rise, C1.y, seg(t, 0.56, 0.9)), mix(m.p0.z, C1.z, over))
-    p.quaternion.slerpQuaternions(m.q0, Q2, seg(t, 0.5, 0.86))
-  }
-  return t >= TAKES.lift
-}
-/** where the box of fish is in his arms (the floor's frame): its long side across him, its label out */
-function inArms(h: Him, p: THREE.Vector3, q: THREE.Quaternion) {
-  p.set(h.x + Math.sin(h.yaw) * IN_ARMS.ahead, h.up + IN_ARMS.up, h.z + Math.cos(h.yaw) * IN_ARMS.ahead)
-  q.setFromAxisAngle(UPWARD, h.yaw)
-}
-/** in his arms for good: carried by his figure */
-export function hugs(m: Moves, env: RideEnv) {
-  const p = m.bike.part.crate
-  if (p.parent !== env.o) env.o.add(p)
-  p.scale.setScalar(1 / env.size)
-  p.position.set(0, IN_ARMS.up / env.size, IN_ARMS.ahead / env.size)
-  p.quaternion.identity()
-  m.crate = 'arms'
-}
-
-const shut: Does = (m, env) => {
-  const { him: h, q, t } = m
-  by(m, AT_LIFT.along, AT_LIFT.left)
-  h.yaw = m.at.yaw + FACE
-  h.lean = 0.03 * hump(t, 0, 0.12, 0.2, 0.3); h.bow = -0.06 * hump(t, 0.16, 0.28, 0.36, 0.5); h.press = -0.09 * hump(t, 0, 0.14, 0.26, 0.4) + 0.03 * hump(t, 0.34, 0.42, 0.44, 0.54); h.air = 0.04 * hump(t, 0, 0.14, 0.26, 0.4); h.look = 0.3 * hump(t, 0, 0.14, 0.36, 0.5)
-  hugs(m, env)
-  // (his left hand over to its edge, pulled over and let fall)
-  m.l = t < 0.3 ? LID_L : END_L; m.r = t < 0.44 ? HUG_R : END_R
-  Object.assign(q, PARKED)
-  q.lid = 1 - 0.42 * seg(t, 0.18, 0.3) - 0.58 * Math.min(1, Math.max(0, (t - 0.28) / 0.12)) ** 2 + 0.05 * Math.max(0, jolt(t - 0.4, 4, 0.2))
-  if (once(m, 'shut', 0.4)) env.hear('shut', placeOf(m, 'lid'))
-  return t >= TAKES.shut
-}
-
-const DOES: Partial<Record<RideStep, Does>> = { helmet, upright, push, mount, start, look, ride, heard, come, off, heave: swing, stand, doff, lid, lift, shut }
+const DOES: Partial<Record<RideStep, Does>> = { helmet, upright, push, mount, start, look, ride, heard, come, off, heave: swing, stand, lid, lift, shut, doff }
 /** which steps are at the scooter (the rest he's walking, or away) */
 export const atIt = (s: RideStep) => s in DOES
 /** which have it off its stand, held up by him or ridden */
@@ -625,11 +640,12 @@ export function setUp(m: Moves, env: RideEnv, step: RideStep) {
   for (const key of ['helmet', 'strap', 'key', 'crate', 'crateLid'] as const) { putBack(bike, key); part[key].scale.setScalar(1) }
   for (const key of ['strap', 'crate', 'crateLid', 'lampHead', 'lampTail', 'key', 'legL', 'legR'] as const) shows(bike, key, false)
   part.legR.rotation.x = 0
-  m.hat = 'mirror'; m.band = 1; m.hair = 0; m.bandUp = 0; m.crate = 'none'; m.rear = 0; m.engine = false; m.revs = 0
+  m.hat = 'box'; m.band = 1; m.hair = 0; m.bandUp = 0; m.crate = 'none'; m.rear = 0; m.engine = false; m.revs = 0
   m.l = m.r = null; m.hands[0].grip = m.hands[1].grip = null
   Object.assign(m.at, w.stand)
   Object.assign(h, { air: 0, lean: 0, bow: 0, look: 0, press: 0, sat: false, yaw: w.stand.yaw + FACE })
-  if (riding || step === 'doff') { hatOn(m, env); shows(bike, 'strap', true); m.band = 0; m.hair = 1 }
+  // (his helmet on, its strap undone as he goes to its box)
+  if (riding || step === 'lid') { hatOn(m, env); shows(bike, 'strap', riding); m.band = 0; m.hair = 1 }
   if (riding) {
     Object.assign(m.at, w.from)
     Object.assign(q, { lean: 0, steer: 0, stand: 0 })
@@ -637,7 +653,7 @@ export function setUp(m: Moves, env: RideEnv, step: RideStep) {
     m.engine = true; h.sat = true
   } else { const [x, z] = onBike(w.stand, BESIDE.along, BESIDE.left); h.x = x; h.z = z; h.up = env.stands(x, z) }
 }
-/** all of it back on the scooter as it stands parked: nothing of his on it, nothing of it with him */
+/** all of it back on the scooter as it stands parked: his helmet over its box, nothing of his on it, nothing of it with him */
 export function putAway(bike: Scooter) {
   apart(bike, false)
   for (const key of ['helmet', 'strap', 'key', 'crate', 'crateLid'] as const) { putBack(bike, key); bike.part[key].scale.setScalar(1) }

@@ -13,9 +13,9 @@ import type { Scooter } from './scooterModel'
  * the street (0 out there .. 1 inside) */
 export type ScooterOwn = { bike: Scooter; floor: Object3D; stand: Object3D; marks: Marks; door: number; ways: () => Ways | null; lay: () => void; wall: () => number }
 /** where the box of fish goes in the shop (the room floor's units): the market's ice box (`look-icebox`), him stood `ice` before its middle as its lid goes up and so much `nearer` to tip a rare
- * one in; the empty box, or one with nothing rare in it, on the floor beside that, `side` along its front (+: its own +x) and `out` from its middle, him `off` before it. With no ice box
- * there: on the floor at `x`, `z` (that floor's), him stood toward `from` from it (radians, 0 toward the street) */
-export const CRATE_SPOT = { ice: 0.64, nearer: 0.12, side: 0.42, out: 0.02, off: 0.42, x: -2.7, z: 1.7, from: 0.63 } as const
+ * one in; the empty box, or one with nothing rare in it, on the floor against that one's end (+: its own +x), lengthwise along it, `side` from its middle and `out` before that, him `off`
+ * from it, and off again `round` its corner: out of the way of whoever goes by there. With no ice box there: on the floor at `x`, `z` (that floor's), him stood toward `from` from it (radians, 0 toward the street) */
+export const CRATE_SPOT = { ice: 0.64, nearer: 0.12, side: 0.37, out: 0.03, off: 0.39, round: 0.36, x: -2.7, z: 1.7, from: 0.63 } as const
 
 export const SCOOTER = keep(import.meta.hot, 'SCOOTER', {
   /** a click on it, or on its empty place (the market's card); its words as it's pointed at, short; null: none given */

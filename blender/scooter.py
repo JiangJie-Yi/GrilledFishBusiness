@@ -7,7 +7,7 @@ scooter.glb (three's frame, y up, +z the way it goes, +x its left (the side its 
 the room floor's own units, 0.59 of them a metre of the people's; 1.07 long, 0.40 wide over its grips, 0.75 to its mirrors):
 - "ScooterBody" (the frame, the shield, the seat, the engine, the pipe, the rack and the box on it), "ScooterFork" (what turns with its bars: its origin on the steering's
   axis, HEAD), "ScooterWheelF", "ScooterWheelR" (each its axle's middle), "ScooterStand" (the side stand, down; its origin its pivot), "ScooterKick" (the kick starter,
-  up; its pivot), "ScooterLid" (the box's lid: its origin its hinge, along its front edge), "ScooterHelmet" (a half shell for his crown: its origin its rim's middle)
+  up; its pivot), "ScooterLid" (the box's lid: its origin its hinge, along its hind edge: open, it stands behind the box, whoever's looking on sees into it), "ScooterHelmet" (a half shell for his crown: its origin its rim's middle)
 - each one's "...Fine": what of it has no line round it (spokes, wires, levers, marks laid on its paint)
 - "ScooterStrap" (the helmet's, under his chin: there only while it's on him)
 - "ScooterLampHead", "ScooterLampTail" (its lamps lit: a face just before each lens, there only while it's on), "ScooterKey" (in its lock, its origin the lock's mouth)
@@ -1027,10 +1027,10 @@ key.box((-0.045, 0.620, 0.378), (-0.027, 0.638, 0.383), "black", (1, 1, 1), turn
 key.done(sharp=40)
 
 # =====================================================================
-# the box's lid; its hinge along its front edge
+# the box's lid; its hinge along its hind edge
 # =====================================================================
 LY = BY1 + 0.001
-lid = Piece("ScooterLid", at=(0, LY, BZ1 + 0.003))
+lid = Piece("ScooterLid", at=(0, LY, BZ0 - 0.003))
 o_ = 0.004
 ring = lambda y, k: [((x + math.copysign(o_, x)) * (1 - k), y, (BZ0 + BZ1) / 2 + ((z - (BZ0 + BZ1) / 2) + math.copysign(o_, z - (BZ0 + BZ1) / 2)) * (1 - k * 1.5)) for x, _, z in top_]  # noqa: E731
 r0, r1, r2 = ring(LY, 0.0), ring(LY + 0.034, 0.0), ring(LY + 0.045, 0.045)

@@ -8,17 +8,18 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { scooterSays } from '@/data/scooterText'
 import { boxGone, STAND_AT, STOOD, waysOf, type Pose, type Ways } from '@/game/stock/scooterRide'
-import { hhmm } from '@/game/world/clock'
+import { hhmm, skyAt, type Sky } from '@/game/world/clock'
 import { ROAD_FROM } from '@/game/world/yard'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { setTip } from '@/scene/interact/hoverTip'
 import { NO_RAY } from '@/scene/interact/pickable'
+import { tick } from '@/scene/kit/speed'
 import { doorOf, doorOutOf, GRILL_COUNTERS, handOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { langNow } from '@/shops/grill/staff/Boss'
 import { MARKET } from '@/shops/grill/stock/marketNow'
-import { minutesNow } from '@/ui/kit/clockStore'
+import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { GRAVEL_Y } from './fixedSizes'
 import { dropMarketRide } from './marketRide'
 import { putAway } from './rideMoves'
@@ -35,6 +36,9 @@ useGLTF.preload(SCOOTER_URL)
 const LIT = { glowK: 0.3 }
 /** how it stands, turned (its nose to the shop's far end); the bed's curb's near side, short of its street side by so much; how long the marks in the gravel take to be smoothed over (s) */
 const TURNED = -Math.PI / 2, CURB_W = 0.05, SMOOTHED = 2.5
+/** what the street's light leaves of its colours: what it's painted with never goes darker by itself than people do (scene/people/rigidSkin's paintable), and nobody's to find a scooter shining
+ * in the dark out there, brighter than the line on the road beside it */
+const DARKER: Readonly<Record<Sky, THREE.Color>> = { day: new THREE.Color(1, 1, 1), dawn: new THREE.Color(0.78, 0.74, 0.8), dusk: new THREE.Color(0.74, 0.68, 0.76), night: new THREE.Color(0.3, 0.33, 0.46) }
 /** the shop's front (the floor's z): this far in from it, all of it's between who's listening in there and the street */
 const FRONT = 3.9, INSIDE = 1.4
 /** where the pointer finds it: all of its place, a little to spare (its own frame: its middle to its left and along it, how wide, how high, how long); empty, only the ground of it */
@@ -91,6 +95,7 @@ export const OwnerScooter = memo(function OwnerScooter() {
   }
   const lay = () => { const w = waysNow(); if (w) marks.lay(w, YARD_PLACE.park!.road - ROAD_FROM - CURB_W) }
   useEffect(() => {
+    bike.paint.color.copy(DARKER[skyAt(getClock().minute)])
     SCOOTER.own = { bike, floor: floor.current!, stand: stand.current!, marks, door: door.lane, ways: waysNow, lay, wall: () => now.current.wall }
     if (import.meta.env.DEV) Object.assign(window, { __scooter: { bike, now: SCOOTER, marks, ways: waysNow, floor, stand } })
     return () => { leave(); dropMarketRide(); SCOOTER.own = null; SCOOTER.stood = false; SCOOTER.at = SCOOTER.on = null; SCOOTER.by.length = 0 }
@@ -107,6 +112,7 @@ export const OwnerScooter = memo(function OwnerScooter() {
     const editing = getEdit().on
     if (editing && !n.editing) { dropMarketRide(); putAway(bike); SCOOTER.boxAt = null }
     n.editing = editing
+    bike.paint.color.lerp(DARKER[skyAt(getClock().minute)], Math.min(1, tick(dt) * 1.2))
     // (in his hands: where it is and how it's held is marketRide's)
     const { phase } = MARKET.trip, had = !!SCOOTER.at, home = !had && phase !== 'away' && phase !== 'coming', here = editing || home
     if (SCOOTER.stood !== home) {
