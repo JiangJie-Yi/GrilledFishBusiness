@@ -38,6 +38,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
+from doorrail import rail_sheet, section, timber  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -64,19 +65,26 @@ def Y(y):
 
 X_POST, X_WALL = -0.712, 0.43       # the post's inner face, the north wall's end
 X_S = X_POST + 0.001                 # the leaves' and the lintel's south end: at the post (the red lantern hung clear of it, item 415)
-TRACK_Y = (Y(-0.0955), Y(-0.084))    # the track (敷居) on the sill
-LEAF_Y = (Y(-0.082), Y(1.975))       # a leaf, from the track up into the lintel
+# (item 2018, the owner's 「目前的拉門滑軌不太像」: the sill (敷居) and the lintel (鴨居) each two real grooves now (doorrail.py), a leaf in each, a thin
+# ridge between; they were two plain boxes, the leaves' tops run up into the solid wood. The leaves 1.5 cm thick for it (1.8 before). The sill
+# out to SILL_Z on the street's side, its edge there sloped; on the threshold stone, its top at -0.095)
+TRACK_Y = (Y(-0.0955), -0.0855)      # the sill's foot (in the stone) and its top
+SILL_IN = -0.0925                    # its grooves' floor
+LEAF_Y = (-0.0915, Y(1.975))         # a leaf, from down in the sill's groove up into the lintel's
 LINTEL_Y = (Y(1.96), Y(2.03))
+LINTEL_IN = LINTEL_Y[0] + 0.0145    # its grooves' top, 3 mm over the leaves'
 TRANSOM_Y = (Y(2.03), Y(2.28))
 HEAD_Y = (Y(2.28), Y(2.304))         # the head rail into the beam's front (under its foot)
-FRAME_Z = (0.385, 0.43)              # the track's and the lintel's depth (on the threshold stone, z 0.384 to 0.459)
-TRACK_Z = [(0.388, 0.406), (0.409, 0.427)]      # the south leaf's (inner), the north leaf's (outer)
+FRAME_Z = (0.385, 0.43)              # the lintel's depth, and the sill's from the shop's side (on the threshold stone, z 0.384 to 0.459)
+SILL_Z = 0.441                       # the sill's street edge
+TRACK_Z = [(0.3895, 0.4045), (0.4105, 0.4255)]  # the south leaf's (inner), the north leaf's (outer)
+GROOVES = [(0.4265, 0.4095), (0.4055, 0.3885)]  # their grooves, a millimetre clear of them each side, from the street's side in
 OVERLAP = 0.02                       # how far the two overlap shut, at the middle
 W_LEAF = round(((X_WALL - 0.001) - X_S + OVERLAP) / 2, 4)
 LEAF_X = [(X_S, X_S + W_LEAF), (X_WALL - 0.001 - W_LEAF, X_WALL - 0.001)]
 CROSS_K, CROSS_H = 0.62, 0.014 * KV  # the lattice's cross rail: how far up the glass, how deep (as seen)
 PULL = (0.012, 0.07, Y(0.86))        # a pull's width and height (its own, as made: item 1096 squashed it to 5.25 cm), its middle's height
-STILE, TOP_RAIL, BOTTOM_RAIL, MID_RAIL = 0.03, 0.045 * KV, 0.11 * KV, 0.035 * KV   # (the rails as deep as they're seen)
+STILE, TOP_RAIL, BOTTOM_RAIL, MID_RAIL = 0.03, 0.045 * KV, 0.11 * KV + (Y(-0.082) - LEAF_Y[0]), 0.035 * KV   # (the rails as deep as they're seen; the bottom one's foot down in the groove)
 MID_Y = Y(0.56)                      # the middle rail's foot
 SLAT_W, SLAT_GAP = 0.009, 0.036      # the lattice's slats: their width, their pitch (fine: at 12 mm and 46 they read as bars)
 BRASS_S = 0.07                       # a corner's brass fitting, its side (item 421): square again (item 1096 squashed it to 7 by 5.25 cm)
@@ -242,7 +250,8 @@ BRASS_COL, BRASS_A, BRASS_NRM = brass_pictures()
 BAND_COL, BAND_NRM = band_pictures(h=48, W=(X_WALL - 0.001) - X_S, H=(LINTEL_Y[1] - 0.001) - BAND_Y0)
 
 M = {
-    "wood": pbr("GenkanDoorWood", (1, 1, 1), tex=image("genkan_door_wood", wood_picture()), rough=0.6),
+    # (item 2018: the plain wood in the left half, a repeat of it, the grooves' faces in the right: rail_sheet)
+    "wood": pbr("GenkanDoorWood", (1, 1, 1), tex=image("genkan_door_wood", rail_sheet(np.concatenate([wood_picture()] * 2, 1))), rough=0.6),
     # (item 421: the carved panels, the transom's lattice (cut out), the corners' brass (cut out), the lintel's carved band)
     "carve": pbr("GenkanDoorCarve", (1, 1, 1), tex=image("genkan_door_carve", CARVE_COL), nrm=image("genkan_door_carve_n", CARVE_NRM, data=True), rough=0.6),
     "kumiko": pbr("GenkanDoorKumiko", (1, 1, 1), tex=image("genkan_door_kumiko", KUMIKO_COL, alpha=KUMIKO_A), rough=0.6, blend=True),
@@ -275,7 +284,10 @@ def box(bm, uvl, x0, x1, y0, y1, z0, z1, grain="y"):
         for lp, c in zip(face.loops, f):
             co = {"x": (x0, x1)[c[0]], "y": (y0, y1)[c[1]], "z": (z0, z1)[c[2]]}
             other = [a for a in ("x", "y", "z") if a != grain and span[a][1] - span[a][0] > 1e-6]
-            lp[uvl].uv = (co[other[0]] / 0.35 if other else 0.0, co[grain] / 0.7)
+            # (across the grain within the sheet's left half, from a place of its own there by where the piece is)
+            o = other[0] if other else None
+            wide = (span[o][1] - span[o][0]) / 0.7 if o else 0.0
+            lp[uvl].uv = (0.004 + (0.49 - wide) * ((x0 * 7.3 + y0 * 3.1 + z0 * 11.7) % 1.0) + (co[o] - span[o][0]) / 0.7 if o else 0.0, co[grain] / 0.7)
     return bm
 
 
@@ -407,9 +419,15 @@ print("GENKANDOOR_LEAVES", W_LEAF, LEAF_X, "open way", LEAF_X[0][1], X_WALL - 0.
 
 
 # --- the frame: the track, the lintel, the transom and its head rail, the north jamb -------------------------------
+def frame_rails(bm, uvl):
+    """(item 2018) the sill and the lintel, two grooves down each, the grain along them; their ends closed (the sill's stands 1 cm out past the jamb)"""
+    put = lambda a, y, l: P(l, y, a)
+    timber(bm, uvl, section(SILL_Z, FRAME_Z[0], GROOVES, TRACK_Y[1], SILL_IN, TRACK_Y[0], c=0.0006, bevel=0.005), X_POST, X_WALL - 0.001, put, tile=0.7, caps=(True, True))
+    timber(bm, uvl, section(FRAME_Z[1], FRAME_Z[0], GROOVES, LINTEL_Y[0], LINTEL_IN, LINTEL_Y[1], c=0.0006, bevel=0.0012, deep=True, whole=True), X_S, X_WALL - 0.001, put,
+           tile=0.7, off=0.2, caps=(True, True))
+
+
 def frame_wood(bm, uvl):
-    box(bm, uvl, X_POST, X_WALL - 0.001, TRACK_Y[0], TRACK_Y[1], FRAME_Z[0], FRAME_Z[1], "x")
-    box(bm, uvl, X_S, X_WALL - 0.001, LINTEL_Y[0], LINTEL_Y[1], FRAME_Z[0], FRAME_Z[1], "x")
     # (the transom's frame: its two ends; its lattice (組子) over the glass's street side, kumiko below (item 421: plain slats before))
     tz = (0.392, 0.425)
     box(bm, uvl, X_S, X_S + STILE, TRANSOM_Y[0] - 0.001, TRANSOM_Y[1] + 0.001, *tz, "y")
@@ -423,6 +441,7 @@ def frame_wood(bm, uvl):
     # up to the wall's band over the door (from y 2.2))
     for y0, y1, x1 in JAMB:
         box(bm, uvl, X_WALL, x1, y0, y1, FRAME_Z[0], FRAME_Z[1], "y")
+    frame_rails(bm, uvl)
 
 
 def frame_glass(bm, uvl):
