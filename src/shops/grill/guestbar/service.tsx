@@ -16,7 +16,7 @@ import { DOOR_STOPS } from '@/game/world/doorGround'
 import { TISSUE_REACH_MS, SINK_BIN, emptyOf, type DrinkId, platingOf } from '@/shops/grill/bar'
 import { SEAT } from '@/scene/people/FolkFigure'
 import { PEOPLE_SCALE, STAFF_SCALE } from './fixedSizes'
-import { BONES_GEO } from '@/shops/grill/kitchen/fishBones'
+import { BONES_GEO, BONE_MAT } from '@/shops/grill/kitchen/fishBones'
 
 /** the women's kinds, who use the women's toilet */
 export const HER = WOMEN
@@ -514,7 +514,7 @@ export const SIPS = 4
 // (a done-with plate's bones, and the plater's rice bowl, first shown mid-shift: their shaders made with the rest at load (scene/Prewarm))
 {
   const g = new THREE.Group()
-  g.add(new THREE.Mesh(BONES_GEO, new THREE.MeshToonMaterial({ color: '#efe6cf' })))
+  g.add(new THREE.Mesh(BONES_GEO, BONE_MAT))
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0255, 0.0255, 0.006, 14), new THREE.MeshToonMaterial({ color: '#b98b56', side: THREE.DoubleSide })))
   warmLater(g)
 }

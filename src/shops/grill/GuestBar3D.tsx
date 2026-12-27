@@ -214,7 +214,7 @@ import { RICE_FULL, RICE_GO_AFTER_MS, SCOOP_S, SHAPE_EACH, TRAY_MAX, WASH_S, emp
 import { businessDay, dryAhead, weatherOf } from '@/game/world/weather'
 import { MAKE_S, SOUP_BOWLS, emptyPot, heatNow, heatRate, potTick, setSoup, soupGoes, soupReady, takeBowl, topUpGoes } from '@/game/kitchen/soup'
 import { SoupHand, type SoupFor, type SoupHandProps } from './guestbar/soupHand'
-import { LADLE_CUP, SeatBowls, fillRice, fillSoup, holdBowls, ladleRest, leftOf, riceFillPose, soupFillPose, useSideProps, type FillAt, type FillPose, type WareAt } from '@/shops/grill/kitchen/SideBowls'
+import { LADLE_CUP, SeatBowls, fillRice, fillSoup, ladleRest, leftOf, riceFillPose, soupFillPose, useSideProps, type FillAt, type FillPose, type WareAt } from '@/shops/grill/kitchen/SideBowls'
 import { addWares, bowlCount, canFill, layPlace, leftAdded, noWares, takeForFill, wareCount, wareIntoWasher, wareOut, wareTrip, wareUrgent, wareWashNow, type Wares } from '@/game/service/ware'
 import { canTip, coatSound, umbrellaSound } from '@/shops/grill/sounds/restroomSound'
 import { bottleClink, lightSwitchSound, plateClink, plateDownSound, scrubSound, stoolSound, washSplash } from '@/shops/grill/sounds/restroomSound'
@@ -291,6 +291,8 @@ import { dirtyPlaces, PEST_SEEN, SEEN_WITHIN } from '@/game/world/pests'
 import { DOOR_BOUND, DOOR_INV, DOOR_OPEN, DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from './guestbar/shopFront'
 import { DOOR_PULL_S, doorPullBeat } from '@/game/world/slideDoor'
 import { DOOR_STOPS, SHOE_ROW, thanksLean } from '@/game/world/doorGround'
+import { SOUP_AGAIN_S, eatingFrame, handEmpty, onlySoup, sipFits, soupFits, soupLeft } from './guestbar/eating'
+import { setTable } from './guestbar/sideBite'
 import { offTill, seatGuest, shadeUnder, staffStand, standAt, standGuest, standOf, standStaff } from './guestbar/doorStand'
 import { GROUND_FADE, groundShow } from '@/game/world/groundEdge'
 import { groundShowOf, inwardAt } from './guestbar/onGround'
@@ -7081,10 +7083,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     for (const s of shown) {
       if (s.phase !== 'sit') sideEaters.current.delete(s.id)
-      // (item 1530: off their stool (at the fridge, the toilet), their rice and soup left as they are till they're back (SideBowls' holdBowls);
-      // their skewer Roasting holds (SAY_SEATED.away)). The frame's step the game's (FramePacer runs the scene's clock at its speed): held by
-      // its real time, as leftOf counts it (game/guests/stay's heldSince)
-      if (s.phase.startsWith('wc')) holdBowls(s.seat, dt, GAME_SPEED.value)
       // (item 1406: waiting a step short of a server at the bar they've no room to go by behind (by the cats' stand), their time held with them)
       const wo = s.phase === 'sit' ? undefined : groups.current.get(s.id)
       // (item 1842: closing up, got nowhere for long: let by)
@@ -7463,7 +7461,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const o = shownRef.current.find((x) => x.id === mate), nowMs = performance.now()
           if (o && toastsNow(toastSide(TOAST_A, s, nowMs), toastSide(TOAST_B, o, nowMs))) {
             // (item 1565: either eating, their chopsticks laid down on the rest first; the glasses up together once both are)
-            if (chopsOut(CHOP_HOLDS.get(s.id)) || chopsOut(CHOP_HOLDS.get(mate))) { DRINK_DUE.add(s.id); DRINK_DUE.add(mate) }
+            if (chopsOut(CHOP_HOLDS.get(s.id)) || chopsOut(CHOP_HOLDS.get(mate)) || !handEmpty(s.id) || !handEmpty(mate)) { DRINK_DUE.add(s.id); DRINK_DUE.add(mate) }
             else {
               s.sipAt = o.sipAt = clock.current
               s.toast = o.toast = true
@@ -7499,32 +7497,39 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (gulp < 1 && s.sipAt === undefined && s.sipNext > now + SIP_GAP * gulp) s.sipNext = now + SIP_GAP * gulp * 0.5
           // (item 1332: a sip not begun while both their hands are busy (a page being turned, their phone or what they read being taken out or
           // put away): a moment later)
-          if (s.sipAt !== undefined && now - s.sipAt >= sipLength(SIP_S, !!s.toast)) {
-            s.sipAt = undefined
-            if (s.toast) { s.toast = false; s.toasted = true }
-            if (water) water.left = sipWater(water.left)
-            else s.drunk = Math.min(1, (s.drunk ?? 0) + 1 / SIPS)
-            s.sipNext = now + SIP_GAP * gulp * (0.75 + ((s.id * 7 + Math.round(now)) % 6) / 10)
+          // (item 1947: less in it as it's gone down, at their lips, not once it's back on the bar)
+          if (s.drink && s.sipAt !== undefined && !s.sipHad && atLips(sipShare(toastSipK(now - s.sipAt, SIP_S, !!s.toast))) >= 1) {
+            s.sipHad = true
+            s.drunk = Math.min(1, (s.drunk ?? 0) + 1 / SIPS)
             redraw()
-          } else if (s.sipAt === undefined && !dashing && now >= s.sipNext && (HANDS_BUSY.get(s.id) ?? 0) < 2 && !gasshoOn(s.gassho, performance.now())) {
+          }
+          if (s.sipAt !== undefined && now - s.sipAt >= sipLength(SIP_S, !!s.toast)) {
+            s.sipAt = s.sipHad = undefined
+            if (s.toast) { s.toast = false; s.toasted = true }
+            if (water) { water.left = sipWater(water.left); redraw() }
+            s.sipNext = now + SIP_GAP * gulp * (0.75 + ((s.id * 7 + Math.round(now)) % 6) / 10)
+          // (item 1947: between two mouthfuls, with something eaten to wash down: guestbar/eating)
+          } else if (s.sipAt === undefined && s.soupSipAt === undefined && !dashing && now >= s.sipNext && sipFits(s.id) && (HANDS_BUSY.get(s.id) ?? 0) < 2 && !gasshoOn(s.gassho, performance.now())) {
             // (item 1565: their chopsticks in hand (they're eating), laid down on the rest first (FolkFigure, told by DRINK_DUE): the drink
             // taken up once they're down, the right hand free; picked up again after)
             if (chopsOut(CHOP_HOLDS.get(s.id))) DRINK_DUE.add(s.id)
             else s.sipAt = now
           }
         } else if (s.sipAt !== undefined && clock.current - s.sipAt >= sipLength(SIP_S, !!s.toast)) {
-          s.sipAt = undefined
+          s.sipAt = s.sipHad = undefined
           if (s.toast) { s.toast = false; s.toasted = true }
         }
         // (their miso soup, a mouthful now and then as they eat (item 345, the owner's: 「然後喝湯是怎喝?」): both hands to the bowl, up to the
         // mouth, drunk, down (FolkFigure's soup); never while a sip of their drink's under way, nor once they're wiping their mouth to go)
         const soupKey = `soup:${s.seat}`
-        if (SOUP_SEATS.has(s.seat) && BOWLS.setAt.has(soupKey) && !s.wipeAt && leftOf(soupKey) > 0.15) {
+        // (item 1947: a mouthful of it between two of what they're eating, sooner once there's nothing but the soup left)
+        if (SOUP_SEATS.has(s.seat) && BOWLS.setAt.has(soupKey) && !s.wipeAt && soupLeft(s.seat)) {
           const now = clock.current
-          if (s.soupNext === undefined) s.soupNext = now + 3 + (s.id % 5)
-          if (s.soupSipAt !== undefined && now - s.soupSipAt >= SOUP_SIP_S) { s.soupSipAt = undefined; s.soupNext = now + 8 + ((s.id * 5 + Math.round(now)) % 7) }
+          if (s.soupNext === undefined) s.soupNext = now + 1.5 + (s.id % 3)
+          if (s.soupSipAt !== undefined && now - s.soupSipAt >= SOUP_SIP_S) { s.soupSipAt = undefined; s.soupNext = now + 5 + ((s.id * 5 + Math.round(now)) % 4) }
+          if (s.soupSipAt === undefined && s.soupNext > now + SOUP_AGAIN_S && onlySoup(s.id)) s.soupNext = now + SOUP_AGAIN_S
           // (item 1332: and not while they've their phone or something they're reading in hand (the soup's in both): once it's put away)
-          else if (s.soupSipAt === undefined && s.sipAt === undefined && !dashing && now >= s.soupNext && !HANDS_BUSY.get(s.id) && !gasshoOn(s.gassho, performance.now())) {
+          if (s.soupSipAt === undefined && s.sipAt === undefined && !dashing && now >= s.soupNext && soupFits(s.id) && !HANDS_BUSY.get(s.id) && !gasshoOn(s.gassho, performance.now())) {
             // (item 1565: the bowl's in both hands: their chopsticks down first, as for a sip)
             if (chopsOut(CHOP_HOLDS.get(s.id))) DRINK_DUE.add(s.id)
             else s.soupSipAt = now
@@ -7550,7 +7555,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (not once the shop's shut for the day (the owner's item 40: a customer helped themselves to a drink, and paid for it, past closing
         // time); what they've got they drink up)
         // (their first soon after they've sat down, waiting or eating; another once that's drunk, up to three, not after last orders (item 210))
-        const thirsty = !s.drink ? drinkRate() : (s.drunk ?? 0) >= 1 && (s.drinks ?? 1) < DRINKS_MAX && !s.wipeAt && !LAST_CALL.on ? REFILL_RATE : 0
+        const thirsty = s.sipAt !== undefined ? 0 : !s.drink ? drinkRate() : (s.drunk ?? 0) >= 1 && (s.drinks ?? 1) < DRINKS_MAX && !s.wipeAt && !LAST_CALL.on ? REFILL_RATE : 0
         // (item 1293: a child told by the owner to take a drink from the fridge on the house (game/calm): off for it as soon as there's none
         // in front of them or theirs is drunk up (not mid-sip), whatever they've had and the hour (it's been promised); the one they'd
         // choose, else another of the children's there is (kidTreat); none left by now, the promise let go)
@@ -7559,7 +7564,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1565: up off their stool (for the fridge, the toilet, or away in a huff) only with their chopsticks down on the rest: in hand,
         // laid down first (FolkFigure, told by DRINK_DUE, as for a sip) and up once they're down, their mind made up meanwhile (`upFor`). Up
         // with them in hand, the pair had gone back onto the rest at once as they stood (FolkFigure's chopsDown, walking))
-        const handFull = chopsOut(CHOP_HOLDS.get(s.id)) || dashing
+        const handFull = chopsOut(CHOP_HOLDS.get(s.id)) || dashing || !handEmpty(s.id)
+        // (item 1947: nor off for a drink or some water from food just set before them, their mind made up all the same: once it's eaten)
+        const hot = FED.has(s.id) || !onlySoup(s.id)
+        if (hot && SICK.has(s.id) && (s.upFor === 'fridge' || s.upFor === 'water')) s.upFor = undefined
         if (s.upFor === 'leave') {
           if (handFull) DRINK_DUE.add(s.id)
           else { s.upFor = undefined; s.phase = 'leave'; s.t = 0; redraw() }
@@ -7576,7 +7584,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
         } else if (fridges && !SHOP.closing && (guest?.state === 'waiting' || guest?.state === 'eating') && thirsty > 0
           && (s.upFor === 'fridge' || Math.random() < thirsty * flowerBuffs(SHRINE_FLOWERS).drinks * tick(dt))) {
-          if (handFull) { s.upFor = 'fridge'; DRINK_DUE.add(s.id) }
+          if (handFull || hot) { s.upFor = 'fridge'; if (!hot) DRINK_DUE.add(s.id) }
           else {
             s.upFor = undefined
             // (they choose what they want, and go to the fridge it's in; item 1725, the owner's 「冰箱是空的，但是客人拿的到?」: what's there
@@ -7600,7 +7608,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           && !WATER_JUG.busy && s.dryAt !== WATER_JUG.swaps && !PAPER_CUPS.doing && !LOOSE.tidying && s.noCupAt !== PAPER_CUPS.feeds
           && (s.upFor === 'water' || Math.random() < waterRate() * tick(dt))
           && !shown.some((x) => x !== s && x.wc?.who === 'water' && x.phase.startsWith('wc'))) {
-          if (handFull) { s.upFor = 'water'; DRINK_DUE.add(s.id) }
+          if (handFull || hot) { s.upFor = 'water'; if (!hot) DRINK_DUE.add(s.id) }
           else {
             s.upFor = undefined
             // (item 1792: to the paper cups' tube first, on the wall beside it (item 1808: to its left, over the bin))
@@ -8503,6 +8511,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       for (let i = 0; i < HOOK_SLOTS; i++) if (now[i] !== COAT_RACK.colours[i]) { COAT_RACK.colours[i] = now[i]; changed = true }
       if (changed) COAT_RACK.ver++
     }
+    // (item 1947: what each of them eats, a mouthful at a time: guestbar/eating)
+    eatingFrame(shown, tick(dt), clock.current, frame.current)
     // (item 1526: their food first come, sat: some put their hands together for it, a beat after its hop, once their hands are free (no drink
     // at their mouth, no phone or book going away; still full after GASSHO_WAIT, none), and say so (開動了) as their hands meet)
     const nowG = performance.now()
@@ -16644,6 +16654,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __seatBowls: seatBowls })
   // (item 1565: each place's rice (its top in the bowl), else its first dish from the stove (its food), for sideWorld: the bar's frame)
   sideSpot.current = useMemo(() => {
+    setTable(seatDishes, seatBowls.rice, seatBowls.soup)
     const m = new Map<number, THREE.Vector3>()
     for (const d of seatDishes) { const n = Number(d.key.split(':')[1]); if (!m.has(n)) m.set(n, d.at.clone().setY(top + SIDE_DISH_UP)) }
     for (const b of seatBowls.rice) m.set(Number(b.key.split(':')[1]), b.at.clone().setY(top + SIDE_RICE_UP))

@@ -82,6 +82,14 @@ export type ChopWant = {
   /** wiping their mouth to go */
   wiping: boolean
 }
+/**
+ * (item 1947) A cheer as their food's put before them, a rage at how it was: their hands are at that first, but not for long: over to the chopsticks this soon into it, by the clock of
+ * whoever's watching (which those go by, scene/people/moodPose) or by the shop's, whichever comes first; the rest of it's in their face and their head as they eat. Cross all
+ * through their dinner, or glad of it in a shop run at five times the pace, they'd sat with their hands in their lap and the fish going down before them.
+ */
+export const ACT_FIRST_S = 0.9, ACT_FIRST_SHOP_S = 2
+export const actFirst = (seen: number, shop: number) => seen < ACT_FIRST_S && shop < ACT_FIRST_SHOP_S
+
 /** in hand while there's food to eat and the hand's for nothing else */
 export const wantsChops = (w: ChopWant) => w.eating && w.sat && !w.drinkDue && !w.sipping && !w.praying && !w.wiping
 
