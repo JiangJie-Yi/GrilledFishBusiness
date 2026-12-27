@@ -53,6 +53,10 @@ const ON = { again: BLESS_AGAIN, sake: BLESS_SAKE, thirst: BLESS_THIRST, pace: B
 export const blessBuffs = (on: boolean) => (on ? ON : OFF)
 /** two who came in together have more to say to each other (game/guests/pairTalk): the wait till the next of it so much of the usual, so many more in a visit */
 export const BLESS_TALK = { gap: 0.5, more: 4 }
+/** a pair's drinks up to each other once more while it stands (game/guests/motionCues' toast), so long after the light sprang out (ms) and so much more from one pair to the next, not all at
+ * once: by the lower of their ids */
+const TOAST_FROM = 5500, TOAST_APART = 2700
+export const blessToast = (id: number) => TOAST_FROM + (Math.abs(id) % 7) * TOAST_APART
 /** as the light springs, how many of those sat look up at the shrine, one after another (ms apart): the first with their hands together, one with a word */
 export const BLESS_LOOKS = 3, BLESS_LOOK_GAP = 420
 /** then every so often someone sat glad of it: a laugh, a nod, a lift of their drink (ms) */

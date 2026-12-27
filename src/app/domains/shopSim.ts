@@ -6,7 +6,8 @@ import { buyerIn, keeperIn } from '@/game/stock/stocker'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { setCharmPull } from '@/game/staff/charm'
 import { nerveOf, STRAIN } from '@/game/staff/nerve'
-import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK, NIGHT_OFF, SENT_HOME } from '@/game/world/shopState'
+import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK, NIGHT_OFF, SENT_HOME, BLESS } from '@/game/world/shopState'
+import { blessBuffs } from '@/game/play/blessing'
 import { crewWord } from '@/game/world/speechPace'
 import { LINES } from '@/data/lines'
 import { BUYING } from '@/shops/grill/till/paying'
@@ -175,7 +176,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       if (fifth) {
         const hours = GAME_SPEED.value * 5 / 60
         const busy = (guestsRef.current[aiRef.current.shop] ?? []).some((g) => g.state === 'waiting')
-        const f = aiRef.current.ai ? bossTire(BOSS_BODY.fatigue, hours, busy, LATE.on) : bossRest(BOSS_BODY.fatigue, hours, BOSS_BODY.bed === 'asleep')
+        const f = aiRef.current.ai ? bossTire(BOSS_BODY.fatigue, hours * blessBuffs(BLESS.on).tire, busy, LATE.on) : bossRest(BOSS_BODY.fatigue, hours, BOSS_BODY.bed === 'asleep')
         // (item 1671: kept at the save points with the rest of the game (device's), not as it changes)
         if (Math.abs(f - BOSS_BODY.fatigue) > 1e-6) {
           BOSS_BODY.fatigue = f
@@ -199,7 +200,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
             // workFatigue); the cashier idle while no one's paying)
             // (item 1409: with two there, while it isn't theirs)
             if (working && atCounter(w.role)) idleTick(wid, TILL_STATE.k < 0 || PAYING.seat !== (COUNTER_CREW.get(wid) ?? 'chair'), GAME_SPEED.value * 5)
-            const fatigue = working ? workFatigue(st.fatigue, tireNow(w, LATE.on), activityOf(STAFF_IDLE.get(wid)), GAME_SPEED.value * 5 / 60)
+            const fatigue = working ? workFatigue(st.fatigue, tireNow(w, LATE.on) * blessBuffs(BLESS.on).tire, activityOf(STAFF_IDLE.get(wid)), GAME_SPEED.value * 5 / 60)
               : Math.max(Math.min(st.fatigue, st.floor ?? 0), st.fatigue - restPerHour / 60 * GAME_SPEED.value * 5)
             if (w.skills?.length) STAFF_SKILLS.set(wid, w.skills)
             else STAFF_SKILLS.delete(wid)

@@ -76,7 +76,8 @@ import { abandoned, askew, leftAs, nextStool, standBehind, STOOL_TIDY_S, tidyAt,
 import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnClear, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { carryHand } from '@/scene/people/cleanTools'
 import { StaffWords, TiredBadges } from '@/shops/grill/staff/StaffWords'
-import { CREW_LOAD, GAZE, HEARING, SHOP_BUSY, SPEAKERS, STAFF_GAZE, STAFF_SAY, STAFF_TALK, TILL_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
+import { blessBuffs, blessToast } from '@/game/play/blessing'
+import { BLESS, CREW_LOAD, GAZE, HEARING, SHOP_BUSY, SPEAKERS, STAFF_GAZE, STAFF_SAY, STAFF_TALK, TILL_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { crewBreath, crewPace, crewWord, ECHO_BEAT, echoAfter, guestBreath, guestPace, typedMs } from '@/game/world/speechPace'
 import { END_HOLD, WORD_LATE, busyUntil, lineTurn, payBriefly, talkSpeed, type PayLine } from '@/game/money/payTalk'
 /** (item 1526) the person a staff id speaks as (StaffWords' `who`: the till's words go by its role, or the owner's with no cashier) */
@@ -7741,6 +7742,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // out to meet between them, 乾杯 said by one and answered by the other, then drunk (game/guests/motionCues); once a visit. The lower of
         // their ids sees to it for both)
         const mate = guestsRef.current.find((x) => x.id === s.id)?.partner
+        // (item 2027: and with Ebisu's blessing on the shop, up to each other once more, whatever's left in them; a pair or two at a time)
+        if (BLESS.on && mate !== undefined && s.id < mate && s.toasted && s.cheeredAt !== BLESS.at && performance.now() - BLESS.at > blessToast(s.id)) {
+          const o = shownRef.current.find((x) => x.id === mate)
+          s.cheeredAt = BLESS.at
+          if (o?.toasted) s.toasted = o.toasted = false
+        }
         if (mate !== undefined && s.id < mate && s.phase === 'sit' && !s.toasted && !s.toast) {
           const o = shownRef.current.find((x) => x.id === mate), nowMs = clock.current * 1000
           if (o && toastsNow(toastSide(TOAST_A, s, nowMs), toastSide(TOAST_B, o, nowMs))) {
@@ -7884,7 +7891,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             }
           }
         } else if (fridges && !SHOP.closing && (guest?.state === 'waiting' || guest?.state === 'eating') && thirsty > 0
-          && (s.upFor === 'fridge' || Math.random() < thirsty * flowerBuffs(SHRINE_FLOWERS).drinks * tick(dt))) {
+          && (s.upFor === 'fridge' || Math.random() < thirsty * flowerBuffs(SHRINE_FLOWERS).drinks * blessBuffs(BLESS.on).thirst * tick(dt))) {
           if (handFull || hot) { s.upFor = 'fridge'; if (!hot) DRINK_DUE.add(s.id) }
           else {
             s.upFor = undefined

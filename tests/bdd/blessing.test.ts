@@ -75,9 +75,9 @@ feature('供一杯清酒：客人多一點、點得更多、氣氛更好、好�
         expect(step).toBeLessThanOrEqual(0.8 + 1e-6)
       }
     })
-    and('加持的 180 秒只算 135 秒', (w) => {
-      expect(blessedFor(w.spans, 0, 400)).toBeCloseTo(180, 0)
-      expect(blessEased(w.spans, 0, 400)).toBeCloseTo(180 * BLESS_EASE, 0)
+    and('加持的 180 秒只算 135 秒（差不到客人的一輪，0.8 秒）', (w) => {
+      expect(Math.abs(blessedFor(w.spans, 0, 400) - 180)).toBeLessThan(0.81)
+      expect(Math.abs(blessEased(w.spans, 0, 400) - 180 * BLESS_EASE)).toBeLessThan(0.21)
     })
     and('加持結束以後才坐下的客人，等候照平常算', (w) => { expect(blessEased(w.spans, 230, 400)).toBe(0) })
     and('時鐘倒回去（換一家店），之前的都不算', (w) => {
