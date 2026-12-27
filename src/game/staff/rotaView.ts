@@ -37,7 +37,8 @@ export function inWith(id: string, on: ReadonlyMap<string, Span>): string[] {
 }
 /** a stretch of the night a job's short in: how many more are wanted, and whether there's nobody at all in it */
 export type Short = { from: number; to: number; n: number; none: boolean }
-/** the ones who can be short of hands, the kitchen's two jobs one of them (each does the other's with nobody else in); the till can't, whoever serves rings them up with nobody at it */
+/** the ones who can be short of hands, the kitchen's two jobs one of them (each does the other's with nobody else in); the till can't, whoever serves rings them up with nobody at it;
+ * (item 2029) nor the part-timers: a help, the night runs without one as it always has */
 export const SIDES: readonly (readonly Role[])[] = [['chef', 'sous'], ['server'], ['stock']]
 /** where those jobs are short on a night: `in_` the hours of those of them down for it (hoursOn's), `needs` the crew the night's worth (rotaPlan's crewOn) */
 export function shortOf(side: readonly Role[], in_: readonly Span[], needs: readonly Need[]): Short[] {

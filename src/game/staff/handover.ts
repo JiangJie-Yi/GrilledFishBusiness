@@ -19,15 +19,15 @@ export type Where = 'home' | 'coming' | 'in' | 'going' | 'gone'
 export type Placed<M extends Hand> = { m: M; place: number; off: boolean; going: boolean; late: boolean; turns?: boolean }
 
 /** how many places each job has (data/staff's STAFFING, the bar's two gates): no more of them are drawn at once; (item 1549) the counter's two
- * its cashiers' and the manager's together (game/staff/counterCrew) */
-export const PLACES: Readonly<Record<Role, number>> = { chef: 1, sous: 1, server: 2, cashier: COUNTER_MAX, stock: 1, manager: COUNTER_MAX }
+ * its cashiers' and the manager's together (game/staff/counterCrew); (item 2029) the part-timers two of their own, both in at once */
+export const PLACES: Readonly<Record<Role, number>> = { chef: 1, sous: 1, server: 2, cashier: COUNTER_MAX, stock: 1, manager: COUNTER_MAX, part: 2 }
 /** the jobs whose next one may come in as the one before sets off: each is drawn by themselves, and they're out of the place long before the
  * other's across the room. The floor's servers and the stock keeper walk as the place they have (GuestBar3D's list, the stock room's one
  * keeper): theirs is free once they're out of the door */
 const FREE_AS_THEY_GO: ReadonlySet<Role> = new Set<Role>(['chef', 'sous', 'cashier', 'manager'])
 /** the order those coming in late come in: the floor first (the customers are theirs), then the kitchen, the till (its cashier, the manager
  * beside him), the stock */
-const COME_ORDER: readonly Role[] = ['server', 'chef', 'sous', 'cashier', 'manager', 'stock']
+const COME_ORDER: readonly Role[] = ['server', 'part', 'chef', 'sous', 'cashier', 'manager', 'stock']
 
 /** who's wanted just now: those hired and on the shift, and the shop's own server and second cook where there's none of them. (Item 1975) The kitchen's two are each other's: no second
  * cook in (gone home at the end of his shift, out on his break, nobody down for it), the third cook takes his place over, the skewers, the board and the fire, and no temp's sent for */
@@ -122,6 +122,9 @@ export function crewChange<M extends Hand>(was: readonly Placed<M>[], want: read
  * both, so one coming or going is no change to the other */
 export const floorPlaces = <M extends { role: Role; place: number }>(crew: readonly M[]): (M | null)[] =>
   Array.from({ length: PLACES.server }, (_, k) => crew.find((m) => m.role === 'server' && m.place === k) ?? null)
+/** (item 2029) and the part-timers' two, the same way */
+export const partPlaces = <M extends { role: Role; place: number }>(crew: readonly M[]): (M | null)[] =>
+  Array.from({ length: PLACES.part }, (_, k) => crew.find((m) => m.role === 'part' && m.place === k) ?? null)
 /** who in the kitchen's counted on for its jobs just now (the plating, the fire, a hand for the floor: kitchenCrew's platerOf, helperOf): not one
  * on their way out, nor a third cook not in at his place yet, the second doing his jobs till then; (item 1975) nor a second cook not in yet with somebody at the board for him */
 export const kitchenNow = <M extends { role: Role; going: boolean; late: boolean }>(crew: readonly M[]): M[] =>

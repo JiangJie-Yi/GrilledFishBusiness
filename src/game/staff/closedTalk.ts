@@ -78,19 +78,19 @@ export function chatTopic(o: { late: boolean; rain: number; tired: boolean; bond
   return o.bond >= FOND_BOND ? 'fond' : o.bond <= COOL_BOND ? 'cool' : 'plain'
 }
 
-/** the order he asks of them in: the floor while the bar's to be got ready, the cooks, the store, the till, (item 1549) his manager */
-const ASK_ORDER: readonly Role[] = ['server', 'chef', 'sous', 'stock', 'cashier', 'manager']
+/** the order he asks of them in: the floor while the bar's to be got ready, (item 2029) a part-timer while the aisle's to be swept, the cooks, the store, the till, (item 1549) his manager */
+const ASK_ORDER: readonly Role[] = ['server', 'part', 'chef', 'sous', 'stock', 'cashier', 'manager']
 /**
  * Whom he asks something of next before the doors open, of those in at their places (`present`): one of each job, none asked already
- * this getting ready (`asked`, by id), the floor only while the bar's still to be wiped and laid (`barReady` false), no more than ASK_MOST
- * in all; none, null
+ * this getting ready (`asked`, by id), the floor only while the bar's still to be wiped and laid (`barReady` false), (item 2029) a
+ * part-timer only while the aisle's still to be swept (`swept` false), no more than ASK_MOST in all; none, null
  */
-export function nextAsk(present: readonly { id: string; role: Role }[], asked: ReadonlySet<string>, barReady: boolean): string | null {
+export function nextAsk(present: readonly { id: string; role: Role }[], asked: ReadonlySet<string>, barReady: boolean, swept = false): string | null {
   if (asked.size >= ASK_MOST) return null
   const roles = new Set<Role>()
   for (const p of present) if (asked.has(p.id)) roles.add(p.role)
   for (const role of ASK_ORDER) {
-    if (roles.has(role) || (role === 'server' && barReady)) continue
+    if (roles.has(role) || (role === 'server' && barReady) || (role === 'part' && swept)) continue
     const p = present.find((x) => x.role === role && !asked.has(x.id))
     if (p) return p.id
   }

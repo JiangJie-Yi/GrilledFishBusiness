@@ -112,6 +112,41 @@ export const BACKGROUNDS: Record<string, Partial<Record<Role, Partial<ByAge>>>> 
   },
 }
 
+/**
+ * (Item 2029, the owner's 「工讀生…較全能一些但能力值不會太高(魅力除外)」) Who comes for the part-timer's job: students, postgraduates and those on a working holiday, twenty to twenty-six. Each kind
+ * with where they're from (`from`), why they want it (`why`) and when they can work (`when`), so that nobody with a thesis to write is off for the summer holidays, and all of them with something
+ * they're like (`like`; `strong`, `green`: only one who is) and something they do off work (`likes`). `odds`: how likely each kind is
+ */
+export type PartKind = { odds: number; years: [number, number]; from: string[]; why: string[]; when: string[] }
+export const PART_KINDS: Record<'student' | 'grad' | 'away', PartKind> = {
+  student: {
+    odds: 0.55, years: [20, 22],
+    from: ['日文系大三', '設計系，正在趕畢業製作', '機械系的大學生', '體育系，游泳隊的', '餐飲科系的學生', '音樂系，打鼓的', '歷史系的大學生', '資工系大四', '護理系的大學生',
+      '常來吃烤魚的大學生', '大學生，洗過學校餐廳的碗', '大學生，搬過家具', '交換學生，待一年'],
+    why: ['想自己賺學費', '生活費不太夠', '想存一筆旅費', '買了新電腦，要還家裡錢', '聽說這裡的員工餐很好吃', '一直想在居酒屋打工', '想交新朋友', '想學會照顧自己'],
+    when: ['白天有課，晚上都可以', '考試週想少排一點', '早上的課不多，晚下班沒關係', '寒暑假可以天天來', '週末整天都行'],
+  },
+  grad: {
+    odds: 0.2, years: [23, 26],
+    from: ['研究生，論文寫到一半', '剛考上研究所', '念海洋的研究生', '研究生，白天在實驗室', '念建築的研究生'],
+    why: ['整天坐著，想動一動', '獎學金不太夠用', '想先存一筆錢', '想聽聽研究室以外的人說話', '一直想在居酒屋打工'],
+    when: ['白天在學校，晚上都可以', '交論文前想請幾天假', '可以做到收店'],
+  },
+  away: {
+    odds: 0.25, years: [20, 26],
+    from: ['打工度假，剛到一個月', '打工度假，第二年了', '打工度假，之前在果園採水果', '打工度假，在民宿幫過忙', '打工度假，走過三個城市'],
+    why: ['想多認識這座城市', '想跟在地人說說話', '下一站的機票錢還沒存到', '想在日式老店做做看', '想學幾道日式料理回去'],
+    when: ['每天都可以', '可以做到收店', '簽證還有十個月', '隨時可以上班'],
+  },
+}
+export const PART_ALL = {
+  like: ['叫一聲就到', '什麼都願意做', '教一次就會', '碗洗得很乾淨', '掃地很仔細', '見人就笑', '嘴巴很甜', '很會記客人的臉', '手有點生，但很認真', '交代的事不會忘'],
+  strong: ['搬東西不喊累', '一次抬得動兩箱'],
+  green: ['有點迷糊', '還在學怎麼端盤子'],
+  likes: ['在樂團彈貝斯', '每週打羽球', '愛打電動', '會剪影片', '手機裡都是貓的照片', '會自己做便當', '跑過半程馬拉松', '愛逛二手書店', '喜歡拼拼圖', '喜歡騎單車', '會變幾個小魔術', '睡前一定看漫畫',
+    '喜歡拍照', '喜歡玩桌遊'],
+}
+
 /** what they're like, by what they're good or bad at */
 export const TRAITS: Record<'skillHigh' | 'skillLow' | 'speedHigh' | 'speedLow' | 'staminaHigh' | 'staminaLow', Partial<Record<Role | '*', string[]>>> = {
   skillHigh: {

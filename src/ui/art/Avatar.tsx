@@ -17,8 +17,8 @@ import { featuresOf, TENUGUI, variantOf, WEAR, type CrewVariant } from '@/data/c
  * 38 px and greyed when she's off; a man's isn't touched by any of it.
  */
 
-// (item 1549: the manager's wisteria, a deputy's colour)
-const GROUND: Record<Role | 'owner', string> = { owner: '#c4442f', chef: '#e8b04a', sous: '#d9c27a', server: '#5a7a9a', cashier: '#7aa070', stock: '#a08a5c', manager: '#8a6aa0' }
+// (item 1549: the manager's wisteria, a deputy's colour; item 2029: the part-timers' young leaves, 嫩葉綠)
+const GROUND: Record<Role | 'owner', string> = { owner: '#c4442f', chef: '#e8b04a', sous: '#d9c27a', server: '#5a7a9a', cashier: '#7aa070', stock: '#a08a5c', manager: '#8a6aa0', part: '#9cc63f' }
 const INK = '#3b2a20'
 /** a colour a little lighter (k > 0) or darker (k < 0) */
 const shade = (hex: string, k: number) => {
