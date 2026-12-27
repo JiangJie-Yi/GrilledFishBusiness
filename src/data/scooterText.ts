@@ -13,7 +13,6 @@ export const scooterSays = (lang: Lang) => {
     away: (hhmm: string) => t(`老闆去市集，${hhmm} 回來`, `店主は市場へ、${hhmm}戻り`, `He's at the market, back ${hhmm}`),
     in: t('老闆剛從市集回來', '店主が市場から戻った', 'Just back from the market'),
     /** his own view asked for with him out of the shop */
-    view: t('老闆去市集了', '店主は市場へ出かけています', "He's out at the market"),
-    viewHint: (hhmm: string) => t(`${hhmm} 回來`, `${hhmm}に戻ります`, `Back ${hhmm}`),
+    out: (hhmm: string) => t(`老闆去市集了，${hhmm} 回來`, `店主は市場へ出かけています、${hhmm}に戻ります`, `He's out at the market, back ${hhmm}`),
   }
 }
