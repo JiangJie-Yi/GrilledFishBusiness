@@ -239,9 +239,9 @@ export const READ_AWAY_S: Record<Reading, number> = { book: 0.85, cards: 0.55, p
  * its way into it (`way`: 0 before them, 1 lying in it), whether it's in their hands (`has`); the right hand, `k` of the way `from` one thing `to` the next (their side, the drawer's pull,
  * the menu, its cover); how far the left's on its corner of it (`left`); how far it's shut (`shut`, 1 .. 0), how far their eyes are down at the drawer (`down`)
  */
-export type MenuHands = { out: number; way: number; has: boolean; from: MenuGrip; to: MenuGrip; k: number; left: number; shut: number; down: number }
+export type MenuHands = { out: number; way: number; has: boolean; from: MenuGrip; to: MenuGrip; k: number; left: number; shut: number; down: number; back: boolean }
 export type MenuGrip = 'side' | 'pull' | 'menu' | 'cover'
-export const newMenuHands = (): MenuHands => ({ out: 0, way: 1, has: false, from: 'side', to: 'side', k: 0, left: 0, shut: 1, down: 0 })
+export const newMenuHands = (): MenuHands => ({ out: 0, way: 1, has: false, from: 'side', to: 'side', k: 0, left: 0, shut: 1, down: 0, back: false })
 const st = (x: number, a: number, b: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
 /** what the right hand's at, from when: there by the next one's time less the way to it */
 const TAKES: readonly (readonly [number, number, MenuGrip])[] = [[0, 0.35, 'pull'], [0.7, 0.92, 'menu'], [1.6, 1.85, 'pull'], [2.12, 2.36, 'cover']]
@@ -260,6 +260,7 @@ export function menuHands(beat: 'out' | 'away', t: number, o: MenuHands): MenuHa
     o.left = st(t, 1.15, 1.6)
     o.shut = 1 - st(t, 2.34, READ_OUT_S.menu)
     o.down = st(t, 0.1, 0.4) * (1 - st(t, 1.05, 1.5))
+    o.back = t < 1.9
     return o
   }
   gripOf(PUTS, 'cover', t, o)
@@ -269,6 +270,7 @@ export function menuHands(beat: 'out' | 'away', t: number, o: MenuHands): MenuHa
   o.left = 1 - st(t, 1.17, 1.45)
   o.shut = st(t, 0.05, 0.42)
   o.down = st(t, 0.4, 0.7) * (1 - st(t, 2.1, 2.5))
+  o.back = t > 0.3 && t < 2.05
   return o
 }
 /** each thing's beats: which, how likely, its shortest and its longest (s). The first is the one read on with (its filler). A page of a book

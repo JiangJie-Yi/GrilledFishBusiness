@@ -354,7 +354,7 @@ export function menuHand(seat: number, st: () => PlaceAt | null, now: number, ou
     g.out += (to - g.out) * (1 - Math.exp(-dt * 9))
   }
   if (!to && g.out < 0.02) return null
-  out.at.copy(g.at); out.look.copy(g.look); out.out = g.out; out.held = held && g.out > 0.9; out.tip = 0
+  out.at.copy(g.at); out.look.copy(g.look); out.out = g.out; out.held = held && g.out > 0.9; out.tip = 0; out.back = b.hand === 'pull' || b.hand === 'menu' ? 1 : 0
   return out
 }
 /** those open before customers this frame, and those in drawers that are out: where each is (GuestBar3D's, once a frame) */

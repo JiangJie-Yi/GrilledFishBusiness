@@ -235,6 +235,7 @@ export function dashHand(id: number, now: number, out: DashHand): DashHand | nul
     out.out = h.beat.hand
     out.held = h.beat.held
     out.tip = h.plan.kind === 'wasabi' ? 0.5 * h.beat.tip : h.beat.tip * (h.plan.kind === 'soy' ? 0.55 : 1)
+    out.back = 0
     return out
   }
   return null

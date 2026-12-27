@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import { isChild, kindOf } from '@/data/guests'
 import { forgetsPhone, newDrawerBeat, PHONE_IN_S, PHONE_OUT_S, phoneFound, phoneIn, phoneOut, phonesDue, stowsNow, stowsPhone, type LostPhone } from '@/game/guests/seatDrawer'
 import { newQrBeat, QR_BEATS, QR_S, qrBeat } from '@/game/guests/qrOrder'
-import { EDGE, MENU_SIZE, MENU_SLOT, SAT_BACK, TRAY, wayIn } from '@/game/service/seatTray'
+import { BACK, EDGE, MENU_SIZE, MENU_SLOT, SAT_BACK, TRAY, wayIn } from '@/game/service/seatTray'
 import { SIT_BACK } from '@/shops/grill/bar'
 
 const FOLK = Array.from({ length: 3000 }, (_, i) => i + 1)
@@ -58,6 +58,17 @@ feature('座位底下的抽屜：客人放手機', () => {
         const over = a.over + s * half * Math.cos(a.tip), up = a.up - s * half * Math.sin(a.tip)
         if (up < 0 && up > TRAY.y) expect(over, `${a.k.toFixed(2)} ${s}`).toBeLessThan(EDGE + 0.004)
       }
+    })
+    // (their round body as it's modelled, by height over the seat; a grown-up's measure to the bar's, the bar's top in theirs; leant back about the seat)
+    and('也不會從坐著的人的肚子穿過去（人往後靠一點，最多輕輕碰到衣服）', () => {
+      const U = 1 / 0.8227, top = 0.29, round = (y: number) => (y < 0.3 ? 0.262 : y < 0.4 ? 0.262 - 0.13 * (y - 0.3) : 0.249 - 0.5 * (y - 0.4))
+      let into = 0
+      for (const a of w.all) for (let s = -1; s <= 1.001; s += 0.25) for (const side of [-1, 0, 1]) {
+        const x = (a.along + (side * MENU_SIZE.W) / 2) * U, y0 = top + (a.up - s * half * Math.sin(a.tip)) * U, z0 = (a.over + s * half * Math.cos(a.tip) + SAT_BACK) * U
+        const y = y0 * Math.cos(BACK) - z0 * Math.sin(BACK), z = z0 * Math.cos(BACK) + y0 * Math.sin(BACK)
+        into = Math.max(into, (round(y) - Math.hypot(x, z)) / U)
+      }
+      expect(into).toBeLessThan(0.03)
     })
     and('客人坐的位置跟吧台記的一樣', () => expect(SAT_BACK).toBe(SIT_BACK))
   })

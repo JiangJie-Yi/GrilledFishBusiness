@@ -165,6 +165,7 @@ function drawerHands(a: Act): DashHand {
   f.localToWorld(TWO.look.setFromMatrixPosition(M))
   // (item 1966: put away out of the left hand, the right's onto it first)
   TWO.out = d.on * (a.hand ? ease(AT.t / TAKE_S) : 1)
+  TWO.back = AT.t < 1.55 ? 1 : 0
   TWO.held = TWO.out > 0.95 && d.back < 0.05 && (d.right === 'phone' || d.out > 0.02)
   return TWO
 }
@@ -179,6 +180,6 @@ export function qrHand(id: number, now: number, out: DashHand): DashHand | null 
   a.seat.frame.localToWorld(b.over > 0.5 ? out.look.copy(a.seat.mid).addScaledVector(a.seat.along, a.seat.card[0]).addScaledVector(a.seat.lay, a.seat.card[2]).setY(a.seat.top + a.seat.card[1]) : out.look.setFromMatrixPosition(M))
   out.out = Math.min(1, b.up * 1.6) * (a.hand ? ease(AT.t / TAKE_S) : 1)
   out.held = b.up > 0.05
-  out.tip = 0
+  out.tip = out.back = 0
   return out
 }
