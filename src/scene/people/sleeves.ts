@@ -96,9 +96,11 @@ function solveArm(o: ArmBone) {
   if (left < 1e-4) o.quaternion.copy(Q); else o.quaternion.slerp(Q, k)
   st.still = left < 1e-4
   const slim = Math.max(SLIM, 1 - 0.35 * (long - 1))
-  o.scale.set(slim, long, slim)
+  // (item 1960: drawn out by its cuff's part being further off, whatever's between the two shared by both (sleeveCuff), not by the sleeve's own part being made that much longer: its normals with
+  // it leant along the arm, a grey sheen all down a dark sleeve)
+  o.scale.set(slim, 1, slim)
   // (its cuff put at its end whole: none of its length drawn out)
-  if (st.cuff) { st.cuff.position.set(0, (SLEEVE_ARM.len * (1 - long)) / long, 0); st.cuff.scale.set(1, 1 / long, 1) }
+  if (st.cuff) st.cuff.position.set(0, SLEEVE_ARM.len * (1 - long), 0)
   if (import.meta.env?.DEV) o.userData.reach = [AIM.turn, AIM.pushed, AIM.deep]
 }
 
@@ -153,15 +155,15 @@ export function addSleeves(at: THREE.Object3D, body: number[], o: { name: (s: 'L
 /**
  * (item 1851: drawn out to a cat, the cuff's slant and its turned-up band were drawn out with it: a long blue point past the hand) Which of a sleeve's
  * points are its cuff's (its open ring, slanted, its band, its lip and its inside: blender/common.py's sleeve, all within CUFF of its end once its slant's
- * taken off): moved by a part of their own at its end, as it's drawn out, not drawn out themselves. `pos` its shape's points, `at` them in the figure's
- * frame as made; an answer for each place in `pos`'s own
+ * taken off): moved by a part of their own at its end, as it's drawn out, not drawn out themselves. (item 1960) And how much of each of the rest goes with that part: as far down the sleeve as
+ * it is, so it's drawn out evenly between the two. `pos` its shape's points, `at` them in the figure's frame as made; an answer (0..1) for each place in `pos`'s own
  */
 const CUFF = 0.0415, SLANT = Math.tan(Math.PI / 6)
 export function sleeveCuff(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, side: number, at?: THREE.Matrix4) {
   const { T, a } = armOf(side), down = new THREE.Vector3().fromArray(a), v = new THREE.Vector3(), t = new THREE.Vector3().fromArray(T)
   const e2 = new THREE.Vector3().crossVectors(down, new THREE.Vector3().crossVectors(down, new THREE.Vector3(0, 0, 1)).normalize()).normalize()
   const key = (x: number, y: number, z: number) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)},${Math.round(z * 1e4)}`
-  const flat: number[] = [], along: number[] = []
+  const flat: number[] = [], along: number[] = [], part = new Map<string, number>()
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i)
     if (at) v.applyMatrix4(at)
@@ -170,8 +172,12 @@ export function sleeveCuff(pos: THREE.BufferAttribute | THREE.InterleavedBufferA
   }
   // (its end: the furthest down with the slant off; the puffed ring above it isn't slanted: all its points at one length down)
   const end = Math.max(...flat), puffed = along.filter((d) => Math.abs(d - 0.05) < 5e-4).length >= 8, mine = new Set<string>()
-  for (let i = 0; i < pos.count; i++) if (along[i] > 0.045 && flat[i] > end - CUFF && !(puffed && Math.abs(along[i] - 0.05) < 5e-4)) mine.add(key(pos.getX(i), pos.getY(i), pos.getZ(i)))
-  return (x: number, y: number, z: number) => (mine.has(key(x, y, z)) ? 1 : 0)
+  for (let i = 0; i < pos.count; i++) {
+    const k = key(pos.getX(i), pos.getY(i), pos.getZ(i))
+    if (along[i] > 0.045 && flat[i] > end - CUFF && !(puffed && Math.abs(along[i] - 0.05) < 5e-4)) mine.add(k)
+    else part.set(k, Math.min(1, Math.max(0, along[i] / SLEEVE_ARM.len)))
+  }
+  return (x: number, y: number, z: number) => { const k = key(x, y, z); return mine.has(k) ? 1 : part.get(k) ?? 0 }
 }
 
 export function sleeveShare(side: number, unit = 1) {

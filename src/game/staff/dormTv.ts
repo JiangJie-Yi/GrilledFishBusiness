@@ -10,13 +10,15 @@
 // - With it on, those at the table watch too; with it off (the player's doing), whoever wanted to watch has their handheld out instead.
 import { TV_LIST } from '@/data/tvChannels'
 import { unit } from './commute'
+import type { HomeAct } from './dormActs'
 
 export type Pastime = 'tv' | 'handheld' | 'table'
 /** what one of them settled on their cushion is doing just now */
 export type Upstairs = 'watch' | 'handheld' | 'table'
 /** (item 1245) what one of them up there is doing, for the hint over them: settled on their cushion (Upstairs), up the stair after work ('up'),
  * down it to work ('down'), off to their futon ('bed') or just up out of it ('woke') */
-export type DormDoing = Upstairs | 'up' | 'down' | 'bed' | 'woke' | 'bath' | 'soak'
+// (item 1960: and each of what they do with their time there, game/staff/dormActs; 'idle' with nothing just now)
+export type DormDoing = Upstairs | 'up' | 'down' | 'bed' | 'woke' | 'bath' | 'soak' | Exclude<HomeAct, 'tv'> | 'idle'
 /** a spell's length, in the clock's minutes */
 export const PASTIME_MIN = 40
 /** the channels the set gets */

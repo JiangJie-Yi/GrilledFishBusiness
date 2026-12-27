@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { NO_RAY } from '@/scene/interact/pickable'
@@ -8,6 +8,7 @@ import { getLights } from '@/scene/render/lightsStore'
 import { useFlare } from '@/scene/effects/lightFlare'
 import { FLARE, throughPaper } from '@/shops/grill/decor/lampFlares'
 import { AnchoredLight } from '@/scene/render/AnchoredLight'
+import { FLOOR, UP_LAMP } from '@/scene/props/floors'
 import { QUALITY } from '@/scene/render/quality'
 import { lampLit } from '@/shops/grill/decor/lampShades'
 import { nightGlow, skyNow } from './ambient'
@@ -222,11 +223,25 @@ throughPaper(LANTERN_SHADE_TATEWAKU, PENDANT_PAPER_LIT, 'pendant-paper-1712')
 const PENDANT_LIGHT = 4
 // (item 1473: its strength and reach by the part of the day (game/world/indoorTone's pendantByHour): weak by day beside the daylight, its
 // orange had the day looking like evening; by night a little stronger and reaching further, the tables between the lamps out of the dark)
+// (item 1960: the first of them lent to the lamp in the room upstairs while that's the floor looked at (scene/props/floors' UP_LAMP): hung over its low table, as bright as that lamp is; its own
+// again as the shop's looked at. LENT whose it is)
+const LENT: { by: object | null } = { by: null }
+const UP_LIGHT = { intensity: 13, distance: 13 }
 function PendantLight({ y }: { y: number }) {
   const lamp = useRef<THREE.PointLight | null>(null)
+  useEffect(() => {
+    LENT.by ??= lamp
+    return () => { if (LENT.by === lamp) LENT.by = null }
+  }, [])
   useFrame(() => {
     const l = lamp.current
     if (!l) return
+    if (FLOOR.up && LENT.by === lamp) {
+      l.position.set(UP_LAMP.x, UP_LAMP.y, UP_LAMP.z)
+      l.intensity = UP_LIGHT.intensity * UP_LAMP.k
+      l.distance = UP_LIGHT.distance
+      return
+    }
     const hour = pendantByHour(skyNow())
     const want = getLights().on ? PENDANT_LIGHT * hour.share : 0
     if (l.intensity !== want) l.intensity = want

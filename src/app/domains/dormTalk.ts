@@ -1,14 +1,20 @@
 // (item 1684, the owner's 「在二樓私底下的聊天內容也得顯示」) two of those living upstairs, sat awake in the room together, now and then have a
 // word in private: over their heads in the room (crewTalk's sayOver) and in the day's log under 二樓. What about, game/staff/dormChat's
 // dormTopic (how it stands between them, what the day held); the lines, data/dormTalk's.
+// (item 1960: said when the two of them are sat down to a chat, a word soon after the last, the first CHAT_MOST of the day in the log; and over what they're doing together (game/staff/homeWords:
+// a late bite, the television, the game, the housework), over their heads only)
 import { useEffect, useRef } from 'react'
 import { personName } from '@/data/people'
 import { DORM_TALK } from '@/data/dormTalk'
+import type { GameId } from '@/data/dormGames'
+import { DORM_LATE, HOME_ALONE, HOME_BOSS, HOME_LAUGH, HOME_TALK, type BossTopic, type HomeLine } from '@/data/homeTalk'
 import type { Lang } from '@/data/i18n'
 import { pairKey, pairNow, WORN_AT } from '@/game/staff/affinity'
 import { natureOf } from '@/game/staff/nature'
 import { callName } from '@/game/staff/closedTalk'
-import { CHAT_MOST, SETTLED_S, chatGap, dormTopic, opener } from '@/game/staff/dormChat'
+import { CHAT_MOST, chatGap, dormTopic, opener, type DormTopic } from '@/game/staff/dormChat'
+import { OWNER_AT_HOME } from '@/game/staff/dormHome'
+import { FIRST_S, SAY_GAP, homeWords, partOf, type HomeSay } from '@/game/staff/homeWords'
 import { mixed, roll, type Ties } from '@/game/staff/romance'
 import { CANDIDATES } from '@/game/staff/hiring'
 import type { Rota } from '@/game/staff/shifts'
@@ -18,6 +24,8 @@ import { moodFor, SHOP } from '@/game/world/shopState'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import type { Visit } from '@/game/guests/reputation'
 import { sayOver } from '@/shops/grill/staff/crewTalk'
+import { HOME_VISIT } from '@/shops/grill/bar'
+import { AT_HOME } from '@/shops/grill/rooms/dorm/homeNow'
 import { getClock } from '@/ui/kit/clockStore'
 import type { Worker } from '@/data/staff'
 import type { ChatCore } from '@/app/core/chat'
@@ -26,72 +34,126 @@ import type { ChatCore } from '@/app/core/chat'
 const BUSY_VISITS = 25
 /** raining enough to speak of */
 const RAINY = 0.3
-/** one word between two of them at a time in the room: the next pair waits this long after one begins (ms) */
-const ROOM_GAP = 9000
+/** one word between two of them at a time in the room: the next waits this long after the last is said (ms) */
+const ROOM_GAP = 2600
+/** the room not looked at for this long, nothing's said in it (ms) */
+const LOOKED = 1500
 /** (in development, `__dormTalk()`: the words said upstairs, who to whom, of what, when; `__dormTalkNow()` has the next pair's word at once) */
 const LOG: { a: string; b: string; topic: string; at: number; text: [string, string] }[] = []
 
 export function useDormTalk(chatCore: ChatCore, hiredNow: { current: Record<string, Record<string, Rota>> }, pairsNow: { current: Record<string, number> },
   tiesNow: { current: Ties }, visitsNow: { current: Visit[] }) {
   const { langRef, talk } = chatCore
-  const st = useRef({ pairs: new Map<string, { day: number; k: number; next: number; last: number }>(), roomAt: -1e9 })
+  const st = useRef({ pairs: new Map<string, { day: number; k: number; next: number; last: number }>(), roomAt: -1e9, said: new Map<string, number>(), used: new Map<string, number[]>(),
+    /** the owner's up there with them; and they've said their goodbyes */
+    boss: false, bye: false })
   useEffect(() => {
     const timers = new Set<number>()
     const later = (ms: number, f: () => void) => { const t = window.setTimeout(() => { timers.delete(t); f() }, ms); timers.add(t) }
+    const someone = (id: string): { w: Worker; r: Rota } | null => {
+      for (const [shop, ws] of Object.entries(hiredNow.current)) if (ws[id]) { const w = CANDIDATES[shop]?.find((x) => x.id === id); return w ? { w, r: ws[id] } : null }
+      return null
+    }
+    /** a word and its answer over the two of them, the next in the room after it */
+    const exchange = (a: string, b: string, topic: string, said: string, answer: string, face: 'mad' | 'shy' | 'happy' | null) => {
+      const one = sayOver(a, said, 0, 3200), replyAt = one.after + Math.max(1200, one.hold - 700), two = sayOver(b, answer, replyAt, 3200), now = performance.now()
+      if (face) { moodFor(a, face, 4200, { size: SMALL }); later(replyAt, () => moodFor(b, face, 4200, { size: SMALL })) }
+      st.current.roomAt = now + two.after + two.hold
+      if (import.meta.env.DEV) { LOG.push({ a, b, topic, at: now, text: [said, answer] }); if (LOG.length > 60) LOG.splice(0, 30) }
+      return replyAt
+    }
+    /** one of `n` lines, not one of those last said of this kind */
+    const fresh = (kind: string, ok: readonly number[]) => {
+      const was = st.current.used.get(kind) ?? [], free = ok.filter((i) => !was.includes(i)), from = free.length ? free : ok, i = from[Math.floor(Math.random() * from.length)]
+      st.current.used.set(kind, [...was, i].slice(-Math.max(1, Math.floor(ok.length * 0.6))))
+      return i
+    }
+    /** what stands between the two of them, or what the day held; whether there was anything */
+    const inPrivate = (a: string, b: string, force: boolean): boolean => {
+      const A = someone(a), B = someone(b), s = st.current, now = performance.now()
+      if (!A || !B) return false
+      const day = SHOP.day, c = getClock(), late = partOf(c.minute) === 'late', key = pairKey(a, b)
+      let p = s.pairs.get(key)
+      if (!p || p.day !== day) s.pairs.set(key, (p = { day, k: 0, next: 0, last: -1 }))
+      if (!force && (p.k >= CHAT_MOST || now < p.next)) return false
+      const busy = late && visitsNow.current.reduce((n, v) => n + (v.day === day ? 1 : 0), 0) >= BUSY_VISITS
+      const rain = rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) >= RAINY
+      // (item 1960: of the day at work only after it: the whole of it's still to come at noon)
+      const worn = (r: Rota) => late && r.fatigue >= WORN_AT, praised = (r: Rota) => late && r.praised === day
+      const topic = dormTopic(tiesNow.current[key], pairNow(pairsNow.current, a, b, natureOf(A.w), natureOf(B.w)), mixed(A.w.look, B.w.look), day,
+        { worn: worn(A.r) || worn(B.r), praised: praised(A.r) || praised(B.r), busy, rain }, p.k, key)
+      // (who begins: the one worn out, or praised, of their own day; else either)
+      const two = A.w.id < B.w.id ? [A, B] : [B, A]
+      let first = two[opener(key, day, p.k)]
+      if (topic === 'tired') first = worn(A.r) ? A : B
+      else if (topic === 'praised') first = praised(A.r) ? A : B
+      const second = first === A ? B : A, lang: Lang = langRef.current, pool = DORM_TALK[topic][lang]
+      const only = DORM_LATE[topic as DormTopic] ?? [], ok = pool.map((_, i) => i).filter((i) => late || !only.includes(i))
+      if (!ok.length) return false
+      let n = ok[Math.floor(roll(key, day, 51 + p.k) * ok.length)]
+      if (ok.length > 1 && n === p.last) n = ok[(ok.indexOf(n) + 1) % ok.length]
+      const nameA = personName(first.w, lang), nameB = personName(second.w, lang)
+      const [said, answer] = pool[n].map((x, q) => x.replaceAll('{n}', callName(q === 0 ? nameB : nameA, lang)))
+      // (and their faces as they say it: shy between two sweet on each other or going out, cross at odds, glad as good friends)
+      const replyAt = exchange(first.w.id, second.w.id, topic, said, answer,
+        topic === 'spat' || topic === 'cold' ? 'mad' : topic === 'newlove' || topic === 'dating' || topic === 'crush' ? 'shy' : topic === 'close' || topic === 'praised' ? 'happy' : null)
+      // (by name, as the rest of the staff's words in the log are: shopDay's sayStaff)
+      const line = (who: string, text: string) => `${who}${lang === 'ja' ? '「' : lang === 'en' ? ': ' : '：'}${text}${lang === 'ja' ? '」' : ''}`
+      talk('dorm', line(nameA, said))
+      later(replyAt, () => talk('dorm', line(nameB, answer)))
+      Object.assign(p, { k: p.k + 1, next: now + chatGap(key, day, p.k + 1) * 1000, last: n })
+      return true
+    }
+    /** a line for the hour it is, and the game they're at */
+    const fits = (l: HomeLine, game?: GameId) => (!l.at || l.at === partOf(getClock().minute)) && (!l.on || l.on === game)
+    /** with the owner up there with them: `first` who's to speak first (null: either) */
+    const withBoss = (topic: BossTopic, id: string, first: 'them' | 'owner' | null, game?: GameId): boolean => {
+      const pool = HOME_BOSS[topic], ok = pool.map((_, i) => i).filter((i) => fits(pool[i], game) && (!first || pool[i].first === first))
+      if (!ok.length) return false
+      const l = pool[fresh(`boss-${topic}-${first}`, ok)], [a, b] = l.first === 'owner' ? [OWNER_AT_HOME, id] : [id, OWNER_AT_HOME]
+      exchange(a, b, `boss-${topic}`, l[langRef.current][0], l[langRef.current][1], topic === 'won' || topic === 'both' ? 'happy' : null)
+      return true
+    }
+    /** over what they're at; over their heads only */
+    const over = (w: HomeSay): boolean => {
+      if (w.topic === 'private') return false
+      if (w.a === OWNER_AT_HOME || w.b === OWNER_AT_HOME) return withBoss(w.topic, w.a === OWNER_AT_HOME ? w.b : w.a, w.topic === 'won' ? (w.a === OWNER_AT_HOME ? 'owner' : 'them') : null, w.game)
+      const pool = HOME_TALK[w.topic], ok = pool.map((_, i) => i).filter((i) => fits(pool[i], w.game))
+      if (!ok.length) return false
+      const lang = langRef.current, nameOf = AT_HOME.nameOf!
+      // (at the housework it's the one not at it who speaks first; else either)
+      const [a, b] = w.topic === 'chore' || w.topic === 'won' || Math.random() < 0.5 ? [w.a, w.b] : [w.b, w.a], [said, answer] = pool[fresh(w.topic, ok)][lang]
+      exchange(a, b, w.topic, said.replaceAll('{n}', nameOf(b)), answer.replaceAll('{n}', nameOf(a)), w.topic === 'won' || w.topic === 'both' ? 'happy' : null)
+      return true
+    }
     const tick = (force = false) => {
       const now = performance.now(), s = st.current
-      if (!force && now - s.roomAt < ROOM_GAP) return
-      // (those living in, sat awake upstairs long enough to have settled)
-      const up: { w: Worker; r: Rota }[] = []
-      for (const [shop, ws] of Object.entries(hiredNow.current)) for (const [id, r] of Object.entries(ws)) {
-        const since = DORM_SAT.get(id)
-        if (!r.lives || since === undefined || (!force && now - since < SETTLED_S * 1000)) continue
-        const w = CANDIDATES[shop]?.find((x) => x.id === id)
-        if (w) up.push({ w, r })
+      if (now - AT_HOME.seen > LOOKED && !force) return
+      // (the owner come up to them, or off down again: a word as he does, before anything else's said)
+      const boss = AT_HOME.h.who.has(OWNER_AT_HOME), near = [...DORM_SAT.keys()].find((id) => id !== OWNER_AT_HOME)
+      if (!boss) s.boss = s.bye = false
+      else if (near && now > s.roomAt + 300) {
+        if (!s.boss) { s.boss = true; if (HOME_VISIT.t < 30) { withBoss('comes', near, null); return } }
+        if (HOME_VISIT.leave && !s.bye) { s.bye = true; withBoss('goes', near, null); return }
       }
-      if (up.length < 2) return
-      const day = SHOP.day, c = getClock()
-      const busy = visitsNow.current.reduce((n, v) => n + (v.day === day ? 1 : 0), 0) >= BUSY_VISITS
-      const rain = rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) >= RAINY
-      for (let i = 0; i < up.length; i++) for (let j = i + 1; j < up.length; j++) {
-        const A = up[i], B = up[j], key = pairKey(A.w.id, B.w.id)
-        let p = s.pairs.get(key)
-        // (a night's words begun afresh each business day, the first a little sooner than the rest)
-        if (!p || p.day !== day) s.pairs.set(key, (p = { day, k: 0, next: now + chatGap(key, day, 0) * 400, last: -1 }))
-        if (!force && (p.k >= CHAT_MOST || now < p.next)) continue
-        const worn = (r: Rota) => r.fatigue >= WORN_AT, praised = (r: Rota) => r.praised === day
-        const tie = tiesNow.current[key]
-        const topic = dormTopic(tie, pairNow(pairsNow.current, A.w.id, B.w.id, natureOf(A.w), natureOf(B.w)), mixed(A.w.look, B.w.look), day,
-          { worn: worn(A.r) || worn(B.r), praised: praised(A.r) || praised(B.r), busy, rain }, p.k, key)
-        // (who begins: the one worn out, or praised, of their own day; else either)
-        let first = opener(key, day, p.k) === 0 ? (A.w.id < B.w.id ? A : B) : (A.w.id < B.w.id ? B : A)
-        if (topic === 'tired') first = worn(A.r) ? A : B
-        else if (topic === 'praised') first = praised(A.r) ? A : B
-        const second = first === A ? B : A
-        const lang: Lang = langRef.current
-        const pool = DORM_TALK[topic][lang]
-        let n = Math.floor(roll(key, day, 51 + p.k) * pool.length)
-        if (pool.length > 1 && n === p.last) n = (n + 1) % pool.length
-        const nameA = personName(first.w, lang), nameB = personName(second.w, lang)
-        const [said, answer] = pool[n].map((x, q) => x.replaceAll('{n}', callName(q === 0 ? nameB : nameA, lang)))
-        const one = sayOver(first.w.id, said, 0, 3200)
-        const replyAt = one.after + Math.max(1200, one.hold - 700)
-        sayOver(second.w.id, answer, replyAt, 3200)
-        // (and their faces as they say it: shy between two sweet on each other or going out, cross at odds, glad as good friends)
-        const face = topic === 'spat' || topic === 'cold' ? 'mad' : topic === 'newlove' || topic === 'dating' || topic === 'crush' ? 'shy' : topic === 'close' || topic === 'praised' ? 'happy' : null
-        if (face) { moodFor(first.w.id, face, 4200, { size: SMALL }); later(replyAt, () => moodFor(second.w.id, face, 4200, { size: SMALL })) }
-        // (by name, as the rest of the staff's words in the log are: shopDay's sayStaff)
-        const line = (who: string, text: string) => `${who}${lang === 'ja' ? '「' : lang === 'en' ? ': ' : '：'}${text}${lang === 'ja' ? '」' : ''}`
-        talk('dorm', line(nameA, said))
-        later(replyAt, () => talk('dorm', line(nameB, answer)))
-        Object.assign(p, { k: p.k + 1, next: now + chatGap(key, day, p.k + 1) * 1000, last: n })
-        s.roomAt = now
-        if (import.meta.env.DEV) { LOG.push({ a: first.w.id, b: second.w.id, topic, at: now, text: [said, answer] }); if (LOG.length > 40) LOG.splice(0, 20) }
+      if (!force && now < s.roomAt + ROOM_GAP) return
+      for (const w of homeWords(AT_HOME.h)) {
+        const key = `${w.topic}|${pairKey(w.a, w.b)}`
+        if (!force && (w.t < FIRST_S || now - (s.said.get(key) ?? -1e9) < SAY_GAP[w.topic] * 1000)) continue
+        if (w.topic === 'private' ? !inPrivate(w.a, w.b, force) : !over(w)) continue
+        s.said.set(key, now)
         return
       }
+      if (!force) return
+      // (asked for at once, in development: any two of them awake)
+      const up = [...DORM_SAT.keys()]
+      if (up.length > 1) inPrivate(up[0], up[1], true)
     }
-    const t = window.setInterval(() => tick(), 1000)
+    AT_HOME.nameOf = (id) => { const lang = langRef.current; return id === OWNER_AT_HOME ? (lang === 'ja' ? '店長' : lang === 'en' ? 'Boss' : '老闆') : callName(personName(someone(id)?.w ?? ({ id } as Worker), lang), lang) }
+    AT_HOME.ended = (id, won) => { const l = HOME_ALONE[won ? 'won' : 'lost'][langRef.current]; if (performance.now() > st.current.roomAt) sayOver(id, l[Math.floor(Math.random() * l.length)], 500, 1800) }
+    AT_HOME.laughed = (id) => { const l = HOME_LAUGH[langRef.current]; if (Math.random() < 0.55 && performance.now() > st.current.roomAt) sayOver(id, l[Math.floor(Math.random() * l.length)], 0, 1200) }
+    const t = window.setInterval(() => tick(), 500)
     if (import.meta.env.DEV) Object.assign(window, { __dormTalk: () => LOG, __dormTalkNow: () => tick(true) })
-    return () => { window.clearInterval(t); for (const x of timers) window.clearTimeout(x); timers.clear() }
+    return () => { window.clearInterval(t); AT_HOME.laughed = AT_HOME.ended = AT_HOME.nameOf = null; for (const x of timers) window.clearTimeout(x); timers.clear() }
   }, [hiredNow, pairsNow, tiesNow, visitsNow, langRef, talk])
 }

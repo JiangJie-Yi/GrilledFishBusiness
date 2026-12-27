@@ -82,7 +82,7 @@ feature('貓的動作（翻肚、被摸、走路）', () => {
       Object.assign(w, { at, hand, arm })
       const a = armOf(1)
       w.wrist = new THREE.Vector3().fromArray(a.W).add(hand.position)
-      w.gap = () => { at.updateMatrixWorld(true); return arm.localToWorld(new THREE.Vector3(0, -SLEEVE_ARM.len, 0)).distanceTo(w.wrist) }
+      w.gap = () => { at.updateMatrixWorld(true); return arm.children[0].localToWorld(new THREE.Vector3(0, -SLEEVE_ARM.len, 0)).distanceTo(w.wrist) }
     })
     when('平常：袖口離手一大截', (w) => { expect(w.gap()).toBeGreaterThan(0.4) })
     then('摸貓時：袖口就在手腕邊', (w) => { reachArm(w.hand, 1); expect(w.gap()).toBeLessThan(0.07) })
@@ -92,7 +92,9 @@ feature('貓的動作（翻肚、被摸、走路）', () => {
       // (袖口斜的那一圈：高低差照原本的)
       const L = SLEEVE_ARM.len, across = p(0, -L).distanceTo(p(0, -L - 0.04))
       expect(across).toBeCloseTo(0.04, 5)
-      expect(p(0, -L).distanceTo(w.arm.localToWorld(new THREE.Vector3(0, -L, 0)))).toBeCloseTo(0, 5)
+      // (第 1960 項：袖身靠袖口那一節往外移來伸長，自己不拉長，深色的袖子才不會整條發白)
+      expect(w.arm.scale.y).toBe(1)
+      expect(p(0, -L).distanceTo(w.arm.localToWorld(new THREE.Vector3(0, -L, 0)))).toBeGreaterThan(0.3)
     })
     and('摸完收回來，袖子跟原本一樣長', (w) => { reachArm(w.hand, 0); w.gap(); expect(w.arm.scale.y).toBe(1) })
   })

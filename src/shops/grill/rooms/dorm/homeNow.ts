@@ -1,0 +1,143 @@
+// (item 1960, the owner's 「員工在2樓，沒事的時候也會做做其它事…整體很生活化」) What those living upstairs are about, as the room there has it while it's looked at: the one
+// director of them all (game/staff/dormHome) stepped a frame at a time, the pose each of them is in worked out from it (game/staff/dormPoses) and
+// handed to their figure, and what the rest of the room asks of it (is the table out, is the light on, who's in the way). Gone down from and soon up to again,
+// they're where they were; else found in the middle of something.
+import type * as THREE from 'three'
+import { natureBy } from '@/game/staff/nature'
+import { pairNow } from '@/game/staff/affinity'
+import { lightsOut, type SitsUp } from '@/game/staff/dormLife'
+import type { GameId } from '@/data/dormGames'
+import { matchAt, newMatch, type Match } from '@/game/staff/dormGame'
+import { OWNER_AT_HOME, endGame, gameAlone, gamePair, newDay, newHome, setAct, stepHome, type Home, type HomeCtx, type HomePerson } from '@/game/staff/dormHome'
+import type { HomeAct } from '@/game/staff/dormActs'
+import { blendPose, copyPose, homePose, newPose, type HomeFace, type HomePose, type PoseIn } from '@/game/staff/dormPoses'
+import type { Pt } from '@/game/staff/dormPlaces'
+import { keep } from '@/game/system/hotKeep'
+import { TIES_NOW } from '@/game/world/dormNow'
+import { CREW_BONDS, STAFF_TALK, STAFF_TIRED } from '@/game/world/shopState'
+import { getClock } from '@/ui/kit/clockStore'
+
+/** what a figure up here is told (its group's userData, StaffFigure's job): how they hold themselves, their face; and their body, told back, for what's in their hands */
+export type HomeJob = { home: HomePose | null; homeBody?: THREE.Object3D; face?: HomeFace }
+/** a pose as it's drawn: eased from the one before (`from`) as what they're at changes (`key`) */
+type Drawn = { pose: HomePose; from: HomePose; to: HomePose; key: string; at: number }
+
+/** the room looked away from this long (ms), they've got on with something else by the time it's looked at again */
+const AWAY_MS = 20000
+/** from one pose to the next (s) */
+const BLEND_S = 0.35
+
+export const AT_HOME = keep(import.meta.hot, 'AT_HOME_1960', {
+  h: newHome(1), seen: -1e9,
+  jobs: new Map<string, HomeJob>(), drawn: new Map<string, Drawn>(),
+  /** others up and about in the room who aren't at anything of the director's (coming up the stair, to and from the bath, to bed; the owner at the safe): where, and when that
+   * was last said (performance.now()) */
+  walkers: new Map<string, Pt & { at: number }>(),
+  /** no futon's laid: the table's out; someone's asleep; the television's held off by the player */
+  table: true, asleep: false, tvOff: false,
+  /** whether each of those living in (by their place) is seen up there just now */
+  here: [] as boolean[],
+  /** the light's out for the night; and how much of the lamp is lit just now (0..1, eased) */
+  out: false, lamp: 1,
+  /** told as a comic gets a laugh out of one of them, and as one at the game by themselves has won it or lost it (app/domains/dormTalk has it said) */
+  laughed: null as ((id: string) => void) | null, ended: null as ((id: string, won: boolean) => void) | null,
+  /** what the others call them, for the game's screen (the same hook's; in the page's language) */
+  nameOf: null as ((id: string) => string) | null,
+  /** the match on the console as it stands (null: none), whoever's on the left of the screen and on its right (null: the console itself) */
+  match: null as Match | null, players: [null, null] as [string | null, string | null],
+  /** the game shown off with nobody at it (the player's click on the console with nobody up here): since when (performance.now()), which, its own number */
+  demo: { at: -1e9, game: 'race' as GameId, seed: 0 },
+  /** how many things two of them have done together up here since the last day's end, by their pair's key (app/domains/hearts takes them then) */
+  did: {} as Record<string, number>,
+})
+// (in development: what's going on up there to look at, and one of them set to something at once, __homeAct('staff-id', 'manga'))
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __atHome: AT_HOME, __homeAct: (id: string, act: HomeAct, other: string | null = null, there = true) => setAct(AT_HOME.h, id, act, other, HOME_CTX, there) })
+
+/** the console showing itself off, this long (ms) */
+export const DEMO_MS = 30000
+const MATCH = newMatch()
+/** the match on the console just now: the two at it, one by themselves, or its own show; the two on the screen as they sit, left and right of one another */
+function matchNow(h: Home, now: number): Match | null {
+  const A = AT_HOME, pair = gamePair(h), one = pair ? null : gameAlone(h), who = A.players
+  if (pair) {
+    const first = pair.seats[0] === 1 ? 1 : 0
+    who[first] = pair.ids[0]; who[1 - first] = pair.ids[1]
+    if (pair.on) return matchAt(pair.game ?? 'race', pair.seed, pair.t, pair.len, MATCH)
+    // (one of them sat there pad in hand, the other still to come: its title, going on and off)
+    const p = h.who.get(pair.ids[0]), q = h.who.get(pair.ids[1])
+    if (![p, q].some((x) => x?.pair === pair && x.beats[x.n]?.gate && x.low >= 1 && !x.way)) return null
+    return matchAt(pair.game ?? 'race', pair.seed, 0.42 + (h.t % 0.83), pair.len, MATCH)
+  }
+  if (one) { who[0] = null; who[1] = one.id; return matchAt(one.game, one.r, one.t, one.beats[one.n].s, MATCH) }
+  if (now - A.demo.at < DEMO_MS) { who[0] = who[1] = null; return matchAt(A.demo.game, A.demo.seed, (now - A.demo.at) / 1000, DEMO_MS / 1000, MATCH) }
+  return null
+}
+
+const WHO = { nature: undefined as ReturnType<typeof natureBy>, worn: false }
+export const HOME_CTX: HomeCtx = {
+  minute: 0, tvOff: false, table: true, asleep: false,
+  of: (id) => { WHO.nature = id === OWNER_AT_HOME ? 'sunny' : natureBy(id); WHO.worn = STAFF_TIRED.has(id); return WHO },
+  bond: (a, b) => (a === OWNER_AT_HOME ? CREW_BONDS.get(b) ?? 50 : b === OWNER_AT_HOME ? CREW_BONDS.get(a) ?? 50 : pairNow(TIES_NOW.pairs, a, b, natureBy(a), natureBy(b))),
+}
+/** whether a word of theirs is being said over their head just now */
+const saying = (id: string, now: number) => { for (const w of STAFF_TALK) if (w.id === id && now >= w.at && now < w.out + 250) return true; return false }
+
+const IN: PoseIn = { pose: 'idle', t: 0, s: 0, hold: null, seed: 0, r: 0, seat: 0, pt: -1, side: 0, says: false, hears: false, steer: 0, tense: 0, end: 0, ended: 0 }
+/** what they look like at it, eased from what they were at */
+function poseOf(h: Home, p: HomePerson, dt: number, now: number): Drawn {
+  let d = AT_HOME.drawn.get(p.id)
+  if (!d) AT_HOME.drawn.set(p.id, (d = { pose: newPose(), from: newPose(), to: newPose(), key: '', at: 9 }))
+  const b = p.beats[p.n], walking = !!p.way && !b?.round, down = !p.way && (p.low < 1 || p.stance !== b?.stance) && p.stance !== 'stand'
+  IN.pose = walking ? 'walk' : down ? 'down' : b?.gate && p.pair && !p.pair.on ? (b.pose === 'chat' ? 'wait' : b.pose) : b?.pose ?? 'idle'
+  IN.t = walking ? h.t + p.seed * 9 : p.t; IN.s = b?.s ?? 1
+  IN.hold = p.hold; IN.seed = p.seed; IN.r = p.pair ? p.pair.seed : p.r; IN.seat = p.seat < 0 ? 3 : p.seat
+  IN.pt = p.pair?.on ? p.pair.t : -1; IN.side = p.side
+  IN.says = saying(p.id, now); IN.hears = !!p.pair && saying(p.pair.ids[1 - p.side], now)
+  // (at the game: how the match has them)
+  const m = b?.pose === 'game' ? AT_HOME.match : null, i = m && AT_HOME.players[1] === p.id ? 1 : 0
+  IN.steer = m ? m.steer[i] : 0; IN.tense = m ? m.tense[i] : 0; IN.end = m ? m.end[i] : 0; IN.ended = m && m.phase === 'result' ? m.t : 0
+  const key = `${IN.pose}:${walking || down ? '' : p.act}:${p.n}`
+  if (key !== d.key) { if (d.key) copyPose(d.pose, d.from); d.at = d.key ? 0 : 9; d.key = key }
+  d.at += dt
+  homePose(IN, d.to)
+  const k = Math.min(1, d.at / BLEND_S)
+  if (k >= 1) copyPose(d.to, d.pose)
+  else blendPose(d.from, d.to, k * k * (3 - 2 * k), d.pose)
+  return d
+}
+/** everything of theirs on by `dt` (the scene's step, at the game's speed): `day` the clock's day, `all` those living in, whether each is up here and their turn in the bath
+ * (for the light going out: game/staff/dormLife); `sit` how long they sit up after the last of those */
+export function stepAtHome(dt: number, nowS: number, all: readonly SitsUp[], sit?: number) {
+  const A = AT_HOME, now = performance.now(), ck = getClock()
+  if (now - A.seen > AWAY_MS) { A.h = newHome((Math.floor(now) ^ 0x5bd1e995) >>> 0); A.drawn.clear(); A.walkers.clear() }
+  A.seen = now
+  const h = A.h
+  // (a day up here from ten to ten: the washing and the sweeping done again each)
+  newDay(h, Math.floor((nowS - 600) / 1440), ck.minute)
+  const c = HOME_CTX
+  c.minute = ck.minute; c.tvOff = A.tvOff; c.table = A.table; c.asleep = A.asleep
+  // (once out, out till the morning, whoever goes down or comes up meanwhile)
+  const m = ck.minute, night = m >= 4 * 60 && m < 11 * 60
+  if (!night) A.out = false
+  else if (!A.out) A.out = lightsOut(m, nowS, all, sit)
+  h.guests.length = 0
+  for (const [id, w] of A.walkers) { if (now - w.at > 400) A.walkers.delete(id); else if (!h.who.has(id)) h.guests.push(w) }
+  // (the set switched off on them at it: the pads down)
+  if (A.tvOff && (gamePair(h)?.on || gameAlone(h))) endGame(h, true)
+  stepHome(h, dt, c)
+  const was = A.match?.phase, m0 = (A.match = matchNow(h, now)), alone = m0 && was === 'play' && m0.phase === 'result' && !A.players[0] ? A.players[1] : null
+  if (alone) A.ended?.(alone, m0!.end[1] > 0)
+  for (const p of h.who.values()) {
+    const job = A.jobs.get(p.id)
+    if (!job) continue
+    const d = poseOf(h, p, dt, now)
+    job.home = d.pose
+    if (d.pose.face === 'laugh' && job.face !== 'laugh' && p.act === 'manga') A.laughed?.(p.id)
+    job.face = d.pose.face ?? undefined
+  }
+}
+/** someone of the room's others, where they are this frame */
+export function walkerAt(id: string, x: number, z: number) {
+  const w = AT_HOME.walkers.get(id)
+  if (w) { w.x = x; w.z = z; w.at = performance.now() } else AT_HOME.walkers.set(id, { x, z, at: performance.now() })
+}

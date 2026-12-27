@@ -11,6 +11,11 @@ export const DORM_LAYER = 7
 export const DORM_MASK = 1 << DORM_LAYER
 /** whether the floor upstairs is the one drawn (the shop's sun's shadow map not drawn again meanwhile: App's ShadowPacer) */
 export const FLOOR = { up: false }
+/**
+ * (item 1960) The lamp in the room upstairs: where it hangs (the world's), how much of it is lit (0..1; rooms/DormRoom sets both each frame). No light of its own: one more in the scene, or one less, has every material
+ * compiled again. The first of the shop's pendant lamps is lent to it while the floor up there is the one looked at (dining/pendant's PendantLight), the shop's own not drawn meanwhile.
+ */
+export const UP_LAMP = { x: 0, y: 0, z: 0, k: 0 }
 /** a subtree put on the room upstairs' layer, and only that one */
 export function toDorm(root: THREE.Object3D) {
   root.traverse((o) => { if (o.layers.mask !== DORM_MASK) o.layers.mask = DORM_MASK })

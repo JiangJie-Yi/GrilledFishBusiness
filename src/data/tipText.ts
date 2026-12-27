@@ -2,6 +2,7 @@
 // their Japanese and English, looked up as the label's drawn (ui/HoverTip), each line of a hint on its own ('｜' between them, '・' too); a
 // few with a number in them matched by their shape. What isn't here is shown as it was written.
 import type { Lang } from './i18n'
+import { CONSOLE_NAME, GAMES, GAME_NAMES } from './dormGames'
 import { TV_LIST } from './tvChannels'
 
 export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
@@ -675,6 +676,16 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下敲敲門: ['クリックでノック', 'Click to knock'],
   電視: ['テレビ', 'TV'],
   關著: ['消えている', 'Off'],
+  // (item 1960: the game console by it: who a click has at it)
+  [CONSOLE_NAME.zh]: [CONSOLE_NAME.ja, CONSOLE_NAME.en],
+  '左鍵：叫他們收起來': ['左クリック：もう終わりにさせる', 'Left-click: call it a day'],
+  '左鍵：關掉': ['左クリック：消す', 'Left-click: off'],
+  '左鍵：叫兩個人來玩一場': ['左クリック：ふたり呼んで一戦', 'Left-click: get two of them playing'],
+  '左鍵：找老闆上來一起玩': ['左クリック：店主を呼んで一緒に', 'Left-click: have the owner up for a game'],
+  '左鍵：叫人來練一場': ['左クリック：ひとりで特訓', 'Left-click: get in some practice'],
+  '左鍵：看示範畫面': ['左クリック：デモを見る', 'Left-click: watch the demo'],
+  '大家在睡覺，先別開': ['みんな寝ているのでまた後で', 'Everyone’s asleep: not now'],
+  '打電動中': ['ゲーム中', 'A game’s on'],
   '左鍵打開、右鍵換台': ['左クリックでつける、右クリックで次のチャンネル', 'Left-click on, right-click next channel'],
   '左鍵關掉、右鍵靜音': ['左クリックで消す、右クリックで消音', 'Left-click off, right-click mute'],
   '左鍵關掉、右鍵開聲音': ['左クリックで消す、右クリックで音を出す', 'Left-click off, right-click sound on'],
@@ -876,6 +887,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '兩個座位共用的竹編小垃圾桶，放用過的紙巾': ['二席で共用の竹編みの小さなごみ箱、使ったティッシュ用', 'A little woven bamboo bin for used tissues, shared by two places'],
 }
 
+/** (item 1960) a console game by its Chinese name, in the page's language */
+const gameIn = (zh: string, lang: 'ja' | 'en') => { const g = GAMES.find((x) => GAME_NAMES[x].zh === zh); return g ? GAME_NAMES[g][lang] : zh }
 /** what's put together with a number in it: its shape, and the same said in Japanese and in English */
 const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   // (items 1715, 1716: what the meters have counted today, and read)
@@ -911,6 +924,9 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^(\d+) 位客人在看，耐心只掉一半$/, (m) => `${m[1]}人が見ている（我慢の減りが半分）`, (m) => `${m[1]} watching: patience lost half as fast`],
   // (the television's channel (item 660): its number, and what's on, looked up as a name is)
   // (the televisions' channels: data/tvChannels)
+  // (item 1960: the game console's: what's on it, what a right click puts on next)
+  [/^正在玩：(.+)$/, (m) => `プレイ中：${gameIn(m[1], 'ja')}`, (m) => `Now playing: ${gameIn(m[1], 'en')}`],
+  [/^右鍵：換成(.+)$/, (m) => `右クリック：${gameIn(m[1], 'ja')}に替える`, (m) => `Right-click: ${gameIn(m[1], 'en')}`],
   [/^第 (\d+) 台：(.+)$/, (m) => `${m[1]}：${TV_LIST[Number(m[1]) - 1]?.name.ja ?? m[2]}`, (m) => `Channel ${m[1]}: ${TV_LIST[Number(m[1]) - 1]?.name.en ?? m[2]}`],
   [/^點一下抽一張$/, () => 'クリックで1枚取る', () => 'Click to take one'],
   // (item 1388: the stone lantern's candle; item 1811: how much of it's burnt, after 點著・ or 熄著・; item 1652: the matches left in its box)

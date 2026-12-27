@@ -10,6 +10,7 @@ import { HANG_AGAIN, HANG_AT, HANG_BOW, HANG_HANDS, hangOf, SCOLD_NOW } from '@/
 import { rimmedOblong } from './trayGeometry'
 import { featuresOf, variantOf, type CrewVariant } from '@/data/crewLook'
 import type { Acting } from '@/game/staff/acting'
+import type { HomePose } from '@/game/staff/dormPoses'
 import { PREP_PIECES, type Lies } from '@/game/staff/prepWork'
 import { greetsSo, type Said } from '@/game/staff/crewActs'
 import { backFrom, clearOf, handOn, HEAD_MID, newHandWay, roundHim } from '@/game/staff/handWay'
@@ -347,6 +348,17 @@ function limitRound(hand: THREE.Object3D, was: THREE.Vector3, ready: boolean, dt
   if (told) roundHim(hand.position, HAND_FROM, HAND_TO, HEAD_AT); else clearOf(hand.position, HEAD_AT)
   was.copy(hand.position)
 }
+/** (item 1960) a hand put where what they're doing upstairs has it (`h`; as much of it as `h.k`); `undo` out of the frame they stand in into their body's */
+function homeHand(h: HomePose['l'], hand: THREE.Object3D, undo: THREE.Matrix4) {
+  if (h.k <= 0) return
+  UPST_P.set(h.x, h.y, h.z)
+  if (h.on > 0) UPST_P.lerp(UPST_ON.set(h.x, h.y, h.z).applyMatrix4(undo), h.on)
+  hand.position.lerp(UPST_P, h.k)
+  hand.rotation.x += (h.rx - hand.rotation.x) * h.k
+  hand.rotation.y += (h.ry - hand.rotation.y) * h.k
+  hand.rotation.z += (h.rz - hand.rotation.z) * h.k
+}
+const UPST_P = new THREE.Vector3(), UPST_ON = new THREE.Vector3()
 /** where a lean to their work bends them, a share of their height up from their feet (a counter's top on them) (item 387) */
 export const LEAN_WAIST = 0.55
 /** (a scratch vector: the figure's scale, for its emotes' height in its own frame, item 381) */
@@ -794,21 +806,39 @@ function talkOf(id: string) {
   for (let i = 0; i < STAFF_TALK.length; i++) if (STAFF_TALK[i].id === id) return STAFF_TALK[i]
   return undefined
 }
-/** (item 1245) the hint over one of the shop's own off duty (not of the hired: nothing for a click to open), by what they're doing up there
- * (DormRoom's residents), [zh, ja, en]; 'off' anywhere else */
-const OFF_HINT: Record<DormDoing | 'off', readonly [string, string, string]> = {
-  watch: ['下班了・在看電視', '退勤後・テレビを見ている', 'Off duty · Watching TV'],
-  handheld: ['下班了・在打電動', '退勤後・ゲームをしている', 'Off duty · Playing a game'],
-  table: ['下班了・在喝茶', '退勤後・お茶を飲んでいる', 'Off duty · Having tea'],
-  up: ['下班了・上樓休息', '退勤後・二階で休む', 'Off duty · Going up to rest'],
+/** (item 1245) what one of those upstairs is doing (DormRoom's residents), said by the hint over them, [zh, ja, en]; item 1960: each thing they do there, over the hired as
+ * well (what a click opens after it) */
+const HOME_HINT: Record<DormDoing, readonly [string, string, string]> = {
+  watch: ['在看電視', 'テレビを見ている', 'Watching TV'],
+  handheld: ['在玩掌機', '携帯ゲーム中', 'On their handheld'],
+  table: ['在喝茶', 'お茶を飲んでいる', 'Having tea'],
+  tea: ['在喝茶', 'お茶を飲んでいる', 'Having tea'],
+  book: ['在看書', '読書中', 'Reading'],
+  manga: ['在看漫畫', '漫画を読んでいる', 'Reading a comic'],
+  phone: ['在滑手機', 'スマホを見ている', 'On their phone'],
+  diary: ['在寫日記', '日記を書いている', 'Writing their diary'],
+  stretch: ['在做伸展', 'ストレッチ中', 'Stretching'],
+  vacuum: ['在吸地板', '掃除機をかけている', 'Vacuuming'],
+  wipe: ['在擦桌子', 'ちゃぶ台を拭いている', 'Wiping the table'],
+  fold: ['在摺衣服', '洗濯物をたたんでいる', 'Folding the washing'],
+  towels: ['在晾毛巾', 'タオルを干している', 'Hanging up towels'],
+  nap: ['在打盹', 'うたた寝中', 'Having a nap'],
+  chat: ['在聊天', 'おしゃべり中', 'Chatting'],
+  supper: ['在吃宵夜', '夜食中', 'Having a late bite'],
+  game: ['在打電動', 'ゲーム中', 'At the game console'],
+  practice: ['一個人在練電動', '一人でゲームの特訓中', 'Practising at the console'],
+  idle: ['在休息', 'ひと休み中', 'Taking it easy'],
+  up: ['上樓休息', '二階で休む', 'Going up to rest'],
   down: ['下樓準備上班', '出勤の支度', 'Going down to work'],
-  bed: ['下班了・準備睡覺', '退勤後・もう寝る', 'Off duty · Off to bed'],
+  bed: ['準備睡覺', 'もう寝る', 'Off to bed'],
   woke: ['剛起床', '起きたところ', 'Just up'],
   // (item 1244: their turn in the bath upstairs)
-  bath: ['下班了・去洗澡', '退勤後・お風呂へ', 'Off duty · Off to the bath'],
-  soak: ['下班了・泡澡中', '退勤後・湯船につかっている', 'Off duty · Soaking in the bath'],
-  off: ['下班了', '退勤後', 'Off duty'],
+  bath: ['去洗澡', 'お風呂へ', 'Off to the bath'],
+  soak: ['泡澡中', '湯船につかっている', 'Soaking in the bath'],
 }
+/** one of the shop's own off duty (not of the hired: nothing for a click to open): just that, and what they're doing if they're up there */
+const OFF_WORD = ['下班了', '退勤後', 'Off duty'] as const
+const offHint = (doing: DormDoing | null, k: 0 | 1 | 2) => (!doing ? OFF_WORD[k] : doing === 'down' || doing === 'woke' ? HOME_HINT[doing][k] : `${OFF_WORD[k]}${k === 2 ? ' · ' : '・'}${HOME_HINT[doing][k]}`)
 function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false, upstairs = null, yukata = false, acting, board = false, swaps = false }: { id: string; role: Role; look: StaffLook; moving?: boolean
   /** (item 1828) the acting over their pose, frame by frame, in place of their job's (the motion editor's, on its stage) */
   acting?: () => Acting | null
@@ -924,11 +954,13 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const hired = CREW_BONDS.has(id)
     // (item 1245, the owner's 「這樣顯示很怪」 over the second cook upstairs, 二廚／下班了: what they're doing said, the television, their game,
     // their tea, on the stair)
-    if (off && !hired) { const w = OFF_HINT[upstairs ?? 'off']; return l.startsWith('ja') ? w[1] : l.startsWith('en') ? w[2] : w[0] }
+    const k = l.startsWith('ja') ? 1 : l.startsWith('en') ? 2 : 0
+    if (off && !hired) return offHint(upstairs, k)
     if (!hired) return ''
     // (item 1975: out on their break in the middle of the shift, not done for the day)
     if (off && onBreak(id)) return l.startsWith('ja') ? '休憩中' : l.startsWith('en') ? 'On their break' : '休息中'
-    if (off) return l.startsWith('ja') ? '退勤後・クリック：ねぎらう・付き合う' : l.startsWith('en') ? 'Off duty · Click: thank them or keep them company' : '下班了・點一下：慰勞或陪伴'
+    // (item 1960: upstairs, what they're at said in place of just off duty)
+    if (off) { const w = upstairs ? HOME_HINT[upstairs][k] : OFF_WORD[k]; return k === 1 ? `${w}・クリック：ねぎらう・付き合う` : k === 2 ? `${w} · Click: thank them or keep them company` : `${w}・點一下：慰勞或陪伴` }
     return l.startsWith('ja') ? 'クリック：褒める・急かす' : l.startsWith('en') ? 'Click: praise or hurry them' : '點一下：稱讚或催促'
   }, [id, offDuty, asleep, upstairs])
   // (their face (setExpression): what they're doing says it; a squash and stretch as it changes, or as they start to say something)
@@ -1350,7 +1382,13 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (item 1868) drinking: how far back their head goes with it (radians), how full their cheeks are (0..1) */
       sipHead?: number; sipPuff?: number
       /** (item 1300) their face as their errand has it (GuestBar3D's: drinking a drink of their own), over their own as the `face` asked is */
-      face?: CrewFace } | undefined
+      face?: CrewFace
+      /** (item 1960, the owner's 「看看書、看看漫畫或電視、幫忙打掃…整體很生活化」) upstairs, off duty: how they hold themselves at what they're doing there
+       * (game/staff/dormPoses, worked out by rooms/dorm), over their own standing and breathing; and their body, set here, for what's in their hands to go
+       * with it */
+      home?: HomePose | null; homeBody?: THREE.Object3D } | undefined
+    const home = job?.home ?? null
+    if (home && job) job.homeBody = fig.body
     const going = moving || !!job?.walking
     // (how much of them shows: their own copies of the materials while they're fading, the shared ones back after; their ink line thinned
     // with them to nothing (as the customers' is: put away at once, it went in a blink before the rest of them))
@@ -1434,7 +1472,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 1654, the owner's 「測到這邊明明沒有客人，有點像在瞎忙，不像真人」: nor at the till, sat over its keys with nobody to ring up: tapped
     // at them two seconds in every seven the whole of a dead hour; its own work, a payment or a takeaway's bag, puts their hands to it)
     const tapping = seated === true && satK >= 1 && (t + seed) % 7 < 2.2 && nap !== 'doze' && nap !== 'startle' && !job?.counter
-    const asked = faceAsked ?? job?.face
+    // (item 1960: upstairs, their own face for what they're at, but while a word of theirs is up, or something's come over them)
+    const asked = faceAsked ?? (home && (word || (CREW_MOOD.get(id)?.until ?? 0) > performance.now()) ? undefined : job?.face)
     let face: CrewFace = asked ?? (now - RUSH.at < 2500 ? 'panic' : job?.prep || job?.fanNow || (cook && fanning.current) || tapping || job?.wipe !== undefined || job?.sweep !== undefined || job?.floorWipe !== undefined || slack ? 'focused'
       : job?.carry || job?.stretch || (job?.nod ?? 0) > 0.2 ? 'happy' : 'idle')
     // (item 368: the shop's mood on them a while (praise, a raise, a cut, a word with a colleague: CREW_MOOD) over their idle or their work's
@@ -1467,7 +1506,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (a cook who helps out on the floor has a figure there too, one of the two hidden: that one at whatever the one that's seen is at (moodPose's `as`))
     const A = (actor.current ??= newActor(seed, viewer ? null : id))
     if (viewer) { CUE.mood = faceAsked && !acting ? ACT_OF_FACE[faceAsked] ?? null : null; CUE.size = sizeOfFace(faceAsked); if (!faceOnly) { pressed(A, faceAsked ?? null, now / 1000); ON_STAND.c = crewFaceSheet(...CREW_LOOK[work]).image as HTMLCanvasElement } }
-    else if (asked || !inRoom || asleep || nap === 'doze') CUE.mood = null
+    else if (asked || !inRoom || asleep || nap === 'doze' || home) CUE.mood = null
     else {
       const told = SCOLD_NOW.size ? SCOLD_NOW.get(id) : undefined
       CUE_IN.emote = shows; CUE_IN.feel = mood && mood.until > now ? mood : null; CUE_IN.jolted = jolted >= 0 && jolted < JOLT_FACE
@@ -1477,7 +1516,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     {
       const bent = job?.sweep !== undefined || job?.floorWipe !== undefined || job?.mopping !== undefined || !!job?.stoop, mid = satK > 0 && satK < 1
-      const atIt = !!job?.act || (!!job?.handsAt && !job?.rest) || !!job?.reachR || !!job?.prep || !!job?.fanNow || !!job?.broom || !!job?.mop || job?.wipe !== undefined || job?.scrub !== undefined || job?.shape !== undefined || !!job?.stretch || slack
+      const atIt = !!job?.act || (!!job?.handsAt && !job?.rest) || !!job?.reachR || !!job?.prep || !!job?.fanNow || !!job?.broom || !!job?.mop || job?.wipe !== undefined || job?.scrub !== undefined || job?.shape !== undefined || !!job?.stretch || slack || !!home
       const held = heldAs.current && holdK.current > 0.05, load = !!job?.carry || !!job?.holds || !!job?.holding || (held && trays && hugK.current < 0.9)
       const free = !held && !load && !atIt && !bent && !mid && (satK <= 0 || !!job?.rest)
       ACT_ROOM.head = bent ? 0.5 : 1
@@ -1574,7 +1613,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     fig.body.rotation.x += fig.waist ? sorry * (1 - hang) : Math.max(sorry, HANG_BOW * hang)
     // (and, standing free (not at a task that holds them: the till, a wipe, a sweep, a reach, the handheld), looking about now and then)
-    const free = satK < 1 && !slack && !job?.handsAt && !job?.reachR && job?.wipe === undefined && job?.sweep === undefined && job?.floorWipe === undefined && job?.mopping === undefined && !job?.broom && !job?.mop && !id.startsWith('viewer-')
+    const free = satK < 1 && !slack && !home && !job?.handsAt && !job?.reachR && job?.wipe === undefined && job?.sweep === undefined && job?.floorWipe === undefined && job?.mopping === undefined && !job?.broom && !job?.mop && !id.startsWith('viewer-')
     // (item 1654: and sat at the till with nothing to do, their hands resting where they are on its counter: round in the seat to the door, the
     // clock, the room (roasting/crewWalk's look about, game/staff/quietTill), or whoever's come in, not as far as stood (LOOK_SAT); not dozing)
     const sitLook = satK >= 1 && !!job?.counter && !!job?.rest && !slack && nap === 'awake'
@@ -1682,6 +1721,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       }
       if (fig.head) layHeadActing(act, fig.head, null, HEAD_PIVOT)
     }
+    if (home) { layTrunkActing(home.a, fig.body); if (fig.head) layHeadActing(home.a, fig.head, null, HEAD_PIVOT) }
     if (fig.head) sipOn(fig.head, job?.sipHead, job?.sipPuff)
     // (item 675: a server's tray put by for an errand, their hands down at their sides, swinging as they walk (held out before them still,
     // at the tray's height, holding nothing, they went into the sink's cabinet as they stood at it); out to hold it and back eased, a
@@ -1754,6 +1794,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       if (fig.waist && headLook.current !== 0) fig.waist.rotation.y += headLook.current
     }
     if (act) layWaistActing(act, fig.body, fig.waist)
+    if (home) layWaistActing(home.a, fig.body, fig.waist)
     // (item 1406: and put down on the bar beside a place they clear: where it is from them)
     const offX = trays ? job?.trayOff?.[0] ?? 0 : 0, offZ = trays ? job?.trayOff?.[1] ?? 0 : 0, trayTurn = trays ? job?.trayTurn ?? 0 : 0
     // (item 1829: back from their own tray as it's lifted up before their chin (over the sink's top, by the bins): leant into their walk, their head down to what they're at, its
@@ -2025,8 +2066,14 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 1829: their head as it's nodded now, its middle, for their hands to go round)
     if (fig.head && fig.waist) { fig.head.updateMatrix(); fig.waist.updateMatrix(); HEAD_AT.set(0, HEAD_MID.up, HEAD_MID.on).applyMatrix4(fig.head.matrix).applyMatrix4(fig.waist.matrix) }
     // (item 1931: at a drinks fridge, their sleeves drawn out to their hands as far as those are out, as a customer's)
-    reachArm(fig.handL, (job?.armL ?? 0) * reachK.current)
-    reachArm(fig.handR, (job?.armR ?? 0) * reachK.current)
+    reachArm(fig.handL, home ? home.l.arm * home.l.k : (job?.armL ?? 0) * reachK.current)
+    reachArm(fig.handR, home ? home.r.arm * home.r.k : (job?.armR ?? 0) * reachK.current)
+    // (item 1960: upstairs, their hands at what they're doing there: with their body, or (`on`) where it is on the table however they lean)
+    if (home) {
+      fig.body.updateMatrix(); UNDO.copy(fig.body.matrix).invert()
+      if (fig.handL) homeHand(home.l, fig.handL, UNDO)
+      if (fig.handR) homeHand(home.r, fig.handR, UNDO)
+    }
     if (reachK.current > 0.002) {
       // (up first, then out to it, and back the same way: in a line from their side to what's on a counter as high as their chin, the hand
       // went through the counter's front and its top's slab on its way (item 509: the third cook's at the rice, the soup, the grater))
@@ -2071,7 +2118,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (reaching too: a job's places changed while the hand was out at them (from the plate on the bar to the cloth for the wipe) moved it a
     // metre in a frame; kept to it the way up first or out first, it keeps clear of a counter's edge as the reach itself does)
     // (item 1829: a cook's eased off and in as well: at that and no more they were off at it and stopped dead; everyone's round their own head and body)
-    const atIt = reachK.current > 0.002 || slack || job?.sweep !== undefined || job?.mopping !== undefined || job?.floorWipe !== undefined || !!job?.broom || !!job?.mop || job?.shape !== undefined
+    const atIt = reachK.current > 0.002 || slack || job?.sweep !== undefined || job?.mopping !== undefined || job?.floorWipe !== undefined || !!job?.broom || !!job?.mop || job?.shape !== undefined || !!home
     if (fig.handL) { if (cook) handOn(handWays.current.L, fig.handL.position, dt, HEAD_AT); else limitRound(fig.handL, handWas.current.L, handWas.current.set, dt, atIt) }
     if (fig.handR) { if (cook) handOn(handWays.current.R, fig.handR.position, dt, HEAD_AT); else limitRound(fig.handR, handWas.current.R, handWas.current.set, dt, atIt || oneK.current > 0.002 || toCloth > 0.001) }
     if (fig.handR && toCloth > 0.001) { offHead(fig.handR.position, tucked, toCloth, fig.handR.position.y); handWas.current.R.copy(fig.handR.position) }
