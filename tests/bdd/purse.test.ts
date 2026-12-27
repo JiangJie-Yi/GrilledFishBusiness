@@ -6,7 +6,7 @@ import { yen } from '@/data/osaka'
 import { besidesWay, findItem, HOUSE_DISHES, MENU_MIN, partName, recipeKey, signature, type Entry, type Seasoning } from '@/data/recipes'
 import { TREAT_ORDER, TREAT_SEEN, TREAT_SERVED } from '@/data/treatLines'
 import { dishCap, FLOW_KINDS, wantOf } from '@/game/guests/flow'
-import { nameFor, isTreat, LOOK_PLACES, OCCASION_OF, occasionOf, TREAT_IDS, treatPull, TREATS_MOST, treatsOf, whoLooks, type Occasion } from '@/game/guests/purse'
+import { nameFor, isTreat, LOOK_PLACES, OCCASION_OF, occasionOf, TREAT_IDS, treatIn, treatPull, TREATS_MOST, treatsOf, whoLooks, type Occasion } from '@/game/guests/purse'
 import { likes, worthTo } from '@/game/guests/tastes'
 import { entryPull, mainPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
 import { sideAllowed } from '@/game/kitchen/station'
@@ -56,7 +56,7 @@ const night = (menu: readonly Entry[], ids: readonly number[], day: number, star
     const want = Math.min(Math.max(1, wantOf(flow, rand(), rand())), dishCap(false))
     // (the same dishes whether or not they've one of the dear ones first: that one's picked first, by its own roll)
     pickOrders(menu, want, (e) => {
-      const dear = isTreat(fairPrice(e))
+      const dear = treatIn(e.parts)
       if (dear && (!treat() || !(have[e.parts[0].id] > 0))) return false
       if (!platterHolds(orders, e.parts.map((p) => p.id))) return false
       if (!sideAllowed(orders, e.parts.map((p) => p.id), true)) return false
@@ -65,7 +65,7 @@ const night = (menu: readonly Entry[], ids: readonly number[], day: number, star
       if (dear) { had.set(id, e.parts[0].id); have[e.parts[0].id]-- }
       food += e.price - e.parts.reduce((n, p) => n + partCost(grill, p), 0)
       return true
-    }, rand, (e) => (isTreat(fairPrice(e)) ? treat() : entryPull(e) * likes(kind, e.parts, e.price) * mainPull(orders, e.parts)))
+    }, rand, (e) => (treatIn(e.parts) ? treat() : entryPull(e) * likes(kind, e.parts, e.price) * mainPull(orders, e.parts)))
   }
   return { food, treats: [...had.values()], spoiled: 0 }
 }
@@ -179,13 +179,19 @@ feature('伊勢龍蝦、喜知次是誰點的（第 2024 項）', () => {
       for (const l of [...TREAT_SEEN.zh, ...TREAT_SEEN.ja, ...TREAT_SEEN.en]) expect(l).toContain('{d}')
     })
   })
-  scenario('哪些算大菜：伊勢龍蝦與喜知次，別的都不是', ({ then }) => {
+  scenario('哪些算大菜：伊勢龍蝦與喜知次，別的都不是', ({ then, and }) => {
     then('五千日圓以上的只有這兩道', () => {
       expect([...TREAT_IDS].sort()).toEqual(['IseEbi', 'Kinki'])
       expect(isTreat(yen(2800))).toBe(false)
       expect(KINDS.length).toBeGreaterThan(20)
       expect(HOUSE_DISHES).toHaveLength(5)
       expect(besidesWay('IseEbi', ['salt'])).toEqual([])
+    })
+    and('平常的菜組成的大套餐，加起來過了五千也照平常賣；裡面有龍蝦的套餐才算', () => {
+      const set = (...of: Entry[]) => ({ ...of[0], parts: of.flatMap((e) => e.parts) }), big = set(dish('Nodoguro', ['salt']), dish('Nodoguro', ['wasabi']), dish('Gindara', ['miso']))
+      expect(isTreat(fairPrice(big))).toBe(true)
+      expect(treatIn(big.parts)).toBe(false)
+      expect(treatIn(set(dish('Yakitori', ['salt']), LOBSTER).parts)).toBe(true)
     })
   })
 })

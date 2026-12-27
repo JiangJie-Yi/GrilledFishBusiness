@@ -14,6 +14,8 @@ export const TREAT_FROM = yen(5000)
 export const isTreat = (worth: number) => worth >= TREAT_FROM
 /** those on the menu that are one by themselves, by their ids (the lobster, the kinki) */
 export const TREAT_IDS: ReadonlySet<string> = new Set(DISHES.flatMap((d) => d.items).filter((it) => isTreat(it.price)).map((it) => it.id))
+/** whether what's on the menu is one, or a set with one in it (`parts`, its own); not a big set of everyday dishes, whatever it comes to: that sells as it always has */
+export const treatIn = (parts: readonly { id: string }[]) => parts.some((p) => TREAT_IDS.has(p.id))
 
 /** what they've come for: somebody to treat for work's sake; something to celebrate; doing themselves well, an old regular; come from far for it */
 export type Occasion = 'host' | 'celebrate' | 'regular' | 'traveller'

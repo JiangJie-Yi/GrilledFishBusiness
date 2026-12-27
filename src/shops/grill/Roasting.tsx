@@ -74,7 +74,7 @@ import { netFree } from '@/game/kitchen/netSpots'
 import { boardColumn, boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { fetchSays, ordersForCook } from '@/game/kitchen/kitchenCrew'
 import { entryPull, mainPull, pickOrders, takesAt, tooDear } from '@/game/kitchen/orderPick'
-import { isTreat, occasionOf, TREAT_IDS, treatPull, treatsOf } from '@/game/guests/purse'
+import { occasionOf, TREAT_IDS, treatIn, treatPull, treatsOf } from '@/game/guests/purse'
 import { treatServed } from './guestbar/treatServed'
 import { pullOf as foodPull } from '@/data/appeal'
 import { CALLED_IN_MS, WALK_SEND_MS, type TicketKind, type TicketLine } from '@/game/kitchen/orderTickets'
@@ -3304,7 +3304,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const main = (parts: readonly { id: string }[]) => (seated ? mainPull(orders, parts) : 1)
       // (item 2024: the dearest dishes had by those with an occasion for them and the money, one or two of a night, and nobody else (game/guests/purse))
       const treats = treatsOf(SHOP.day), treatFor = () => treatPull({ id, day: SHOP.day, stars: CROWD.stars, seated, treated: treats.has(id), had: treats.size })
-      const theirs = (e: NonNullable<typeof entries>[number]) => (isTreat(fairPrice(e)) ? treatFor() : entryPull(e) * likes(kind, e.parts, e.price) * main(e.parts)), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }]) * main([{ id: x }])
+      const theirs = (e: NonNullable<typeof entries>[number]) => (treatIn(e.parts) ? treatFor() : entryPull(e) * likes(kind, e.parts, e.price) * main(e.parts)), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }]) * main([{ id: x }])
       // (item 1945: what they'd have had anyway, and on top of it the one more they're drawn to)
       const usual = seated ? appetite(id, want, cap) : Math.min(want, cap)
       let lastPrice = 0
@@ -3320,7 +3320,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // those who'd ordered them sat hours); to take away (item 1780) in a pulp clamshell of its own, the egg-drop soup not at all (a
         // takeaway with one was never ready before, 'cooking' 228 shop minutes: its box was packed only with what's grilled))
         if (!sideAllowed(orders, e.parts.map((pt) => pt.id), seated)) return false
-        const treat = isTreat(fairPrice(e))
+        const treat = treatIn(e.parts)
         // (and what fills the great platter by itself has nothing else on it, and no box to go out in (game/plateSize))
         const ids = e.parts.map((pt) => pt.id)
         if ((treat && !devNext && !treatFor()) || !(seated ? platterHolds(orders, ids) : takenAway(ids))) return false
