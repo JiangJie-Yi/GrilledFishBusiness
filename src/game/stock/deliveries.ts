@@ -5,11 +5,13 @@
 // Pure: the orders are a plain list, every time in the shop's minutes from its first day's midnight (day * 1440 + minute). What's kept of them, and who carries
 // the boxes in, are shops/grill/stock/onOrder's and guestbar/delivery's.
 import { storageOf } from '@/data/storage'
+import { bagsHold, RICE_STOCK, riceGoodIn, sackHolds, tidy } from '@/game/kitchen/riceKinds'
 import { CASE_SIZE } from './drinkStock'
 import { JUG } from './jugStock'
 import { CHARCOAL, GARNISH_PAR, isSeasonId } from './supplies'
 
-/** so many of each good, by its id in the stock; a drink for the back's crates as `drink:<its id>` */
+/** so many of each good, by its id in the stock; a drink for the back's crates as `drink:<its id>`; (item 2021) bags of a rice as `rice:<which>` (riceKinds' riceGood): each its own weight of
+ * the stock's one rice */
 export type Goods = Readonly<Record<string, number>>
 /** the three that deliver: the market's (food, seasonings), the liquor shop's (drinks, sake, water), the supplier of everything the shop uses up */
 export type Van = 'food' | 'drinks' | 'goods'
@@ -71,8 +73,8 @@ const KINDS: readonly BoxKind[] = ['foam', 'crate', 'jug', 'carton', 'coal']
 export function packed(goods: Goods): Box[] {
   const lines = Object.entries(goods).filter(([, n]) => n > 0)
   const by = KINDS.map((kind) => ({ kind, lines: lines.filter(([id]) => boxKindOf(id) === kind) })).filter((g) => g.lines.length)
-  // (what a line takes up: a case of drinks is one case however many are in it)
-  const room = (id: string, n: number) => { const d = drinkIn(id); return d ? (n / (CASE_SIZE[d] ?? 24)) * HOLDS.crate : n }
+  // (what a line takes up: a case of drinks is one case however many are in it; a bag of rice, its weight)
+  const room = (id: string, n: number) => { const d = drinkIn(id), r = riceGoodIn(id); return d ? (n / (CASE_SIZE[d] ?? 24)) * HOLDS.crate : r ? n * sackHolds(r) : n }
   const want = by.map((g) => Math.min(g.lines.length, Math.max(1, Math.ceil(g.lines.reduce((t, [id, n]) => t + room(id, n), 0) / HOLDS[g.kind]))))
   let over = want.reduce((t, n) => t + n, 0) - BOXES_MOST
   while (over-- > 0) { const i = want.indexOf(Math.max(...want)); if (want[i] <= 1) break; want[i]-- }
@@ -137,10 +139,13 @@ function clearOf(list: readonly Order[], due: number) {
 }
 
 // ---- on its way, and in
-/** what's ordered and not in yet, all together: what ordering more of it, and what there's room for, goes by (drinks by their own ids, `drink:...`) */
+/** what's ordered and not in yet, all together: what ordering more of it, and what there's room for, goes by (drinks by their own ids, `drink:...`; item 2021: a rice's bags by theirs, and
+ * what they weigh with the stock's own rice) */
 export function coming(orders: Orders): Record<string, number> {
   const all: Record<string, number> = {}
   for (const o of orders.list) for (const b of o.boxes) if (!b.in) for (const [id, n] of Object.entries(b.goods)) all[id] = (all[id] ?? 0) + n
+  const rice = bagsHold(all)
+  if (rice) all[RICE_STOCK] = tidy((all[RICE_STOCK] ?? 0) + rice)
   return all
 }
 /** the stock as it'll be with what's coming in it */
@@ -149,8 +154,9 @@ export function withComing(stock: Goods, orders: Orders): Record<string, number>
   for (const [id, n] of Object.entries(coming(orders))) all[id] = (all[id] ?? 0) + n
   return all
 }
-/** when the next of a good comes (null: none's ordered) */
-export const nextOf = (orders: Orders, id: string) => orders.list.find((o) => o.boxes.some((b) => !b.in && (b.goods[id] ?? 0) > 0))?.due ?? null
+/** when the next of a good comes (null: none's ordered); the rice, whichever it is */
+export const nextOf = (orders: Orders, id: string) =>
+  orders.list.find((o) => o.boxes.some((b) => !b.in && ((b.goods[id] ?? 0) > 0 || (id === RICE_STOCK && bagsHold(b.goods) > 0))))?.due ?? null
 
 /** where an order's got to at `now`: put down; its van on the road; at the door, being carried in */
 export type Stage = 'ordered' | 'road' | 'door'

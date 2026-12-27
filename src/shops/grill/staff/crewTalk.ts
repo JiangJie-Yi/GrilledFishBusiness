@@ -13,6 +13,7 @@
  */
 import { CREW_ANSWER, CREW_BEHIND, CREW_BEHIND_OK, CREW_BUSY, CREW_CHAT, CREW_CHAT_MOMENT, CREW_COAL, CREW_ECHO, CREW_HANDOFF, CREW_LENT, CREW_PAYGO, CREW_PLATES, CREW_PRAISED, CREW_SELF, CREW_SELF_TIME, CREW_SOAKED, CREW_SORRY, CREW_TAKE, CREW_THANKS, CREW_TOTILL, CREW_WELCOME, OWNER_LIFT, SOAKED_SAY, CHAT_NEEDS, SELF_NEEDS, SELF_TIME_NEEDS, type MomentChat } from '@/data/crewLines'
 import { CHARM_THANKS } from '@/data/charmLines'
+import { riceAnswer, type RiceId } from '@/data/rice'
 import type { Lang } from '@/data/i18n'
 import type { Said } from '@/data/talkLines'
 import { fits, freshIndex, sayFresh, talkCtx } from '@/game/guests/talkPick'
@@ -176,6 +177,10 @@ export function crewPraised(lang: Lang, stars: number, after: number) {
   if (stars === 3 || !due('praised', 4000)) return
   const cook = shuffled(inShop().filter((id) => roleOf(id) === 'chef'))[0]
   sayOver(cook && Math.random() < 0.4 ? cook : 'owner', line(stars > 3 ? CREW_PRAISED[lang] : CREW_SORRY[lang]), after, 2000)
+}
+/** (item 2021) a customer asking which rice they've just had, heard `after` ms on: whoever's on the floor tells them, by its name and where it's grown; the owner with nobody out there */
+export function crewRice(lang: Lang, rice: RiceId, after: number) {
+  sayOver(shuffled(inShop().filter(onFloor))[0] ?? 'owner', riceAnswer(rice, lang), after, 2600)
 }
 /** (item 1945, the owner's 「增加店員的特殊屬性"魅力"…願意點更多餐」) a customer having a dish more for the sake of `by`, telling them so (heard `after` ms on): they turn to them (`at`, the
  * world's), pleased of it their own way, and thank them; at work still, so nothing big (item 1827) */

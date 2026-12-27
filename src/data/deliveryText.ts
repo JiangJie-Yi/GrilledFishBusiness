@@ -55,7 +55,7 @@ export const deliverySays = (lang: Lang) => {
     more: (n: number) => t(`等 ${n} 樣`, `ほか${n}品`, `+${n} more`),
     /** on a card: so many of it on their way */
     coming: (n: number) => t(`已訂 ${n}`, `注文 ${n}`, `+${n} due`),
-    comingTip: (n: number, when: string) => t(`已經訂了 ${n}，${when}，搬進倉庫才算庫存`, `${n} 注文済み、${when}。倉庫に入ってから在庫になります`, `${n} ordered, ${when.toLowerCase()}: in stock once they're carried in`),
+    comingTip: (n: number | string, when: string) => t(`已經訂了 ${n}，${when}，搬進倉庫才算庫存`, `${n} 注文済み、${when}。倉庫に入ってから在庫になります`, `${n} ordered, ${when.toLowerCase()}: in stock once they're carried in`),
     /** pressed with nothing to add: what's wanting is on its way already */
     allComing: t('缺的都訂了，在路上', '足りない分は注文済みです', 'Everything short is on its way'),
     /** opening with nothing in yet */

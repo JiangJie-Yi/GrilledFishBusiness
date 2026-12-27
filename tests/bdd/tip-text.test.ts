@@ -1,6 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { tipIn } from '@/data/tipText'
+import { RICE_IDS } from '@/data/rice'
+import { binHints, riceBestFor, riceUi, SACK_HINTS, sackTitle } from '@/data/riceText'
 import { KEY_HELP, keyHelp } from '@/data/registerKeys'
 import { manualKeys, REGISTER_MANUAL } from '@/data/registerManual'
 
@@ -32,9 +34,25 @@ feature('滑鼠指著東西時的標籤（日文、英文）', () => {
       expect(tipIn('筷子 24/30 雙（10 雙一束，3 束）｜點一下關上', 'ja')).toBe('箸 24/30 膳（10 膳ずつ 3 束）｜クリックで閉める')
       expect(tipIn('外送用的保溫袋（とどけ丸）｜裡面有 2 袋打包好的外帶｜點一下打開', 'en')).toBe('A delivery rider’s warm bag (Todokemaru)｜2 packed takeaways in it｜Click to open')
     })
-    and('白米桶與旁邊的米袋（第 1952 項）', () => {
-      for (const l of ['桶裡還有 29 合・旁邊 1 袋沒開｜煮飯從這裡量米，快沒了就再開一袋倒進來｜點一下開常溫區補貨', '桶裡沒有米了・旁邊沒有米袋了｜煮飯從這裡量米', '還有 1 袋沒開（一袋 5 公斤，33 合）｜米桶快沒了就剪開倒進去', '還有 0 袋沒開（一袋 5 公斤，33 合）｜都倒進米桶了', '外送用的保溫袋（とどけ丸）｜現在是空的｜點一下蓋上'])
-        for (const lang of ['ja', 'en'] as const) expect(tipIn(l, lang), l).not.toMatch(lang === 'en' ? /[\u3400-\u9fff]/ : /[裡邊倒]/)
+    and('電鍋裡是哪一種米的飯、剩多少（第 2021 項）', () => {
+      expect(tipIn('保溫中・越光飯剩 1.2 kg（生米重）｜點一下掀開鍋蓋', 'ja')).toBe('保温中・コシヒカリ 残り 1.2 kg（生米）｜クリックで蓋を開ける')
+      expect(tipIn('保溫中・龍之瞳飯剩 940 g（生米重）', 'en')).toBe('Keeping warm · Inochi-no-Ichi, 940 g left (dry weight)')
+    })
+    // (item 2021: data/riceText's own words, said in the page's language: nothing of another's in them)
+    and('白米桶與旁邊的米袋（第 1952、2021 項）：一句話說得完，每種米、每種語言都沒有別的語言的字', () => {
+      expect(sackTitle('mizukagami', 'zh')).toBe('水鏡 滋賀 5 kg')
+      expect(sackTitle('mizukagami', 'zh', '3.2 kg')).toBe('水鏡 滋賀 剩 3.2 kg')
+      expect(sackTitle('koshi', 'ja', '940 g')).toBe('コシヒカリ 兵庫・丹波篠山 残り 940 g')
+      expect(sackTitle('inochi', 'en')).toBe('Inochi-no-Ichi, Kawachinagano, 2 kg')
+      expect(binHints('koshi', '3.1 kg', 2, 'zh')).toEqual(['越光 剩 3.1 kg', '旁邊 2 袋沒開'])
+      expect(binHints('hino', null, 0, 'zh')).toEqual(['桶裡沒有米了', '沒有沒開的米袋'])
+      for (const id of RICE_IDS) {
+        const words = (l: 'zh' | 'ja' | 'en') => [sackTitle(id, l), sackTitle(id, l, '3.2 kg'), ...binHints(id, '3.2 kg', 1, l), ...binHints(id, null, 0, l), riceBestFor(id, l), ...Object.values(riceUi(l)).map((v) => (typeof v === 'function' ? (v as (...a: never[]) => string)(...(['1', '2'] as never[])) : v)),
+          ...Object.values(SACK_HINTS).map((h) => h[l])]
+        for (const s of words('en')) expect(s, s).not.toMatch(/[\u3040-\u30ff\u3400-\u9fff]/)
+        for (const s of words('zh')) expect(s, s).not.toMatch(/[\u3041-\u309f\u30a1-\u30fa]/)
+        for (const s of words('ja')) expect(s, s).not.toMatch(/[裡邊倒這]/)
+      }
     })
   })
   scenario('收銀機每個鍵的說明、說明書每一頁都有三種語言（第 1938 項）', ({ then, and }) => {

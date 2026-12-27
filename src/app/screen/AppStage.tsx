@@ -8,6 +8,7 @@ import { Reputation, Office } from '@/app/lazyPanels'
 import { ReviewPop } from '@/ui/panels/ReviewPop'
 import { FireControl } from '@/shops/grill/kitchen/FireControl'
 import { COAL_BRIDGE, TILL_CASH } from '@/shops/grill/bar'
+import { riceNow } from '@/shops/grill/kitchen/riceStore'
 import { Fullness } from '@/ui/hud/Fullness'
 import { FULL_KCAL } from '@/app/dishes'
 import { tl, UI, nameIn } from '@/data/i18n'
@@ -17,7 +18,7 @@ import { cashFigure, cashText } from '@/data/cash'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 import { askStartOver } from '@/ui/panels/StartOver'
 import { Notebook } from '@/ui/panels/Notebook'
-import { partCost, SHOP_COST } from '@/game/money/economy'
+import { menuPrice, partCost, SHOP_COST } from '@/game/money/economy'
 import { personName } from '@/data/people'
 import { MENU_MAX, type Entry } from '@/data/recipes'
 import { stampSound, tabSound } from '@/ui/kit/uiSound'
@@ -252,7 +253,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             )}
             book={(
               <Notebook dish={dish} lang={lang} notes={notes} entries={entriesOf(dish.id)}
-                partCost={(p) => partCost(dish, p)}
+                partCost={(p) => partCost(dish, p, riceNow())} priceOf={(p) => menuPrice(dish, p, riceNow())}
                 chef={(() => { const c = staffOf(dish.id, 'chef')[0]; return c ? personName(c, lang) : null })()}
                 talk={talkBy[dish.id] ?? []} onTalk={(text) => chefChat(dish, text)} {...menuOps} />
             )}
