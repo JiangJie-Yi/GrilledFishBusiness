@@ -70,7 +70,7 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
   body.updateMatrix()
   B.copy(body.matrix)
   const e = B.elements, size = Math.cbrt(Math.abs(B.determinant()))
-  let unit = size, any = false, low = Infinity, lost = 0
+  let unit = size, any = false, long = false, low = Infinity, lost = 0
   for (let i = 0; i < 2; i++) {
     const hand = f.hands[i], a = f.arms[i], arm = a?.userData.arm as Arm | undefined
     ON[i] = null
@@ -88,6 +88,8 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     if (import.meta.env?.DEV) { a.userData.want = V.distanceTo(WR[i]) / unit; a.userData.wantAt = [WR[i].x - V.x, WR[i].y - V.y, WR[i].z - V.z].map((x) => x / unit); a.userData.high = WR[i].y / unit }
     // (put at something the other end of the shop from them: at their side)
     if (d > LOST * unit) { lost |= 1 << i; ON[i] = null; continue }
+    // (up at their own hat, the pose's: no body goes after that, and an arm's no longer for it)
+    if (d > (SHORT_ARM.most + SHORT_ARM.slack) * unit) long = true
     // (one within an arm of its shoulder's at nothing it can't get to: it stays where it is, and goes along with the body only as far as an arm has it)
     if (d > SHORT_ARM.most * unit && f.far[i] > 0.02) {
       any = true; low = Math.min(low, WR[i].y / unit)
@@ -108,7 +110,7 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
   let still = true
   for (const k of REACH_KEYS) if (Math.abs(now[k]) > 1e-4) still = false
   if (import.meta.env?.DEV) for (const a of f.arms) if (a) { a.userData.left = left; a.userData.reachNow = now }
-  if (still && !any && !lost) return
+  if (still && !any && !lost && !long) return
   // ---- all of it as it is, for the next frame to have back
   f.on = true
   f.p.copy(body.position); f.q.copy(body.quaternion); f.s.copy(body.scale)

@@ -39,7 +39,7 @@ export const FETCHING: Room = { ...REACHING, lean: 0.08, tall: 0.42, hop: 0, tur
 /** sat: from the waist up, off their seat a little; and the pose's own (a stretch, a wave, a cheer: nothing they're after): their arms are as long as they are */
 export const SAT: Room = { top: 0, lean: 0.6, tall: 0.28, squat: 0.1, toes: 0.05, hop: 0, turn: 0.6 }
 /** sat at the bar (or stood at the till), its top `top` over what they're on and its edge `edge` before their middle: pulled up to it, up off their seat and over it */
-export const overEdge = (top: number, edge: number): Room => ({ top, edge, lean: 0.95, tall: 0.4, squat: 0, toes: 0.06, hop: 0.45, over: 0.35, slide: 0.35, bend: 1.2, turn: 0.7, step: 0.12, back: 0.25, slow: 0.4 })
+export const overEdge = (top: number, edge: number): Room => ({ top, edge, lean: 0.95, tall: 0.4, squat: 0, toes: 0.06, hop: 0.45, over: 0.35, slide: 0.35, bend: 1.2, turn: 0.8, step: 0.18, back: 0.25, slow: 0.4 })
 export const POSED: Room = { top: 0, lean: 0.06, tall: 0.05, squat: 0, toes: 0, hop: 0, turn: 0 }
 /** bent right over a counter it's nearer its edge they go over, this far before their middle (at `whole` of a lean and more: a little one's from the waist) */
 const EDGE = { at: 0.1, whole: 0.5, high: [0.45, 0.51] } as const
