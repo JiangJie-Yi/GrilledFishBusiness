@@ -21,7 +21,7 @@ import { DOOR, IN_BY, leftOut } from './doorBoxes'
 import { standAt, staffStand, type OwnerPose } from './doorStand'
 import { STAFF_SCALE } from './fixedSizes'
 import { along, facing, onFloor, runOf } from './ownerTrip'
-import { carriedBy, endPort, newPort, portStep, portWanted, type PortTrip } from './porter'
+import { carriedBy, endPort, GATE, newPort, portStep, portWanted, roomOut, type PortTrip } from './porter'
 import { SPEED } from './walking'
 
 /** how often he looks whether he's wanted (ms); open, not till the first moments are over; out on it no longer than this (s of the game: a morning's three vans); home, the longest he's
@@ -31,11 +31,13 @@ const TRY_MS = 300, OPEN_SETTLE_MS = 9000, LONGEST = 400, HOME_TURN = 1.2
 const LEFT_MS = 15000
 /** a little quicker on his feet than at his unhurried rounds: somebody's stood waiting for him */
 const BRISK = 1.35
+/** (s) the longest he stands by the bar's gate for the stock keeper to be by */
+const GATE_WAIT = 12
 /** bent to a stack, and to the board (ownerWalker's StoopShape) */
 const TO_BOX = { bend: 0.42, squat: 0.36, back: 0.12, nod: 0.12 }, TO_SIGN = { bend: 0.1, squat: 0, back: 0, nod: 0.3 }
 
 type Leg = { pts: THREE.Vector3[]; cum: number[]; d: number; yaw: number }
-type Round = { leg: Leg | null; back: boolean; trip: PortTrip | null; age: number; homeYaw: number; turned: number }
+type Round = { leg: Leg | null; back: boolean; trip: PortTrip | null; age: number; stood: number; homeYaw: number; turned: number }
 const ROUND = keep(import.meta.hot, 'boxRound', { current: null as Round | null })
 const CROSS: Crossing = { gate: -1, to: 0, side: 0 }, AT = new THREE.Vector3(), GO = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Vector3()
 let tried = 0, waits = false, leftFrom = 0
@@ -87,22 +89,22 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THRE
   if (!way) return false
   if (!ownerReady('boxes')) { waits = true; return false }
   const pts = way.reverse(), homeYaw = facing(boss, par)
-  ROUND.current = { leg: { pts, cum: runOf(pts), d: 0, yaw: homeYaw }, back: false, trip: null, age: 0, homeYaw, turned: 0 }
+  ROUND.current = { leg: { pts, cum: runOf(pts), d: 0, yaw: homeYaw }, back: false, trip: null, age: 0, stood: 0, homeYaw, turned: 0 }
   ownerAway('boxes', true)
   o.position.copy(pts[0])
   o.rotation.set(0, homeYaw, 0)
   return true
 }
 
-/** along his own way, the bar's gates taken in turn (as fanRound); true at its end */
-function walkLeg(l: Leg, o: THREE.Object3D, par: THREE.Object3D, dt: number, now: number, shade: THREE.Object3D | null) {
+/** along his own way, the bar's gates taken in turn (as fanRound), no further than `stop` along it; true at its end */
+function walkLeg(l: Leg, o: THREE.Object3D, par: THREE.Object3D, dt: number, now: number, shade: THREE.Object3D | null, stop = Infinity) {
   const len = l.cum[l.cum.length - 1], k = par.getWorldScale(W).x || 1, ud = o.userData
-  let pace = BRISK, hold = Infinity
+  let pace = BRISK, hold = stop
   if (firstLineIn(par, k) && crossingAhead(l.pts, l.cum, FIRST_LINE, l.d, k, CROSS)) {
     const to = CROSS.to - waitLag(CROSS.side, CROSS.to)
-    if (!gateGo(GATE_TURNS[0], LANTERN_WALKER, to, CROSS.side, now / 1000, dt, BOSS_TURN)) { pace = turnPace(to); hold = l.d + (to - FIRST_GATE.hold) / k }
+    if (!gateGo(GATE_TURNS[0], LANTERN_WALKER, to, CROSS.side, now / 1000, dt, BOSS_TURN)) { pace = turnPace(to); hold = Math.min(hold, l.d + (to - FIRST_GATE.hold) / k) }
   } else if (secondLineIn(par, k) && crossingAhead(l.pts, l.cum, SECOND_LINE, l.d, k, CROSS)) {
-    if (!gateGo(GATE_TURNS[1], LANTERN_WALKER, CROSS.to, CROSS.side, now / 1000, dt)) hold = l.d
+    if (!gateGo(GATE_TURNS[1], LANTERN_WALKER, CROSS.to, CROSS.side, now / 1000, dt)) hold = Math.min(hold, l.d)
   } else gatesLeft(GATE_TURNS, LANTERN_WALKER)
   along(l.pts, l.cum, l.d, AT, GO)
   if (GO.lengthSq() > 1e-10) pace *= setOffPace(Math.atan2(GO.x, GO.z) - l.yaw, l.d * k)
@@ -138,7 +140,12 @@ export function boxRound(o: THREE.Object3D, par: THREE.Object3D, dt: number, now
   ud.trayDown = true
   ud.onSteps = 0
   if (r.leg && !r.back) {
-    if (!walkLeg(r.leg, o, par, dt, now, shade)) return true
+    // (out past the bar's gate once the stock keeper's by there with his; he, not come out of the aisle yet, lets him out before him)
+    const len = r.leg.cum[r.leg.cum.length - 1], per = sc.frame.getWorldScale(W).x / (par.getWorldScale(Q).x || 1), gate = len - GATE.short * per
+    const stop = r.leg.d > len - GATE.from * per && r.leg.d <= gate + 1e-3 && r.stood < GATE_WAIT && !roomOut(now) ? gate : Infinity
+    if (r.leg.d >= gate - 1e-3 && stop < Infinity) r.stood += dt
+    else if (r.leg.d > gate) DOOR.comingAt = now
+    if (!walkLeg(r.leg, o, par, dt, now, shade, stop)) return true
     // (a few steps in from the door: from here on at the boxes, in the floor's frame)
     gatesLeft(GATE_TURNS, LANTERN_WALKER)
     sc.frame.worldToLocal(o.getWorldPosition(AT))

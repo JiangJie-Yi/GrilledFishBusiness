@@ -29,14 +29,14 @@ import { holdPacer } from '@/scene/render/FramePacer'
 import { AISLE, aisleCornerOf, askPantry, CARRIED, doorOf, doorOutOf, FIGURES, genkanY, handOver, seatsOf, setDrinkPanel, STORE_PASS, STORE_STATE, storeOf, TILL_STATE, type Counter } from '@/shops/grill/bar'
 import { bagRustle } from '@/shops/grill/sounds/restroomSound'
 import { backingBeep, boxDown, engineRunning, vanDoor, vanHorn } from '@/shops/grill/sounds/vanSound'
-import { turnToward } from '@/shops/grill/staff/commuteWalk'
+import { inLine, turnToward } from '@/shops/grill/staff/commuteWalk'
 import { comingAlong, floorAt } from '@/shops/grill/staff/goBy'
 import { boxIn, downBy, goodsSaid, ON_ORDER, signBy, vanAt } from '@/shops/grill/stock/onOrder'
 import { managerSat } from '@/shops/grill/till/paying'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { measureWall, type WallKeep } from './aisle'
-import { holdAt, newWalk, offHisFeet, onTrip, stoodAt, walkedAll, walkOn, type Walk } from './courierWalk'
-import { BEFORE, carryPose, COL, COL_YAW, colX, DOOR, drawDoor, dropFloor, footOf, gripAt, handsNow, keepFloor, layStack, MEET, onStand, PILED, slotsFor, stacksNow, standMine, TO_SHOP, type DoorScene, type Pose, type Way } from './doorBoxes'
+import { holdAt, newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Walk } from './courierWalk'
+import { BEFORE, carryPose, COL, COL_YAW, colX, DOOR, drawDoor, dropFloor, footOf, gripAt, handsNow, keepFloor, layStack, MEET, onStand, PILED, signersNow, slotsFor, stacksNow, standMine, TO_SHOP, type DoorScene, type Pose, type Way } from './doorBoxes'
 import { drawTarp, LAYS, layTarp, makeTarp, TARP, WET } from './doorTarp'
 import { RAIN_NOW } from './shopFront'
 import { standStaff } from './doorStand'
@@ -344,7 +344,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
   /** whoever's to sign asked to, a little before he has the last of it down: they're there as he turns to them */
   const ask = (v: Visit, now: number) => {
     if (SIGNING.ask?.id === v.id) return
-    const who = whoSigns(handsNow(), v.waited)
+    const who = whoSigns(signersNow(), v.waited)
     if (who && who !== 'wait') SIGNING.ask = { id: v.id, who, here: false, t: -1, done: false, at: now, tip: new THREE.Vector3(), k: 0 }
   }
   /** all of it down: over to whoever's to sign, or to where they'll come to him */
@@ -364,7 +364,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
   /** whether anyone's coming out along the first aisle */
   const comingOut = (w: Way, fl: THREE.Object3D) => {
     const a = fl.localToWorld(P.copy(w.pts[w.cut])), b = fl.localToWorld(BY.copy(w.pts[w.lane - 3]))
-    return comingAlong(a.x, a.z, b.x, b.z, 0.8, onTrip)
+    return comingAlong(a.x, a.z, b.x, b.z, 0.8, inLine)
   }
   /** and someone is, as he comes to it with boxes in his arms: in by the counter's end till they're by, and on from there */
   const letBy = (v: Visit, w: Way, fl: THREE.Object3D): Walk => newWalk([v.at.clone(), new THREE.Vector3(LET_BY.x, 0, LET_BY.z), ...w.pts.slice(w.cut + 1).map((p) => p.clone()), w.stands[v.spot].clone()], HIS.loaded,
@@ -522,7 +522,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
         if (v.done.has('left')) { if (v.t > v.waited) off(); break }
         if (!a) {
           v.waited += dt
-          const who = v.waited > SIGN_WAIT.all * 2 ? null : whoSigns(handsNow(), v.waited)
+          const who = v.waited > SIGN_WAIT.all * 2 ? null : whoSigns(signersNow(), v.waited)
           // (nobody to: the slip tucked in with the boxes, and he's off)
           if (who === null) { once(v, 'left'); signBy(v.id, 'driver'); say(v, courierSays(v.van, langNow()).nobody); v.waited = v.t + 1.1 } else ask(v, now)
           break

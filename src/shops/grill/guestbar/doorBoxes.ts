@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { DOOR_COLUMNS, type BoxKind, type Order } from '@/game/stock/deliveries'
-import { columnOf, levelOf, stacksOf, type Hand, type Hands, type Stack } from '@/game/stock/doorStack'
+import { columnOf, levelOf, stacksOf, type Hand, type Hands, type Porter, type Stack } from '@/game/stock/doorStack'
 import { LOTS_MOST, smooth } from '@/game/stock/vanRun'
 import { keep } from '@/game/system/hotKeep'
 import { OWNER_VIEW } from '@/scene/kit/viewNow'
@@ -51,15 +51,15 @@ export const DOOR = keep(import.meta.hot, 'DOOR_BOXES', {
   /** which of the drawn boxes each is, by its order and its place in it */
   slots: new Map<string, number>(),
   /** the stacks somebody's on their way to, or has (doorStack's stackKey): whose, and whether it's off its pile, in their arms */
-  held: new Map<string, { by: string; up: boolean }>(),
+  held: new Map<string, { by: string; who: Porter; up: boolean }>(),
   floor: [] as Pile[],
   /** the stock keeper as his own frame last had him; whether the owner could leave what he's at for it, as guestbar/boxRound last had it */
   stock: { in: false, rest: false, free: false } as Hand, stockAt: -1e9,
   ownerFree: false, ownerAt: -1e9,
   /** (ms) who's in past the counter's end with a stack just now, or on their way out again: one at a time there */
   inside: '', insideAt: -1e9,
-  /** (ms) and who's on the ground before the stacks (BEFORE) */
-  stand: '', standAt: -1e9,
+  /** (ms) and who's on the ground before the stacks (BEFORE); the owner about to come out past the bar's gate to them */
+  stand: '', standAt: -1e9, comingAt: -1e9,
 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __door: DOOR })
 const FRESH = 500
@@ -74,6 +74,11 @@ export function handsNow(): Hands {
     owner: { in: ownerIn(), free: now - DOOR.ownerAt < FRESH && DOOR.ownerFree },
     stock: now - DOOR.stockAt < FRESH ? DOOR.stock : gone,
   }
+}
+/** ... and for putting their name to it: one with a stack in his arms, or on his way to one, isn't free to till that's put down (the owner's waited for, not the stock keeper called out past him) */
+export function signersNow(): Hands {
+  const h = handsNow(), has = (who: Porter) => [...DOOR.held.values()].some((x) => x.who === who), carries = has('owner')
+  return { ...h, owner: { ...h.owner, free: h.owner.free && !carries }, stock: { ...h.stock, free: h.stock.free && !carries && !has('stock') } }
 }
 /** whether the ground before the stacks is `by`'s just now, or nobody's and so his from now on: asked again each frame he's on his way on to it, and while he's there */
 export function standMine(by: string): boolean {

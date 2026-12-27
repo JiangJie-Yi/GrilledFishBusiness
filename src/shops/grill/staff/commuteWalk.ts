@@ -18,7 +18,7 @@ import { GATE_LINES, GATE_TURN, GATE_TURNS, gatesGo } from '@/game/staff/gateTur
 
 /** where everyone on their way is just now (the world), and which way they're going, by id (item 1393: `trip`, one of the staff's walk in or out;
  * not the owner's round of the lanterns; `port`, item 1999: one of them carrying in what's by the front door, at their work: come in long since; `way`, `at`: their way and how far along it they are, the world's, for those stood in it to stand aside) */
-export const COMMUTERS = new Map<string, { p: THREE.Vector3; go: THREE.Vector3; trip?: boolean; way?: THREE.Vector3[]; at?: number; dir?: 'in' | 'out'; port?: boolean }>()
+export const COMMUTERS = new Map<string, { p: THREE.Vector3; go: THREE.Vector3; trip?: boolean; way?: THREE.Vector3[]; at?: number; dir?: 'in' | 'out'; port?: boolean; aside?: boolean }>()
 /** (item 1975) whether one of the staff has set off out, what they were at done: clocked off from then, their walk to the door no part of the day's work (a quarter of an hour of the game's
  * clock, and three quarters of it for the last of them as the whole shop goes out one after another at closing time) */
 export const goingHome = (id: string) => { const c = COMMUTERS.get(id); return !!c?.trip && c.dir === 'out' }
@@ -92,7 +92,8 @@ export function turnBack(tr: Trip): Trip {
   return makeTrip(tr.id, 'out', back, 0.3, tr.pace, st !== undefined && st < i ? back.length - 1 - st : undefined)
 }
 /** (item 1393) those on such a way themselves: not gone round, kept behind (yieldTo) */
-const onTrip = (id: string) => !!COMMUTERS.get(id)?.trip
+/** those kept behind on such a way, not gone round: on one themselves (but one of them carrying in what's by the front door, item 1999: gone round as anyone at work is) */
+export const inLine = (id: string) => { const c = COMMUTERS.get(id); return !!c?.trip && !c.port }
 /** a point and the way's direction so far along it */
 function along(w: THREE.Vector3[], d: number) {
   let left = d
@@ -147,8 +148,8 @@ const LAST_IN = { tr: null as Trip | null, at: 0 }, DOOR_NEAR = 2.2
 function mayComeIn(tr: Trip, ground: Ground, speed: number, dt: number) {
   const l = LAST_IN.tr, now = performance.now(), waited = tr.held ?? 0
   const before = l && l !== tr && !l.done && l.ground && COMMUTERS.has(l.id) && now - LAST_IN.at < 8000 ? l.d * l.ground.perM : Infinity
-  if (!doorFree(doorGoers(ground, onTrip), before, waited)) return false
-  goBy(ground, 0, tr.len, speed * tr.pace, dt, onTrip)
+  if (!doorFree(doorGoers(ground, inLine), before, waited)) return false
+  goBy(ground, 0, tr.len, speed * tr.pace, dt, inLine)
   if (waitsOutside(ground) && waited < DOOR_IN.most) return false
   LAST_IN.tr = tr; LAST_IN.at = now
   return true
@@ -218,7 +219,7 @@ export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.V
       if (id === tr.id) continue
       const to = o.p.clone().sub(me).setY(0), gap = to.length()
       if (gap < 1e-4) continue
-      if ((o.go.dot(go) < -0.3 || o.go.dot(to) < -0.5 * gap) && id > tr.id) continue
+      if ((o.go.dot(go) < -0.3 || o.go.dot(to) < -0.5 * gap) && (id > tr.id || o.port)) continue
       slow = Math.min(slow, yieldTo(gap, go.dot(to.divideScalar(gap))))
     }
   }
@@ -230,7 +231,7 @@ export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.V
   // doorway, to stand in it half faded: coming in, the way on from it's looked at before they're through it (mayComeIn))
   let by = 1
   if (tr.dir === 'out' ? atDoor : tr.d < inLen && st === undefined) goOn(ground, dt)
-  else by = goBy(ground, tr.d, tr.dir === 'out' ? tr.len - doorLen : tr.len, speed * tr.pace, dt, onTrip)
+  else by = goBy(ground, tr.d, tr.dir === 'out' ? tr.len - doorLen : tr.len, speed * tr.pace, dt, inLine)
   // (item 1459: a step outside one of the bar's gates while someone's coming through it the other way, or just ahead the same way)
   // (let on after waiting: up to their pace again over a fifth of a second)
   const through = !GATE_LINES.length || gatesGo(GATE_TURNS, tr.id, ground.way, ground.at, GATE_LINES, tr.d, ground.perM, performance.now() / 1000, dt)

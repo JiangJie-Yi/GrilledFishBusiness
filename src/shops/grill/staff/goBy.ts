@@ -19,7 +19,7 @@ export function groundOf(way: THREE.Vector3[], world: (v: THREE.Vector3) => THRE
 }
 
 /** everyone about, this frame (passBy's, the world's), and how each was going (a second of the game's, smoothed) */
-const ABOUT = { stamp: -1, f: 0, list: [] as number[], skip: null as ((id: string) => boolean) | null }
+const ABOUT = { stamp: -1, f: 0, list: [] as number[], ids: [] as (string | undefined)[], skip: null as ((id: string) => boolean) | null }
 type Going = { x: number; z: number; vx: number; vz: number; t: number; f: number }
 const GOING = new Map<THREE.Object3D, Going>()
 const V = new THREE.Vector3()
@@ -46,6 +46,7 @@ function note(_role: unknown, o: THREE.Object3D) {
   }
   g.f = ABOUT.f
   if (o.name === 'BossFollow' && g.vx * g.vx + g.vz * g.vz > OWNER_STOOD * OWNER_STOOD) return
+  ABOUT.ids.push(id)
   // (stepping aside: stood where they're stepping to, from the next go on)
   if (aside?.to) {
     const L = ABOUT.list
@@ -89,11 +90,21 @@ function alongTheirs(o: THREE.Object3D, g: Going) {
 function aboutNow(skip: (id: string) => boolean) {
   const t = typeof document !== 'undefined' && document.timeline ? Number(document.timeline.currentTime) : performance.now()
   if (t !== ABOUT.stamp) {
-    ABOUT.stamp = t; ABOUT.f++; ABOUT.skip = skip; ABOUT.list.length = 0
+    ABOUT.stamp = t; ABOUT.f++; ABOUT.skip = skip; ABOUT.list.length = ABOUT.ids.length = 0
     FIGURES.forEach(note)
     if ((ABOUT.f & 127) === 0) for (const [o, g] of GOING) if (g.f < ABOUT.f - 120) GOING.delete(o)
   }
   return ABOUT.list
+}
+
+/** ... but `me`, one of them himself (item 1999: carrying in what's by the front door, seen by those on their way as anyone at work is) */
+const REST: number[] = []
+function restNow(skip: (id: string) => boolean, me: string) {
+  const L = aboutNow(skip), at = ABOUT.ids.indexOf(me)
+  if (at < 0) return L
+  REST.length = 0
+  for (let i = 0; i < L.length; i++) if (i < at * EACH || i >= (at + 1) * EACH) REST.push(L[i])
+  return REST
 }
 
 /** a body turned sideways, its half (the world's) */
@@ -121,11 +132,11 @@ function wayAt(s: number, out: number[]) {
 /**
  * A frame of it: `d` along the way, to `end` of it (the way's own measure), at `speed` (its own a second); those `skip` says (by id) left out. How
  * fast they go on (their pace's share) given back; their step aside left in the ground (offOf). `floor`: where there's room to step aside to, the shop's own
- * floor if not said (item 1977: a supplier's driver, on the pavement too)
+ * floor if not said (item 1977: a supplier's driver, on the pavement too); `me`: himself, if `skip` doesn't leave him out
  */
-export function goBy(g: Ground, d: number, end: number, speed: number, dt: number, skip: (id: string) => boolean, floor: (x: number, z: number) => boolean = floorAt) {
+export function goBy(g: Ground, d: number, end: number, speed: number, dt: number, skip: (id: string) => boolean, floor: (x: number, z: number) => boolean = floorAt, me?: string) {
   ON.g = g; ON.d = d
-  const { x, z } = g.pass, k = passStep(g.pass, wayAt, (end - d) * g.perM, speed * g.perM, aboutNow(skip), floor, dt)
+  const { x, z } = g.pass, k = passStep(g.pass, wayAt, (end - d) * g.perM, speed * g.perM, me ? restNow(skip, me) : aboutNow(skip), floor, dt)
   stepping(g, x, z, dt)
   return k
 }

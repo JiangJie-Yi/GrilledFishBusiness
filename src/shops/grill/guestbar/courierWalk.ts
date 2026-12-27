@@ -3,7 +3,7 @@
 // asked to wait: outside the door for those coming out through it, before the stock room till its lane's free. No React.
 import * as THREE from 'three'
 import { yieldTo } from '@/game/staff/commute'
-import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
+import { COMMUTERS, inLine } from '@/shops/grill/staff/commuteWalk'
 import { faceBy, goBy, goOn, groundOf, offOf, type Ground } from '@/shops/grill/staff/goBy'
 
 /** a point of his way he may be kept at: whether he's to wait there still (asked with how long he has, s), and the longest he does */
@@ -25,8 +25,6 @@ const PICK_UP = 7, BRAKE = 9
 /** how far before a place he's asked to wait at it's looked at */
 const LOOK = 0.8
 const ME = { p: new THREE.Vector3(), dir: new THREE.Vector3(), was: new THREE.Vector3(), go: new THREE.Vector3(), to: new THREE.Vector3() }
-/** those on such a way themselves: they keep behind one another */
-export const onTrip = (id: string) => !!COMMUTERS.get(id)?.trip
 
 /** where he's got to along it, and the way's direction there (into ME) */
 function along(w: Walk) {
@@ -67,9 +65,9 @@ export function walkOn(w: Walk, id: string, dt: number, floor: THREE.Object3D, r
   if (seen && w.v > 0.05 && ME.go.copy(ME.p).sub(c.p).setY(0).lengthSq() > 1e-10) {
     ME.go.normalize()
     for (const [who, o] of COMMUTERS) {
-      if (who === id) continue
+      if (who === id || o.aside) continue
       const gap = ME.to.copy(o.p).sub(ME.p).setY(0).length()
-      if (gap < 1e-4 || ((o.go.dot(ME.go) < -0.3 || o.go.dot(ME.to) < -0.5 * gap) && who > id)) continue
+      if (gap < 1e-4 || ((o.go.dot(ME.go) < -0.3 || o.go.dot(ME.to) < -0.5 * gap) && (who > id || (c.port && !o.port)))) continue
       slow = Math.min(slow, yieldTo(gap, ME.go.dot(ME.to) / gap))
     }
   } else ME.go.copy(c.go)
@@ -78,7 +76,7 @@ export function walkOn(w: Walk, id: string, dt: number, floor: THREE.Object3D, r
   const inDoor = !!w.door && w.d > w.at[w.door[0]] - 0.05 && w.d < w.at[w.door[1]] + 0.02
   let by = 1
   if (inDoor) goOn(g, dt)
-  else by = goBy(g, w.d, end, w.top, dt, onTrip, room)
+  else by = goBy(g, w.d, end, w.top, dt, inLine, room, c.port ? id : undefined)
   const left = Math.max(0, end - w.d), want = Math.min(w.top * slow * by * (inDoor ? 0.8 : 1), Math.sqrt(2 * BRAKE * 0.7 * left))
   w.v = want > w.v ? Math.min(want, w.v + PICK_UP * dt) : Math.max(want, w.v - BRAKE * 1.6 * dt)
   if (left < 4e-3) { w.d = end; w.v = 0 } else w.d = Math.min(end, w.d + Math.max(w.v, Math.min(want, 0.05)) * dt)

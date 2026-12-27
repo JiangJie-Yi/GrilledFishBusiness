@@ -80,13 +80,15 @@ export function whoSigns(h: Hands, waited = 0): Asked | 'wait' | null {
   if (about(h.stock) && h.stock.free) return 'stock'
   return waited < SIGN_WAIT.all && (about(h.manager) || about(h.owner) || about(h.stock)) ? 'wait' : null
 }
-/** who carries them in just now (`left` stacks signed for and not in anyone's arms): the stock keeper; the owner while there's none in, or before the doors open while he's at something
- * else of his. One of them at a time: the first aisle and the stock room's lane hold one with his arms full (two of them only stood waiting for each other: no quicker). Null: they stay
- * where they are till somebody can */
-export function whoCarries(h: Hands, left: number, open: boolean): Porter | null {
-  if (left <= 0) return null
-  if (about(h.stock) && (open || h.stock.free)) return 'stock'
-  return about(h.owner) && h.owner.free ? 'owner' : about(h.stock) ? 'stock' : null
+/** with the doors not open yet and as many stacks as this left, the owner carries along with the stock keeper */
+export const TOGETHER = 2
+/** who carries them in just now (`left` stacks signed for and not in anyone's arms): the stock keeper; the owner while there's none in, or with him before the doors open (and for the last
+ * one, if the stock keeper's at something else of his). None: they stay where they are till somebody can */
+export function whoCarries(h: Hands, left: number, open: boolean): Porter[] {
+  if (left <= 0) return []
+  const owner = about(h.owner) && h.owner.free
+  if (!about(h.stock)) return owner ? ['owner'] : []
+  return owner && !open && (left >= TOGETHER || !h.stock.free) ? ['stock', 'owner'] : ['stock']
 }
 /** a van come: whether it's put down by the door (there's someone in to carry it from there: before the doors open, the owner with something else in hand just now comes to it as he's done), or
  * its driver takes it all the way in himself as before (the manager to sign, or nobody) */
@@ -102,17 +104,23 @@ export function nextStack(list: readonly Order[], held: ReadonlySet<string>, up:
 }
 
 // ---- how long it takes (seconds at the ordinary speed: the shop's minutes)
-/** a van stood to its doors open; an armful put down by the door and back for the next; signed for; shut up and away; an armful from the door into the stock room, and back for the next
- * (as they were, measured in the browser) */
-export const TAKES_S = { stop: 4, down: 7, sign: 5, away: 9, in: 9, back: 7 } as const
-/** when the last of it's in the stock room: the vans as they're due (one at a time at the shop), so many armfuls each, one of the shop's own carrying them in */
-export function allInBy(vans: readonly { due: number; lots: number }[]): number {
-  const ready: number[] = []
+/** a van stood to its doors open; an armful put down by the door and back for the next; signed for; shut up and away; an armful from the door into the stock room, and back for the next;
+ * between one's put down in there and the next's, two of them at it (the aisle to it holds one at a time) (as they were, measured in the browser) */
+export const TAKES_S = { stop: 4, down: 7, sign: 5, away: 9, in: 9, back: 6, apart: 11 } as const
+/** when the last of it's in the stock room: the vans as they're due (one at a time at the shop), so many armfuls each; those who carry, from when on */
+export function allInBy(vans: readonly { due: number; lots: number }[], from: readonly number[]): number {
+  const hands = [...from], ready: number[] = []
   let clear = -Infinity
   for (const v of [...vans].sort((a, b) => a.due - b.due)) {
     const at = Math.max(v.due, clear) + TAKES_S.stop + v.lots * TAKES_S.down + TAKES_S.sign
     for (let i = 0; i < v.lots; i++) ready.push(at)
     clear = at + TAKES_S.away
   }
-  return ready.reduce((down, at) => Math.max(down + TAKES_S.back, at) + TAKES_S.in, -Infinity)
+  let last = -Infinity
+  for (const at of ready) {
+    const k = hands.reduce((b, t, i) => (Math.max(t, at) < Math.max(hands[b], at) ? i : b), 0)
+    last = Math.max(Math.max(hands[k], at) + TAKES_S.in, last + TAKES_S.apart)
+    hands[k] = last + TAKES_S.back
+  }
+  return last
 }

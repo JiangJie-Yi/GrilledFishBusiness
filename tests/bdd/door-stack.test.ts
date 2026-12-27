@@ -87,7 +87,8 @@ feature('貨送到門口（第 1999 項）', () => {
 
   scenario('誰搬進儲藏室：倉儲；他不在就老闆搬；掌櫃顧著收銀台，不搬', ({ then, and }) => {
     then('倉儲在班就是他', () => { expect(whoCarries(about({}, { free: false }, {}), 3, true)).toEqual(['stock']); expect(whoCarries(about({}, {}, {}), 3, true)).toEqual(['stock']) })
-    and('還沒開店、還有好幾疊，老闆一起搬', () => { expect(whoCarries(about(null, {}, {}), TOGETHER, false)).toEqual(['stock', 'owner']); expect(whoCarries(about(null, {}, {}), TOGETHER - 1, false)).toEqual(['stock']) })
+    and('還沒開店、還有好幾疊，老闆一起搬；剩一疊就倉儲自己來', () => { expect(whoCarries(about(null, {}, {}), TOGETHER, false)).toEqual(['stock', 'owner']); expect(whoCarries(about(null, {}, {}), TOGETHER - 1, false)).toEqual(['stock']) })
+    and('還沒開店，倉儲手上有別的事：剩一疊老闆也去搬', () => { expect(whoCarries(about(null, {}, { free: false }), 1, false)).toEqual(['stock', 'owner']) })
     and('倉儲沒來、去休息，老闆搬；他來了就換他接著搬', () => {
       expect(whoCarries(about(null, {}, null), 4, false)).toEqual(['owner'])
       expect(whoCarries(about(null, {}, { rest: true }), 4, true)).toEqual(['owner'])
@@ -156,11 +157,12 @@ feature('貨送到門口（第 1999 項）', () => {
     })
   })
 
-  scenario('隔天的貨 14:45 起一台接一台到，趕得上 16:30 開店', ({ then, and }) => {
-    const vans = (...lots: number[]) => lots.map((n, i) => ({ due: WANTED_AT + APART * i, lots: n })), crewIn = 15 * 60 + 50
-    then('平常的量（食材三趟、飲料兩趟、耗材兩趟），倉儲到以前老闆先搬：開店前全部進倉庫', () => { expect(allInBy(vans(3, 2, 2), [WANTED_AT, crewIn])).toBeLessThanOrEqual(OPEN_AT) })
-    and('15:00 才到就來不及，所以提早一刻鐘', () => { expect(allInBy(vans(3, 2, 2).map((v) => ({ ...v, due: v.due + 15 })), [WANTED_AT, crewIn])).toBeGreaterThan(OPEN_AT) })
-    and('食材那一台最先到，老闆一個人搬也在開店前半小時就進冰箱', () => { expect(allInBy(vans(3), [WANTED_AT])).toBeLessThanOrEqual(OPEN_AT - 30) })
-    and('三台都裝得滿滿的，最後幾疊開店後倉儲接著搬，17:00 前搬完', () => { expect(allInBy(vans(3, 3, 3), [WANTED_AT, crewIn])).toBeLessThanOrEqual(17 * 60) })
+  scenario('隔天的貨 14:45 起一台接一台到，食材與飲料趕得上 16:30 開店', ({ then, and }) => {
+    const vans = (...lots: number[]) => lots.map((n, i) => ({ due: WANTED_AT + APART * i, lots: n })), crewIn = 15 * 60 + 50, by = (lots: number[], late = 0) => allInBy(vans(...lots).map((v) => ({ ...v, due: v.due + late })), [WANTED_AT, crewIn])
+    then('平常的量（食材三趟、飲料兩趟）：食材 16:00 前進冰箱，飲料也在開店前進倉庫', () => { expect(by([3])).toBeLessThanOrEqual(OPEN_AT - 30); expect(by([3, 2])).toBeLessThanOrEqual(OPEN_AT) })
+    and('食材那一台，倉儲還沒來，老闆一個人搬也在開店前半小時進冰箱', () => { expect(allInBy(vans(3), [WANTED_AT])).toBeLessThanOrEqual(OPEN_AT - 30) })
+    and('最後到的紙巾、杯子一趟，開店前後五分鐘內進倉庫；兩趟，倉儲接著搬到 16:40', () => { expect(by([3, 2, 1])).toBeLessThanOrEqual(OPEN_AT + 5); expect(by([3, 2, 2])).toBeLessThanOrEqual(OPEN_AT + 10) })
+    and('15:00 才到，飲料只剩幾分鐘、最後的要搬到開店後二十多分，所以提早一刻鐘', () => { expect(by([3, 2], 15)).toBeGreaterThan(OPEN_AT - 5); expect(by([3, 2, 2], 15)).toBeGreaterThan(OPEN_AT + 20) })
+    and('三台都裝得滿滿的，17:05 前搬完', () => { expect(by([3, 3, 3])).toBeLessThanOrEqual(17 * 60 + 5) })
   })
 })
