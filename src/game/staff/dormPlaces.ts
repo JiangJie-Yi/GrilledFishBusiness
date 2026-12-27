@@ -53,7 +53,7 @@ export const SPOTS = {
   /** at the vacuum's dock */
   dock: { x: -1.44, z: -0.6, yaw: -2.1 },
   /** on the open mat, to the room's front */
-  mat: { x: 0.12, z: 0.86, yaw: 0 },
+  mat: { x: 0.12, z: 0.86, yaw: 1.1 },
   /** lying on the open mat with a comic: the feet end (clear of whoever's at the wastebasket), the head off to the left and to the front */
   lie: { x: 0.31, z: 0.92, yaw: -1.37 },
   /** the same, on their back: turned about, so their head's at the same end */
@@ -69,6 +69,27 @@ export const SPOTS = {
 } as const
 export type SpotId = keyof typeof SPOTS | 'seat0' | 'seat1' | 'seat2' | 'seat3'
 export const spotAt = (s: SpotId): Pt & { yaw: number } => (s === 'seat0' ? seatOf(0) : s === 'seat1' ? seatOf(1) : s === 'seat2' ? seatOf(2) : s === 'seat3' ? seatOf(3) : SPOTS[s])
+
+// ---------------------------------------------------------------- which way they're turned
+/** (item 2014, the owner's 「這邊不曉得為何會面著牆壁」: those sat side by side on the mat looked the way the view comes in, 40 cm from the room's front wall) nearer than this straight before one's eyes, a
+ * wall's stared at (m) */
+export const WALL_NEAR = 0.6
+/** how far off the wall is, straight ahead of one at `p` turned `yaw` (m): the front one like the others, though it's not drawn with the view come in past it */
+export function wallAhead(p: Pt, yaw: number): number {
+  const s = Math.sin(yaw), c = Math.cos(yaw), e = 1e-6
+  return Math.min(s > e ? (ROOM.x1 - p.x) / s : s < -e ? (ROOM.x0 - p.x) / s : Infinity, c > e ? (ROOM.z1 - p.z) / c : c < -e ? (ROOM.z0 - p.z) / c : Infinity)
+}
+/** the places at something that stands against a wall, or by it: turned to that, whatever's behind it */
+export const AT_A_WALL: ReadonlySet<string> = new Set(['shelf', 'shelfL', 'dock', 'fold', 'rack', 'bin'])
+/** across the room, three quarters to its front: how one with nothing particular to look at stands on the open mat (their face still seen as the view comes in) */
+export const ACROSS = 1.2
+export const across = (p: Pt) => (p.x > 0.45 ? -ACROSS : ACROSS)
+/** as near as can be to the way they're turned, but not at a wall */
+export function offWall(p: Pt, yaw: number): number {
+  if (wallAhead(p, yaw) >= WALL_NEAR) return yaw
+  for (let by = 0.15; by < Math.PI; by += 0.15) for (const to of [yaw + by, yaw - by]) if (wallAhead(p, to) >= WALL_NEAR + 0.2) return to
+  return across(p)
+}
 
 /** the vacuum's rounds of the open mat: along before the table and back, turned at its ends (the nozzle's 0.6 m ahead of them) */
 export const VACUUM_WAY: readonly Pt[] = [{ x: -1.42, z: 0.72 }, { x: -0.98, z: 0.76 }, { x: 0.0, z: 0.76 }, { x: 0.08, z: 0.8 }, { x: 0.0, z: 0.84 }, { x: -0.62, z: 0.82 }]

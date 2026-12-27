@@ -25,7 +25,9 @@ low table with tea and mandarins, three cushions round it; a washi lamp over it.
   stair, out of sight, where one coming up starts).
 - the walls the game takes away as the view's turned round past them, as a doll's house's are (items 426, 447, 1640): "DormLeftCut" (the
   left wall and the closet's shell), "DormBathCut" (the bathroom's right wall and the wall across it), "DormBackCut" (the back wall and the
-  bathroom's back and left walls, with all on them; empty "DormBackFace" on the back wall's inner face, where it's taken away from).
+  bathroom's back and left walls, with all on them; empty "DormBackFace" on the back wall's inner face, where it's taken away from); and
+  (item 2016, the owner's 「然後2樓視角要跟一樓一樣可以360度轉。」) "DormRightCut" (the low right wall) and "DormFrontCut" (the front wall, there only with the
+  view on some other side of the room: from behind or beside it it was open to nothing at its front).
 
 Low-poly: boxes (soft ones bevelled two steps), 8 to 24-round lathes with ladder caps; its pictures drawn here.
 
@@ -183,6 +185,8 @@ M = {
     "chrome": pbr("DormChrome", lin("#c9ccd0"), rough=0.2, metal=0.8),
     "frost": pbr("DormFrosted", (1, 1, 1), tex=FROST_IMG, rough=0.6),
     # (the bath's window's panes (item 456): the same frosted glass, a material of their own for the game to light by the part of the day)
+    # (item 2015: the balcony's doors' clear panes: a sheen of their own in the game)
+    "glass": pbr("DormGlass", lin("#dfe9ec"), rough=0.1),
     "frostwin": pbr("DormBathWindow", (1, 1, 1), tex=FROST_IMG, rough=0.6),
     "mirror": pbr("DormMirror", lin("#9fb0b8"), rough=0.05, metal=0.6),
     "bathmat": pbr("DormBathMat", lin("#4f7f9a"), rough=0.95),
@@ -378,6 +382,9 @@ LEFT_CUT = "DormLeftCut"
 # the paper on the back wall's far face): a piece of their own (item 1640, the owner's 「2樓也能全視角轉」), for the game to take away while
 # the view's turned round behind the room, as the left wall is beside it; the floors and what stands on them stay)
 BACK_CUT = "DormBackCut"
+# (item 2016, the owner's 「然後2樓視角要跟一樓一樣可以360度轉。」: the low right wall, in the way of those sat in the room with the view turned low to that side; and the front wall, which the room never
+# had: the view comes in past it, and turned round behind the room or beside it there was nothing there, the page's own colour beyond the mats)
+RIGHT_CUT, FRONT_CUT = "DormRightCut", "DormFrontCut"
 
 # ---------------------------------------------------------------------------------------------------- the walls
 # (the back wall round its window; the left round the closet; the right low over the board strip; skirting and a rail high round them)
@@ -394,8 +401,36 @@ OZ0, OZ1, OY1 = Z0 + 0.75, Z0 + 2.55, 1.8
 block("DormWallLeftB", (X0 - WALL, 0.0, Z0), (X0, H, OZ0), "plaster", 1.2, group=LEFT_CUT)
 block("DormWallLeftF", (X0 - WALL, 0.0, OZ1), (X0, H, Z1), "plaster", 1.2, group=LEFT_CUT)
 block("DormWallLeftT", (X0 - WALL, OY1, OZ0), (X0, H, OZ1), "plaster", 1.2, group=LEFT_CUT)
-block("DormWallRight", (X1, 0.0, Z0), (X1 + WALL, 0.9, Z1), "plaster", 1.2)
-block("DormRightCap", (X1 - 0.004, 0.9, Z0 - 0.004), (X1 + WALL + 0.004, 0.94, Z1), "wood", 0.6)
+# (item 2015, the owner's 「且要曬衣服，二樓得有個陽台吧!」: low by the stair as it was; its full height back by the landing, where two glazed sliding doors go out to the balcony: the back one stood
+# still in its outer groove, the front one (DormBalconyDoor, a piece of its own) slid back over it, the way out 0.6 wide by the stair's head)
+QD0, QDM, QD1, QDH = Z0 + 0.03, Z0 + 0.65, -0.1, 1.86
+QDP = QD1 + 0.05
+block("DormWallRight", (X1, 0.0, QDP), (X1 + WALL, 0.9, Z1), "plaster", 1.2, group=RIGHT_CUT)
+block("DormRightCap", (X1 - 0.004, 0.9, QDP), (X1 + WALL + 0.004, 0.94, Z1), "wood", 0.6, group=RIGHT_CUT)
+block("DormWallRightT", (X1, QDH + 0.06, Z0), (X1 + WALL, H, QD1), "plaster", 1.2, group=RIGHT_CUT)
+block("DormWallRightBk", (X1, 0.0, Z0), (X1 + WALL, QDH + 0.06, QD0 - 0.02), "plaster", 1.2, group=RIGHT_CUT)
+for nm, lo, hi in (("Post", (X1 - 0.008, 0.0, QD1), (X1 + WALL + 0.008, H + 0.004, QDP)), ("Jamb", (X1 - 0.008, 0.0, QD0 - 0.02), (X1 + WALL + 0.008, QDH + 0.001, QD0)),
+                   ("Head", (X1 - 0.012, QDH, QD0 - 0.03), (X1 + WALL + 0.012, QDH + 0.06, QD1)), ("Sill", (X1 - 0.012, 0.0, QD0), (X1 + WALL + 0.03, FLOOR + 0.01, QD1)),
+                   ("Track", (X1 + 0.047, FLOOR + 0.01, QD0), (X1 + 0.053, FLOOR + 0.016, QD1)), ("TrimTop", (X1 - 0.02, 2.13, Z0), (X1, 2.17, QD1))):
+    block(f"DormBalcony{nm}", lo, hi, "wood", 0.6, group=RIGHT_CUT)
+
+
+def glazed(tag, x, z0, z1, group):
+    """one of the doors to the balcony: its frame, a board panel low in it, two panes over that with a bar across the upper one"""
+    y0, y1, w = FLOOR + 0.017, QDH - 0.004, 0.042
+    a, b = x - 0.013, x + 0.013
+    for nm, lo, hi in (("A", (a, y0, z0), (b, y1, z0 + w)), ("Z", (a, y0, z1 - w), (b, y1, z1)), ("B", (a + 0.001, y0, z0 + w), (b - 0.001, y0 + 0.06, z1 - w)),
+                       ("T", (a + 0.001, y1 - w, z0 + w), (b - 0.001, y1, z1 - w)), ("M", (a + 0.001, 0.56, z0 + w), (b - 0.001, 0.61, z1 - w))):
+        block(f"DormGlazed{tag}{nm}", lo, hi, "wood", 0.5, group=group)
+    block(f"DormGlazed{tag}Panel", (x - 0.006, y0 + 0.06, z0 + w), (x + 0.006, 0.56, z1 - w), "boards", 0.5, group=group)
+    block(f"DormGlazed{tag}Bar", (x - 0.007, 1.2, z0 + w), (x + 0.007, 1.216, z1 - w), "wood", 0.5, group=group)
+    block(f"DormGlazed{tag}Pane", (x - 0.002, 0.61, z0 + w), (x + 0.002, y1 - w, z1 - w), "glass", 1.0, group=group)
+
+
+glazed("Back", X1 + 0.068, QD0, QDM, RIGHT_CUT)
+glazed("Front", X1 + 0.032, QDM - 0.042, QD1, "DormBalconyDoor")
+for sd in (-1, 1):
+    block(f"DormBalconyPull{sd}", (X1 + 0.032 + sd * 0.0155 - 0.0025, 0.86, QD1 - 0.031), (X1 + 0.032 + sd * 0.0155 + 0.0025, 0.96, QD1 - 0.011), "iron", 0.2, group="DormBalconyDoor")
 for nm, lo, hi in (("BackL", (X0, 0.0, Z0), (WX0, 0.12, Z0 + 0.012)), ("BackR", (WX1, 0.0, Z0), (BD0 - 0.045, 0.12, Z0 + 0.012)),
                    ("BackRR", (BD1 + 0.045, 0.0, Z0), (X1, 0.12, Z0 + 0.012)),
                    ("LeftB", (X0, 0.0, Z0 + 0.012), (X0 + 0.012, 0.12, OZ0)), ("LeftF", (X0, 0.0, OZ1), (X0 + 0.012, 0.12, Z1)),
@@ -403,11 +438,37 @@ for nm, lo, hi in (("BackL", (X0, 0.0, Z0), (WX0, 0.12, Z0 + 0.012)), ("BackR", 
     block(f"DormTrim{nm}", lo, hi, "wood", 0.6, group=LEFT_CUT if nm.startswith("Left") else BACK_CUT)
 # (the cut walls' edges, toward the viewer: a dark core between the plaster's faces, as a doll's house is cut)
 block("DormCutLeft", (X0 - WALL, 0.0, Z1), (X0, H, Z1 + 0.004), "dark", 1.0, group=LEFT_CUT)
-block("DormCutRight", (X1, 0.0, Z1), (X1 + WALL, 0.9, Z1 + 0.004), "dark", 1.0)
+block("DormCutRight", (X1, 0.0, Z1), (X1 + WALL, 0.9, Z1 + 0.004), "dark", 1.0, group=RIGHT_CUT)
 # (and their back ends, cut too as the back wall's taken away (item 1640): the same dark core, in the back wall (inside its faces, a millimetre
 # off the wall's end before it: out of sight while it stands, no face in another's plane); the left one away with the left wall)
 block("DormCutLeftBack", (X0 - WALL + 0.002, 0.002, Z0 - 0.005), (X0 - 0.002, H - 0.002, Z0 - 0.001), "dark", 1.0, group=LEFT_CUT)
-block("DormCutRightBack", (X1 + 0.002, 0.002, Z0 - 0.005), (X1 + WALL - 0.002, 0.898, Z0 - 0.001), "dark", 1.0)
+block("DormCutRightBack", (X1 + 0.002, 0.002, Z0 - 0.005), (X1 + WALL - 0.002, H - 0.002, Z0 - 0.001), "dark", 1.0, group=RIGHT_CUT)
+# (item 2016: the front wall: a wide low window in it, its four shoji shut, the day through their paper; the skirting to the stair's rail and the rail high along it as the other walls have them; its two ends
+# cut dark as theirs are, seen with the wall beside it taken away. Its far face, never looked at, plain)
+FX0, FX1, FP = -1.2, 0.52, Z1 + 0.03
+for nm, lo, hi in (("L", (X0 - WALL, 0.0, Z1), (FX0, H, Z1 + WALL)), ("R", (FX1, 0.0, Z1), (X1 + WALL, H, Z1 + WALL)),
+                   ("B", (FX0, 0.0, Z1), (FX1, WY0, Z1 + WALL)), ("T", (FX0, WY1, Z1), (FX1, H, Z1 + WALL))):
+    block(f"DormWallFront{nm}", lo, hi, "plaster", 1.2, group=FRONT_CUT)
+for nm, lo, hi in (("Foot", (X0, 0.0, Z1 - 0.012), (SX0 - 0.065, 0.12, Z1)), ("Rail", (X0, H - 0.42, Z1 - 0.022), (X1, H - 0.36, Z1)),
+                   ("WinT", (FX0 - 0.05, WY1, Z1 - 0.03), (FX1 + 0.05, WY1 + 0.05, Z1 + WALL - 0.01)), ("WinL", (FX0 - 0.05, WY0, Z1 - 0.03), (FX0, WY1, Z1 + WALL - 0.01)),
+                   ("WinR", (FX1, WY0, Z1 - 0.03), (FX1 + 0.05, WY1, Z1 + WALL - 0.01)), ("WinSill", (FX0 - 0.07, WY0 - 0.035, Z1 - 0.06), (FX1 + 0.07, WY0, Z1 + WALL - 0.01))):
+    block(f"DormFront{nm}", lo, hi, "wood", 0.6, group=FRONT_CUT)
+block("DormFrontPaper", (FX0, WY0, FP), (FX1, WY1, FP + 0.004), "paper", 1.0, group=FRONT_CUT)
+for nm, lo, hi in (("T", (FX0, WY1 - 0.026, FP - 0.02), (FX1, WY1, FP - 0.0005)), ("B", (FX0, WY0, FP - 0.02), (FX1, WY0 + 0.032, FP - 0.0005))):
+    block(f"DormFrontShoji{nm}", lo, hi, "wood", 0.5, group=FRONT_CUT)
+FPW = (FX1 - FX0) / 4
+for k in range(5):
+    # (where two meet, the stiles of both; the outermost ones one each)
+    x, a, c_ = FX0 + FPW * k, 0.0 if k == 0 else 0.024, 0.0 if k == 4 else 0.024
+    block(f"DormFrontStile{k}", (x - a, WY0 + 0.032, FP - 0.0185), (x + c_, WY1 - 0.026, FP - 0.0005), "wood", 0.5, group=FRONT_CUT)
+for k in range(4):
+    x = FX0 + FPW * (k + 0.5)
+    block(f"DormFrontBarV{k}", (x - 0.005, WY0 + 0.032, FP - 0.0105), (x + 0.005, WY1 - 0.026, FP - 0.0005), "wood", 0.5, group=FRONT_CUT)
+for j in range(1, 5):
+    y = WY0 + (WY1 - WY0) * j / 5
+    block(f"DormFrontBarH{j}", (FX0, y - 0.005, FP - 0.0095), (FX1, y + 0.005, FP - 0.0005), "wood", 0.5, group=FRONT_CUT)
+for nm, a, c_ in (("L", X0 - WALL - 0.004, X0 - WALL), ("R", X1 + WALL, X1 + WALL + 0.004)):
+    block(f"DormCutFront{nm}", (a, 0.002, Z1 + 0.002), (c_, H - 0.002, Z1 + WALL - 0.002), "dark", 1.0, group=FRONT_CUT)
 
 # ---------------------------------------------------------------------------------------------------- the window
 # (the night outside, a little back in the wall; the frame and sill; two shoji panels on their tracks, the right slid behind the left: half open)
@@ -528,13 +589,11 @@ for k in range(4):
     a = k * math.pi / 2 + 0.3
     lathe(f"DormMikan{k}", TCX + 0.04 + math.cos(a) * 0.035, TH + 0.035, TCZ + 0.16 + math.sin(a) * 0.035, MIKAN, "mikan", 8, group="DormTable")
 lathe("DormMikanTop", TCX + 0.04, TH + 0.075, TCZ + 0.16, MIKAN, "mikan", 8, group="DormTable")
-# (folded away: the table on its edge, its legs folded under, leaning on the low wall beside the stair over the board floor (it stood against
-# the back wall there, where the bathroom's door is now, item 427), clear of the door and short of the stair's head; the tea things on the
-# stand)
+# (folded away: the table laid flat on the closet's boxes, under its shelf (item 2015: it leant on the wall by the stair, where the doors to the
+# balcony are now); the tea things on the stand)
 lathe("DormAwayTop", 0.0, 0.0, 0.0, [(TR - 0.01, 0.0), (TR, 0.012), (TR, 0.035), (TR - 0.01, 0.035)], "wood", 24, group="DormTableAway")
 away_top = groups["DormTableAway"][-1]
-away_top.rotation_euler = (0, math.radians(78), 0)
-away_top.location = P(X1 - 0.11, TR + FLOOR, Z0 + 0.75)
+away_top.location = P(X0 - 0.375, 0.421, OZ1 - 0.45)
 for nm, dx, dz, prof, mat, segs in TEA[:1]:
     lathe("DormAwayTeaPot", 0.3, 0.44, VZ0 + 0.31, prof, mat, segs, group="DormTableAway")
 # (three cushions round the table: on its left, its right and behind it, each turned to it)
@@ -840,6 +899,78 @@ HX = (0.66 + BD0 - 0.04) / 2
 block("DormHook0", (HX - 0.012, 1.7, Z0), (HX + 0.012, 1.73, Z0 + 0.03), "iron", 0.2, group=BACK_CUT)
 soft("DormCloth0", (HX - 0.14, 1.7 - 0.72, Z0 + 0.004), (HX + 0.14, 1.7, Z0 + 0.028), "happi", r=0.012, tile=0.6, group=BACK_CUT)
 soft("DormCloth1", (HX - 0.13, 1.7 - 0.6, Z0 + 0.03), (HX + 0.13, 1.69, Z0 + 0.052), "apron", r=0.012, tile=0.6, group=BACK_CUT)
+
+# ---------------------------------------------------------------------------------------------------- the balcony (item 2015)
+# (out past the right wall, as an old town house's drying deck is: boards along it, a rail of bars, four posts and a frame over them; two bamboo poles across its ends' arms for the washing, a few
+# pegs left on the outer; a pair of slippers by the door, a pot plant, the cooler's box in its corner. The washing itself is dormlife.py's (DryShirt, DryTowel): the game hangs it)
+QX0, QX1, QZ = X1 + WALL, 3.05, 1.35
+LINE_X, LINE_Y = 2.70, 0.80
+for k, z in enumerate((-1.2, -0.4, 0.4, 1.2)):
+    block(f"DormDeckJoist{k}", (QX0 + 0.004, -0.09, z - 0.03), (QX1 - 0.03, 0.03, z + 0.03), "lacquer", 0.5)
+DECK = 7
+for k in range(DECK):
+    a = QX0 + 0.034 + (QX1 - 0.03 - QX0 - 0.034) * k / DECK
+    b = QX0 + 0.034 + (QX1 - 0.03 - QX0 - 0.034) * (k + 1) / DECK - 0.009
+    block(f"DormDeck{k}", (a, 0.03, -QZ + 0.03), (b, FLOOR, QZ - 0.03), "boards", 0.9)
+for nm, lo, hi in (("O", (QX1 - 0.03, -0.1, -QZ), (QX1, FLOOR + 0.004, QZ)), ("F", (QX0 + 0.004, -0.1, QZ - 0.03), (QX1 - 0.03, FLOOR + 0.004, QZ)), ("B", (QX0 + 0.004, -0.1, -QZ), (QX1 - 0.03, FLOOR + 0.004, -QZ + 0.03))):
+    block(f"DormDeckEdge{nm}", lo, hi, "wood", 0.6)
+PW = 0.045
+for i, x in enumerate((QX0 + 0.006, QX1 - PW)):
+    for j, z in enumerate((-QZ + 0.002, QZ - PW - 0.002)):
+        block(f"DormDeckPost{i}{j}", (x, FLOOR + 0.004, z), (x + PW, 1.4, z + PW), "wood", 0.5)
+IX0, IX1, IZ = QX0 + 0.006 + PW, QX1 - PW, QZ - PW - 0.002
+block("DormDeckBeamO", (QX1 - PW + 0.004, 1.352, -IZ), (QX1 - 0.004, 1.396, IZ), "wood", 0.5)
+for nm, z in (("F", IZ + 0.004), ("B", -QZ + 0.006)):
+    block(f"DormDeckBeam{nm}", (IX0, 1.352, z), (IX1, 1.396, z + PW - 0.008), "wood", 0.5)
+    # (the arm the poles lie across)
+    block(f"DormDeckArm{nm}", (IX0, LINE_Y - 0.05, z + 0.006), (IX1, LINE_Y - 0.013, z + PW - 0.014), "wood", 0.5)
+RY0, RY1 = 0.115, 0.505
+for nm, y0, y1, w in (("Top", RY1, RY1 + 0.03, 0.006), ("Low", RY0 - 0.026, RY0, 0.012)):
+    block(f"DormDeckRail{nm}O", (QX1 - PW + w, y0, -IZ), (QX1 - w, y1, IZ), "wood", 0.5)
+    for e, z in (("F", IZ), ("B", -QZ + 0.002)):
+        block(f"DormDeckRail{nm}{e}", (IX0, y0, z + w), (IX1, y1, z + PW - w), "wood", 0.5)
+
+
+def bars(tag, pts, s=0.008):
+    """the rail's bars: their four sides only, their ends let into the rails"""
+    bm = bmesh.new()
+    for x, z in pts:
+        c = [(x - s, z - s), (x + s, z - s), (x + s, z + s), (x - s, z + s)]
+        lo, up = [bm.verts.new(P(a, RY0 - 0.001, b)) for a, b in c], [bm.verts.new(P(a, RY1 + 0.001, b)) for a, b in c]
+        for k in range(4):
+            bm.faces.new((lo[k], lo[(k + 1) % 4], up[(k + 1) % 4], up[k]))
+    for f in bm.faces:
+        f.normal_update()
+    me = bpy.data.meshes.new(f"DormDeckBars{tag}")
+    # (each bar's sides outward)
+    for f in list(bm.faces):
+        m = sum((v.co for v in f.verts), Vector()) / 4
+        near = min(pts, key=lambda q: (P(q[0], 0, q[1]).xy - m.xy).length)
+        if f.normal.dot(m - Vector((*P(near[0], 0, near[1]).xy, m.z))) < 0:
+            f.normal_flip()
+    bm.to_mesh(me)
+    bm.free()
+    return _finish(bpy.data.objects.new(f"DormDeckBars{tag}", me), "wood", 0.5, None)
+
+
+NO, NE_ = 20, 8
+bars("O", [(QX1 - PW / 2, -IZ + 2 * IZ * (k + 0.5) / NO) for k in range(NO)])
+for e, z in (("F", IZ + PW / 2), ("B", -QZ + 0.002 + PW / 2)):
+    bars(e, [(IX0 + (IX1 - IX0) * (k + 0.5) / NE_, z) for k in range(NE_)])
+for k, x in enumerate((LINE_X, LINE_X + 0.2)):
+    tube(f"DormDeckPole{k}", x, LINE_Y, -QZ - 0.03, QZ + 0.03, 0.013, "hinoki", 8)
+for k, (z, mat) in enumerate(((-0.92, "bottle_b"), (-0.86, "mikan"), (-0.62, "bottle_w"), (0.3, "flask"), (0.37, "bottle_b"), (0.9, "wcslipper"))):
+    block(f"DormPeg{k}", (LINE_X + 0.2 - 0.019, LINE_Y - 0.034, z - 0.006), (LINE_X + 0.2 + 0.019, LINE_Y + 0.02, z + 0.006), mat, 0.2)
+for sd in (-1, 1):
+    soft(f"DormDeckSlipper{sd}", (QX0 + 0.1, FLOOR, -0.8 + sd * 0.05 - 0.037), (QX0 + 0.3, FLOOR + 0.024, -0.8 + sd * 0.05 + 0.037), "wcslipper", r=0.012, segs=1)
+lathe("DormDeckPot", 2.86, FLOOR, 1.14, [(0.05, 0.0), (0.07, 0.085), (0.076, 0.085), (0.076, 0.105), (0.062, 0.105)], "flask", 12)
+lathe("DormDeckBush", 2.86, FLOOR + 0.1, 1.14, [(0.02, 0.0), (0.085, 0.03), (0.1, 0.085), (0.07, 0.14), (0.024, 0.16)], "bottle_g", 10)
+soft("DormCooler", (2.63, FLOOR + 0.03, -1.29), (2.98, FLOOR + 0.34, -1.11), "frp", r=0.014, tile=0.6, segs=1)
+for k, x in enumerate((2.68, 2.9)):
+    block(f"DormCoolerFoot{k}", (x, FLOOR, -1.28), (x + 0.03, FLOOR + 0.03, -1.12), "dark", 0.3)
+tube("DormCoolerFan", 2.765, FLOOR + 0.185, -1.112, -1.104, 0.115, "dark", 16)
+for k in range(3):
+    block(f"DormCoolerGrille{k}", (2.665, FLOOR + 0.128 + 0.05 * k, -1.106), (2.865, FLOOR + 0.138 + 0.05 * k, -1.1), "frp", 0.3)
 
 # ---------------------------------------------------------------------------------------------------- joined, named, marked
 def join(objs, name):
