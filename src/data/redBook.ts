@@ -37,6 +37,13 @@ export const RED_BOOK: BookPart[] = [
           { who: 'guest', text: { zh: '客滿時，一個人來的客人脫了鞋坐上候位長凳等（兩張長凳共 6 位，鞋子排在石板上）；兩人同行的不等。', ja: '満席のとき、お一人様は靴を脱いで待合ベンチへ（ベンチ二脚で 6 名まで、靴は石畳に並べる）。お連れ様は待たない。', en: 'When the bar is full a guest on their own takes off their shoes and waits on the benches (six places on the two, shoes lined up on the stones); pairs don\'t wait.' } },
           { who: 'guest', text: { zh: '有空位就叫長凳上的第一位：鞋子收進座位的鞋櫃，走到座位。等超過 90 分（店裡的時間）、到了最後點餐（打烊前一小時），或過了該回家的時間（小孩、老人家、高中生），就不等了。', ja: '席が空いたらベンチの先頭から案内：靴を席の下駄箱へ。90 分（店の時間）を過ぎるか、ラストオーダー（閉店 60 分前）になるか、帰る時間（子ども、お年寄り、高校生）を過ぎると帰る。', en: 'A free seat calls the first on the bench: shoes into the seat\'s cubby, off to the seat. After 90 minutes (the shop\'s time), at last orders (an hour before closing), or past their time to be home (a child, the old folk, a high schooler), they give up.' } },
           { who: 'guest', text: { zh: '走到自己的座位，拉出高腳椅坐上去，坐下時說出點的菜（廚房在客人進門時就已接單）。', ja: '自分の席でスツールを引いて座り、座ったところで注文を言う（厨房は入店時に受けている）。', en: 'At their seat they pull the stool out, sit, and say their order (the kitchen took it as they came in).' } },
+          // (items 1957, 1964, 1966: the code on the partition's foot, the pile of menus on the till, the drawers)
+          { who: 'guest', text: { zh: '用手機掃隔板腳下的 QR 碼就能點菜；想看紙本菜單的，外場到收銀台上那疊拿一份過去（共 12 份），點完收回來放回疊上。',
+            ja: '仕切りの足元の QR コードをスマホで読めば注文できる。紙のお品書きを見たい方にはホールがレジ台の束から一部お持ちし（全 12 部）、注文が済んだら束へ戻す。',
+            en: 'The QR code at the foot of the partition takes their order on their phone; whoever would rather have the menu on paper is brought one off the pile on the till (12 in all), and it goes back on it once they\'ve ordered.' } },
+          { who: 'guest', text: { zh: '座位底下有抽屜，手機、菜單可以先收進去。有人忘了拿走手機，外場收桌時會看到，先放收銀台保管，隔天來領。',
+            ja: '席の下に引き出しがあり、スマホやお品書きをしまえる。スマホの忘れ物は、下げのときにホールが見つけてレジで預かり、翌日お返しする。',
+            en: 'The drawer under each place takes their phone or the menu. A phone left behind is found as the place is cleared, kept at the till and fetched the next day.' } },
         ],
       },
       {
@@ -54,7 +61,9 @@ export const RED_BOOK: BookPart[] = [
       {
         title: { zh: '結帳與收桌', ja: 'お会計と片付け', en: 'Paying and clearing' },
         steps: [
-          { who: 'guest', text: { zh: '吃完（或用餐時間到）就起身，把椅子推回去，到收銀台前排隊。', ja: '食べ終えたら（時間になったら）立って椅子を戻し、レジ前に並ぶ。', en: 'Done (or out of time), they get up, push the stool back in and queue at the till.' } },
+          { who: 'guest', text: { zh: '吃完（或用餐時間到）就起身，把椅子推回去。用手機點的多半在座位上就付好了，手機亮出打勾的頁面便直接出門；付現、刷卡的到收銀台前排隊。',
+            ja: '食べ終えたら（時間になったら）立って椅子を戻す。スマホで頼んだ方の多くは席でスマホ払いを済ませ、チェックの画面が出たらそのままお帰り。現金とカードの方はレジ前に並ぶ。',
+            en: 'Done (or out of time), they get up and push the stool back in. Most who ordered on their phone have paid on it at their place, a tick up on its screen, and go straight out; cash and cards queue at the till.' } },
           { who: 'cashier', text: { zh: '客人一站過來就問「請問有載具嗎？」；有載具的把手機放到掃描器，嗶一聲就不印紙本發票。', ja: '前に立ったら「電子レシートはお使いですか？」。スマホをスキャナーにかざせば紙のレシートは出さない。', en: 'As they step up: "Do you have a receipt carrier?" A phone on the scanner, a beep, and no paper receipt.' } },
           { who: 'cashier', text: { zh: '付現在收銀機：照帳單按鍵，客人把錢放在找零盤上，收進抽屜、找零；發票撕下跟零錢一起放在盤上給客人。', ja: '現金はレジで：伝票どおり打ち、お預かりをトレーで受けて引き出しへ。お釣りとレシートをトレーで返す。', en: 'Cash at the register: rung up from the bill, their money taken on the change tray, into the drawer; change and receipt back on the tray.' } },
           { who: 'cashier', text: { zh: '刷卡只在平板那一區：在平板上結帳，客人把卡或手機放到刷卡機，發票從平板旁的出單機吐出。', ja: 'カードはタブレット側だけ：タブレットで会計、カードかスマホを端末へ。レシートは横のプリンターから。', en: 'Cards only at the tablet: settled on the tablet, card or phone on the reader, the receipt from the printer beside it.' } },
