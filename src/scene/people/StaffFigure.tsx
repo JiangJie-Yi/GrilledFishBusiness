@@ -2427,11 +2427,11 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const room = reachK.current > 0.002 ? AT_WORK : home || phoning ? AT_HOME : holder || job?.prep || job?.shape !== undefined || job?.scrub !== undefined || job?.sweep !== undefined || job?.mopping !== undefined
       || job?.floorWipe !== undefined || job?.broom || job?.mop || oneK.current > 0.002 || toCloth > 0.001 ? WORKING : POSED
     // (both hands at nothing but the tray they carry: it goes with them, there's no stepping up to it nor leaning over to it)
-    const lifted = (job?.trayLift ?? 0) > 0.12, onlyTray = trays && holder && !job?.trayDown && !job?.handsAt && !(reachK.current > 0.002)
+    const lifted = (job?.trayLift ?? 0) > 0.12, onlyTray = trays && holder && !job?.trayDown && !job?.handsAt && !(reachK.current > 0.002 || oneK.current > 0.002)
     applyReach(reaching, dt, satK > 0.5 ? SAT : (walk > 0.5 && !(job?.trayOff && !aside)) || onlyTray ? (lifted ? LIFTING : CARRYING) : aside > 0 ? AT_THE_BINS : job?.byBar !== undefined ? byTheBar(job.byBar, room) : job?.handsAt?.room ?? room)
     if (job && trays) {
       let deep = -1
-      if (reaching.on && lifted && holder && !job.trayDown && hug < 0.5 && fig.tray && fig.tray.scale.x > 0) for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) {
+      if (reaching.on && lifted && holder && !job.trayDown && hug < 0.02 && fig.tray && fig.tray.scale.x > 0) for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) {
         STEADY_P.set((i * OBON_FIG.w) / 4, OBON_AT[1], OBON_AT[2] + (j * OBON_FIG.d) / 2).applyMatrix4(fig.tray.matrix)
         deep = Math.max(deep, inBelly(STEADY_P.x, STEADY_P.y, STEADY_P.z))
       }
