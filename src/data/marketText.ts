@@ -99,6 +99,14 @@ export const marketSays = (lang: Lang) => {
   }
 }
 
+/** on the wall's strip and the board out before the door: a sign's words, not a card's */
+export const specialSigns = (lang: Lang) => ({
+  head: lang === 'en' ? 'Today only' : '本日限定',
+  out: lang === 'ja' ? '完売' : lang === 'en' ? 'Sold out' : '完售',
+  /** how many there are, on the strip: `kanji` the same, as the wall writes its figures */
+  only: (n: number, kanji: string) => (lang === 'ja' ? `${kanji}食限り` : lang === 'en' ? `Only ${n}` : `限量${kanji}份`),
+})
+
 /** on its cards: the scooter's, the picture from the market, the ice box, the book of rubbings */
 export const marketCards = (lang: Lang) => {
   const t = (zh: string, ja: string, en: string) => (lang === 'ja' ? ja : lang === 'en' ? en : zh)

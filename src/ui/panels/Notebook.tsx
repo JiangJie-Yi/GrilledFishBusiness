@@ -9,6 +9,7 @@ import { Glyph } from '@/ui/art/GameIcons'
 import { panelSound } from '@/ui/kit/uiSound'
 import { sectionRank } from '@/data/kitchenDishes'
 import type { Notes, Talk, Try } from '@/game/types'
+import type { DaySpecial } from '@/game/kitchen/daySpecial'
 import { DishList } from './DishList'
 import { SYMBOL, currencyNow, inCurrency, money, PLACES, RATE } from '@/data/currency'
 import { onYenGrid } from '@/data/osaka'
@@ -78,6 +79,8 @@ type Props = {
   onReprice: (key: string, price: number) => void
   /** (item 1917) the shop open: the menu's looked at only, changed once it's shut */
   open: boolean
+  /** (item 2032) the day's special, where there's one: first on the menu's list */
+  special?: DaySpecial | null
   /** what a part costs to make (the food and what goes on it) */
   partCost: (p: Part) => number
   /** the hired chef who can be asked (null: nobody to ask yet) */
@@ -111,7 +114,7 @@ export function MenuProgress({ dish, lang, entries }: { dish: Dish; lang: Lang; 
  * aren't on it, to put on, and the second cook to ask what's worth trying (料理研製). The first two one list between them (panels/DishList; item 1900: the
  * recipe book was a tab of its own beside this one, item 1156, the same dishes over again)
  */
-export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, onReprice, open, partCost, chef, talk, onTalk }: Props) {
+export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, onReprice, open, special, partCost, chef, talk, onTalk }: Props) {
   const [prices, setPrices] = useState<Record<string, string>>({})
   const [picked, setPicked] = useState<string[]>([])
   const [setName, setSetName] = useState('')
@@ -172,7 +175,7 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
               {entries.length === 0 ? (
                 <p className="notebook-empty">{t(lang, '菜單還是空的：到「未上架」把做過的菜上架。上架兩樣以上，就能在這裡組套餐。', 'メニューはまだ空です。「未掲載」から作った料理を載せてください。二品以上でセットも組めます。', 'The menu’s empty: put on what you’ve made from “Off menu”. With two or more on, you can make up sets here.')}</p>
               ) : (
-                <DishList shelf="on" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} open={open} />
+                <DishList shelf="on" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} open={open} special={special} />
               )}
               {/* make up a set from what's on the menu */}
               {!open && singles.length >= 2 && (

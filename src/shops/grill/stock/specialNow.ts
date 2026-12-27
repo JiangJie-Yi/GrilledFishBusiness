@@ -4,7 +4,7 @@
 // the cards (MarketCard, IceBoxCard, FishRubbings) show it, and the 3D (guestbar/iceBox, specialStrip, ownerMeal) plays it. Kept with the game at its save points.
 import { useSyncExternalStore } from 'react'
 import type { Lang } from '@/data/i18n'
-import { isSpecial, SPECIAL_FISH, type SpecialId } from '@/data/specialFish'
+import { isSpecial, SPECIAL_FISH, SPECIAL_IDS, type SpecialId } from '@/data/specialFish'
 import { counted, readSpecial, SPECIAL_KEY, specialEntry, type DaySpecial } from '@/game/kitchen/daySpecial'
 import { readBook, type Eaten, type RubbingBook } from '@/game/play/fishRubbings'
 import { readVigor } from '@/game/staff/bossVigor'
@@ -155,6 +155,9 @@ const withSpecialOf = (menu: ReturnType<typeof specialEntry>[], up: DaySpecial |
   return mixed.out
 }
 export const withSpecial = (menu: Entries, shop: string): Entries => withSpecialOf(menu, SPECIAL.kept.up, shop)
+/** what the signs of it say now (the wall's strip, the board at the door): which, and whether it's sold out; '' with none up. Always the same word for the same, to be asked every frame */
+const SIGNS = Object.fromEntries(SPECIAL_IDS.map((id) => [id, `${id}!`])) as Record<SpecialId, string>
+export const upSign = (): string => { const up = SPECIAL.kept.up; return !up ? '' : up.left > 0 ? up.id : SIGNS[up.id] }
 /** the special's entry by its key (null: not up, or another's) */
 export const specialByKey = (key: string, shop: string) => { const up = SPECIAL.kept.up; return up && key === SPECIAL_KEY + up.id ? specialEntry(up, shop) : null }
 /** so many of it left (the stock's count of it): told as it changes; whether that was the last */

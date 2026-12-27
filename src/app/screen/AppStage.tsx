@@ -75,7 +75,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const { replayGuide } = guidePart
   const { dayLog } = dayLogPart
   const { clockDay, lateNow } = shopDayPart
-  const vigor = useSpecial((s) => s.kept.vigor)
+  const vigor = useSpecial((s) => s.kept.vigor), special = useSpecial((s) => s.kept.up)
   const { atmosNow, bossFatigue, changePay, gift, giveMeal, giveTrip, hire, lodge, lodgerCount, mealDay, tripDay, pairs, ties, payOf, praise, rollApplicants, rolls, setStaffPop, stay, three, hearts } = staffPart
   const { closeRating, onBuyReviews, openRating, reviewPop, toggleRating } = guestsPart
   const { ignite, openLedger, opened, owner, setAsking, setSpotOn, tillSum, toggleTill } = ownerTillPart
@@ -256,7 +256,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
               </>
             )}
             book={(
-              <Notebook dish={dish} lang={lang} notes={notes} entries={entriesOf(dish.id)}
+              <Notebook dish={dish} lang={lang} notes={notes} entries={entriesOf(dish.id)} special={special}
                 partCost={(p) => partCost(dish, p)}
                 chef={(() => { const c = staffOf(dish.id, 'chef')[0]; return c ? personName(c, lang) : null })()}
                 talk={talkBy[dish.id] ?? []} onTalk={(text) => chefChat(dish, text)} {...menuOps} />

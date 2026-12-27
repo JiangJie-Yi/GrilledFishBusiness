@@ -821,6 +821,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '【掛鐘】黑貓掛鐘': ['【掛け時計】黒猫の時計', '[Clock] Black cat'],
   '尾巴當鐘擺左右搖，指針跟著店裡的時間走': ['しっぽが振り子、針は店の時間', 'Its tail is the pendulum; its hands keep the shop’s time'],
   '【電子鐘】現在的時間': ['【デジタル時計】今の時刻', '[Digital clock] The time now'],
+  // (item 2032: the day's special's strip on the wall)
+  '【牆上】本日限定': ['【壁】本日限定', "[Wall] Today's special"],
   '時間跟你的電腦一樣；綠色是店裡的溫度，藍色是濕度': ['時刻はパソコンと同じ。緑は店の温度、青は湿度', 'Your computer’s time. Green: the room’s temperature, blue: its humidity'],
   // ---- the shrine
   供花: ['供花', 'Altar flowers'],
