@@ -26,6 +26,7 @@ import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { cashierIn, TAKEOUT, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
 import { CHAIR_ON, chairBody, chairGoes, chairHop, chairOffYaw, newChairBody, sideOver, sideUp, STOOL_PULL_S, stoolPullK } from '@/game/staff/counterCrew'
 import { askedBy, overNow, COUNTER_BY, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, drawerNear, PAYING, QUIET_TILL, STOOL_HANDS, stoolBusy, stoolIn, holdChair, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
+import { tillAsked } from '@/shops/grill/guestbar/vanNow'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { onPhone, PHONE } from '@/shops/grill/till/phoneState'
 import { keepsHands, tillReach } from '@/game/staff/tillHands'
@@ -127,8 +128,9 @@ function atTill(o: THREE.Object3D, seated: boolean, prep = false, dt = 0) {
   const r = tillReach({ seated, bag: bagOf('chair') && BAG_OVER.hands, paying: PAY_HANDS.on, prep })
   // (item 1654, the owner's 「測到這邊明明沒有客人，有點像在瞎忙，不像真人」: at none of its work, between bills: at a small job of the till's
   // (QUIET_TILL), or resting on its counter before her (COUNTER_REST), not her own hands tapping at its keys)
-  const q = seated && r === null && quietOn('chair'), rest = seated && r === null && !q
-  o.userData.handsAt = swapTo(o, r === 'bag' ? BAG_HANDS : r === 'pay' ? PAY_HANDS : r === 'prep' ? TILL_PREP : q ? QUIET_TILL.chair : rest && COUNTER_REST.chair.on ? COUNTER_REST.chair : undefined, dt)
+  // (item 1999: signing for what a van's brought, over all but a bag and a payment)
+  const q = seated && (r === null || (r === 'prep' && tillAsked())) && quietOn('chair'), rest = seated && r === null && !q
+  o.userData.handsAt = swapTo(o, r === 'bag' ? BAG_HANDS : r === 'pay' ? PAY_HANDS : q ? QUIET_TILL.chair : r === 'prep' ? TILL_PREP : rest && COUNTER_REST.chair.on ? COUNTER_REST.chair : undefined, dt)
   o.userData.handsKeep = keepsHands(r) ? true : undefined
   o.userData.counter = seated ? true : undefined
   o.userData.rest = rest ? true : undefined
@@ -141,8 +143,8 @@ function atStool(o: THREE.Object3D, seated: false): void
 function atStool(o: THREE.Object3D, seated: true, dt: number): void
 function atStool(o: THREE.Object3D, seated: boolean, dt = 0) {
   // (item 1654: and between bills at a small job of the till's (QUIET_TILL: the change tray squared; the tablet's is STOOL_HANDS), else at rest)
-  const bag = seated && bagOf('stool') && BAG_OVER.hands, q = seated && !bag && !STOOL_HANDS.on && quietOn('stool')
-  const at = swapTo(o, !seated ? undefined : bag ? BAG_HANDS : STOOL_HANDS.on ? STOOL_HANDS : q ? QUIET_TILL.stool : COUNTER_REST.stool.on ? COUNTER_REST.stool : undefined, dt)
+  const bag = seated && bagOf('stool') && BAG_OVER.hands, q = seated && !bag && (!STOOL_HANDS.on || tillAsked()) && quietOn('stool')
+  const at = swapTo(o, !seated ? undefined : bag ? BAG_HANDS : q ? QUIET_TILL.stool : STOOL_HANDS.on ? STOOL_HANDS : COUNTER_REST.stool.on ? COUNTER_REST.stool : undefined, dt)
   o.userData.handsAt = at
   o.userData.handsKeep = at ? true : undefined
   o.userData.counter = seated ? true : undefined
@@ -150,7 +152,7 @@ function atStool(o: THREE.Object3D, seated: boolean, dt = 0) {
   o.userData.act = seated && !bag && TILL_STATE.k >= 0 && PAYING.seat === 'stool' ? ringsUp(PAYING.u) ?? undefined : undefined
 }
 /** (item 1654) whether guestbar/register has the hands of whoever's at `seat` at a small job of the till's just now (QUIET_TILL) */
-const quietOn = (seat: 'chair' | 'stool') => QUIET_TILL[seat].on && QUIET_TILL[seat].q.act !== 'rest' && performance.now() - QUIET_TILL[seat].seen < 250
+const quietOn = (seat: 'chair' | 'stool') => QUIET_TILL[seat].on && (QUIET_TILL[seat].q.act !== 'rest' || tillAsked()) && performance.now() - QUIET_TILL[seat].seen < 250
 /** (item 1654) where those sat at the till look now and then (game/staff/quietTill's LookTo), the world's: the way in (guestbar/entrance's look-door),
  * the cat clock on the wall (DiningRoom's catclock); found as they're first wanted (looked for again a few times if they're not there yet); the room,
  * out before them over the counter, to one side or the other */

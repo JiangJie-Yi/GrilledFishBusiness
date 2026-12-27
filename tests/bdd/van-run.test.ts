@@ -1,7 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { packed, type Order } from '@/game/stock/deliveries'
-import { aisleLine, HIS_HALF, SAT_BACK, ARMS, HEFT, LOTS_MOST, PACE, SETS_OFF, TRUCK, calledFor, driveTo, floorPlace, lotsOf, newDrive, onCrossing, roadOf, shortOf, truckPlace, type Drive } from '@/game/stock/vanRun'
+import { calledFor } from '@/game/stock/doorStack'
+import { aisleLine, HIS_HALF, SAT_BACK, ARMS, HEFT, LOTS_MOST, PACE, SETS_OFF, TRUCK, driveTo, floorPlace, lotsOf, newDrive, onCrossing, roadOf, shortOf, truckPlace, type Drive } from '@/game/stock/vanRun'
 import { PARK, parking } from '@/game/world/yard'
 
 const order = (id: number, due: number, goods: Record<string, number> = { Salmon: 40 }): Order => ({ id, van: 'food', boxes: packed(goods), paid: 100, at: due - 60, due })

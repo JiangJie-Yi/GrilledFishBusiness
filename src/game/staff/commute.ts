@@ -31,12 +31,13 @@ export function unit2(a: number, b: number) {
  * in `first` before the rest, each lot in the day's own order: the floor's servers, the bar to wipe all along and a paper to lay at every
  * place before the doors open (half an hour's work for two); come in last, as they could, the doors opened on a bar half laid. (Item 1965) and those in `next` right after
  * them, the cook with the counter to set out and the soup to make, these two lots in by FIRST_BY however few are down for the early shift: one server and one cook, the cook came in at the very
- * minute the doors opened, and the first customers' orders waited an hour and more for them to be ready */
+ * minute the doors opened, and the first customers' orders waited an hour and more for them to be ready. (Item 1999) Those in `ahead` before everyone: the stock keeper, what the vans have
+ * brought that afternoon stood by the front door to be carried in (one of the servers' lot, he was the sixth in, at seven past four, and the last of it was in at six to five) */
 export const ARRIVE_FROM = 15 * 60 + 40
 export const ARRIVE_TO = 16 * 60 + 25
 export const FIRST_BY = 16 * 60 + 5
-export function arrivalsOf(ids: readonly string[], day: number, first?: ReadonlySet<string>, next?: ReadonlySet<string>): Map<string, number> {
-  const lead = (id: string) => (first?.has(id) ? 0 : next?.has(id) ? 1 : 2)
+export function arrivalsOf(ids: readonly string[], day: number, first?: ReadonlySet<string>, next?: ReadonlySet<string>, ahead?: ReadonlySet<string>): Map<string, number> {
+  const lead = (id: string) => (ahead?.has(id) ? -1 : first?.has(id) ? 0 : next?.has(id) ? 1 : 2)
   const order = [...ids].sort((a, b) => lead(a) - lead(b) || unit(a, `arrive${day}`) - unit(b, `arrive${day}`) || (a < b ? -1 : 1))
   const even = (ARRIVE_TO - ARRIVE_FROM) / Math.max(1, order.length), n = next ? order.filter((id) => lead(id) < 2).length : 0
   // (those two lots' slots no longer than has them all in by FIRST_BY, the rest's over what's left of it)

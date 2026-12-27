@@ -32,8 +32,9 @@ export function likely(rate: number, hours: number, q = 1, margin = MARGIN) {
   return n > 0 ? Math.ceil((n + margin * Math.sqrt(n)) * q - 1e-9) : 0
 }
 
-/** the minute tomorrow's order is wanted at the door: an hour and a half before the shop opens (hours' BUY_AHEAD), so it's all put away by then */
-export const WANTED_AT = OPEN_AT - 90
+/** the minute tomorrow's order is wanted at the door: an hour and three quarters before the shop opens, so it's put away by then. (Item 1999: from 15:00 what three vans bring, put down by the
+ * front door, signed for and carried in by the shop's own, wasn't all of it in the stock room as the doors opened: game/stock/doorStack's allInBy) */
+export const WANTED_AT = OPEN_AT - 105
 /** the shop's day begins to order this long before that (a van takes an hour): with nobody in to order at closing time, the owner on the phone after lunch */
 export const DAY_FROM = WANTED_AT - DAY_LEAD - 10
 

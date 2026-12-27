@@ -1,19 +1,23 @@
 // (item 1977, the owner's 「目前採買是東西一買，食材會瞬間跳出…會有貨車停在門口卸貨，送貨員會幫忙抬進至倉庫」) What's been ordered brought to the shop: the supplier's small truck comes along the road,
-// goes on past its place and backs up to it, its hazard lights and its beeper going; its driver gets out, swings the doors at its back open, and carries the boxes in, two at a
-// time, through the front door and along the aisles to the stock room, down before the back door there: each in the shop's stock as it's put down (stock/onOrder's boxIn). The
-// last one in, he has it signed for by the till, shuts the truck up and drives off past the door. By game/stock/deliveries' orders and game/stock/vanRun's road; the truck
-// guestbar/vanModel's, his walk guestbar/courierWalk's; who has to mind them, guestbar/vanNow's.
+// goes on past its place and backs up to it, its hazard lights and its beeper going; its driver gets out, swings the doors at its back open, and brings the boxes, two at a time.
+// (Item 1999, 「貨物運送改成送到門口即可」) As far as the front door: down in stacks beside it (guestbar/doorBoxes), then his board and pen held out to whoever signs for it (the manager at the
+// till, the owner, the stock keeper), and he shuts the truck up and drives off past the door; the shop's own carry them in from there (guestbar/porter). With nobody in to carry them he takes
+// them in himself, as he did: through the front door and along the aisles to the stock room, down before the back door there, each in the shop's stock as it's put down (stock/onOrder's
+// boxIn). By game/stock/deliveries' orders and game/stock/vanRun's road; the truck guestbar/vanModel's, his walk guestbar/courierWalk's; who has to mind them, guestbar/vanNow's.
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { courierName, courierSays, inLang, VAN_NAME } from '@/data/deliveryText'
+import { courierName, courierSays, deliverySays, inLang, signerSays, VAN_NAME } from '@/data/deliveryText'
 import type { Lang } from '@/data/i18n'
-import { aisleLine, calledFor, driveTo, floorPlace, HIS_HALF, LOTS_MOST, lotsOf, newDrive, onCrossing, PACE, roadOf, SAT_BACK, shortOf, smooth, truckPlace, TRUCK, type Drive, type Road } from '@/game/stock/vanRun'
+import { allDown, calledFor, columnOf, placesFor, SIGN_WAIT, toTheDoor, whoSigns } from '@/game/stock/doorStack'
+import { aisleLine, driveTo, floorPlace, HIS_HALF, LOTS_MOST, lotsOf, newDrive, onCrossing, PACE, roadOf, SAT_BACK, shortOf, smooth, truckPlace, TRUCK, type Drive, type Road } from '@/game/stock/vanRun'
 import type { BoxKind, Goods, Order, Van } from '@/game/stock/deliveries'
+import { payStepTop } from '@/game/world/payStep'
 import { groundTop } from '@/game/world/doorGround'
 import { GROUND_FADE } from '@/game/world/groundEdge'
-import { ON_WAY, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
+import { ON_WAY, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
+import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { crewWord } from '@/game/world/speechPace'
 import { ROAD_Y } from '@/game/world/yard'
 import { BlobShadow, blobOf } from '@/scene/effects/BlobShadow'
@@ -23,15 +27,20 @@ import { timedTo, type Said } from '@/game/staff/crewActs'
 import { tick } from '@/scene/kit/speed'
 import { StaffFigure, type Courier } from '@/scene/people/StaffFigure'
 import { holdPacer } from '@/scene/render/FramePacer'
-import { AISLE, aisleCornerOf, askPantry, CARRIED, doorOf, doorOutOf, FIGURES, genkanY, handOver, seatsOf, setDrinkPanel, STORE_PASS, STORE_STATE, storeOf, type Counter } from '@/shops/grill/bar'
+import { AISLE, aisleCornerOf, askPantry, CARRIED, doorOf, doorOutOf, FIGURES, genkanY, handOver, seatsOf, setDrinkPanel, STORE_PASS, STORE_STATE, storeOf, TILL_STATE, type Counter } from '@/shops/grill/bar'
+import { bagRustle } from '@/shops/grill/sounds/restroomSound'
 import { backingBeep, boxDown, engineRunning, vanDoor, vanHorn } from '@/shops/grill/sounds/vanSound'
 import { turnToward } from '@/shops/grill/staff/commuteWalk'
-import { doorHands, doorOnWay, doorPlace, doorYaw, leaveDoor, newPin, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
-import { comingAlong, floorAt } from '@/shops/grill/staff/goBy'
-import { boxIn, goodsSaid, ON_ORDER, vanAt } from '@/shops/grill/stock/onOrder'
-import { minutesNow } from '@/ui/kit/clockStore'
+import { doorHands, leaveDoor, newPin, workingDoor, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
+import { floorAt } from '@/shops/grill/staff/goBy'
+import { boxIn, downBy, goodsSaid, ON_ORDER, signBy, vanAt } from '@/shops/grill/stock/onOrder'
+import { managerSat } from '@/shops/grill/till/paying'
+import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { measureWall, type WallKeep } from './aisle'
-import { holdAt, newWalk, offHisFeet, onTrip, stoodAt, walkedAll, walkOn, type Walk } from './courierWalk'
+import { byFront, comersIn, comingOut, holdAt, newWalk, offHisFeet, stoodAt, stoodBy, walkedAll, walkOn, type Walk } from './courierWalk'
+import { BEFORE, carryPose, COL, COL_YAW, colX, DOOR, drawDoor, dropFloor, footOf, gripAt, handsNow, keepFloor, layStack, MEET, onStand, onStep, PILED, ROUND, signersNow, slotsFor, stacksNow, standMine, stepMine, TO_SHOP, type DoorScene, type Pose, type Way } from './doorBoxes'
+import { drawTarp, LAYS, layTarp, makeTarp, TARP, WET } from './doorTarp'
+import { RAIN_NOW } from './shopFront'
 import { standStaff } from './doorStand'
 import { STAFF_SCALE } from './fixedSizes'
 import { groundShowOf } from './onGround'
@@ -40,7 +49,7 @@ import { DOOR_BOUND } from './shopFront'
 import { STOCKER_FIG } from './stocker'
 import { STOOLS_HELD } from './stoolsHeld'
 import { BOX, CLOTH, layRoad, paintOf, shownAt, VAN_URL, vanModel } from './vanModel'
-import { courierId, DOOR_ASK, VAN_NOW } from './vanNow'
+import { courierId, DOOR_ASK, SIGNING, SIGNS, VAN_NOW } from './vanNow'
 import { LANE_TAKEN, ownerInLane, wayOf } from './walking'
 import { BACK_LEAF, backDoorAlong, barToFloor, floorToBar, floorYaw, YARD_PLACE } from './yardPlace'
 
@@ -49,11 +58,11 @@ const langNow = (): Lang => { const l = document.documentElement.lang; return l.
 
 /** (item 2026) his body in it as he takes boxes up into his arms (where in `heave` he has hold of them) and puts them down */
 const LIFTS: Said = { id: 'heave', t: 0, free: 0 }, SETS: Said = { id: 'setDown', t: 0, free: 0 }, HOLDS_IT = 0.43
-/** his pace with boxes in his arms (the floor's servers'), without (a delivery man's half run), and round the truck */
-const HIS = { loaded: 2.1, empty: 2.7, near: 1.7 } as const
+/** his pace with boxes in his arms (the floor's servers'), without (a delivery man's half run), and round the truck; (item 1999) out along the shop's front, nobody about there: brisker */
+const HIS = { loaded: 2.1, empty: 2.7, near: 1.9, out: 2.5, back: 3.2 } as const
 /** how long each of it takes him (s): before the truck backs up; stopped, before he gets out; out of the cab and its door shut; the doors at its back; a step up to the boxes, a hold
- * on them, pulled out (those further in longer), down to where he carries them; put down, and up again; signed for; in again; before it drives off; each box put away once it's gone */
-const TAKES = { gear: 0.35, stood: 0.4, out: 1.3, open: 0.9, step: 0.26, grab: 0.26, pull: 0.42, far: 0.2, low: 0.26, set: 0.62, up: 0.26, note: 2.6, shut: 0.8, board: 1.35, start: 0.45, put: 0.26 } as const
+ * on them, pulled out (those further in longer), down to where he carries them; put down, and up again; signed for; in again; before it drives off */
+const TAKES = { gear: 0.35, stood: 0.4, out: 1.3, open: 0.9, step: 0.26, grab: 0.26, pull: 0.42, far: 0.2, low: 0.26, set: 0.62, down: 0.52, up: 0.26, note: 2.6, shut: 0.7, board: 1.35, start: 0.3 } as const
 /** in the truck's own frame (+x its left, the driver's, the shop's side; +z on along the road): where he sits, how big he's drawn there, how high; where he steps down (his cap, 0.24 to its
  * side, clear of the open door's frame), and stands to shut the door; the wheel's middle. Where he stands to the doors at its back, and to its boxes (z) */
 const CAB = { x: 0.17, y: 0.24, z: 1.03, k: 0.86, down: [0.65, 0.88], by: [0.67, 0.7], wheel: [0.14, 0.6, 1.27] } as const
@@ -64,9 +73,9 @@ const BED_Y = 0.327, REAR_X = 0.402, CAB_OPEN = (63 * Math.PI) / 180, REAR_OPEN 
 const hinge = (a: number) => (a < 2.3 ? 0 : a < Math.PI ? 0.034 * smooth((a - 2.3) / (Math.PI - 2.3)) : 0.034 + 0.054 * Math.sin(Math.min(a - Math.PI, Math.PI / 2)))
 /** how a stack's held: how far before his middle, how high its foot is over the ground (a tall one lower), and how far its edges are kept over a step he's coming up to */
 const ARM = { out: 0.296, up: 0.17, tall: 0.1, over: 0.035 } as const
-/** the longest he waits (s): at the front door for those coming the other way, before the first aisle for those coming out along it, before the stock room for its lane; and the truck, for
- * whoever's before it */
-const WAITS = { door: 6, aisle: 5, lane: 9, road: 14 } as const
+/** the longest he waits (s): at the front door for those coming the other way, before the first aisle for those coming out along it, before the stock room for its lane, short of the stacks for one of
+ * the shop's own at them; and the truck, for whoever's before it */
+const WAITS = { door: 6, aisle: 5, lane: 9, stand: 9, road: 14 } as const
 /** where he waits for the door going out, and has it signed for (the floor's x and z): in by the end of the counter, between the first stool and the kitchen's gate, the customers' way to
  * the door and the servers' out of the gate both clear of him; as far in as that he comes onto the aisle, and from there on (`line`) along its line */
 const SIGN = { x: 0.7, z: 1.86, line: 1.65 } as const
@@ -83,10 +92,16 @@ const BRUSH = 0.08
 const ASIDE = { aisle: 0.07, steps: 0.05, door: 0.075, genkan: 0.13 } as const
 /** the last of his way with a stack, faced square to the wall it goes down by (the floor's units); how far short of the places by the cartons he stands, and reaches */
 const SQUARE = 0.45, REACH_OVER = 0.135
+/** (item 1999) at the till: where on the change tray the slip's signed (the floor's x and z) */
+const SLIP_X = -0.14, SLIP_Z = 2.97
 const HIS_LOOK = { female: false, age: 'young' } as const
+/** (item 1999) which way he faces up on the step before the till: to the change tray */
+const TILL_YAW = Math.atan2(SLIP_X - MEET.till.x, SLIP_Z - MEET.till.z)
+const seeStock = (van: Van) => { if (van === 'drinks') setDrinkPanel(true); else askPantry(van === 'goods' ? 'supplies' : 'frozen') }
 const LIT = { glowK: 0.18 }
 
-type Phase = 'in' | 'gear' | 'back' | 'stood' | 'out' | 'round' | 'open' | 'take' | 'carry' | 'set' | 'empty' | 'sign' | 'note' | 'home' | 'shut' | 'cab' | 'board' | 'start' | 'off' | 'put'
+/** (item 1999: `bring`, `down`, `meet`, `ask`: to the front door with a stack, down with it, over to whoever signs, his board held out to them) */
+type Phase = 'in' | 'gear' | 'back' | 'stood' | 'out' | 'round' | 'open' | 'take' | 'bring' | 'down' | 'cover' | 'meet' | 'ask' | 'carry' | 'set' | 'empty' | 'sign' | 'note' | 'home' | 'shut' | 'cab' | 'board' | 'start' | 'off'
 const ENGINE_ON: ReadonlySet<Phase> = new Set(['in', 'gear', 'back', 'start', 'off'])
 /** what he takes at a time: its boxes' places in the order, what they are and what's in them, their places among the truck's boxes; how high they stand together; where they are */
 type Lot = { boxes: number[]; kinds: BoxKind[]; goods: Goods[]; slots: number[]; h: number; at: 'truck' | 'arms' | 'floor' }
@@ -100,15 +115,22 @@ type Visit = {
   said: boolean
   /** (item 2026) at the front door: opened by him (his arms full, shoved along with what's in them), left open while there's more to bring in, shut after him as he goes for good */
   front: DoorWalk | null
+  /** (item 1999) the places by the front door his armfuls go to (null: nobody in to carry them in from there, he takes them to the stock room himself, to its place `spot`); how long he's waited
+   * for someone to sign (s), and whether it's at the till */
+  places: number[] | null; spot: number; waited: number; till: boolean
 }
-/** his way in from beside the truck's tail (the floor's frame), and the places along it by their numbers: before the shop short of the door's way, on the steps, in the doorway, on the aisle, before
- * the stock room; the stock room's doorway; the back wall's face there, where each lot goes down, and where he stands to put it there */
-type Way = { pts: THREE.Vector3[]; front: number; far: number; door: number; cut: number; sign: THREE.Vector3; lane: number; gate: THREE.Vector3; back: number; spots: THREE.Vector3[]; stands: THREE.Vector3[] }
 
 const AT = new THREE.Vector3(), W = new THREE.Vector3(), P = new THREE.Vector3(), OUT = new THREE.Vector3(), BY = new THREE.Vector3(), INV = new THREE.Matrix4()
 const ON: [number, number, number, number] = [0, 0, 0, 0]
-const FRONT = ['front'] as const, DOOR_HOW: How = { hands: 'free' }, DOOR_PIN = newPin(), AT_DOOR = new THREE.Vector3()
+const DOOR_HOW: How = { hands: 'free' }, DOOR_PIN = newPin()
 const HOLDS = { left: new THREE.Vector3(), right: new THREE.Vector3(), arm: 0 }, REACH = new THREE.Vector3(), LIFT = { k: 0 }
+const IN_ARMS: Pose = { x: 0, y: 0, z: 0, yaw: 0 }, THERE: Pose = { x: 0, y: 0, z: 0, yaw: 0 }, NOW: Pose = { x: 0, y: 0, z: 0, yaw: 0 }
+/** (item 1999) at the till: where the slip lies to be signed, on the change tray (the floor's frame), and where his hand has it from; the pen's length and the slip's size (`PEN`: its colour) */
+const SLIP_AT = { x: SLIP_X, y: 0.862, z: SLIP_Z } as const, SLIP_FROM = { x: 0.2, y: 0.8, z: 2.89 } as const
+const PEN_GEO = new THREE.CylinderGeometry(0.0045, 0.0028, 0.085, 6).translate(0, 0.0425, 0), PEN = new THREE.MeshToonMaterial({ color: '#23304a' })
+const SLIP_GEO = new THREE.BoxGeometry(0.075, 0.002, 0.1), SLIP = new THREE.MeshToonMaterial({ color: '#f4f0e4' })
+/** how each column's pointed at: a box over it, as high as it stands */
+const COLUMN_GEO = new THREE.BoxGeometry(0.24, 1, 0.34).translate(0, 0.5, 0)
 
 /** who's on the road: the nearest before the truck's nose, whether anyone's on the crossing or on their way out to it */
 const ROAD_FOLK = { nose: 0, near: Infinity, cross: false, road: null as Road | null, z: 0, c: null as Counter | null }
@@ -130,6 +152,11 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
   const camera = useThree((s) => s.camera), scene = useThree((s) => s.scene)
   const c0 = counters[0]
   const floor = useRef<THREE.Group>(null), him = useRef<THREE.Group>(null), hit = useRef<THREE.Mesh>(null), shade = useRef<THREE.Group>(null)
+  /** (item 1999) the columns by the front door as they're pointed at; the pen, and the slip at the till; the way in with no van there, worked out again now and then */
+  /** (item 1999) the tarpaulin over them in the rain */
+  const tarp = useMemo(makeTarp, [])
+  useEffect(() => () => tarp.free(), [tarp])
+  const piles = useRef<(THREE.Mesh | null)[]>([]), pen = useRef<THREE.Mesh>(null), slip = useRef<THREE.Mesh>(null), kept = useRef<{ w: Way; at: number } | null>(null)
   const visit = useRef<Visit | null>(null), way = useRef<Way | null>(null)
   /** what stands against the first counter's wall, measured as a van comes (aisle's measureWall; the customers' own isn't made till there are some) */
   const wall = useRef<WallKeep['boxes']>([])
@@ -148,7 +175,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     cloth: CLOTH[van],
     tag: () => courierName(van, langNow()),
     hint: () => courierSays(van, langNow()).hint,
-    onHit: () => { const v = visit.current; if (v) say(v, courierSays(van, langNow()).chat(leftOf(v))) },
+    onHit: () => { const v = visit.current; if (v && v.phase !== 'ask') say(v, courierSays(van, langNow()).chat(leftOf(v))) },
   } : undefined), [van])
 
   const leave = () => {
@@ -159,13 +186,15 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     setTip(null)
   }
   useEffect(() => () => {
-    // (gone from the page: nobody kept waiting for him, the boxes in by the clock)
+    // (gone from the page: nobody kept waiting for him, the boxes in by the clock; item 1999: those by the door still there, should the shop only be drawn anew (onOrder's lookOver))
     const v = visit.current
     if (v) offHisFeet(courierId(v.van))
     visit.current = null
     leave()
-    VAN_NOW.on = null; VAN_NOW.boxes = 0; VAN_NOW.toSign = false
-    ON_ORDER.seenAt = -Infinity
+    VAN_NOW.on = null; VAN_NOW.boxes = 0; VAN_NOW.toSign = false; VAN_NOW.stacks.length = 0
+    SIGNING.ask = null
+    DOOR.scene = null; DOOR.cargo = null; DOOR.slots.clear(); DOOR.held.clear(); DOOR.floor = []
+    for (let i = 0; i < cargo.slots.length; i++) cargo.show(i, null)
     vanAt(null)
     truck.root.visible = cargo.root.visible = false
   }, [truck, cargo])
@@ -194,7 +223,8 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     const aisle = aisleLine([x, SIGN.line], [x, y + 0.55], sat, things).map(([a, b]) => at(a, b))
     const homeAisle = F(c1.at.clone().addScaledVector(c1.along, from.sub(c1.at).dot(c1.along) / c1.along.lengthSq()).addScaledVector(c1.lay, -AISLE))
     const inside = [at(genkan, inAt + 0.15), at(genkan, inAt - 0.45), at(x, SIGN.z), ...aisle, at(x - 0.5, y), homeAisle]
-    const yard = [at(X - 0.78, z - 0.6), at(X - 0.22, z - 0.75), at(road.cross[0] - 0.36, z - 0.8), at(steps.x - 0.12, steps.z + 0.2)]
+    // (item 1999: and by what stands beside the steps, out on the earth)
+    const yard = [at(X - 0.78, z - 0.6), at(X - 0.22, z - 0.75), at(BEFORE.driver.x, BEFORE.driver.z), at(steps.x - 0.29, COL.stand)]
     // (in through its doorway and round to its back wall, clear of the low shelf behind the fridges, and what he's holding of the water rack's bottles)
     const pts = [...yard, steps, sill, ...inside, F(store.at(store.mid, -0.42)), F(store.at(store.mid + 0.127, 0.221)), F(store.at(store.mid + 0.272, 0.421))]
     const door = yard.length + 2
@@ -205,41 +235,55 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     return { pts, front: 2, far: yard.length, door, cut: door + 2, sign: at(SIGN.x, SIGN.z), lane: door + inside.length, gate: F(store.at(store.mid + 0.08, 0)), back: back.z, spots, stands }
   }
 
+  /** the road a van comes along, and how far out it stands; null before the ground's laid */
+  const roadNow = () => {
+    const park = YARD_PLACE.park, ground = YARD_PLACE.ground
+    if (!park || !ground) return null
+    const [dx] = barToFloor(c0, doorOutOf(counters)[1])
+    return { road: roadOf([ground[0], ground[2]], [park.truck[0], park.truck[2]], dx), z: (park.truck[1] + park.truck[3]) / 2, ground }
+  }
+  /** (item 1999) the way in for those carrying from the door, a van there or not */
+  const wayNow = (): Way | null => {
+    const now = performance.now(), k = kept.current
+    if (k && now - k.at < 1200) return k.w
+    const r = roadNow()
+    if (r && !wall.current.length) wall.current = wallNow()
+    const w = r && wayIn(r.road, r.z)
+    if (w) kept.current = { w, at: now }
+    return w
+  }
   /** a van sets off for the shop with what's ordered; null before the ground's laid */
   const come = (o: Order): Visit | null => {
-    const park = YARD_PLACE.park, ground = YARD_PLACE.ground, fl = floor.current
-    if (!park || !ground || !fl) return null
-    const [dx] = barToFloor(c0, doorOutOf(counters)[1])
-    const road = roadOf([ground[0], ground[2]], [park.truck[0], park.truck[2]], dx), z = (park.truck[1] + park.truck[3]) / 2
+    const r = roadNow(), fl = floor.current
+    if (!r || !fl) return null
+    const { road, z, ground } = r
     wall.current = wallNow()
     const w = wayIn(road, z)
     if (!w) return null
     way.current = w
-    fl.updateWorldMatrix(true, false)
-    INV.copy(fl.matrixWorld).invert()
     layRoad(fl, ground[0], ground[2])
     paintOf(o.van)
-    let s = 0
     const lots = lotsOf(o.boxes).map((ks): Lot => {
-      const bs = ks.map((k) => o.boxes[k])
-      return { boxes: ks, kinds: bs.map((b) => b.kind), goods: bs.map((b) => b.goods), slots: ks.map(() => s++), h: bs.reduce((h, b) => h + BOX[b.kind].h, 0), at: 'truck' }
+      const bs = ks.map((k) => o.boxes[k]), kinds = bs.map((b) => b.kind)
+      return { boxes: ks, kinds, goods: bs.map((b) => b.goods), slots: slotsFor(o.id, ks, kinds), h: bs.reduce((h, b) => h + BOX[b.kind].h, 0), at: 'truck' }
     })
-    for (let i = 0; i < cargo.slots.length; i++) { cargo.show(i, null); cargo.slots[i].scale.setScalar(1) }
-    for (const l of lots) l.kinds.forEach((k, i) => cargo.show(l.slots[i], k))
     truck.part.cooler.scale.setScalar(o.van === 'goods' ? 0 : 1)
     holdPacer()
     return { id: o.id, van: o.van, phase: 'in', t: 0, min: minutesNow(), road, z, drive: newDrive(road), lots, lot: 0, walk: null, done: new Set(),
-      at: new THREE.Vector3(), y: 0, lift: 0, yaw: Math.PI / 2, k: CAB.k, afoot: false, cab: 0, rear: 0, rock: 0, rockV: 0, beep: 0, claim: 0, held: 0, wall: 1, wallAt: 0, said: false, front: null }
+      at: new THREE.Vector3(), y: 0, lift: 0, yaw: Math.PI / 2, k: CAB.k, afoot: false, cab: 0, rear: 0, rock: 0, rockV: 0, beep: 0, claim: 0, held: 0, wall: 1, wallAt: 0, said: false,
+      front: null, places: null, spot: 0, waited: 0, till: false }
   }
   /** it's all over: nothing of it to be seen */
   const over = (v: Visit) => {
     offHisFeet(courierId(v.van))
     leaveDoor(v.front); v.front = null
+    dropFloor(courierId(v.van))
+    if (SIGNING.ask?.id === v.id) SIGNING.ask = null
     const o = him.current
     if (o) { FIGURES.delete(o); CARRIED.delete(o); DOOR_BOUND.delete(o); o.visible = false }
     visit.current = null; way.current = null
-    truck.root.visible = cargo.root.visible = false
-    VAN_NOW.on = null; VAN_NOW.boxes = 0; VAN_NOW.toSign = false
+    truck.root.visible = false
+    VAN_NOW.on = null; VAN_NOW.toSign = false
     if (hit.current) hit.current.raycast = NO_RAY
     leave()
     engineRunning(0, 0, AT)
@@ -251,15 +295,20 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
   useFrame((_, dt0) => {
     const now = performance.now(), fl = floor.current, dt = tick(Math.min(dt0, 0.1)), min = minutesNow()
     ON_ORDER.seenAt = now
+    if (!fl) return
+    fl.updateWorldMatrix(true, false)
+    INV.copy(fl.matrixWorld).invert()
+    shop.frame = fl
+    DOOR.scene = shop; DOOR.cargo = cargo
     let v = visit.current
     if (!v) {
-      const o = fl && dt > 0 ? calledFor(ON_ORDER.orders.list, min) : null
-      v = visit.current = o && come(o)
-      if (!v) return
+      const o = dt > 0 ? calledFor(ON_ORDER.orders.list, min) : null
+      // (item 1999: all of it down by the door and not signed for: the page loaded again as he was having it signed, he's been and gone)
+      if (o && allDown(o)) { const who = whoSigns(handsNow(), SIGN_WAIT.all); signBy(o.id, who && who !== 'wait' ? who : 'driver') } else v = visit.current = o && come(o)
+      if (!v) { drawDoor(dt, null); drawPiles(dt); return }
       SPEAKERS.set(courierId(v.van), courierName(v.van, langNow()))
       setVan(v.van)
     }
-    if (!fl) return
     // (its order gone some other way, everything brought in at once, or the clock set on over it: it's been and gone)
     if (Math.abs(min - v.min) > 20 || (v.lots.some((l) => l.at !== 'floor') && !ON_ORDER.orders.list.some((o) => o.id === v!.id))) { over(v); return }
     v.min = min
@@ -269,6 +318,8 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     drawTruck(v, dt, now)
     drawHim(v, fl, dt)
     drawBoxes(v, way.current!, dt)
+    drawDoor(dt, v.id)
+    drawPiles(dt)
   })
 
   const next = (v: Visit, phase: Phase, walk: Walk | null = null) => { v.phase = phase; v.t = 0; v.done.clear(); v.walk = walk }
@@ -286,23 +337,49 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
   }
   /** worked out again as he sets out, those sat at the counter come and gone */
   const anew = (v: Visit, w: Way) => (way.current = wayIn(v.road, v.z) ?? w)
-  const inward = (v: Visit, w: Way, lot: number): Walk => newWalk([newBy(v, truckPlace(lot)[0], REAR.stand), ...w.pts.map((p) => p.clone()), w.stands[lot].clone()], HIS.loaded,
-    [holdAt(w.front + 1, WAITS.door, (t) => DOOR_ASK.waits(false, t)), holdAt(w.lane + 1, WAITS.lane, () => !laneFree())], [w.far + 1, w.door + 1])
-  /** whether anyone's coming out along the first aisle */
-  const comingOut = (w: Way, fl: THREE.Object3D) => {
-    const a = fl.localToWorld(P.copy(w.pts[w.cut])), b = fl.localToWorld(BY.copy(w.pts[w.lane - 3]))
-    return comingAlong(a.x, a.z, b.x, b.z, 0.8, onTrip)
+  /** (item 1999) a stack to its place by the front door, and back to the truck's tail for the next, or home to it with them all there */
+  // (short of the stacks while one of the shop's own is at them)
+  const toDoor = (v: Visit, w: Way, lot: number): Walk => newWalk([newBy(v, truckPlace(lot)[0], REAR.stand), ...w.pts.slice(0, w.front + 1).map((p) => p.clone()), new THREE.Vector3(colX(v.places![lot]), 0, COL.stand)], HIS.out,
+    [holdAt(w.front + 1, WAITS.stand, () => !standMine(courierId(v.van)))], null)
+  // (from where it was signed for, out on the road's edge: in again before his truck's side)
+  const fromDoor = (v: Visit, w: Way, across: number): Walk => newWalk([v.at.clone(), ...(v.at.z > BEFORE.z[1] ? [new THREE.Vector3(ROUND[2][0], 0, ROUND[2][1])] : []), w.pts[1].clone(), w.pts[0].clone(), newBy(v, across, REAR.stand)], HIS.back, [], null)
+  /** out from the till by the front door and down the steps, round by the road's edge from there: to `to`, the first `round` of its points on the way */
+  const fromTill = (v: Visit, w: Way, round: number, ...to: THREE.Vector3[]): Walk => newWalk([v.at.clone(), ...w.pts.slice(w.far - 1, w.door + 2).reverse().map((p) => p.clone()), ...ROUND.slice(0, round).map(([x, z]) => new THREE.Vector3(x, 0, z)), ...to], HIS.empty,
+    [holdAt(0, WAITS.door, (t) => DOOR_ASK.waits(true, t) || comersIn(DOOR.scene!.frame) || !stepMine(courierId(v.van), true))], [2, 2 + w.door - w.far])
+  /** over to whoever signs: before the stacks (from the till, should it be another after all), or in to the till */
+  const toSigner = (v: Visit, w: Way): Walk => (!v.till ? (v.at.z < w.pts[w.door].z ? fromTill(v, w, 1, new THREE.Vector3(MEET.driver.x, 0, MEET.driver.z)) : newWalk([v.at.clone(), new THREE.Vector3(MEET.driver.x, 0, MEET.driver.z)], HIS.near, [], null))
+    : newWalk([v.at.clone(), ...w.pts.slice(w.far - 1, w.door + 2).map((p) => p.clone()), new THREE.Vector3(MEET.till.x, 0, MEET.till.z)], HIS.near, [holdAt(0, WAITS.door, (t) => DOOR_ASK.waits(false, t) || !stepMine(courierId(v.van), false))], [2, 2 + w.door - w.far]))
+  /** whoever's to sign asked to, a little before he has the last of it down: they're there as he turns to them */
+  const ask = (v: Visit, now: number) => {
+    if (SIGNING.ask?.id === v.id) return
+    const who = whoSigns(signersNow(), v.waited)
+    if (who && who !== 'wait') SIGNING.ask = { id: v.id, who, here: false, t: -1, done: false, at: now, tip: new THREE.Vector3(), k: 0 }
   }
+  /** all of it down: over to whoever's to sign, or to where they'll come to him */
+  const toSign = (v: Visit, w: Way, now: number) => {
+    ask(v, now)
+    v.till = SIGNING.ask?.id === v.id && SIGNING.ask.who === 'manager'
+    next(v, 'meet', toSigner(v, w))
+  }
+  /** raining, or it will be within the hour */
+  const wetSoon = () => {
+    if (RAIN_NOW.k > WET) return true
+    const c = getClock(), sky = weatherOf(businessDay(c.day, c.minute))
+    return [15, 35, 60].some((m) => rainAt(sky, c.minute + m) > 0.15)
+  }
+  const inward = (v: Visit, w: Way, lot: number): Walk => newWalk([newBy(v, truckPlace(lot)[0], REAR.stand), ...w.pts.map((p) => p.clone()), w.stands[v.spot].clone()], HIS.loaded,
+    [holdAt(w.front + 1, WAITS.stand, (t) => DOOR_ASK.waits(false, t) || !standMine(courierId(v.van))), holdAt(w.lane + 1, WAITS.lane, () => !laneFree())], [w.far + 1, w.door + 1])
   /** and someone is, as he comes to it with boxes in his arms: in by the counter's end till they're by, and on from there */
-  const letBy = (v: Visit, w: Way, fl: THREE.Object3D): Walk => newWalk([v.at.clone(), new THREE.Vector3(LET_BY.x, 0, LET_BY.z), ...w.pts.slice(w.cut + 1).map((p) => p.clone()), w.stands[v.lot].clone()], HIS.loaded,
+  const letBy = (v: Visit, w: Way, fl: THREE.Object3D): Walk => newWalk([v.at.clone(), new THREE.Vector3(LET_BY.x, 0, LET_BY.z), ...w.pts.slice(w.cut + 1).map((p) => p.clone()), w.stands[v.spot].clone()], HIS.loaded,
     [holdAt(1, WAITS.aisle, () => comingOut(w, fl)), holdAt(w.lane - w.cut + 1, WAITS.lane, () => !laneFree())])
   /** and back out by it to behind the truck, from its place `since` on; `wait`: in by the counter's end first, till those at the front door are through it */
   const outward = (v: Visit, w: Way, across: number, since = w.pts.length - 1, wait = false): Walk => {
     const first = wait ? [w.sign.clone()] : [], rest = w.pts.slice(0, since + 1).reverse().map((p) => p.clone()), at = (i: number) => first.length + rest.length - i
-    return newWalk([v.at.clone(), ...first, ...rest, newBy(v, across, REAR.stand)], HIS.empty, wait ? [holdAt(1, WAITS.door, (t) => DOOR_ASK.waits(true, t))] : [], [at(w.door), at(w.far)])
+    return newWalk([v.at.clone(), ...first, ...rest, newBy(v, across, REAR.stand)], HIS.empty,
+      [...(wait ? [holdAt(1, WAITS.door, (t) => DOOR_ASK.waits(true, t))] : []), holdAt(at(w.front + 1), WAITS.stand, () => !standMine(courierId(v.van)))], [at(w.door), at(w.far)])
   }
   /** there in the stock room's lane: it's his till he's out of it */
-  const inLane = (now: number) => { VAN_NOW.laneAt = now; STORE_PASS.until = now + 600 }
+  const inLane = (now: number) => { VAN_NOW.laneAt = now; VAN_NOW.laneBy = 'driver'; STORE_PASS.until = now + 600 }
   /** not in on any of those sat at the counters: a brush of their back at most */
   const offSat = (x: number, z: number) => {
     for (let n = 0; n < stools.length; n++) if (STOOLS_HELD.has(n) && Math.hypot(x - stools[n][0], z - stools[n][1]) < HIS_HALF + SAT_BACK - BRUSH) return false
@@ -310,22 +387,23 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
   }
   /** where there's room for him to step aside: the shop's own floor, clear of those sat there; out before it, the pavement and the road this side of the truck */
   const room = (x: number, z: number) => {
-    const v = visit.current, g = YARD_PLACE.ground
+    const v = visit.current, g = YARD_PLACE.ground, w = way.current ?? kept.current?.w
     W.set(x, 0, z).applyMatrix4(INV)
     // (between what stands in the genkan he goes by his own line; in the room, with room for his boxes)
-    if (v && way.current && W.z > 2.4 && W.z < 3.9) return Math.abs(W.x - way.current.pts[way.current.door].x) < 0.03
-    if (!v || !g || W.z < 3.9) return offSat(W.x, W.z) && floorAt(x, z) && floorAt(x + WIDE, z) && floorAt(x - WIDE, z) && floorAt(x, z + WIDE) && floorAt(x, z - WIDE)
-    const by = W.x > v.drive.x - TRUCK.tail - 0.1 && W.x < v.drive.x + TRUCK.nose + 0.1
+    if (w && W.z > 2.4 && W.z < 3.9) return Math.abs(W.x - w.pts[w.door].x) < 0.03
+    if (!g || W.z < 3.9) return offSat(W.x, W.z) && floorAt(x, z) && floorAt(x + WIDE, z) && floorAt(x - WIDE, z) && floorAt(x, z + WIDE) && floorAt(x, z - WIDE)
+    const by = v && W.x > v.drive.x - TRUCK.tail - 0.1 && W.x < v.drive.x + TRUCK.nose + 0.1
     return W.x > g[0] + 0.25 && W.x < g[2] - 0.25 && W.z > 4.72 && W.z < (by ? v.z - TRUCK.half - 0.26 : g[3] - 0.25)
   }
   /** as he goes by the front door and through the stock room's doorway: known to those who'd go through them */
   const atDoors = (v: Visit, q: Walk, w: Way, now: number) => {
     const o = him.current, carrying = v.phase === 'carry'
     if (q.door) {
-      const a = q.at[q.door[0]], b = q.at[q.door[1]]
-      if (q.v > 0.05 && q.d > a - 1.1 && q.d < b + 1.1) ON_WAY.door = now
+      const a = q.at[q.door[0]], b = q.at[q.door[1]], on = q.v > 0.05 || workingDoor(v.front)
+      if (on && q.d > a - 1.1 && q.d < b + 1.1) ON_WAY.door = now
+      if (on && onStep(v.at.z)) stepMine(courierId(v.van), q.way[0].z < q.way[q.way.length - 1].z)
       if (o) { if (q.d > a - 0.9 && q.d < b + 0.1) DOOR_BOUND.add(o); else DOOR_BOUND.delete(o) }
-      if (carrying && !v.said && q.d > b - 0.3) { v.said = true; say(v, courierSays(v.van, langNow()).hello) }
+      if (carrying && !v.said && q.d > b - 0.3) { v.said = true; say(v, courierSays(v.van, langNow()).hello(minutesNow() % 1440)) }
     }
     if (carrying) {
       const left = q.at[q.way.length - 1 - (w.pts.length - w.lane)] - q.d
@@ -344,23 +422,21 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
       if (d.v < 0.06) v.held += dt
       return v.held > WAITS.road ? Infinity : Math.max(d.x, shortOf(ROAD_FOLK.near))
     }
-    /** a step of his way (the last `square` of it faced to the back wall); true at its end */
-    const walk = (square = 0) => {
-      const q = v.walk!, o = him.current, bar = o?.parent
-      // (item 2026: through the front door by his own hand: it had slid open for him by itself)
-      if (o && bar) {
+    /** a step of his way (the last `square` of it faced to the back wall, or `to`); true at its end */
+    const walk = (square = 0, to = Math.PI) => {
+      const q = v.walk!, o = him.current
+      // (item 2026: through the front door by his own hand: it had slid open for him by itself; left open while he's to be out through it again)
+      if (o) {
         const lot = v.phase === 'carry' ? v.lots[v.lot] : null
         DOOR_HOW.hands = lot ? 'full' : 'free'
         DOOR_HOW.load = lot ? ARM.out + BOX[lot.kinds[0]].d / 2 : undefined
-        DOOR_HOW.back = v.phase === 'carry' || v.phase === 'empty'
-        v.front = doorOnWay(v.front, FRONT, o, q.way, q.d, dt, DOOR_HOW, 0, fl)
-        q.most = v.front ? q.d + v.front.hold / v.front.per : undefined
+        DOOR_HOW.back = v.phase === 'carry' || v.phase === 'empty' || (v.phase === 'meet' && v.till)
+        v.front = byFront(v.front, q, o, fl, dt, DOOR_HOW)
       }
-      const on = walkOn(q, id, dt, fl, room, OUT), face = q.len - q.d < square ? Math.PI : on
+      const on = walkOn(q, id, dt, fl, room, OUT), face = q.len - q.d < square ? to : on
       v.at.set(OUT.x, 0, OUT.z)
-      const toLeaf = v.front && bar ? doorYaw(v.front, bar) : null
-      if (v.front && bar) { const [x, z] = barToFloor(c0, doorPlace(v.front, bar, floorToBar(c0, OUT.x, OUT.z, 0, AT_DOOR))); v.at.set(x, 0, z) }
-      if (toLeaf !== null) v.yaw = turnToward(v.yaw, toLeaf - place.yaw, dt)
+      const toLeaf = stoodBy(v.front, fl, v.at)
+      if (toLeaf !== null) v.yaw = turnToward(v.yaw, toLeaf, dt)
       else if (face !== null) v.yaw = turnToward(v.yaw, face, dt)
       atDoors(v, q, w, now)
       return walkedAll(q)
@@ -404,14 +480,84 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
         stand(byTruck(v, 0, REAR.stand), Math.PI / 2)
         if (once(v, 'catch', 0.16)) vanDoor(false, true, backAt(), v.wall)
         v.rear = smooth((v.t - 0.16) / (TAKES.open - 0.16))
-        if (v.t > TAKES.open) next(v, v.lots.length ? 'take' : 'shut')
+        if (v.t > TAKES.open) {
+          // (item 1999: to the front door with it, or, nobody in to carry it from there, all the way in as he used to)
+          const o = ON_ORDER.orders.list.find((x) => x.id === v.id)
+          v.places = o && toTheDoor(handsNow(), SHOP.open) ? placesFor(ON_ORDER.orders.list, o) : null
+          next(v, v.lots.length ? 'take' : 'shut')
+        }
         break
       case 'take': {
         // (up to its bed, a hold on them; back a step with them till they're clear of it, and down to where he carries them)
+        // (raining, or it will be before long: the tarpaulin on top of the last of it)
+        if (v.places && v.lot === v.lots.length - 1 && !TARP.on && once(v, 'tarp') && wetSoon()) { const l = v.lots[v.lot], n = l.slots.length - 1; TARP.fold = { slot: l.slots[n], h: BOX[l.kinds[n]].h, his: true } }
         const [mx, mz] = truckPlace(v.lot), from = v.lot ? mx : 0, more = mz > -0.2 ? TAKES.far : 0, grab = TAKES.step + TAKES.grab, step = smooth(v.t / TAKES.step), pull = smooth((v.t - grab) / (TAKES.pull + more))
         stand(byTruck(v, from + (mx - from) * step, REAR.stand + (REAR.reach - REAR.stand) * (step - pull)), Math.PI / 2)
         if (once(v, 'up', grab)) { v.lots[v.lot].at = 'arms'; boxDown(v.lots[v.lot].kinds[0], backAt(), v.wall, true) }
-        if (v.t > grab + TAKES.pull + more + TAKES.low) next(v, 'carry', inward(v, anew(v, w), v.lot))
+        if (v.t > grab + TAKES.pull + more + TAKES.low) {
+          if (v.places) next(v, 'bring', toDoor(v, w, v.lot))
+          else { v.spot = keepFloor(id); next(v, 'carry', inward(v, anew(v, w), v.lot)) }
+        }
+        break
+      }
+      // ---- (item 1999) by the front door
+      case 'bring': {
+        const q = v.walk!
+        if (!v.said && q.len - q.d < 1.6) { v.said = true; say(v, courierSays(v.van, langNow()).hello(minutesNow() % 1440)) }
+        if (v.lot >= v.lots.length - 2) ask(v, now)
+        if (walk(SQUARE)) next(v, 'down')
+        break
+      }
+      case 'down': {
+        const lot = v.lots[v.lot], at = v.places![v.lot], x = colX(at)
+        stand(P.set(x, 0, COL.stand), TO_SHOP)
+        if (once(v, 'down', TAKES.down)) {
+          lot.at = 'floor'
+          downBy(v.id, lot.boxes, at)
+          boxDown(lot.kinds[0], soundAt(x, COL.z), v.wall)
+        }
+        if (v.t > TAKES.down + TAKES.up) {
+          if (v.lot < v.lots.length - 1) { v.lot++; next(v, 'empty', fromDoor(v, w, truckPlace(v.lot)[0])) } else if (TARP.fold?.his || TARP.on) { TARP.again = TARP.on; next(v, 'cover') } else toSign(v, w, now)
+        }
+        break
+      }
+      // (item 1999: in the rain, the tarpaulin over all of it)
+      case 'cover': {
+        const x = colX(v.places![v.lot])
+        stand(P.set(x, 0, COL.stand), TO_SHOP)
+        layTarp(v.t, x)
+        if (once(v, 'shake', LAYS.dip)) bagRustle(soundAt(x, COL.z, 0.3), 1 - 0.5 * v.wall)
+        if (v.t > LAYS.end + 0.12) toSign(v, w, now)
+        break
+      }
+      case 'meet': if (walk(0.3, v.till ? TILL_YAW : Math.PI / 2)) next(v, 'ask'); break
+      case 'ask': {
+        const place = v.till ? MEET.till : MEET.driver, a = SIGNING.ask?.id === v.id ? SIGNING.ask : null, off = () => next(v, 'home', v.till ? fromTill(v, w, ROUND.length, w.pts[1].clone(), w.pts[0].clone(), newBy(v, 0, REAR.stand)) : fromDoor(v, w, 0))
+        stand(P.set(place.x, 0, place.z), v.till ? TILL_YAW : Math.PI / 2)
+        if (v.done.has('left')) { if (v.t > v.waited) off(); break }
+        if (!a) {
+          v.waited += dt
+          const who = v.waited > SIGN_WAIT.all * 2 ? null : whoSigns(signersNow(), v.waited)
+          // (nobody to: the slip tucked in with the boxes, and he's off)
+          if (who === null) { once(v, 'left'); signBy(v.id, 'driver'); say(v, courierSays(v.van, langNow()).nobody); v.waited = v.t + 1.1 } else ask(v, now)
+          break
+        }
+        // (somebody else than he'd turned to: over to them)
+        if ((a.who === 'manager') !== v.till) { v.till = !v.till; next(v, 'meet', toSigner(v, w)); break }
+        if (a.who === 'manager') a.here = !!managerSat() && TILL_STATE.k < 0
+        if (a.t < 0 && !a.here) { v.waited += dt; if (v.t > SIGN_WAIT.all) { SIGNING.ask = null; v.t = 0 } break }
+        if (a.t < 0) { a.t = 0; say(v, courierSays(v.van, langNow()).hand(v.lots.reduce((n, l) => n + l.boxes.length, 0))) }
+        a.t += dt
+        // (hers, from the till; the owner's and the stock keeper's said as they come up to him: guestbar/porter)
+        const till = a.who === 'manager' && a.t > 0.7 ? managerSat() : null
+        if (till && once(v, 'hers')) STAFF_TALK.push(crewWord(now + 1, till, signerSays('manager', langNow()), 2400))
+        a.k = smooth((a.t - SIGNS.out) / SIGNS.reach) * (1 - smooth((a.t - SIGNS.out - SIGNS.reach - SIGNS.write) / SIGNS.back))
+        if (a.t < SIGNS.done) break
+        a.done = true
+        signBy(v.id, a.who)
+        SIGNING.ask = null
+        say(v, courierSays(v.van, langNow()).bye)
+        off()
         break
       }
       case 'carry': {
@@ -421,12 +567,13 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
         break
       }
       case 'set': {
-        const lot = v.lots[v.lot], spot = w.spots[v.lot], last = v.lot === v.lots.length - 1
-        stand(w.stands[v.lot], Math.PI)
+        const lot = v.lots[v.lot], spot = w.spots[v.spot], last = v.lot === v.lots.length - 1
+        stand(w.stands[v.spot], Math.PI)
         inLane(now)
         if (once(v, 'down', TAKES.set)) {
           lot.at = 'floor'
-          VAN_NOW.boxes += lot.boxes.length
+          dropFloor(id)
+          DOOR.floor.push({ key: `${v.id}@in${v.lot}`, kinds: lot.kinds, slots: lot.slots, spot: v.spot, t: 0 })
           if (last) VAN_NOW.toSign = true
           boxDown(lot.kinds[0], soundAt(spot.x, spot.z), v.wall)
           const all: Record<string, number> = {}
@@ -486,20 +633,13 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
         if (before || onCrossing(d, v.road)) { VAN_NOW.crossAt = now; ON_WAY.door = now }
         v.claim = ROAD_FOLK.cross ? 0 : v.claim + dt
         const to = Math.min(!before || v.claim > 0.3 || v.held > WAITS.road ? v.road.gone : v.road.hold, near)
-        if (driveTo(d, to, PACE.road, dt) && to === v.road.gone) next(v, 'put')
-        break
-      }
-      case 'put': {
-        // (gone: what he brought put away off the floor, one after another)
-        const slots = v.lots.flatMap((l) => l.slots), n = slots.length, gone = Math.floor((v.t - 0.8) / TAKES.put)
-        for (let s = 0; s < n; s++) cargo.slots[slots[n - 1 - s]].scale.setScalar(Math.max(1e-3, 1 - smooth((v.t - 0.8 - s * TAKES.put) / (TAKES.put * 1.3))))
-        VAN_NOW.boxes = Math.max(0, n - Math.max(0, gone))
-        if (gone > n) { over(v); return }
+        if (driveTo(d, to, PACE.road, dt) && to === v.road.gone) { over(v); return }
         break
       }
     }
+    if (v.afoot && onStand(v.at.x, v.at.z)) standMine(id)
     const g = YARD_PLACE.ground, x0 = d.x - TRUCK.tail, x1 = d.x + TRUCK.nose
-    if (v.phase !== 'put' && g && x1 > g[0] && x0 < g[2]) {
+    if (g && x1 > g[0] && x0 < g[2]) {
       ON[0] = Math.max(x0, g[0]); ON[1] = v.z - TRUCK.half; ON[2] = Math.min(x1, g[2]); ON[3] = v.z + TRUCK.half
       VAN_NOW.on = ON
     } else VAN_NOW.on = null
@@ -508,11 +648,10 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
   // ---- as they are to be seen
   const drawTruck = (v: Visit, dt: number, now: number) => {
     const d = v.drive, r = truck.root, p = truck.part, on = ENGINE_ON.has(v.phase), back = v.phase === 'back', h = Math.min(dt, 0.03)
-    r.visible = v.phase !== 'put'
-    const there = r.visible && shownAt(d.x + 0.55) > 0.9
+    r.visible = true
+    const there = shownAt(d.x + 0.55) > 0.9
     if (hit.current) hit.current.raycast = there ? THREE.Mesh.prototype.raycast : NO_RAY
-    if (!there) leave()
-    if (!r.visible) return
+    if (!there && pointed.current && pointed.current.eventObject === truckAt.current) leave()
     r.position.set(d.x, ROAD_Y, v.z)
     r.rotation.y = Math.PI / 2
     for (const k of ['fl', 'fr', 'rl', 'rr'] as const) p[k].rotation.x = d.x / 0.15
@@ -542,6 +681,9 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
   /** how high what's under him is over the shop's floor: the genkan, the steps, the gravel, the earth, the road */
   const under = (p: THREE.Vector3) => {
     const [x, z] = barToFloor(c0, p), park = YARD_PLACE.park
+    // (item 1999: up on the small step before the till)
+    const step = payStepTop(x - place.door[0], z - place.door[1])
+    if (step !== null) return step
     return z < 3.3 ? genkanY(counters, p) : Math.max(groundTop(x - place.door[0], z - place.door[1]), park && z > park.road ? ROAD_Y : -9)
   }
   const drawHim = (v: Visit, fl: THREE.Object3D, dt: number) => {
@@ -558,22 +700,29 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     o.rotation.y = yaw
     v.lift = o.position.y - c0.at.y
     const show = v.afoot ? groundShowOf(o, GROUND_FADE.edge) : shownAt(v.at.x)
-    o.visible = v.phase !== 'put' && show > 0.02
+    o.visible = show > 0.02
     u.fade = show
     // (what he's at: walking; both hands to the boxes, or at the wheel; bent down with them; his board held out, a bow)
-    const taking = v.phase === 'take', held = !!lot && (lot.at === 'arms' || (taking && v.t > TAKES.step * 0.6) || (v.phase === 'set' && v.t < TAKES.set + 0.08)), deep = taking && truckPlace(v.lot)[1] > -0.2
+    const taking = v.phase === 'take', held = !!lot && (lot.at === 'arms' || (taking && v.t > TAKES.step * 0.6) || (v.phase === 'set' && v.t < TAKES.set + 0.08) || (v.phase === 'down' && v.t < TAKES.down + 0.06)), deep = taking && truckPlace(v.lot)[1] > -0.2
     // (nor waddling as he climbs down or in)
     u.riding = seated || ((v.phase === 'out' || v.phase === 'board') && v.y !== null)
     u.walking = !!v.walk && v.walk.v > 0.12
-    u.note = v.phase === 'note' && v.t > 0.25 && v.t < TAKES.note - 0.3
+    // (item 1999: his board out to whoever's coming to sign, a bow as he turns to them and as he has it back; at the till the slip laid down to them on the change tray)
+    const a = v.phase === 'ask' && SIGNING.ask?.id === v.id ? SIGNING.ask : null, slipping = !!a && v.till && a.t >= 0
+    u.note = (v.phase === 'note' && v.t > 0.25 && v.t < TAKES.note - 0.3) || (v.phase === 'ask' && !slipping && !v.done.has('left')) || (v.phase === 'meet' && v.walk!.len - v.walk!.d < 0.4)
     // (item 2026: a bow as everyone's is, game/staff/crewMotions' `bow`; the boxes taken out and up into his arms, and borne down to the floor, with all of him)
-    const bows = v.phase === 'note' ? (v.t - 1.55) / 0.85 : -1
+    const bows = v.phase === 'note' ? (v.t - 1.55) / 0.85 : a && a.t >= 0 ? (a.t < 0.5 ? a.t / 0.5 : (a.t - SIGNS.done + 0.45) / 0.45) : -1, sets = v.phase === 'set' || v.phase === 'down'
     u.bow = bows >= 0 && bows < 1 ? bows : undefined
     u.nod = u.bow === undefined ? 0 : Math.sin(Math.PI * bows)
-    u.act = taking ? ((LIFTS.t = timedTo(HOLDS_IT, v.t, TAKES.step + TAKES.grab, TAKES.step + TAKES.grab + TAKES.pull + (deep ? TAKES.far : 0) + TAKES.low)), LIFTS) : v.phase === 'set' ? ((SETS.t = v.t / (TAKES.set + TAKES.up)), SETS) : undefined
-    u.stoop = v.phase === 'set' && v.t > 0.12 && v.t < TAKES.set + 0.1
+    u.act = taking ? ((LIFTS.t = timedTo(HOLDS_IT, v.t, TAKES.step + TAKES.grab, TAKES.step + TAKES.grab + TAKES.pull + (deep ? TAKES.far : 0) + TAKES.low)), LIFTS)
+      : sets ? ((SETS.t = v.t / ((v.phase === 'set' ? TAKES.set : TAKES.down) + TAKES.up)), SETS) : undefined
+    u.stoop = (v.phase === 'set' && v.t > 0.12 && v.t < TAKES.set + 0.1) || (v.phase === 'down' && footOf(v.places![v.lot]) < v.lift + 0.12 && v.t > 0.08 && v.t < TAKES.down + 0.1)
     u.lean = taking ? smooth((v.t - TAKES.step * 0.5) / 0.3) * (1 - smooth((v.t - TAKES.step - TAKES.grab - 0.1) / 0.4)) * (deep ? 0.42 : 0.2) : 0
-    u.handsDown = !held && !u.note
+    if (slipping) u.lean = 0.24 * Math.max(1 - smooth((a.t - 0.45) / 0.25), smooth((a.t - 1.95) / 0.25))
+    // (item 1999: the tarpaulin shaken out over them: back a little with it, and after it as it goes)
+    const laying = v.phase === 'cover' && v.t < LAYS.end - 0.08
+    if (v.phase === 'cover') u.lean = 0.05 * smooth(v.t / LAYS.hold) + 0.13 * smooth((v.t - LAYS.dip) / 0.2) * (1 - smooth((v.t - LAYS.over - 0.1) / 0.35))
+    u.handsDown = !held && !u.note && !laying
     u.handsAt = u.reachR = undefined
     o.updateWorldMatrix(true, false)
     doorHands(o, v.front, DOOR_PIN)
@@ -586,9 +735,14 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
       u.handsAt = HOLDS
     } else if (held) {
       // (either side of the lower one, a little nearer him than its middle)
-      const s = cargo.slots[lot.slots[0]], k = BOX[lot.kinds[0]], w = k.w / 2 + 0.014, c = Math.cos(s.rotation.y), n = Math.sin(s.rotation.y), y = s.position.y + Math.min(0.11, k.h * 0.6), x = s.position.x - n * 0.05, z = s.position.z - c * 0.05
-      fl.localToWorld(left.set(x - c * w, y, z + n * w)); fl.localToWorld(right.set(x + c * w, y, z - n * w))
+      const s = cargo.slots[lot.slots[0]]
+      THERE.x = s.position.x; THERE.y = s.position.y; THERE.z = s.position.z; THERE.yaw = s.rotation.y
+      gripAt(fl, lot.kinds[0], THERE, v.yaw, left, right)
       HOLDS.arm = deep ? 1 : 0.5
+      u.handsAt = HOLDS
+    } else if (laying) {
+      fl.localToWorld(left.set(TARP.edge.x + 0.095, TARP.edge.y, TARP.edge.z)); fl.localToWorld(right.set(TARP.edge.x - 0.095, TARP.edge.y, TARP.edge.z))
+      HOLDS.arm = 0.5
       u.handsAt = HOLDS
     } else if ((v.phase === 'open' || v.phase === 'shut') && v.rear < 0.32) {
       // (a hand to each of the doors at its back as they start to swing, and as they come to)
@@ -600,6 +754,39 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
       p.doorL.updateWorldMatrix(true, false)
       u.reachR = p.doorL.localToWorld(REACH.set(0.03, 0.2, -0.4))
     }
+    drawSigning(v, fl, o, a)
+    if (slipping && (a.t < 0.62 || a.t > 1.9)) u.reachR = fl.localToWorld(REACH.copy(slip.current!.position).setY(slip.current!.position.y + 0.02))
+  }
+
+  /** (item 1999) the pen at the board, or at the slip on the change tray: a stroke or three across, on down the line; and the slip, laid down there and taken back */
+  const drawSigning = (v: Visit, fl: THREE.Object3D, o: THREE.Object3D, a: typeof SIGNING.ask) => {
+    const p = pen.current, q = slip.current, on = a && a.t >= 0 ? a : null
+    if (!p || !q) return
+    p.scale.setScalar(on && on.k > 0.02 ? 1 : 0)
+    const out = on && v.till ? smooth((on.t - 0.1) / 0.42) * (1 - smooth((on.t - 2) / 0.36)) : 0
+    q.scale.setScalar(on && v.till ? 1 : 0)
+    q.position.set(SLIP_FROM.x + (SLIP_AT.x - SLIP_FROM.x) * out, SLIP_FROM.y + (SLIP_AT.y - SLIP_FROM.y) * out + 0.05 * Math.sin(Math.PI * out), SLIP_FROM.z + (SLIP_AT.z - SLIP_FROM.z) * out)
+    q.rotation.y = Math.PI / 2
+    if (!on) return
+    const s = Math.max(0, on.t - SIGNS.out - SIGNS.reach), across = -0.024 + s * 0.03 + Math.sin(s * 15) * 0.016, down = Math.sin(s * 7.3) * 0.01, over = (1 - on.k) * 0.05
+    if (v.till) p.position.set(SLIP_AT.x + down, SLIP_AT.y + 0.004 + over, SLIP_AT.z + across)
+    else { o.updateWorldMatrix(true, false); fl.worldToLocal(o.localToWorld(p.position.set(-across, 0.455 + over + down * 0.6, 0.392 + down))) }
+    // (held slanting back to whoever has it: to her chair's side at the till, to the door's out here; their hand up along it from its tip)
+    const lean = v.till ? 0.6 : -0.6
+    p.rotation.set(0, 0, lean)
+    fl.localToWorld(on.tip.set(p.position.x - Math.sin(lean) * 0.055, p.position.y + Math.cos(lean) * 0.055, p.position.z))
+  }
+
+  /** (item 1999) the columns by the front door to be pointed at, as high as they stand */
+  const drawPiles = (dt: number) => {
+    drawTarp(tarp, RAIN_NOW.k, dt)
+    for (let i = 0; i < PILED.length; i++) {
+      const m = piles.current[i], h = PILED[i]
+      if (!m) continue
+      m.raycast = h > 0 ? THREE.Mesh.prototype.raycast : NO_RAY
+      if (h > 0) { m.position.y = footOf(i); m.scale.y = h }
+      if (!h && pointed.current?.eventObject === pileAt.current && !PILED.some((x) => x > 0)) leave()
+    }
   }
 
   const drawBoxes = (v: Visit, w: Way, dt: number) => {
@@ -607,11 +794,12 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     let list = o && CARRIED.get(o)
     if (o && !list) CARRIED.set(o, (list = []))
     if (list) list.length = 0
-    cargo.root.visible = v.lots.length > 0
     v.lots.forEach((l, i) => {
+      // (put down: guestbar/doorBoxes has it from then on)
+      if (l.at === 'floor') return
       const [mx, mz] = truckPlace(i), bed = ROAD_Y + BED_Y - (mz - 0.54) * truck.sway.rotation.x
       let x = d.x + mz, y = bed, z = v.z - mx, yaw = Math.PI / 2
-      if (l.at === 'floor') { const s = w.spots[i]; x = s.x; y = 0; z = s.z; yaw = Math.PI } else if (l.at === 'arms') {
+      if (l.at === 'arms') {
         // (before him, moving with his step; a hand's breadth higher over a step he's coming up to)
         const s = Math.sin(v.yaw), c = Math.cos(v.yaw), base = l.h > 0.38 ? ARM.tall : ARM.up
         let most = -9
@@ -625,41 +813,55 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
           const from = TAKES.step + TAKES.grab, len = TAKES.pull + (mz > -0.2 ? TAKES.far : 0)
           x = d.x + mz + (x - d.x - mz) * smooth((v.t - from) / len)
           y = bed + (v.lift + base - bed) * smooth((v.t - from - len) / TAKES.low)
-        } else if (v.phase === 'set') {
-          const k = smooth((v.t - 0.18) / (TAKES.set - 0.2)), g = w.spots[i]
-          x += (g.x - x) * k; z += (g.z - z) * k; y = v.lift + base * (1 - k)
-          yaw += Math.atan2(Math.sin(Math.PI - yaw), Math.cos(Math.PI - yaw)) * k
+        } else if (v.phase === 'set' || v.phase === 'down') {
+          const g = w.spots[v.spot], door = v.phase === 'down', at = door ? v.places![v.lot] : 0
+          IN_ARMS.x = x; IN_ARMS.y = v.lift + base; IN_ARMS.z = z; IN_ARMS.yaw = yaw
+          THERE.x = door ? colX(at) : g.x; THERE.y = door ? footOf(at) : 0; THERE.z = door ? COL.z : g.z; THERE.yaw = door ? COL_YAW : Math.PI
+          carryPose(IN_ARMS, THERE, Math.min(1, Math.max(0, (v.t - 0.1) / ((door ? TAKES.down : TAKES.set) - 0.12))), NOW)
+          x = NOW.x; y = NOW.y; z = NOW.z; yaw = NOW.yaw
         }
         for (const q of l.slots) list?.push(cargo.slots[q])
       }
-      l.slots.forEach((q, n) => {
-        cargo.slots[q].position.set(x, y, z)
-        cargo.slots[q].rotation.y = yaw
-        y += BOX[l.kinds[n]].h
-      })
+      layStack(l.slots, l.kinds, x, y, z, yaw)
     })
   }
+  /** (item 1999) what those carrying from the door have of the shop's ground */
+  const shop = useMemo<DoorScene>(() => ({ frame: new THREE.Group(), counters, way: () => null, room: () => true, under: () => 0, float: () => {} }), [counters])
+  Object.assign(shop, { way: wayNow, room, under, float: (text: string, slot: number) => setFloats((f) => [...f, { key: performance.now(), text, slot }]) })
 
   /** the truck clicked: a toot, and what's on its way, where it's kept */
   const open = () => {
     const v = visit.current
     if (!v) return
     vanHorn(soundAt(v.drive.x + 1, v.z), v.wall)
-    if (v.van === 'drinks') setDrinkPanel(true)
-    else askPantry(v.van === 'goods' ? 'supplies' : 'frozen')
+    seeStock(v.van)
   }
+  /** (item 1999) and the stacks by the door, the same: what's theirs, where it's kept */
+  const pileOf = (i: number) => stacksNow().filter((s) => columnOf(s.place) === i)
+  const truckAt = useRef<THREE.Group>(null), pileAt = useRef<THREE.Group>(null)
   if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __van: { visit, way, truck, cargo, him, wall } })
   return (
     <>
       <group ref={floor} position={place.at} rotation-y={place.yaw}>
         {/* (white, all of it: lit a little, its firm's name still to be read) */}
-        <group userData={LIT} onPointerOver={(e) => { pointed.current = { nativeEvent: e.nativeEvent, eventObject: e.eventObject }; handOver.onPointerOver(e); if (van) setTip({ title: inLang(VAN_NAME[van], langNow()), hint: courierSays(van, langNow()).truck }) }}
+        <group ref={truckAt} userData={LIT} onPointerOver={(e) => { pointed.current = { nativeEvent: e.nativeEvent, eventObject: e.eventObject }; handOver.onPointerOver(e); if (van) setTip({ title: inLang(VAN_NAME[van], langNow()), hint: courierSays(van, langNow()).truck }) }}
           onPointerOut={leave} onClick={(e) => { e.stopPropagation(); open() }}>
           <primitive object={truck.root}>
             <mesh ref={hit} position={[0, 0.61, 0.55]} visible={false} raycast={NO_RAY}><boxGeometry args={[0.9, 1.2, 2]} /></mesh>
           </primitive>
         </group>
-        <primitive object={cargo.root} />
+        <group ref={pileAt} userData={LIT} onPointerOver={(e) => {
+          pointed.current = { nativeEvent: e.nativeEvent, eventObject: e.eventObject }
+          handOver.onPointerOver(e)
+          const says = deliverySays(langNow()), all = stacksNow(), vans = [...new Set(all.map((s) => s.van))]
+          setTip({ title: says.pile, hint: says.pileHint(vans.map((x) => [x, all.reduce((n, s) => n + (s.van === x ? s.boxes.length : 0), 0)]), all.every((s) => s.signed)) })
+        }} onPointerOut={leave} onClick={(e) => { const s = pileOf(piles.current.indexOf(e.object as THREE.Mesh))[0]; if (s) { e.stopPropagation(); seeStock(s.van) } }}>
+          <primitive object={cargo.root} />
+          <primitive object={tarp.root} />
+          {PILED.map((_, i) => <mesh key={i} ref={(m) => { piles.current[i] = m }} geometry={COLUMN_GEO} position={[colX(i), 0, COL.z]} visible={false} raycast={NO_RAY} />)}
+        </group>
+        <mesh ref={pen} geometry={PEN_GEO} material={PEN} scale={0} raycast={NO_RAY} />
+        <mesh ref={slip} geometry={SLIP_GEO} material={SLIP} scale={0} raycast={NO_RAY} />
         <group ref={shade} scale={[2.15, 1, 1.02]} visible={van !== null}><BlobShadow r={0.5} /></group>
       </group>
       {van && courier && (

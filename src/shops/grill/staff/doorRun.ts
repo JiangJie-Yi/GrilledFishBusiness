@@ -185,6 +185,8 @@ const newWalk = (door: DoorId, inward: boolean, who: THREE.Object3D): DoorWalk =
 })
 /** done with it, on their own way again (those who stood aside for them still wait till they're by) */
 export const doneAtDoor = (w: DoorWalk) => w.pass.step === 'done' || (w.pass.step === 'away' && w.pass.turned <= 0 && w.pass.beat < 0)
+/** at it: a hand on it or on its way there, or in the way through it (not waiting for someone else's) */
+export const workingDoor = (w: DoorWalk | null | undefined) => !!w && (w.pass.step === 'open' || w.pass.step === 'through' || w.pass.step === 'turn' || w.pass.step === 'shut')
 /** gone from it: what they had of it let go of; shut after them, if they've left it open with no one else there and it wasn't theirs to leave */
 export function leaveDoor(w: DoorWalk | null | undefined) {
   if (!w) return
@@ -212,6 +214,9 @@ function stood(w: DoorWalk, there: boolean, dt: number) {
   w.by = Math.min(1, w.by + dt / w.span)
 }
 const HERE = new THREE.Vector3()
+/** whether they're in the way of whoever comes through it: no further to the side of its middle than this (the figures' measure) */
+const IN_WAY = 0.5
+const inWay = (l: Live, who: THREE.Object3D) => !!l.root && Math.abs(l.root.worldToLocal(who.getWorldPosition(HERE)).z) < IN_WAY
 const soft = (k: number) => k * k * (3 - 2 * k)
 /** how far aside one stands for someone coming out; a load's front this far off it as it's stood before it; how near where they stop they're turned square to it; how far before its middle one's
  * still in the way through it; from how far off where they stop they make for its pull's side */
@@ -265,7 +270,8 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
   // (which hand: on the pull's side of them, or the one with nothing in it)
   const near = handFor(d, within, does)
   w.side = full ? near : how.free ?? near
-  const line = p.step === 'come' && r.aside
+  // (those coming up to it from the side, out of the way of whoever's coming through it as they are: where they are)
+  const line = p.step === 'come' && r.aside && (w.there || inWay(l, who))
   // (coming up to it, theirs to open: to its pull's side as they come, not a step aside once they've stopped)
   const nears = p.step === 'come' && !line && w.toStop < NEARS && !s.ahead && !s.busy && !s.taken && leaf.k < 0.3
   // (out before it they've all the floor to stand aside on, in behind it as much as there is)

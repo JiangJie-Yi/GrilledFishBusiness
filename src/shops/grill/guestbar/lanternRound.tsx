@@ -59,6 +59,8 @@ import { boxSetSound, lanternDoorSound, matchStrikeSound } from '@/shops/grill/s
 import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, HEAD_GEO, HEAD_MAT, MATCH_LEN, STICK_GEO, STICK_MAT, STONE_CANDLE, flicker, setCandle } from './candleParts'
 import type { OwnerPose } from './doorStand'
 import { along, facing, onFloor, runOf } from './ownerTrip'
+import { boxRound, dropBoxRound } from './boxRound'
+import { atStacks, byLantern } from './doorBoxes'
 import { dropFanRound, fanRound } from './fanRound'
 import { dropOwnerCare, ownerCare } from './ownerCare'
 import { OwnerWalker, type StoopShape } from './ownerWalker'
@@ -347,6 +349,7 @@ export const LanternRound = memo(function LanternRound() {
   }, [])
   const letGoAll = () => {
     dropFanRound()
+    dropBoxRound()
     dropOwnerCare()
     leaveDoor(ROUND.current?.front)
     if (ROUND.current) { ownerAway('lantern', false); STONE_CANDLE.beatT = -1; STONE_CANDLE.fresh = false; STONE_CANDLE.beats = LIGHT_BEATS; CAT_PET.coming = false }
@@ -442,12 +445,15 @@ export const LanternRound = memo(function LanternRound() {
     let r = ROUND.current
     // (item 1884: his round to the wall fan, this figure of him out for it: none to the lantern meanwhile)
     if (!r && fanRound(o, par, dt, now, scene, shade.current)) return
+    // (item 1999: and out to what a van's brought, to sign for it and carry it in)
+    if (!r && boxRound(o, par, dt, now, scene, shade.current)) return
     // (item 1972: and his round to the rice-ball counter, with no cook in to see to it)
     if (!r && ownerCare(o, par, dt, now, scene, shade.current)) return
     // (item 1782: let go of from outside it (the lantern found nothing of it going): dropped where it is)
     if (r && r.gen !== STONE_CANDLE.letGo) { dropRound(o); r = null }
     if (r) {
       r.age += dt
+      atStacks(WALKER_ID, o.getWorldPosition(W_AT))
       // (item 1782: the player's hand at it while he's on his way out to it: he turns back)
       // (item 1811: only as it lights it: its door opened to look in, or to see the burnt-down candle he's bringing a new one for, he comes on)
       if (STONE_CANDLE.recall || (STONE_CANDLE.hand.t >= 0 && STONE_CANDLE.hand.beats === HAND_LIGHT && stageOf(r) === 'way')) turnBack(r, now)
@@ -489,7 +495,7 @@ export const LanternRound = memo(function LanternRound() {
       const due = (dueNow && !!plan?.ok) || !!asked, late = overdue(c.minute) || !!asked
       // (free to go but for his fire: its window and his way out known, at his place, on nothing else)
       const canGo = STONE_CANDLE.win.ok && !!BOSS_BED.cat && !!BOSS_BED.frame && ownerFree('lantern') && OWNER_OUT.by === null && !bossAway()
-        && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600 && !HOOD_DUTY.wait
+        && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600 && !HOOD_DUTY.wait && !byLantern()
       // (item 1383: kept waiting too long with the doors open, his fire's let clear for him to go, nothing more put on it; never for longer
       // than HOLD_MS at a stretch, then let be a while)
       const hold = holdsFire({ open, closing, due, overdue: late, canGo, out: false }) && now >= holdRest.current
