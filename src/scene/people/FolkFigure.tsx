@@ -77,7 +77,7 @@ import { BOOK, CARDS, MENU, PAPER, cardHole, cardRing, coverOffset, leafHinge, p
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { addSleeves, armOf, bodyRound, PHONE_CUFF, reachArm, sleeveCuff, sleeveShare } from './sleeves'
 import { applyReach, holdTaken, newFigureReach, undoReach } from './bodyReach'
-import { atTill, AT_THE_DOOR, AT_THE_HOOK, AT_THE_LEAF, AT_WORK, CHILD_FETCHING, FETCHING, overEdge, POSED, REACHING, type Room } from '@/game/staff/shortArm'
+import { atTill, AT_A_FRONT, AT_THE_DOOR, AT_THE_LEAF, AT_WORK, CHILD_FETCHING, FETCHING, overEdge, POSED, REACHING, type Room } from '@/game/staff/shortArm'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { cloth, curls } from './patterns'
 import type { Mood } from './people'
@@ -3264,6 +3264,11 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       const fe = ga?.fetch?.on ? ga.fetch : null
       let feL = 0, feR = 0
       reachArm(fig.handR, 0)
+      // (item 2012: the sleeve out with its hand on the genkan door, on their cubby's door and up at the coat's hook too, no longer than a short arm: a hand by itself on them)
+      const coatUp = ga && ga.coat >= 0 && ga.coatPose ? Math.max(ga.coatPose.held, ga.coatPose.reach) : 0
+      if (coatUp > 0) { reachArm(fig.handL, coatUp); reachArm(fig.handR, coatUp) }
+      if (ga?.shoe && ga.shoe.k > 0) reachArm(ga.shoe.left === false ? fig.handL : fig.handR, ga.shoe.k)
+      if (onPull && ga?.door) reachArm(ga.door.left ? fig.handR : fig.handL, ga.door.k)
       if (fe) {
         const right = fe.left, take = right ? lp : rp, ss = THREE.MathUtils.smoothstep
         fig.body.updateWorldMatrix(true, false)
@@ -3486,8 +3491,8 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       // (over the bar they're sat at, or the till's marble as they pay: how far off its edge is, how high its top, in their own measure)
       const atBar = !walking && !ground && seat === SEAT, own = fit * spec.size
       if (atBar) { overIt.bar.top = barNow; overIt.bar.edge = BAR_NEAR / own } else { overIt.till.top = TILL_OVER / own; overIt.till.edge = TILL_NEAR / own - payNearer(spec.size) / 1.3 / own }
-      reachBy.current = onPull ? AT_THE_DOOR : (ga?.coatPose?.held ?? 0) > 0.02 || (ga?.coatPose?.reach ?? 0) > 0.02 ? AT_THE_HOOK : fe ? (fe.take < 0.02 && !fe.has && !(fe.rise > 0) ? AT_THE_LEAF : spec.size < 0.85 ? CHILD_FETCHING : FETCHING) : rk > 0 || eating || sipping || souping || chopMove || dashNow || workNow || gearOn || rice.k > 0 || onPull || poseNow === 'Wipe' || pose === 'Wash' ? (atBar ? overIt.bar : reachEasy?.() ? overIt.till : pose === 'Wash' ? AT_WORK : REACHING) : POSED
-      if (import.meta.env?.DEV) fig.body.userData.reachAct = fe ? 'fetch' : rk > 0 ? 'pay' : souping ? 'soup' : dashNow ? 'dash' : sipping ? 'sip' : chopMove ? 'chops' : workNow ? 'work' : onPull ? 'pull' : ga?.coatPose ? 'coat' : gearOn ? 'gear' : rice.k > 0 ? 'rice' : eating ? 'eat' : `as ${pose ?? '-'}`
+      reachBy.current = onPull ? AT_THE_DOOR : coatUp > 0.02 || (ga?.shoe?.k ?? 0) > 0 ? AT_A_FRONT : fe ? (fe.take < 0.02 && !fe.has && !(fe.rise > 0) ? AT_THE_LEAF : spec.size < 0.85 ? CHILD_FETCHING : FETCHING) : rk > 0 || eating || sipping || souping || chopMove || dashNow || workNow || gearOn || rice.k > 0 || onPull || poseNow === 'Wipe' || pose === 'Wash' ? (atBar ? overIt.bar : reachEasy?.() ? overIt.till : pose === 'Wash' ? AT_WORK : REACHING) : POSED
+      if (import.meta.env?.DEV) fig.body.userData.reachAct = fe ? 'fetch' : rk > 0 ? 'pay' : souping ? 'soup' : dashNow ? 'dash' : sipping ? 'sip' : chopMove ? 'chops' : workNow ? 'work' : onPull ? 'pull' : coatUp > 0.02 ? 'coat' : (ga?.shoe?.k ?? 0) > 0 ? 'shoe' : gearOn ? 'gear' : rice.k > 0 ? 'rice' : eating ? 'eat' : `as ${pose ?? '-'}`
       // (the bowl in their hands, from when they've hold of it till it's down again: midway between them, as they are, tipped with them)
       if (soupKey) {
         if (souping && soupK > 0.17 && soupK < 0.89) {

@@ -42,8 +42,9 @@ export const REACHING: Room = { top: 0, lean: 0.75, tall: 0.3, squat: 0.2, toes:
 export const FETCHING: Room = { ...REACHING, top: 0.01, lean: 0.2, tall: 0.42, hop: 0, turn: 0.95, step: 0, look: 1 }, CHILD_FETCHING: Room = { ...FETCHING, lean: 0.4 }
 /** at the way in's sliding door, a hand on its leaf: a step to a side along with it (leant to it, their head and the peak of their cap went in through it) */
 export const AT_THE_DOOR: Room = { ...REACHING, top: 0.01, lean: 0.12, hop: 0, step: 0.3, look: 1, flat: true }
-/** their coat held up before them by its shoulders and up to its hook on the wall: on their toes, drawn out, off the floor if it takes that (leant to it, they were through the coat, their head in the wall) */
-export const AT_THE_HOOK: Room = { ...REACHING, top: 0.01, lean: 0.12, flat: true }
+/** at something else upright before them: their coat held up by its shoulders and up to its hook on the wall, the handle of their door in the shoe cupboard. On their toes, drawn out, off the floor if it takes
+ * that (leant to it, they were through the coat, their head in the wall or the cupboard) */
+export const AT_A_FRONT: Room = { ...AT_THE_DOOR, hop: REACHING.hop, look: undefined }
 /** (how near that leaf or wall their middle may be, off where the hand is on it: their head's round, a hand's breadth short of it) */
 const FLAT_BY = 0.3
 /** sat: from the waist up, off their seat a little; and the pose's own (a stretch, a wave, a cheer: nothing they're after): their arms are as long as they are */
