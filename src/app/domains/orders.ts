@@ -23,7 +23,7 @@ import { startingSupplies } from '@/game/stock/supplies'
 import { useRef, useEffect, useCallback } from 'react'
 import { BOSS_FX } from '@/shops/grill/staff/Boss'
 import { tl, nameIn } from '@/data/i18n'
-import { calmSideOf, lessOwed, madeSide } from '@/game/guests/calmSide'
+import { calmSideOf, lessOwed, treatSide } from '@/game/guests/calmSide'
 import { cardFee, platformCut } from '@/game/money/costs'
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
 import { drawerTotal, floatOf, refundFor } from '@/game/money/till'
@@ -164,14 +164,15 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     // (a customer kept waiting given a dish on the house (item 348, game/calm); item 1582: one off tonight's menu from its stock, the cheapest
     // to make (game/calmSide): a portion of it out of stock, what it costs to make the shop's food, the log says which and what it's on the
     // menu for; it was a plate of edamame at a flat NT$30, not on the menu)
-    // (item 2023, the owner's 「如果送小菜會真的有人料理有人端去送。」: made and carried out to them now (guestbar/calmRun), so off the fire (madeSide), and out of stock and
+    // (item 2023, the owner's 「如果送小菜會真的有人料理有人端去送。」: made and carried out to them now (guestbar/calmRun), so off the fire (treatSide), and out of stock and
     // booked as the cook takes its food up (`takeSide`: the one promised, or with none of it left by then another), not at the press of the button; those promised
     // and not begun on yet (`owed`) counted out)
     const menuNow = () => Object.values(menuByRef.current).flat()
-    CALM_ASK.sideNow = (not, owed = []) => { const m = menuNow(); return calmSideOf(m, lessOwed(stockRef.current, m, owed), madeSide, not) }
-    CALM_ASK.takeSide = (dish, not, only) => {
-      const m = menuNow(), lang = langRef.current
-      const s = calmSideOf(m.filter((e) => e.parts[0].id === dish), stockRef.current, madeSide) ?? (only ? null : calmSideOf(m, stockRef.current, madeSide, not))
+    const given = (stock: typeof stockRef.current) => (m: readonly Entry[]) => calmSideOf(m, stock)
+    CALM_ASK.sideNow = (not = [], owed = []) => { const m = menuNow(); return treatSide(m, not, given(lessOwed(stockRef.current, m, owed))) }
+    CALM_ASK.takeSide = (dish, not = [], only = false) => {
+      const m = menuNow(), lang = langRef.current, of = given(stockRef.current)
+      const s = treatSide(m.filter((e) => e.parts[0].id === dish), [], of) ?? (only ? null : treatSide(m, not, of))
       if (!s) return null
       shiftStockRef.current(s.take)
       book('food', s.cost, 'calmSide')
