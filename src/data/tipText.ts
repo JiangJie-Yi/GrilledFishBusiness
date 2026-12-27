@@ -486,6 +486,10 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '水（退火用）': ['水（火を弱める）', 'Water (to cool the fire)'],
   '拖至炭火／爐心': ['炭火へドラッグ', 'Drag onto the coals'],
   拖到食物上: ['食材へドラッグ', 'Drag onto the food'],
+  // (item 2009: the seasonings' lids by the fire, nothing written on them)
+  '碟子的木蓋，收店時蓋回去': ['器の木ぶた。閉店でかぶせる', 'Its wooden lid, put back on at closing'],
+  蓋著木蓋: ['木ぶたをしてある', 'Under its wooden lid'],
+  老闆調味用的: ['店主が味つけに使う', 'What the owner seasons with'],
   // ---- what they're for, and what a click does
   '一直保溫著的味噌湯（豆腐、海帶芽、蔥）': ['いつも温かい味噌汁（豆腐・わかめ・ねぎ）', 'Miso soup kept hot (tofu, wakame, spring onion)'],
   '惠比壽大神的御札，供在中間那扇門裡': ['恵比寿大神の御札、中央の扉の内に', 'Ebisu’s talisman, behind the middle doors'],
@@ -846,6 +850,13 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   // (each on one line, 24 characters at the most: a longer one left its last character by itself on a second)
   '味噌湯在瓦斯爐上保溫，白飯從電鍋盛': ['味噌汁はコンロで保温、ご飯は炊飯器から', 'Soup kept hot on gas, rice from the cooker'],
   湯鍋的瓦斯開關: ['汁鍋のガス栓', 'The soup ring’s gas cocks'],
+  湯鍋的瓦斯栓: ['汁鍋のガス元栓', 'The soup ring’s gas valve'],
+  '開著，把手順著管子': ['開：レバーは管と同じ向き', 'Open: its handle along the pipe'],
+  '關著，湯鍋點不著火': ['閉：汁鍋に火はつかない', 'Shut: the soup ring won’t light'],
+  '有人正在轉，等一下': ['今、回しているところ', 'Someone’s at it, just a moment'],
+  櫃子裡的瓦斯栓關著: ['戸棚の中のガス栓が閉まっている', 'Its valve in the cupboard is shut'],
+  '瓦斯栓關著，點不著火': ['ガス栓が閉まっていて火がつかない', 'The gas valve is shut: it won’t light'],
+  打開鍋子下面的櫃門轉開: ['鍋の下の戸棚を開けて栓を開ける', 'Open the cupboard under it and turn it on'],
   瓦斯總開關關著: ['ガスの元栓が閉まっている', 'The gas is off at the meter'],
   '自動（打烊，火關著）': ['自動（閉店中、消火）', 'Auto (shut: off)'],
   // (item 1972: the rice-ball counter, by how it is just now)
