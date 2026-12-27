@@ -4,6 +4,7 @@ import { feature, scenario } from './bdd'
 import { ARM, DRAW, HANDS_ON, armFor, comesUp, drawsOpen, goesOpen, handOnLeaf, howOn, newDrawing, newHandOn, newNearing } from '@/game/staff/gateShove'
 import { GATE_LEAF, GATE_SWING, inLeafWay, springShut, toLeaf } from '@/game/staff/gateSwing'
 import type { GateLine } from '@/game/staff/gateTurn'
+import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 import { BAR_GATES, GATE_PULL, GATE_SHOVE } from '@/shops/grill/bar'
 import { atGate, backOnWay, byLine, facesGate, standsAt } from '@/shops/grill/staff/gateWay'
 import { shouldersAt } from './gateArms'
@@ -119,6 +120,13 @@ feature('水槽旁那道只往外開的閘門', () => {
         expect(rows.find((r) => r.short < -0.5)!.t).toBeLessThan(5)
       }
     })
+  })
+  scenario('快轉、幀數低時一步跨很遠：手跟著人走，不會留在他身後', ({ given, when, then }) => {
+    const room = new THREE.Group(), man = new THREE.Group(), hand = new THREE.Group(), ahead = new THREE.Vector3()
+    const pin: Pin = { side: 1, at: new THREE.Vector3(), k: 1, palm: null, now: () => { pin.at.copy(man.position).add(ahead) } }
+    given('一個人手扶著門板，手在他身前三十公分', () => { man.add(hand); room.add(man); ahead.set(0.1, 0.5, 0.3); pinHand(hand, pin) })
+    when('門算完以後，他在同一格又往前跨了半公尺', () => { man.position.z += 0.5; room.updateMatrixWorld(true); pinHand(hand, pin); room.updateMatrixWorld(true) })
+    then('手還是在他身前三十公分，手臂沒有變長', () => { expect(hand.position.distanceTo(ahead)).toBeLessThan(1e-6) })
   })
 })
 /** the shop as it was, for the next one through */
