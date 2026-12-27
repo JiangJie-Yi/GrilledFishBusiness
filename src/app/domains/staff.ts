@@ -10,6 +10,7 @@ import { weekPlanned } from '@/game/staff/rotaPlan'
 import { atCounter, counterShift } from '@/game/staff/counterCrew'
 import { dutyDay, STAFF_BOND, CREW_BONDS, ATMOS, moodFor, URGED, SHOP, LODGERS, COMPANION, LATE } from '@/game/world/shopState'
 import { NATURE_PRAISED } from '@/data/natureLines'
+import { PART_PRAISED } from '@/data/partLines'
 import { linesFor } from '@/data/commuteLines'
 import { heardBy, staffIn } from '@/game/staff/hearers'
 import { rotaDay } from '@/app/core/rotaDay'
@@ -195,7 +196,8 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
       return { ...h, [dishId]: { ...h[dishId], [w.id]: { ...x, bond, praised: today, bondLog: bondLogged(x.bondLog, { d: today, k: 'praise', v: bond - bondOf(x.bond) }) } } }
     })
     // (item 1969: as one like them would take it, mostly; else what anyone says)
-    const pool = Math.random() < 0.75 ? linesFor(NATURE_PRAISED[nature], heardBy(true, staffIn(w.id)))[lang] : lang === 'ja' ? ['ありがとうございます！頑張ります。', '恐縮です、えへへ。', '店長にそう言ってもらえると嬉しいです。']
+    // (item 2029: a part-timer's half the time as one that young would)
+    const pool = w.role === 'part' && Math.random() < 0.5 ? PART_PRAISED[lang] : Math.random() < 0.75 ? linesFor(NATURE_PRAISED[nature], heardBy(true, staffIn(w.id)))[lang] : lang === 'ja' ? ['ありがとうございます！頑張ります。', '恐縮です、えへへ。', '店長にそう言ってもらえると嬉しいです。']
       : lang === 'en' ? ['Thanks, boss! I will keep at it.', 'Oh, you flatter me.', 'That makes my day, boss.']
         : ['謝謝老闆！我會繼續加油的。', '老闆過獎了，嘿嘿。', '被老闆這樣說，今天值得了。']
     talk('staff', `${personName(w, lang)}${lang === 'en' ? ': ' : '：'}「${pool[Math.floor(Math.random() * pool.length)]}」`)

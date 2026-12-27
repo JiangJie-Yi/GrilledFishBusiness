@@ -19,7 +19,7 @@ import { type Folk, type Going, WALK_MOST, addFolk, crowdFrame, newCrowd, stepAs
 import { rattleSound } from '@/shops/grill/sounds/skewerSound'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { ticketSend } from '@/ui/kit/ticketStore'
-import { crewBehind, crewCall, crewHandOff, crewLent, crewPayGo, crewSoaked, crewThanks, crewToTill, crewWelcome, eaveWord, soakedWord, sayOver as crewSay } from '@/shops/grill/staff/crewTalk'
+import { crewBehind, crewCall, crewHandOff, crewLent, crewPartGoes, crewPayGo, crewSoaked, crewThanks, crewToTill, crewWelcome, eaveWord, soakedWord, sayOver as crewSay } from '@/shops/grill/staff/crewTalk'
 import { joinAt, leaveAt } from '@/game/staff/aisleCut'
 import { CROSS_S, LOOK_S, nextClean, sweeps, sweepStand, SWEEP_S, WIPE_S as FLOOR_WIPE_S, type FloorPt, type StoolAt, type SweepPart } from '@/game/service/spills'
 import { MOP_S, MOP_STRETCH_S, takesMop, wringAt, WRING_S } from '@/game/service/floorCare'
@@ -12888,7 +12888,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const chore = !sinkFree(wi) || (winds && SHOP.closing && WINDING.sat < 3) ? null : nextChore({ duty: 'dish', serve: false, dirty: 0, sink: inSink, big: sinkSplit(SINK.kinds, dirty.current, pileLeft(PILE.n, dirty.current)).big,
           rack: PLATE_RACK.n, dryer: DRYER, drain: DRAIN, skewers: skewers && (washUrgent(SKEWERS.s) ? 'urgent' : true),
           wares: { sink: wareCount(WARE.sink), wash: wareWashNow(WARE.sink, WARE.cab), washer: wareCount(WARE.washer), urgent, out } })
-        return partTurn({
+        const job = partTurn({
           // (winding the bar up, the places are closeBar's, in its turn)
           dirty: winds ? 1 : left.length, bench: BENCH.ids.length > 0, servers: floorN,
           free: waiters.current.some((x, i) => i < FIRST_PART && !!servers[i] && freeHand(x.phase, ON_DUTY.in.has(servers[i]!.id), offToday(i))),
@@ -12927,7 +12927,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           },
           strays: () => atHome && (strayStart(undefined, 0) || cupStart() || (!winds && menuStart(false))),
           sweep: () => atHome && !winds && roundStart(),
-        }) !== null
+        })
+        // (a word as they set off; the washing up's at the sink, below)
+        if (job && job !== 'sink' && servers[wi]?.id) crewPartGoes(lang, servers[wi].id, job)
+        return job !== null
       }
       if (w.phase === 'idle' && wi === H && aide) {
         // (item 845) back at his board from a trip for the floor: turned to it, and handed back to his own figure there (Roasting's)
@@ -14925,7 +14928,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       } else if (w.phase === 'washGo' || w.phase === 'unloadGo' || w.phase === 'handGo' || w.phase === 'basketGo') walk(() => {
         // (item 1955: before the draining rack (over the washer), square to it)
         face(w.phase === 'basketGo' ? basketAt(DRAIN_BAYS >> 1) : inBar('SinkBasinFloor', endOf(1)))
-        if ((w.phase === 'washGo' || w.phase === 'handGo') && servers[wi]?.id && Math.random() < 0.6) STAFF_TALK.push(crewWord(performance.now() + wi, servers[wi].id, LINES[lang].washSay(Math.floor(Math.random() * 3)), 2600))
+        // (item 2029: a part-timer's own words for it)
+        if ((w.phase === 'washGo' || w.phase === 'handGo') && isPart(wi) && servers[wi]?.id) crewPartGoes(lang, servers[wi].id, 'sink')
+        else if ((w.phase === 'washGo' || w.phase === 'handGo') && servers[wi]?.id && Math.random() < 0.6) STAFF_TALK.push(crewWord(performance.now() + wi, servers[wi].id, LINES[lang].washSay(Math.floor(Math.random() * 3)), 2600))
         w.phase = w.phase === 'washGo' ? 'wash' : w.phase === 'handGo' ? 'handwash' : w.phase === 'basketGo' ? 'basketTake' : 'unloadTake'
       })
       else if (w.phase === 'handwash') {

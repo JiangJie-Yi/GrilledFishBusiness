@@ -1,5 +1,5 @@
 import type { Look, Role } from '@/data/staff'
-import { featuresOf, TENUGUI, variantOf, WEAR, type CrewVariant } from '@/data/crewLook'
+import { featuresOf, TENUGUI, variantOf, WEAR, type CrewVariant, type Wear } from '@/data/crewLook'
 
 /*
  * A worker's picture (大頭貼), drawn rather than photographed, in the same hand-inked style as the rest: the same person their figure in the
@@ -15,6 +15,9 @@ import { featuresOf, TENUGUI, variantOf, WEAR, type CrewVariant } from '@/data/c
  * A woman's is drawn apart (Woman, item 1908, the owner's: 「我需要強化女性的特徵及美感…這樣比較好區分，男生不用動」): the first ones off the
  * figures had a man's brows, a red ball of a nose and a bowl-cut fringe, two thin locks all that told them. Shapes first, as they're seen at
  * 38 px and greyed when she's off; a man's isn't touched by any of it.
+ *
+ * The part-timers' (item 2029) the same heads in the shop's T-shirt, their green bandana spotted: a man's hair stands up at the crown where he slept on it, a woman's is up in a high tail,
+ * seen past the side of her head (the cooks' and the stock keeper's is low, over the shoulder).
  */
 
 // (item 1549: the manager's wisteria, a deputy's colour; item 2029: the part-timers' young leaves, 嫩葉綠)
@@ -40,12 +43,13 @@ const HEAD_SHADE = 'M14.6 13.2c-2 2-3 4.6-3 7.6 0 6.6 5 11.4 12.4 11.4 1.8 0 3.4
 
 /** each place's face (scene/people/faceSheet's LOOKS, as StaffFigure's CREW_LOOK gives them out) */
 type Face = { eye: 'bean' | 'almond'; brow: 'thick' | 'short' | 'stern'; mouth: number; freckles?: boolean; stubble?: boolean }
-type ManVariant = 'chef' | 'manager' | 'server' | 'stock'
+type ManVariant = 'chef' | 'manager' | 'server' | 'stock' | 'part'
 const FACES: Record<ManVariant, Face> = {
   chef: { eye: 'almond', brow: 'thick', mouth: 1.9 },
   manager: { eye: 'almond', brow: 'thick', mouth: 1.9 },
   server: { eye: 'bean', brow: 'short', mouth: 2.2, freckles: true },
   stock: { eye: 'almond', brow: 'stern', mouth: 1.7, stubble: true },
+  part: { eye: 'bean', brow: 'short', mouth: 2.2, freckles: true },
 }
 const BROWS: Record<Face['brow'], string> = { thick: 'M-1.8 .1Q-.2-.8 1.9 .3', short: 'M-1.3 .2Q0-.7 1.4 .3', stern: 'M-1.9-.3Q0-.5 1.9 .7' }
 
@@ -69,9 +73,28 @@ const Hair = ({ d, hair, strands = true }: { d: string; hair: string; strands?: 
   </>
 )
 
+/**
+ * (item 2029) A part-timer's: the shop's T-shirt, its short sleeves turned up once over bare arms, a towel round the neck with its ends down the front, the shop's fish on one side of the
+ * chest and the beginner's card on the other (若葉, a young leaf in two halves), the short apron
+ */
+const Tee = ({ wear, skin, uid }: { wear: Wear; skin: string; uid: string }) => (
+  <>
+    <path d={SLEEVES} fill={skin} {...line} />
+    <path d="M16.600 32.600C13.200 33.500 10.600 35 8.600 37.300l4.600 4.300 1.600-2.600zM31.400 32.600c3.400.9 6 2.400 8 4.700l-4.600 4.300-1.600-2.600z" fill={wear.coat} {...line} />
+    <path d="M9.300 37.300l4 3.700M38.700 37.300l-4 3.700" stroke={shade(wear.coat, 0.5)} strokeWidth="1.300" strokeLinecap="round" fill="none" />
+    <path d={BODY} fill={wear.coat} {...line} />
+    <path d="M19 30.200c.2 3.300 2.200 5.100 5 5.100s4.800-1.800 5-5.100z" fill={skin} stroke={wear.collar} strokeWidth="1.500" />
+    <g clipPath={`url(#${uid}w)`}><path d="M10 44.300h28V50H10z" fill="#1e3069" {...fine} /><path d="M11 44.500h26" stroke="#efe6d2" strokeWidth=".9" /></g>
+    <path d="M31.900 38.300c1-1.200 2.500-1.300 3.300-.2l1.100-.9v2.200l-1.100-.8c-.8 1-2.300.9-3.300-.3z" fill="#fbf9f1" />
+    <path d="M12.500 36.600h4.200v4.900h-4.200z" fill="#fbf9f1" {...fine} strokeWidth=".6" />
+    <path d="M13.200 37.300l1.400 1v2.600l-1.400-1.100z" fill="#f0b429" /><path d="M16 37.300l-1.400 1v2.600l1.400-1.100z" fill="#2f9a54" />
+    <path d="M17 30.800l3.300-.4.700 8.700-3.500.3zM31 30.800l-3.300-.4-.7 8.700 3.500.3z" fill={TENUGUI} {...fine} />
+  </>
+)
 /** what each wears, on the body's shape */
-function Clothes({ v, uid }: { v: CrewVariant | 'owner'; uid: string }) {
+function Clothes({ v, uid, skin }: { v: CrewVariant | 'owner'; uid: string; skin: string }) {
   const wear = v === 'owner' ? null : WEAR[v]
+  if (wear?.tee) return <Tee wear={wear} skin={skin} uid={uid} />
   const coat = wear ? wear.coat : '#f7f3ea', collar = wear ? wear.collar : '#d8cfbd', neck = wear ? wear.neck : '#2d4592'
   const cook = v === 'owner' || v === 'chef' || v === 'chefF'
   return (
@@ -119,6 +142,9 @@ function Clothes({ v, uid }: { v: CrewVariant | 'owner'; uid: string }) {
   )
 }
 
+/** (item 2029) the spots on a part-timer's bandana, along the band `y` down at its middle */
+const Spots = ({ y }: { y: number }) => <g fill="#f4f0e2">{[-11.400, -8.200, -4.900, -1.650, 1.650, 4.900, 8.200, 11.400].map((x) => <circle key={x} cx={24 + x} cy={y + x * x * 0.0105} r=".62" />)}</g>
+
 /** the ink round of a pair of glasses, squarish, thick-rimmed; the arms back to the ears */
 const Glasses = () => (
   <g fill="none" stroke="#2a201c" strokeWidth="1.050">
@@ -159,6 +185,8 @@ const FACE_F = 'M24 9.600c7.300 0 12 4.800 12 11.100 0 4.200-2.300 7.300-5.700 9
  * tail over the shoulder at the picture's right, and the cord round it */
 const BACK_F = 'M11.600 17c-2.600 5.200-2.900 11-.7 15.800 1.900.9 3.900.8 5.500-.2 1.400-1.100 3.900-4 7.600-4s6.200 2.900 7.600 4c1.600 1 3.600 1.100 5.500.2 2.200-4.800 1.900-10.600-.7-15.800z'
 const TAIL = 'M33.400 30.800c3.600-.4 6.300 2 6.800 5.700.5 3.600-.7 7.300-3.200 9.700-.2-1.200-.6-2-1.200-2.700-.4 1.300-1.200 2.400-2.300 3.200.5-3.600.1-6.300-1.100-9-1.100-2.500-1.200-5.300 1-6.900z'
+/** (item 2029) a part-timer's tail, high: from its tie at the crown up and over, down past the side of her head */
+const HIGH_TAIL = 'M27.500 8.600C28 4.700 31.700 2.500 35.400 4.300 40.600 6.800 43.200 13 41.900 19.600 41.400 22 40.300 24 38.700 25.400 39 23.300 38.700 21.700 38 20.400 37.800 22 37.200 23.200 36.100 24.200 36.900 18.700 35.600 13.700 32.400 11.400z'
 /** the locks down each side of her face, curving in to the chin */
 const LOCK_F = 'M13.400 15.200c-3.300 4.300-4.300 10.200-2.700 15.500.6 2 1.900 3.200 3.800 3.500-.9-1.400-1.200-2.800-1-4.300.4.900 1 1.500 1.900 1.800-1.300-4.900-.900-10.300 1.200-14.900z'
 /** the crown: full, its fringe soft and swept to the picture's right, clear of the brows' outer ends */
@@ -185,7 +213,7 @@ function EyeF({ x, iris, calm }: { x: number; iris: string; calm: boolean }) {
 
 function Woman({ v, own, old, uid }: { v: CrewVariant; own: ReturnType<typeof featuresOf>; old: boolean; uid: string }) {
   const { skin, hair, h } = own
-  const head = WEAR[v].head, up = head === 'bun', calm = v === 'managerF'
+  const head = WEAR[v].head, up = head === 'bun', calm = v === 'managerF', bandana = WEAR[v].bandana
   const dark = shade(hair, -0.42), sheen = shade(hair, 0.4), deep = shade(hair, -0.16)
   // (the red of her lips, by who she is; an older one's softer)
   const lips = old ? '#b8525a' : ['#d2404c', '#c8434a', '#d9525a'][h % 3]
@@ -193,11 +221,18 @@ function Woman({ v, own, old, uid }: { v: CrewVariant; own: ReturnType<typeof fe
     <>
       {/* (her shoulders narrower than a man's, sloping) */}
       <g transform="translate(2.900 1.200) scale(.88 .98)">
-        <Clothes v={v} uid={uid} />
+        <Clothes v={v} uid={uid} skin={skin} />
         <path d="M14 33c5 2.600 15 2.600 20 0l-1-3H15z" fill={INK} opacity=".16" clipPath={`url(#${uid}b)`} />
       </g>
       {!up && <>
         <path d={BACK_F} fill={deep} {...line} />
+      </>}
+      {!up && bandana && <>
+        <path d={HIGH_TAIL} fill={hair} {...line} />
+        <path d="M33.600 6.900c3.900 2.400 6 7 5.900 12.200M36.200 6.500c2.900 2.300 4.400 5.900 4.500 9.900" stroke={dark} strokeWidth=".6" fill="none" strokeLinecap="round" />
+        <path d="M32.600 5.200q2.600-.1 4.500 1.900" stroke={sheen} strokeWidth=".9" fill="none" strokeLinecap="round" />
+      </>}
+      {!up && !bandana && <>
         <path d={TAIL} fill={hair} {...line} />
         <path d="M35.400 33.600c1.900 2.900 2.200 6.200 1.200 9.700M34 34.800c1.100 2.500 1.500 5 1.100 7.700" stroke={dark} strokeWidth=".6" fill="none" strokeLinecap="round" />
         <path d="M37.600 34.600c.8 1.300 1.100 2.700 1 4.200" stroke={sheen} strokeWidth=".9" fill="none" strokeLinecap="round" />
@@ -240,8 +275,12 @@ function Woman({ v, own, old, uid }: { v: CrewVariant; own: ReturnType<typeof fe
           <path d="M16.900 10q7.100-3.900 14.200 0l-.9 2.300q-6.200-3.200-12.400 0z" fill="#c4281e" {...fine} />
           <path d="M18.800 9.900q5.200-2.500 10.400 0" stroke="#f0917e" strokeWidth=".6" fill="none" strokeLinecap="round" />
         </> : <>
-          <path d="M10.800 13.700c8.600-2.200 17.800-2.200 26.400 0 .6.900.6 1.700.1 2.500-8.600-2.200-18-2.200-26.600 0-.5-.800-.5-1.600.1-2.500z" fill={TENUGUI} {...line} />
-          <path d="M14.500 13.600l1.200 1.800M19 12.700l1.100 1.900M24 12.400l1 2M29 12.700l.9 1.900M33.500 13.500l.8 1.800" stroke={INK} strokeWidth=".5" opacity=".45" />
+          <path d="M10.800 13.700c8.600-2.200 17.800-2.200 26.400 0 .6.900.6 1.700.1 2.500-8.600-2.200-18-2.200-26.600 0-.5-.800-.5-1.600.1-2.500z" fill={bandana ?? TENUGUI} {...line} />
+          {bandana ? <>
+            <Spots y={13.350} />
+            {/* (and the tie at the root of her tail) */}
+            <g transform="translate(30 7.300) rotate(30)"><ellipse rx="3.200" ry="1.550" fill="#f0be32" {...fine} /><path d="M-1.100-1.300q.5 1.300 0 2.600M1.100-1.300q-.5 1.300 0 2.600" stroke="#b5851c" strokeWidth=".55" strokeLinecap="round" fill="none" /></g>
+          </> : <path d="M14.500 13.600l1.200 1.800M19 12.700l1.100 1.900M24 12.400l1 2M29 12.700l.9 1.900M33.500 13.500l.8 1.800" stroke={INK} strokeWidth=".5" opacity=".45" />}
         </>}
       </>}
       <path d="M12.300 19.200c-1.100 3.600-1.200 7.300-.3 10.900M35.700 19.200c1.100 3.600 1.200 7.300.3 10.900" stroke={dark} strokeWidth=".6" fill="none" strokeLinecap="round" />
@@ -273,7 +312,7 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
   const uid = `av${own.h.toString(36)}${role}`
   const owner = role === 'owner'
   const v: CrewVariant | 'owner' = owner ? 'owner' : variantOf(role, look.female)
-  const head = v === 'owner' ? 'owner' : WEAR[v].head
+  const head = v === 'owner' ? 'owner' : WEAR[v].head, bandana = v === 'owner' ? undefined : WEAR[v].bandana
   const woman = !owner && look.female
   const face = v === 'owner' || woman ? null : FACES[v as ManVariant]
   const skin = owner ? '#dc9f6c' : own.skin, hair = owner ? '#5a3a2a' : own.hair
@@ -294,7 +333,7 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
       <circle cx="24" cy="24" r="23" fill={`url(#${uid}g)`} stroke={INK} strokeWidth="1.500" />
       <g clipPath={`url(#${uid}c)`}>
         {woman ? <Woman v={v as CrewVariant} own={own} old={old} uid={uid} /> : <>
-        <Clothes v={v} uid={uid} />
+        <Clothes v={v} uid={uid} skin={skin} />
         {/* (the head's shade on the chest) */}
         <path d="M14 33c5 2.600 15 2.600 20 0l-1-3H15z" fill={INK} opacity=".16" clipPath={`url(#${uid}b)`} />
 
@@ -341,9 +380,11 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
         </> : head === 'band' ? <>
           {/* the crown's hair, the white hachimaki round it over the brow, out past the head; a server's one lock standing up */}
           {v === 'server' && <path d="M23.400 8.600c-.6-2.300.2-4.300 2.300-5.400-.3 1.300 0 2.200.8 2.900-.9.500-1.400 1.300-1.300 2.500z" fill={hair} {...line} strokeWidth=".95" />}
+          {/* (item 2029: a part-timer's stands up where he slept on it) */}
+          {bandana && <path d="M22.300 8.800c-1.100-1.800-1.200-3.600-.3-5.300.5 1.100 1.200 1.700 2 2 .3-1.700 1.500-3 3.400-3.500-.6 1.300-.5 2.300.1 3 1.100-.5 2.200-.5 3.300.1-1.700.7-2.800 2-3.100 3.900z" fill={hair} {...line} strokeWidth=".95" />}
           <Hair d={CROWN} hair={hair} />
-          <path d="M10.600 15.300c8.700-2.200 18.100-2.200 26.800 0 .6.900.6 1.800.1 2.700-8.700-2.200-18.300-2.200-27 0-.5-.9-.5-1.800.1-2.700z" fill={TENUGUI} {...line} />
-          <path d="M14.500 15.200l1.200 1.900M19 14.300l1.100 2M24 14l1 2.100M29 14.300l.9 2M33.500 15.100l.8 1.900" stroke={INK} strokeWidth=".5" opacity=".45" />
+          <path d="M10.600 15.300c8.700-2.200 18.100-2.200 26.800 0 .6.900.6 1.800.1 2.700-8.700-2.200-18.300-2.200-27 0-.5-.9-.5-1.800.1-2.700z" fill={bandana ?? TENUGUI} {...line} />
+          {bandana ? <Spots y={14.950} /> : <path d="M14.500 15.200l1.200 1.900M19 14.300l1.100 2M24 14l1 2.100M29 14.300l.9 2M33.500 15.100l.8 1.900" stroke={INK} strokeWidth=".5" opacity=".45" />}
         </> : <Hair d={CROWN} hair={hair} />}
 
         {/* brows, eyes, glasses */}

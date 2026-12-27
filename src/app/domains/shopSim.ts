@@ -23,6 +23,7 @@ import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } fro
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
 import { atItFor, dutyOf, wantsAt, worksOn } from '@/game/staff/shifts'
 import { seatHours } from '@/game/staff/rotaPlan'
+import { PART_ENDS } from '@/game/staff/partWords'
 import { rotaDay } from '@/app/core/rotaDay'
 import { BREAKS, backFromBreak, breakPlan, breaksNow, onBreak, paidAgain, resting, staysTill, type Seen } from '@/game/staff/mealBreak'
 import { TILL_STATE, UTILITY, METER_LIVE, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, FETCHER, GRILL_SEATS, HELPER_OUT, PLATER_OUT, tissuesAt, setTissues } from '@/shops/grill/bar'
@@ -241,6 +242,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         // seatHours: the early shift's off home at 00:30, the middle one's in from 17:30, the late one's from 18:30 (item 2008)), the auto-run's own hours for each job gone)
         const rota = restockRef.current.hired[aiRef.current.shop] ?? {}, night = rotaDay(opened), tonight = businessDay(c.day, c.minute)
         const down = wantedRef.current.filter((w) => rota[w.id]).map((w) => ({ id: w.id, role: w.role, duty: dutyOf(rota[w.id], night) })), hours = seatHours(down)
+        for (const h of down) if (h.role === 'part' && hours.has(h.id)) PART_ENDS.set(h.id, hours.get(h.id)![1])
         // (those sent home early on a quiet night, off for the rest of it; and out on their break, one after another once the busiest's over, someone in to stand in for them
         // (game/staff/mealBreak): off the list for as long as it is, so they walk out and in again as anyone does whose hours begin or end in the night)
         const on = down.filter((h) => hours.has(h.id) && SENT_HOME.get(h.id) !== tonight)

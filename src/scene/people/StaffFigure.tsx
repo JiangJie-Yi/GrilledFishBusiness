@@ -97,14 +97,16 @@ export const COURIER_URL = url('courier')
 const FIRMS_CLOTH = /^Boss(Body|Arm[LR]|Tenugui|TenuguiBand|CapPeak)$/
 /** (item 1977) one of the suppliers' drivers (guestbar/delivery moves him): his firm's colour, what's said over him as the pointer's on him, and what a click on him does */
 export type Courier = { cloth: string; tag: () => string; hint: () => string; onHit: () => void }
-const VARIANTS: CrewVariant[] = ['chef', 'chefF', 'server', 'serverF', 'stock', 'stockF', 'manager', 'managerF']
+const VARIANTS: CrewVariant[] = ['chef', 'chefF', 'server', 'serverF', 'stock', 'stockF', 'manager', 'managerF', 'part', 'partF']
 /** the yukatas' models (a man's, a woman's), for the room upstairs to load with itself */
 export const YUKATA_URLS = [url('yukata'), url('yukataF')] as const
 /** which face each place wears (item 466): its kind and its design's number on scene/faceSheet's LOOKS (in a yukata, their own job's) */
 // (item 1549: the manager the steady face (the male cook's: the customers' kinds have three designs each, a fourth would change theirs), a
 // woman manager the third of theirs, the one the staff hadn't)
 const CREW_LOOK: Record<CrewVariant, [FaceKind, number]> = { chef: ['male', 0], server: ['male', 1], stock: ['male', 2], chefF: ['female', 0], serverF: ['female', 1],
-  stockF: ['female', 2], manager: ['male', 0], managerF: ['female', 2] }
+  stockF: ['female', 2], manager: ['male', 0], managerF: ['female', 2],
+  // (item 2029: a part-timer's the server's beans and freckles, the youngest of the men's; a woman's the third of theirs)
+  part: ['male', 1], partF: ['female', 2] }
 
 /** the small parts: no ink line round them */
 /** the head and what's on it, which take no shadow (as the customers' don't): the face's and the glasses' patches are see-through
@@ -2446,8 +2448,8 @@ export const StaffWarm = memo(function StaffWarm() {
   // key, and the five were fetched and read all over again as the shop loaded (0.6 MB, 6 s in); five calls written out, fixed in number and
   // order as hooks must be (item 193: one call per outfit in a loop broke their rules), in VARIANTS' order)
   const gltfs = [useGLTF(url('chef')), useGLTF(url('chefF')), useGLTF(url('server')), useGLTF(url('serverF')), useGLTF(url('stock')), useGLTF(url('stockF')),
-    useGLTF(url('manager')), useGLTF(url('managerF'))] as unknown as { scene: THREE.Group }[]
-  if (import.meta.env.DEV && VARIANTS.join() !== 'chef,chefF,server,serverF,stock,stockF,manager,managerF') console.error('[StaffWarm] VARIANTS changed: write its calls out again')
+    useGLTF(url('manager')), useGLTF(url('managerF')), useGLTF(url('part')), useGLTF(url('partF'))] as unknown as { scene: THREE.Group }[]
+  if (import.meta.env.DEV && VARIANTS.join() !== 'chef,chefF,server,serverF,stock,stockF,manager,managerF,part,partF') console.error('[StaffWarm] VARIANTS changed: write its calls out again')
   const fan = useGLTF(UCHIWA_URL) as unknown as { scene: THREE.Group }
   // (item 1977: and the deliveries' man's, who comes as the shop's open or before it)
   const driver = useGLTF(COURIER_URL) as unknown as { scene: THREE.Group }

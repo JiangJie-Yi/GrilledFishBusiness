@@ -118,7 +118,8 @@ export const BACKGROUNDS: Record<string, Partial<Record<Role, Partial<ByAge>>>> 
  * they're like (`like`; `strong`, `green`: only one who is) and something they do off work (`likes`). `odds`: how likely each kind is
  */
 export type PartKind = { odds: number; years: [number, number]; from: string[]; why: string[]; when: string[] }
-export const PART_KINDS: Record<'student' | 'grad' | 'away', PartKind> = {
+export type PartKindId = 'student' | 'grad' | 'away'
+export const PART_KINDS: Record<PartKindId, PartKind> = {
   student: {
     odds: 0.55, years: [20, 22],
     from: ['日文系大三', '設計系，正在趕畢業製作', '機械系的大學生', '體育系，游泳隊的', '餐飲科系的學生', '音樂系，打鼓的', '歷史系的大學生', '資工系大四', '護理系的大學生',

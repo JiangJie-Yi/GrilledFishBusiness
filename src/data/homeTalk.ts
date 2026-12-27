@@ -1,14 +1,14 @@
 // (item 1960, the owner's 「若有兩個人時會聊聊天…整體很生活化」) What those upstairs say over what they're doing together: at the television, over a late bite, at the game, while one of them's at the
 // housework. A word and its answer, the first said by one of them, the second by the other; {n}: the one spoken to, by the name they call them. Said over their heads
 // only, never in the day's log (what stands between them goes there: data/dormTalk). `at`: only by day (between getting up and work) or only late (after it, before bed);
-// `on`: only over that one of the console's games (data/dormGames).
+// `on`: only over that one of the console's games (data/dormGames); `by`: the first of the two a part-timer (item 2029).
 import type { GameId } from './dormGames'
 import type { Lang } from './i18n'
 
 type Pair = readonly [string, string]
 /** `gameA`/`gameB`: over the game while it's on; `won`: the winner first, then the one who lost; `both`: got through it together; `lost`: neither did */
 export type HomeTopic = 'tv' | 'supper' | 'game' | 'won' | 'both' | 'lost' | 'chore' | 'idle'
-export type HomeLine = Readonly<Record<Lang, Pair>> & { at?: 'day' | 'late'; on?: GameId }
+export type HomeLine = Readonly<Record<Lang, Pair>> & { at?: 'day' | 'late'; on?: GameId; by?: 'part' }
 export const HOME_TALK: Readonly<Record<HomeTopic, readonly HomeLine[]>> = {
   tv: [
     { zh: ['這個主持人上次不是這個髮型吧？', '你看電視都在看這個喔。'], ja: ['この司会の人、前と髪型ちがわない？', 'そこ見てるの？'], en: ["Didn't that host have different hair last time?", "That's what you're watching?"] },
@@ -61,6 +61,11 @@ export const HOME_TALK: Readonly<Record<HomeTopic, readonly HomeLine[]>> = {
     { zh: ['你的坐墊是不是比較厚？', '哪有，是你每天都坐同一個。'], ja: ['そっちの座布団、厚くない？', '自分のをぺたんこにしただけでしょ。'], en: ['Is your cushion thicker than mine?', "You've just sat yours flat."] },
     { zh: ['你有聽過老闆唱歌嗎？', '有，在浴室。一直卡在同一句。'], ja: ['店長の歌、聞いたことある？', 'お風呂でね。ずっと同じところで止まるの。'], en: ['Ever heard the boss sing?', 'In the bath. He only knows the one line.'] },
     { zh: ['充電線借我一下。', '等我充完，剩百分之五了。'], ja: ['充電ケーブル貸して。', '待って、こっちもあと5パーセント。'], en: ['Can I borrow the charger?', "When I'm done. I'm on five percent."] },
+    { zh: ['早……啊，已經這麼晚了？', '去洗把臉，你頭髮翹起來了。'], ja: ['おはようございま……え、もうこんな時間？', '顔洗っておいで。寝ぐせ、すごいよ。'], en: ['Morning... wait, is that the time?', "Go and wash your face. Your hair's standing up."], at: 'day', by: 'part' },
+    { zh: ['下樓就是上班，真的好方便。', '所以你更不能遲到喔。'], ja: ['階段下りたら職場って、ほんと便利ですね。', 'だから遅刻はなしだよ。'], en: ['One flight of stairs to work. So handy.', 'So no excuse for being late.'], at: 'day', by: 'part' },
+    { zh: ['這裡好像學校宿舍喔。', '宿舍的飯沒有這裡好吃啦。'], ja: ['なんか、学校の寮みたいですね。', 'ごはんは、ここのほうがずっとおいしいけどね。'], en: ['It feels like a school dorm up here.', "The food's a lot better here, though."], by: 'part' },
+    { zh: ['手上都是洗碗精的味道。', '擦點護手霜啦。'], ja: ['手がずっと洗剤のにおい。', 'ハンドクリーム、塗りなよ。'], en: ['My hands still smell of dish soap.', 'Put some hand cream on.'], at: 'late', by: 'part' },
+    { zh: ['今天洗了幾個盤子，數到一半就忘了。', '下次畫正字記。'], ja: ['今日お皿何枚洗ったか、途中で数えるの忘れました。', '次は正の字で書いときな。'], en: ['I lost count of the plates halfway tonight.', 'Keep a tally next time.'], at: 'late', by: 'part' },
     { zh: ['你先洗還是我先洗？', '你先，我再坐一下。'], ja: ['お風呂、先に入る？', 'お先にどうぞ。もうちょっと座ってる。'], en: ['You first in the bath, or me?', 'You go. I will sit a while.'], at: 'late' },
   ],
 }
