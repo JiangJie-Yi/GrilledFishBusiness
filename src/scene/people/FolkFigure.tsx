@@ -1062,6 +1062,8 @@ const PH_EYE = { y: 0.255, z: 0.254 }
 /** (item 1951) the hands at their phone, everybody's (./phoneHold): what's near them for it, written over for each of them; how far out over the bar it's held */
 const PH_NEAR: PhoneNear = { rest: REST.R, other: REST.L, neck: NECK }
 const PH_REACH = 0.47
+/** (item 1951) an old one's held well out from them, to make out what's on it */
+const PH_FAR_SIGHTED = new THREE.Vector3(0, -0.012, 0.045)
 const PH_TURN_Q = new THREE.Quaternion(), PH_TURN_E = new THREE.Euler()
 const phSm = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k) }
 /** past where it's going and back (the follow-through) */
@@ -2591,7 +2593,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       } else if (pb) {
         // (item 625: the phone in the left hand before the chest, the right at its screen, through the beat; item 1951: as everybody's is (./phoneHold), held up over
         // the bar's top and out over a camera on their chest)
-        PH_NEAR.off = chestCam ? CAM_PHONE : undefined
+        PH_NEAR.off = chestCam ? CAM_PHONE : spec.face === 'elder' ? PH_FAR_SIGHTED : undefined
         PH_NEAR.over = overLean(PH_REACH, barNow, b.rotation.x)
         PH_NEAR.head = fig.head?.quaternion
         phonePose('folk', walking || ground ? 'stand' : 'sit', pd!, PH_NEAR, pp)
