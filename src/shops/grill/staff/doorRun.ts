@@ -8,7 +8,7 @@ import type { Motion } from '@/game/staff/acting'
 import type { CrewMotionId } from '@/game/staff/crewMotions'
 import type { Said } from '@/game/staff/crewActs'
 import { keep } from '@/game/system/hotKeep'
-import { ACROSS, DOORS, edgeAlong, gripsOf, handFor, handOn, leafHeld, leafLet, leafRolls, leafShown, letGo, newDoes, newLeaf, newPass, newSees, othersAt, passStep, SIDE_V, sidle, standFor,
+import { DOORS, edgeAlong, gripsOf, handFor, handOn, leafHeld, leafLet, leafRolls, leafShown, letGo, newDoes, newLeaf, newPass, newSees, othersAt, passStep, roundTo, SIDE_V, sidle, standFor,
   type AtDoor, type DoorId, type Hands, type Leaf, type PassDoes, type PassSees } from '@/game/world/doorHands'
 import { hookStep } from '@/scene/kit/sceneHook'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -98,6 +98,8 @@ export function slideDoor(id: DoorId): boolean {
 const ALONE_S = 2.5
 /** (its own component's hook's, useDoorRun; and tests/bdd/door-run's) */
 export function runDoor(l: Live, dt: number) {
+  // (the shop drawn once more in the same frame (a picture of it, a probe's): no frame of theirs. Three of those and everyone half way through was taken to have gone from it, and began again)
+  if (dt <= 0) return
   l.frame++
   // (not heard from: gone, and what they had in their hand let go of)
   for (let i = l.at.length - 1; i >= 0; i--) if (l.at[i].seen < l.frame - 2) leaveDoor(l.at[i])
@@ -311,8 +313,8 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
       const from = Math.atan2(-on * OUT.x, -on * OUT.z), to = Math.atan2(how.on.x, how.on.z), by = Math.atan2(Math.sin(to - from), Math.cos(to - from)) * (1 - r.turned)
       w.face.set(Math.sin(from + by), 0, Math.cos(from + by))
     } else w.face.copy(OUT).multiplyScalar(on * Math.cos(round)).addScaledVector(ALONG, d.opens * Math.sin(round)).setY(0).normalize()
-    // (across themselves with the hand that's free: that shoulder round to it)
-    if (!full && w.side !== near && w.grip > 0) w.face.multiplyScalar(Math.cos(ACROSS * w.grip)).addScaledVector(ALONG, Math.sign(HAND.along - w.slide) * Math.sin(ACROSS * w.grip)).normalize()
+    // (that hand's shoulder round to it, and after it as it goes; across themselves, with the one that's free, further)
+    if (!full && w.grip > 0) { const by = roundTo(within, w.side, w.side === near, HAND.along, w.slide) * w.grip; w.face.multiplyScalar(Math.cos(by)).addScaledVector(ALONG, Math.sin(by)).normalize() }
   }
   if (p.step === 'done') leaveDoor(w)
   return w

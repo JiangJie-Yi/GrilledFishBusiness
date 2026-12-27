@@ -11,14 +11,16 @@ import { DOOR_LOG, LIVE, doorHands, doorOnWay, doorPlace, doorYaw, newPin, runDo
 // (item 2026: the doors as the shop runs them (staff/doorRun), figures walked along their own way through each, whatever way the door's turned in the room; what's measured is what's drawn)
 const WALK = 1.05, BODY = 0.2, HANDS = { side: 0.31, up: 0.26 }
 type Man = { o: THREE.Group; path: THREE.Vector3[]; len: number; d: number; w: DoorWalk | null; pin: ReturnType<typeof newPin>; yaw: number; from: number; how?: How; gone: boolean; was: THREE.Vector3; quick: number }
-type World = { id: DoorId; room: THREE.Group; root: THREE.Group; men: Man[]; t: number; off: number; startOff: number; startGrip: number; squeezed: number; near: number; k: number; most: number }
+type World = { id: DoorId; room: THREE.Group; root: THREE.Group; men: Man[]; t: number; off: number; startOff: number; startGrip: number; squeezed: number; near: number; k: number; most: number; arm: number }
+/** 肩膀到手腕（人物自己的尺寸，第 2012 項的量法）：短手臂 0.3，往前 0.4；`x` 往那隻手的外側、`y` 高、`z` 往前 */
+const armTo = (x: number, y: number, z: number) => Math.hypot(x - 0.21, y + 0.062 - 0.475, (z > 0 ? 0.75 : 1) * z)
 const V = new THREE.Vector3(), P = new THREE.Vector3(), Q = new THREE.Vector3()
 function world(id: DoorId): World {
   const room = new THREE.Group(), root = new THREE.Group(), l = LIVE[id]
   root.position.set(1.3, 0.2, -0.7); root.rotation.y = 0.9; room.add(root); room.updateMatrixWorld(true)
   Object.assign(l, { root, out: -1, kept: false, frame: 0, held: false, alone: 0, back: null, since: 0 }); l.at.length = 0; Object.assign(l.leaf, { k: 0, v: 0, to: null, knock: 0, end: 0 })
   DOOR_LOG.on = true; DOOR_LOG.rows.length = 0
-  return { id, room, root, men: [], t: 0, off: 0, startOff: NaN, startGrip: NaN, squeezed: 0, near: 9, k: 0, most: 0 }
+  return { id, room, root, men: [], t: 0, off: 0, startOff: NaN, startGrip: NaN, squeezed: 0, near: 9, k: 0, most: 0, arm: 0 }
 }
 /** one on their way in at it (from its outside) or out, setting off `from` s in: a figure with two hands, as far off it as a room */
 function comes(w: World, inward: boolean, from = 0, how?: How): Man {
@@ -41,13 +43,14 @@ function step(w: World, m: Man, h: number) {
   doorHands(m.o, m.w, m.pin); m.o.updateMatrixWorld(true)
   m.quick = Math.max(m.quick, m.o.position.distanceTo(m.was) / h); m.was.copy(m.o.position)
 }
-function run(w: World, s: number, h = 1 / 60) {
+function run(w: World, s: number, h = 1 / 60, again = 0) {
   const d = DOORS[w.id], l = LIVE[w.id]
   for (let k = 0; k * h < s; k++) {
     w.t += h
     const here = w.men.filter((m) => !m.gone && w.t >= m.from)
     for (const m of here) step(w, m, h)
     if (w.id === 'front') runFront(w.root, -1, false, false, true, h); else runDoor(l, h)
+    for (let n = 0; n < again; n++) if (w.id === 'front') runFront(w.root, -1, false, false, true, 0); else runDoor(l, 0)
     if (here.length && l.leaf.k > w.k + 1e-6 && Number.isNaN(w.startOff)) {
       // (who's at it as it starts to go, how far their hand's out to it)
       const at = here.reduce((a, b) => (w.root.worldToLocal(V.copy(a.o.position)).length() < w.root.worldToLocal(Q.copy(b.o.position)).length() ? a : b))
@@ -57,6 +60,7 @@ function run(w: World, s: number, h = 1 / 60) {
     for (const m of here) {
       const at = m.w
       if (at && at.grip > 0.99) w.off = Math.max(w.off, m.o.getObjectByName(at.side > 0 ? 'handL' : 'handR')!.getWorldPosition(Q).distanceTo(at.at))
+      if (at && at.grip > 0.99) { const p = m.o.getObjectByName(at.side > 0 ? 'handL' : 'handR')!.position; w.arm = Math.max(w.arm, armTo(p.x * -at.side, p.y, p.z)) }
       w.root.worldToLocal(V.copy(m.o.position))
       // (in the way through it: its edge past them)
       if (Math.abs(V.x) < 0.12 && (-d.leaf / 2 + d.run * w.k) - (V.z * d.opens - BODY) < 0) w.squeezed++
@@ -84,6 +88,8 @@ feature('店裡的門真的照手走', () => {
     then('人就在門前（不到一步），不是還在遠處', () => { for (const { name, w } of all) expect(w.startOff, name).toBeLessThan(0.6) })
     and('手已經在門把上（抱箱的是箱子頂上去）', () => { for (const { name, w, full } of all) if (!full) expect(w.startGrip, name).toBeGreaterThan(0.99) })
     and('手扣著門的時候，畫出來的手離門把不到一公分', () => { for (const { name, w } of all) expect(w.off, name).toBeLessThan(0.02) })
+    // (what's left over, a hand's breadth at the most, is their body's: item 2012 leans them to it)
+    and('手臂還是短短的：身體站近、跟著門轉過去，最多差半個手掌', () => { for (const { name, w, full } of all) if (!full) expect(w.arm, name).toBeLessThan(name.endsWith('空手') ? 0.37 : 0.5) })
     and('人從門裡過的時候，門板已經讓開', () => { for (const { name, w } of all) { expect(w.most, name).toBeGreaterThan(0.99); expect(w.squeezed, name).toBe(0) } })
     and('走過去以後是他自己拉上的，沒有一扇是「沒有人碰就關」', () => { for (const { name, w, rows } of all) { expect(rows, name).toEqual(['open in hand', 'open let go', 'shut in hand', 'shut let go']); expect(LIVE[w.id].at.length, name).toBe(0); expect(w.k, name).toBe(0) } })
     and('一路上沒有一格瞬移', () => { for (const { name, m } of all) { expect(m.d, name).toBe(m.len); expect(m.quick, name).toBeLessThan(2.2) } })
@@ -132,6 +138,11 @@ feature('店裡的門真的照手走', () => {
       for (const { name, w, rows, vanished } of all) { expect(w.k, name).toBe(0); expect(rows, name).not.toContain('opened by nobody'); if (!vanished) expect(rows, name).not.toContain('shut by nobody') }
     })
     and('沒有人從門板穿過去，沒有人瞬移', () => { for (const { name, w } of all) { expect(w.squeezed, name).toBe(0); for (const m of w.men) expect(m.quick, name).toBeLessThan(2.2) } })
+  })
+  scenario('同一格把店面多畫幾次（拍照、量畫面）：走到一半的人不會被當成走掉了', ({ given, then }) => {
+    const all: { name: string; w: World; rows: string[] }[] = []
+    given('每一格多畫四次，每一扇門進去、出來各走一次', () => { for (const id of IDS) for (const inward of [true, false]) { const w = world(id); comes(w, inward); run(w, 10, 1 / 60, 4); all.push({ name: `${DOORS[id].zh} ${inward ? '進' : '出'}`, w, rows: log() }) } })
+    then('照樣一次拉開、一次拉上，人走過去', () => { for (const { name, w, rows } of all) { expect(rows, name).toEqual(['open in hand', 'open let go', 'shut in hand', 'shut let go']); expect(w.startOff, name).toBeLessThan(0.6); expect(w.men[0].d, name).toBe(w.men[0].len) } })
   })
   scenario('人在半路不見了（跳時間、下班）：門自己拉上，下一個人照樣能用', ({ given, when, then }) => {
     const all: { name: string; w: World; rows: string[] }[] = []

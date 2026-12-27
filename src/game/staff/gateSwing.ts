@@ -52,6 +52,10 @@ export const leafTo = (side: number, end: number, open: number, out?: number) =>
  * heads (`plate`)
  */
 export const GATE_LEAF = { thick: 0.03, foot: 0.095, top: 0.40, edge: 0.007, post: 0.006, axis: 0.007, plate: 0.006 } as const
+/** (item 2026) how far to the floor's side of its gate's line (the middle of the counter's base: bar's gateOf) a leaf hangs, and so how far from the leaf one is, `to` short of that line, come at from
+ * `side` of it (+ the kitchen's): a hand reaches for the leaf */
+export const LEAF_OUT = 0.07
+export const toLeaf = (to: number, side: number) => to + (side > 0 ? LEAF_OUT : -LEAF_OUT)
 
 /**
  * The line a leaf turns about at `ang` (rad, its own turn: three.js's about y; `end` its counter's end, a leaf turned `end`'s way swings toward

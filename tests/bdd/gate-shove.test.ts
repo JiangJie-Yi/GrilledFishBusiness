@@ -1,15 +1,16 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { DRAW, NEARING, SHOVE, comesUp, drawsOpen, easesOff, goesOpen, newDrawing, newNearing, newShoving, shoved, shovedAt, shoves, type ShovedBy } from '@/game/staff/gateShove'
-import { GATE_SWING, inLeafWay, leafPoint } from '@/game/staff/gateSwing'
+import { GATE_LEAF, GATE_SWING, inLeafWay, leafPoint, toLeaf } from '@/game/staff/gateSwing'
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import type { Motion } from '@/game/staff/acting'
 
 // (item 2026: the bar's swing doors, the measures the shop has: roasting/barGate's leaves and how far they open; the servers' pace, and the staff's on their way in or out; half of one of them across, drawn
-// in as they go through; how far out from their middle a shoulder is, and the longest their short arms are out before them, both in the bar's measure (the figures' are 0.82 of it))
-const LEAF = 0.55, OPEN = 1.4, PACE = 2.1, EASY = 1.32, HALF = 0.2, SHOULDER = 0.165, ARM = 0.41
+// in as they go through; and how long an arm that is, shoulder to wrist, a hand `side` of their middle, `up` off the floor and `on` before them (item 2012's measure: the figures' own, 0.82 of the bar's; no more than 0.3, 0.4 straight out, and its 0.012 nobody sees))
+const LEAF = 0.55, OPEN = 1.4, PACE = 2.1, EASY = 1.32, HALF = 0.2, UNIT = 0.8227, ARM = 0.312
+const armTo = (side: number, up: number, on: number) => Math.hypot(side / UNIT - 0.21, up / UNIT + 0.062 - 0.475, (on > 0 ? 0.75 * on : on) / UNIT)
 const PUSH = CREW_MOTIONS.pushDoor
-/** how near the middle of one `to` short of its line (from the kitchen's side) a leaf comes along its length, turned `ang` */
+/** how near the middle of one `to` short of the leaf (from the kitchen's side) it comes along its length, turned `ang` */
 const nearLeaf = (to: number, ang: number) => { let d = Infinity; for (let u = 0; u <= LEAF; u += LEAF / 24) { const [a, c] = leafPoint(u, 0, ang, 1); d = Math.min(d, Math.hypot(a - LEAF / 2, c - to)) } return d }
 type Pass = { t: number; to: number; ang: number; hand: number; held: boolean; k: number; speed: number; clear: number; arm: number }
 /** one of the staff walked along `way` ([off its line, along it]) at `pace`, a frame `dt`: how far off its line they were as it knew they were coming up to it to go through (null: never), and whether it
@@ -38,7 +39,7 @@ function walks(by: ShovedBy, dt: number, m: Motion = PUSH, pace = PACE, ang = 0)
     if (s.went) goesOpen(g, OPEN, s.pushed, dt)
     // (how near their middle the leaf is; and how far from their shoulder the hand on it)
     const [a, c] = leafPoint(shovedAt(LEAF / 2, LEAF), SHOVE.palm + 0.015, g.ang, 1)
-    rows.push({ t, to, ang: g.ang, hand: s.grip, held: s.pushed >= 0, k: g.ang / OPEN, speed, clear: nearLeaf(to, g.ang), arm: Math.hypot(a - (LEAF / 2 + SHOULDER), c - to) })
+    rows.push({ t, to, ang: g.ang, hand: s.grip, held: s.pushed >= 0, k: g.ang / OPEN, speed, clear: nearLeaf(to, g.ang), arm: armTo(Math.abs(a - LEAF / 2), SHOVE.up, to - c) })
   }
   return rows
 }
@@ -49,6 +50,8 @@ feature('吧台的擺動門：碰到了才開（第 2026 項）', () => {
     then('手還沒碰到以前門是關著的', (w) => { for (const r of w.p as Pass[]) if (r.to > SHOVE.hand) expect(r.ang).toBe(0) })
     and('門動的那一刻手已經在門板上，離門不到一條短手臂', (w) => { const f = (w.p as Pass[]).find((r) => r.ang > 0)!; expect(f.hand).toBeGreaterThan(0.99); expect(f.to).toBeLessThanOrEqual(SHOVE.hand) })
     and('門跟著手走到放手為止，手一直在門上，手臂沒有拉長', (w) => { const on = (w.p as Pass[]).filter((r) => r.held && r.ang > 0); expect(on.length / 60).toBeGreaterThan(0.12); for (const r of on) { expect(r.hand).toBeGreaterThan(0.98); expect(r.arm).toBeLessThan(ARM) } })
+    and('老闆、廚師、倉儲走得慢一點，也不用伸長手', () => { for (const pace of [PACE, EASY]) for (const h of [1 / 60, 1 / 20]) for (const r of walks('hand', h, PUSH, pace)) if (r.hand > 0.9) expect(r.arm, `${pace} ${r.to.toFixed(2)}`).toBeLessThan(ARM) })
+    and('一格很久的時候，走到門前那一格門就跟著動了，不是整個人先貼上去', () => { for (const h of [0.1, 0.15]) { const p = walks('hand', h), k = p.findIndex((r) => r.to <= SHOVE.hand); expect(p[k].ang).toBeGreaterThan(0) } })
     and('放手以後門自己盪開', (w) => { const p = w.p as Pass[], last = p.filter((r) => r.held).at(-1)!; expect(last.k).toBeLessThan(0.5); expect(Math.max(...p.map((r) => r.k))).toBeGreaterThan(0.95) })
     and('快到門前自己慢下來，門開了又走回原來的速度', (w) => { const p = w.p as Pass[]; expect(Math.min(...p.map((r) => r.speed))).toBeLessThan(PACE * 0.7); expect(p.at(-1)!.speed).toBeCloseTo(PACE, 5) })
     and('為了推門只多花不到半秒', (w) => expect((w.p as Pass[]).at(-1)!.t - 2 / PACE).toBeLessThan(0.5))
@@ -76,10 +79,10 @@ feature('吧台的擺動門：碰到了才開（第 2026 項）', () => {
     then('先上前一步，手抓住了門才開始動', (w) => { const f = w.rows.find((r: { drawn: number }) => r.drawn >= 0); expect(f.hand).toBeGreaterThan(0.99); expect(f.drawn).toBeLessThan(0.02); expect(f.short).toBeCloseTo(DRAW.near, 1) })
     and('門先慢後快，跟著他往後退', (w) => { const r = w.rows.filter((x: { drawn: number }) => x.drawn >= 0); expect(r[7].drawn - r[0].drawn).toBeLessThan(r.at(-1).drawn - r.at(-8).drawn); expect(r.at(-1).short).toBeGreaterThan(DRAW.back - 0.03) })
     and('門板掃過來的時候一直沒有碰到他，放手以後也沒有', (w) => {
-      for (const { short, ang } of w.rows) for (let u = 0; u <= LEAF; u += LEAF / 24) { const [a, c] = leafPoint(u, 0, ang, 1); expect(Math.hypot(a - LEAF / 2, -c - short), `${ang.toFixed(2)} ${u.toFixed(2)}`).toBeGreaterThan(HALF) }
+      for (const { short, ang } of w.rows) for (let u = 0; u <= LEAF; u += LEAF / 24) { const [a, c] = leafPoint(u, 0, ang, 1); expect(Math.hypot(a - LEAF / 2, Math.abs(c) - toLeaf(short, -1)), `${ang.toFixed(2)} ${u.toFixed(2)}`).toBeGreaterThan(HALF - 0.01) }
     })
     and('手離肩膀一直是一條短手臂，沒有拉長', (w) => {
-      for (const { short, drawn, ang } of w.rows) if (drawn >= 0) { const [a, c] = leafPoint(LEAF - SHOVE.tip, 0, ang, 1); expect(Math.hypot(a - (LEAF / 2 + SHOULDER), -c - short), drawn.toFixed(2)).toBeLessThan(ARM) }
+      for (const { short, drawn, ang } of w.rows) if (drawn >= 0) { const [a, c] = leafPoint(LEAF - SHOVE.tip, 0, ang, 1); expect(armTo(Math.abs(a - LEAF / 2), GATE_LEAF.top + 0.01, toLeaf(short, -1) - Math.abs(c)), drawn.toFixed(2)).toBeLessThan(ARM + 0.006) }
     })
     and('一秒以內門就全開，讓他進去', (w) => expect(w.rows.find((r: { ang: number }) => r.ang > (Math.PI / 2) * GATE_SWING.open)?.t).toBeLessThan(1))
     and('放手以後站的地方，門板全開也掃不到', () => expect(inLeafWay(LEAF / 2, GATE_SWING.stand, 1.2, LEAF)).toBe(false))

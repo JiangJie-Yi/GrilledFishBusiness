@@ -12,41 +12,47 @@ import { GATE_SWING } from './gateSwing'
 /** what of them's at it first: a hand, a hip (their arms full), the owner's belly */
 export type ShovedBy = 'hand' | 'hip' | 'belly'
 export const SHOVE = {
-  /** how far short of its line their middle is as it's touched: a short arm out before them, a hip, a belly like his */
-  hand: 0.42, hip: 0.34, belly: 0.46,
+  /** how far their middle is from the leaf (gateSwing's `toLeaf`) as it's touched: a short arm out before them and a little bent, to go out after it as it goes; what's in both their arms; a belly like his */
+  hand: 0.32, hip: 0.38, belly: 0.33,
+  /** and never nearer them than this while it's in their hand (what's in their arms, a belly, stays up against it): it goes on before them as they walk, their middle about this far along it, opening so far (rad) */
+  lead: 0.26, mid: 0.4, full: 1.4,
   /** their hand starts out to it from here; from here they ease off, to this share of their pace, till it's this much of the way open */
-  out: 0.84, slow: 0.68, pace: 0.5, clear: 0.75,
+  out: 0.62, slow: 0.58, pace: 0.45, clear: 0.75,
   /** how quick it swings on let go of (1/s: a thing with some weight to it, shoved) */
-  rate: 16,
+  rate: 18,
   /** one that's open further than this as they come up wants no hand on it, further than that not a finger */
   off: 0.5, gone: 0.8,
   /** a body in its line this near it has it out of its way, however it came there */
   within: 0.26,
   /** where on it their hand is: along it from its hinge, no nearer that than this and as near its tip as this, this far to the tip's side of their middle; how high up it (its top's at 0.40); how far out
    * from its face the middle of a hand is */
-  from: 0.18, tip: 0.07, beside: 0.12, up: 0.33, palm: 0.045,
+  from: 0.18, tip: 0.07, beside: 0.12, up: 0.35, palm: 0.045,
 } as const
 const soft = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
+/** how much of its way it's gone before one `to` short of it, `lead` of them ahead of their middle */
+const walkedOn = (to: number, lead: number) => Math.asin(Math.min(0.99, Math.max(0, lead - to) / SHOVE.mid)) / SHOVE.full
 
-/** how much of their pace one coming up to it lets go of (0..1), `to` short of its line, it `k` of its way open */
+/** how much of their pace one coming up to it lets go of (0..1), `to` short of the leaf, it `k` of its way open */
 export const easesOff = (to: number, k: number) => (to <= 0.05 ? 0 : (1 - SHOVE.pace) * soft((SHOVE.slow - to) / (SHOVE.slow - SHOVE.hand)) * (1 - soft((k - 0.2) / (SHOVE.clear - 0.2))))
 /** which of their hands, and where on it: its place along the leaf from the hinge, one `at` along it (their middle) */
 export const shovedAt = (at: number, leaf: number) => Math.min(leaf - SHOVE.tip, Math.max(SHOVE.from, at + SHOVE.beside))
 
-/** one shoving it: how far into their motion (0..1), whether they're at it yet, how far out on it their hand is (0..1), and how much of its way that has it (-1: not in their hand) */
-export type Shoving = { t: number; went: boolean; grip: number; pushed: number }
-export const newShoving = (): Shoving => ({ t: 0, went: false, grip: 0, pushed: -1 })
+/** one shoving it: how far into their motion (0..1), whether they're at it yet, how far out on it their hand is (0..1), and how much of its way that has it (-1: not in their hand); how far off it they were
+ * the frame before */
+export type Shoving = { t: number; went: boolean; grip: number; pushed: number; was: number }
+export const newShoving = (): Shoving => ({ t: 0, went: false, grip: 0, pushed: -1, was: Infinity })
 const GRIP = { grip: 0, drawn: 0 }
-/** a frame of it: `m` their motion, them `to` short of its line, `by` what's at it first, it `k` of its way open already, `dt` (s). Their hand comes out as they come up, to be on it as they're at it; from there
- * it's the motion's own time. One that's open already they walk through */
+/** a frame of it: `m` their motion, them `to` short of the leaf, `by` what's at it first, it `k` of its way open already, `dt` (s). Their hand comes out as they come up, to be on it as they're at it; from there
+ * it's the motion's own time (a long frame's: from when in it they were). One that's open already they walk through */
 export function shoves(s: Shoving, m: Motion, to: number, by: ShovedBy, k: number, dt: number): Shoving {
   const g = gripsOf(m)
   if (s.went) s.t = Math.min(1, s.t + dt / m.s)
-  else if (to <= SHOVE[by]) { s.went = true; s.t = k > SHOVE.off ? 1 : g.on }
+  else if (to <= SHOVE[by]) { s.went = true; s.t = k > SHOVE.off ? 1 : Math.min(g.off, g.on + (s.was < SHOVE.out + 1 ? (SHOVE[by] - to) / Math.max(1e-6, s.was - to) : 0) * dt / m.s) }
   else s.t = g.on * Math.min(1, Math.max(0, (SHOVE.out - to) / (SHOVE.out - SHOVE[by])))
+  s.was = to
   gripAt(m, s.t, GRIP)
   s.grip = by === 'hand' ? GRIP.grip * (1 - soft((k - SHOVE.off) / (SHOVE.gone - SHOVE.off))) : 0
-  s.pushed = s.went && s.t < g.off ? GRIP.drawn : -1
+  s.pushed = s.went && s.t < g.off ? Math.max(GRIP.drawn, walkedOn(to, by === 'hand' ? SHOVE.lead : SHOVE[by])) : -1
   return s
 }
 
@@ -83,7 +89,7 @@ export function goesOpen(g: { ang: number; vel: number }, full: number, pushed: 
 
 /** one drawing it open toward them from the floor's side (s): up to it by `up`, hold of it from `on` to `lets`; how near its line they step for it, how far they're back by the time they let go; how much
  * of its way it's come by then */
-export const DRAW = { up: 0.24, on: 0.28, lets: 0.66, off: 0.84, near: 0.36, back: 0.7, drawn: 0.56 } as const
+export const DRAW = { up: 0.24, on: 0.28, lets: 0.62, off: 0.81, near: 0.35, back: 0.73, drawn: 0.53 } as const
 /** where they are (`short` of its line), how far out to it their hand is (`hand`), and how much of its way it's drawn (`drawn`: -1, not in their hand) */
 export type Drawing = { short: number; hand: number; drawn: number }
 export const newDrawing = (): Drawing => ({ short: 0, hand: 0, drawn: -1 })
@@ -91,11 +97,11 @@ export const newDrawing = (): Drawing => ({ short: 0, hand: 0, drawn: -1 })
 export function drawsOpen(t: number, from: number, out: Drawing) {
   const k = Math.min(1, Math.max(0, (t - DRAW.on) / (DRAW.lets - DRAW.on))), near = Math.min(from, DRAW.near)
   // (back as it comes: clear of its way round all along; and on back to where one stands off it)
-  out.short = t < DRAW.on ? from + (near - from) * soft(t / DRAW.up) : t < DRAW.lets ? near + (DRAW.back - near) * soft(k) : DRAW.back + (GATE_SWING.stand - DRAW.back) * soft((t - DRAW.lets) / (DRAW.off - DRAW.lets))
+  out.short = t < DRAW.on ? from + (near - from) * soft(t / DRAW.up) : t < DRAW.lets ? near + (DRAW.back - near) * soft(k) * (0.55 + 0.45 * k) : DRAW.back + (GATE_SWING.stand - DRAW.back) * soft((t - DRAW.lets) / (DRAW.off - DRAW.lets))
   out.hand = soft((t - 0.06) / (DRAW.up - 0.06)) * (1 - soft((t - DRAW.lets) / (DRAW.off - DRAW.lets)))
   // (slow off, and quicker)
-  out.drawn = t < DRAW.on || t >= DRAW.lets ? -1 : DRAW.drawn * Math.pow(k, 1.5)
+  out.drawn = t < DRAW.on || t >= DRAW.lets ? -1 : DRAW.drawn * Math.pow(k, 1.25)
   return out
 }
-/** going in by it stood open: a hand on its edge as they pass (0..1), so it doesn't come back at them */
-export const keepsOn = (to: number, k: number) => (k < 0.5 ? 0 : soft((0.86 - to) / 0.14) * soft((to - 0.3) / 0.16))
+/** going in by it stood open: a hand on its edge as they pass (0..1), so it doesn't come back at them (`to` from where it hangs) */
+export const keepsOn = (to: number, k: number) => (k < 0.5 ? 0 : soft((0.79 - to) / 0.14) * soft((to - 0.23) / 0.16))

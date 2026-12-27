@@ -3,7 +3,7 @@
 // it as they draw it open. The servers' ways (GuestBar3D's gateHold) and the owner's own (staff/Boss, by the keys too; guestbar's fanRound, lanternRound).
 import type * as THREE from 'three'
 import { DRAW, drawsOpen, easesOff, newDrawing } from '@/game/staff/gateShove'
-import { GATE_SWING } from '@/game/staff/gateSwing'
+import { GATE_SWING, toLeaf } from '@/game/staff/gateSwing'
 import { BAR_GATES, GATE_PULL, GATE_SHOVE } from '@/shops/grill/bar'
 
 /** how much of their pace they let go of (0..1); whether they're stood where they are on their way; and how far on from there they're stepped just then (the bar's units; less than 0: back) */
@@ -20,7 +20,7 @@ export function atGate(gi: number, who: THREE.Object3D | null | undefined, to: n
   const now = performance.now(), c = GATE_SHOVE.comes[gi], dr = GATE_SHOVE.draws[gi]
   if (to <= -0.3) { if (c.who === who) { c.who = null; c.at = -1e9 } }
   else if (c.who === who || now - c.at > SAID || to < c.to) { c.who = who; c.to = to; c.side = side; c.at = now }
-  if (side >= 0 || BAR_GATES[gi]?.out === undefined) AT.ease = easesOff(to, GATE_SHOVE.k[gi])
+  if (side >= 0 || BAR_GATES[gi]?.out === undefined) AT.ease = easesOff(toLeaf(to, side), GATE_SHOVE.k[gi])
   // (item 1508: coming in from the floor through a gate that swings out only (the one by the drinks' fridges): they stand off its swing till it's out of their way; item 2026: drawn open toward them by their
   // own hand, a step up to it for that and back again with it; one found open's kept so by them)
   else if (to > 0) {

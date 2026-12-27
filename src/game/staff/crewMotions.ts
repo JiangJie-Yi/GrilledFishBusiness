@@ -110,7 +110,7 @@ export const CREW_MOTIONS: Record<CrewMotionId, Motion> = {
     hn: [{ t: 0, v: 0 }, { t: 0.2, v: 0.06 }, { t: 0.36, v: 0.14 }, { t: 0.66, v: 0.04 }, { t: 1, v: 0 }], ht: [{ t: 0, v: 0 }, { t: 0.18, v: -0.25 }, { t: 0.4, v: -0.18 }, { t: 0.7, v: 0.05 }, { t: 1, v: 0 }], hs: [{ t: 0, v: 0 }, { t: 0.34, v: -0.07 }, { t: 0.66, v: -0.04 }, { t: 1, v: 0 }] } },
   // (a swing door as they walk up to it (the bar's gates: game/staff/gateShove): a palm on it (`grip`), a give at the knees, their weight and that shoulder after it; let go of, it swings on, and up again)
   pushDoor: { s: 0.65, tracks: {
-    grip: [{ t: 0, v: 0 }, { t: 0.2, v: 1 }, { t: 0.48, v: 1 }, { t: 0.72, v: 0 }], door: [{ t: 0.2, v: 0 }, { t: 0.48, v: 0.42, e: 'hit' }],
+    grip: [{ t: 0, v: 0 }, { t: 0.2, v: 1 }, { t: 0.48, v: 1 }, { t: 0.66, v: 0 }], door: [{ t: 0.2, v: 0 }, { t: 0.48, v: 0.26, e: 'hit' }],
     nod: [{ t: 0, v: 0 }, { t: 0.18, v: -0.02 }, { t: 0.42, v: 0.12 }, { t: 0.72, v: 0.02 }, { t: 1, v: 0 }], squash: [{ t: 0, v: 0 }, { t: 0.18, v: 0.05 }, { t: 0.42, v: -0.025 }, { t: 0.72, v: 0.015 }, { t: 1, v: 0 }],
     sway: [{ t: 0, v: 0 }, { t: 0.2, v: -0.02 }, { t: 0.44, v: 0.05 }, { t: 0.76, v: -0.01 }, { t: 1, v: 0 }], twist: [{ t: 0, v: 0 }, { t: 0.18, v: -0.08 }, { t: 0.44, v: 0.2 }, { t: 0.76, v: 0.02 }, { t: 1, v: 0 }],
     hn: [{ t: 0, v: 0 }, { t: 0.2, v: 0.08 }, { t: 0.5, v: 0.02 }, { t: 1, v: 0 }], ht: [{ t: 0, v: 0 }, { t: 0.2, v: -0.08 }, { t: 0.5, v: -0.04 }, { t: 1, v: 0 }] } },

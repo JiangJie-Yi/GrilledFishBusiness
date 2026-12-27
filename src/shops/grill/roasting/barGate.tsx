@@ -8,7 +8,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { AxisGizmo, focusCamera, useEditBox } from '@/shops/grill/editor/Movable'
 import { beginChange, commitOffsets, getEdit, moveTo, offsetOf, positionOf, registerMovable, useEditSel } from '@/shops/grill/edit'
 import { BAR_GATES, BOSS_BED, FIGURES, GATE_PULL, GATE_SHOVE, KITCHEN_FOLK, gateOf, type Gate, BAR_BASE_Z, type Counter } from '@/shops/grill/bar'
-import { GATE_LEAF, capSwing, inLeafWay, leafAt, leafTo, springShut } from '@/game/staff/gateSwing'
+import { GATE_LEAF, LEAF_OUT, capSwing, inLeafWay, leafAt, leafTo, springShut, toLeaf } from '@/game/staff/gateSwing'
 import { DRAW, NEARING, SHOVE, comesUp, drawsOpen, goesOpen, keepsOn, newDrawing, newNearing, newShoving, shovedAt, shoves, type Nearing, type ShovedBy, type Shoving } from '@/game/staff/gateShove'
 import { openFor } from '@/game/staff/firstGate'
 import type { Said } from '@/game/staff/crewActs'
@@ -51,7 +51,7 @@ const shovesWith = (o: THREE.Object3D): ShovedBy => (!handed(o) ? 'belly' : o.us
 function letGoOf(s: Shove) {
   const u = s.who?.userData
   if (u) { if (u.pin === s.pin) u.pin = undefined; if (u.act === s.said) u.act = undefined; if (u.gateAct === s.said) u.gateAct = undefined }
-  s.who = null; s.pin.k = 0; s.at.t = 0; s.at.went = false; s.at.grip = 0; s.at.pushed = -1
+  s.who = null; s.pin.k = 0; s.at.t = 0; s.at.went = false; s.at.grip = 0; s.at.pushed = -1; s.at.was = Infinity
 }
 /** (item 1609) a leaf turned `ang` as its double-acting hinge turns it: about the barrel on the face it swings toward (gateSwing's leafAt) */
 function turnLeaf(o: THREE.Object3D, ang: number, end: number) {
@@ -191,9 +191,14 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     const S = (shove.current ??= { who: null, at: newShoving(), face: 1, along: 0, pin: { side: 1, at: new THREE.Vector3(), k: 0, palm: null }, said: { id: 'pushDoor', t: 0, free: 0 }, seen: new WeakMap() })
     const now = performance.now(), came = GATE_SHOVE.comes[idx], dr = GATE_SHOVE.draws[idx], step = dt * GAME_SPEED.value
     let who: THREE.Object3D | null = null, to = Infinity, from = 0, inIt = false, inSide = 0
-    if (now - came.at < CALL_MS) { who = came.who; to = came.to; from = came.side }
-    const told = who
     if (par) BAR_INV.copy(par.matrixWorld).invert()
+    // (how far from the leaf they are; straight before it, by where they're stood: on their way (a long frame's stride of it) they were counted nearer it than they'd been let come)
+    if (now - came.at < CALL_MS && came.who) {
+      who = came.who; to = toLeaf(came.to, came.side); from = came.side
+      const w = who.getWorldPosition(GATE_AT).applyMatrix4(BAR_INV)
+      if (Math.abs((w.x - middle.x) * ax + (w.z - middle.z) * az) < gate.w / 2 + DRIVEN_SIDE) to = toLeaf(from * across(w), from)
+    }
+    const told = who
     if (par) for (const o of FIGURES.keys()) {
       if (!o.visible || !o.parent || (o.userData.staffId === undefined && !KITCHEN_FOLK.has(o))) continue
       const w = GATE_AT.setFromMatrixPosition(o.matrixWorld).applyMatrix4(BAR_INV), s = across(w), a = (w.x - middle.x) * ax + (w.z - middle.z) * az
@@ -204,11 +209,11 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
       if (!n) S.seen.set(o, (n = newNearing(s, a)))
       const coming = comesUp(n, s, a, step)
       if (Math.abs(a) > gate.w / 2 + DRIVEN_SIDE) continue
-      if (!inIt && Math.abs(s) < SHOVE.within) { inIt = true; inSide = s }
+      if (!inIt && Math.abs(s + LEAF_OUT) < SHOVE.within) { inIt = true; inSide = s + LEAF_OUT }
       if (o === told) continue
-      const short = coming ? Math.abs(s) : -Math.abs(s)
+      const at = across(o.getWorldPosition(GATE_AT).applyMatrix4(BAR_INV)), way = coming ? Math.sign(s) : -Math.sign(s), short = toLeaf(way * at, way)
       if (short > SHOVE.out || short >= to || (!coming && (o !== S.who || !S.at.went || short < -0.3))) continue
-      who = o; to = short; from = coming ? Math.sign(s) : -Math.sign(s)
+      who = o; to = short; from = way
     }
     // (a hand on it's off it again before the next one's on)
     if (S.who !== who && S.pin.k <= 0) { letGoOf(S); S.who = who }
@@ -219,7 +224,7 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     const by = who ? shovesWith(who) : 'hand'
     if (who && at && !toward) shoves(S.at, motionOf('pushDoor'), to, by, GATE_SHOVE.k[idx], step)
     // (in the line of it already, however they came there: out of their way; the owner's belly before the rest of him)
-    if (driven && inWidth(driven) && Math.abs(across(driven)) < (out !== undefined && across(driven) < 0 ? SHOVE.within : SHOVE.belly)) { inIt = true; inSide = across(driven) }
+    if (driven && inWidth(driven) && Math.abs(across(driven) + LEAF_OUT) < (out !== undefined && across(driven) < 0 ? SHOVE.within : SHOVE.belly)) { inIt = true; inSide = across(driven) + LEAF_OUT }
     const side = S.at.went || !inIt ? from : inSide
     const pushed = draws ? DRAWN.drawn : S.at.went ? S.at.pushed : -1
     if (pushed >= 0 || S.at.went || inIt || pull || held) {
@@ -244,6 +249,7 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     GATE_PULL.out[idx] = Math.min(1, Math.max(0, (g.ang * end) / (out ?? GATE_OPEN)))
     open.current = GATE_SHOVE.k[idx] = Math.min(1, Math.abs(g.ang) / GATE_OPEN)
     if (leaf.current) turnLeaf(leaf.current, g.ang, end)
+    if (import.meta.env?.DEV && leaf.current) leaf.current.userData.by = { who, to, from, by, pull, held, inIt, pushed, went: S.at.went, draws }
     // (item 2026: their hand on it, where it is now: shoving, the palm to its face; drawing, or keeping it open as they go in by it, over its top edge at its tip. Their body in it from as they reach for it)
     if (S.who && !at) {
       // (gone from it, or stood there, before their hand was off it)
@@ -284,7 +290,7 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
   const H = BAR_TOP - 0.02
   return (
     <group ref={frame} position={c.at} rotation-y={yaw}>
-      <group position={[hinge, 0, 0.08]}>
+      <group position={[hinge, 0, (BAR_BASE_Z[0] + BAR_BASE_Z[1]) / 2 - LEAF_OUT]}>
         {/* the swing door by itself: its own thing, apart from the post and the doorway, which stay where they are; it's this that's moved by hand */}
         <group ref={body} position={positionOf(`gate${idx}`)} onPointerDown={down}
           onPointerOver={editing ? (e: { stopPropagation: () => void }) => { e.stopPropagation(); setHover(true) } : undefined} onPointerOut={editing ? () => setHover(false) : undefined}>

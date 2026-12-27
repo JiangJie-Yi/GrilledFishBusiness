@@ -36,12 +36,12 @@ export const DOORS: Record<DoorId, DoorSpec> = {
   // (the shop's own, from the leaves' line (bar's DOOR_LANE) in the middle of the way through it: its moving leaf's the outer one, its pull by the fixed leaf (blender/genkandoor.py). Come to from
   // the step under the eave, and shut from it, before an umbrella's put up there)
   front: { zh: '玄關拉門', ja: '玄関の引き戸', en: 'Front door', way: 0.56, leaf: 0.56, opens: -1, run: 0.56, pull: { up: 0.62, in: 0.565, out: 0.021 }, back: 0.002,
-    stop: { out: 0.43, in: 0.427 }, past: { out: 0.44, in: 0.43 }, room: { out: 0.22, in: 0.14 }, weight: 1, by: ['guest', 'crew', 'owner'] },
+    stop: { out: 0.39, in: 0.385 }, past: { out: 0.41, in: 0.39 }, room: { out: 0.22, in: 0.14 }, weight: 1, by: ['guest', 'crew', 'owner'] },
   dormBath: { zh: '二樓浴室的門', ja: '二階の浴室の戸', en: 'Bathroom door', way: 0.72, leaf: 0.72, opens: 1, run: 0.7, pull: { up: 0.61, in: 0.08, out: 0.05 }, back: 0.05,
     stop: { out: 0.42, in: 0.36 }, past: { out: 0.42, in: 0.36 }, room: { out: 0.15, in: 0.12 }, weight: 0.9, by: ['owner', 'crew'] },
   // (item 2015's glass one: its outside's the landing here, its leaf the one on that side of the two, its iron by the post it shuts to; the stair's well close by on their right as they stop before it)
   balcony: { zh: '陽台的玻璃門', ja: 'ベランダのガラス戸', en: 'Balcony door', way: 0.732, leaf: 0.783, opens: -1, run: 0.732, pull: { up: 0.61, in: 0.052, out: 0.022 }, back: -0.016,
-    stop: { out: 0.42, in: 0.42 }, past: { out: 0.44, in: 0.42 }, room: { out: 0.12, in: 0.18 }, weight: 0.95, by: ['crew'] },
+    stop: { out: 0.38, in: 0.385 }, past: { out: 0.4, in: 0.385 }, room: { out: 0.12, in: 0.18 }, weight: 0.95, by: ['crew'] },
 }
 /** where along the wall its pull is with it shut, and the edge it shuts with */
 export const pullAlong = (d: DoorSpec) => -d.opens * (d.leaf / 2 - d.pull.in)
@@ -332,6 +332,14 @@ export const SHOULDER = 0.2
 const WITH_IT = 0.05
 /** how far round to it one turns with the hand on the far side of them, something in the near one (radians) */
 export const ACROSS = 0.9
+/** and with the near one: that shoulder after it as it's drawn on across them, and before that turned to it out at their side (radians to one of the figures' measure; and at the most): their arms are short */
+export const AFTER = { by: 2.8, most: 0.75 } as const
+/** how far round that has one stood `slide` along the wall, their hand `side` (1: their right) at `along` of it (radians, + toward the way `along` counts) */
+export function roundTo(within: boolean, side: 1 | -1, near: boolean, along: number, slide: number) {
+  if (!near) return Math.sign(along - slide) * ACROSS
+  const off = along - slide - side * (within ? -1 : 1) * SHOULDER
+  return Math.max(-AFTER.most, Math.min(AFTER.most, AFTER.by * off))
+}
 /** where along the wall they'd stand for the hand `side` to be there (their shoulder before it): going along with the leaf as far as the middle of the way through it, their arm the rest; no further either
  * side than they've room to. `hand`: the one it's done with (1: their right), the other having something in it (none said: the nearer one) */
 export function standFor(d: DoorSpec, within: boolean, does: 'open' | 'shut', along: number, hand = handFor(d, within, does)) {

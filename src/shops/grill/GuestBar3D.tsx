@@ -5090,12 +5090,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     let eased = 0
     if (crossingAhead(path, null, gateLines, d, 1, PULL_CROSS, back)) {
       const at = atGate(PULL_CROSS.gate, waiterObjs.current[wi], PULL_CROSS.to, PULL_CROSS.side, step)
-      if (at.hold) { ease.set(wi, GATE_TURN.ease); gateSteps.current.set(wi, at.step); return 1 }
+      if (at.hold) { ease.set(wi, GATE_TURN.ease); const s = gateStepOf(wi); s.v = at.step; s.d = d; return 1 }
       eased = at.ease
     }
     // (back from that step onto their way as they go on)
     const was = gateSteps.current.get(wi)
-    if (was !== undefined) { const v = stepsBack(was, step); if (v) gateSteps.current.set(wi, v); else gateSteps.current.delete(wi) }
+    if (was) was.v = stepsBack(was.v, step)
     // (let on after waiting: up to their pace again over a fifth of a second)
     const e = ease.get(wi) ?? 0
     if (e <= 0) return eased
@@ -5103,10 +5103,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     ease.set(wi, left)
     return Math.max(eased, left / GATE_TURN.ease)
   }
-  /** (item 2026) and stood where that has them, `p` on their way, `dir` the way they're going */
-  const gateStepped = (wi: number, p: THREE.Vector3, dir: THREE.Vector3) => {
-    const v = gateSteps.current.get(wi), len = v ? Math.hypot(dir.x, dir.z) : 0
-    if (v && len > 1e-6) { p.x += (dir.x / len) * v; p.z += (dir.z / len) * v }
+  /** (item 2026) and stood where that has them, `p` on their way, `d` along it, `dir` the way they're going. (Held there, they were let back a frame's stride from where they'd been taken for: a long frame's was a
+   * step short of the leaf, their hand out to it all that way) */
+  const gateStepped = (wi: number, p: THREE.Vector3, dir: THREE.Vector3, d: number) => {
+    const s = gateSteps.current.get(wi)
+    if (!s) return
+    if (s.d !== null) { s.v += s.d - d; s.d = null }
+    const len = s.v ? Math.hypot(dir.x, dir.z) : 0
+    if (len > 1e-6) { p.x += (dir.x / len) * s.v; p.z += (dir.z / len) * s.v }
   }
   /** (item 1508) how far the owner's drawn in (0 to 1) at `p` (the bar's frame) for the narrow way in through a gate that swings out only
    * (game/staff/gateSwing's squeezeAt: through its doorway and on between the plate rack and the root sacks inside it) */
@@ -5121,8 +5125,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** (item 1459) how much of a fifth of a second's getting going again each server has left after waiting at a gate */
   const gateEase = useRef(new Map<number, number>())
-  /** (item 2026) how far on from their way each of them's stepped up to the leaf they're drawing open (less than 0: back from it) */
-  const gateSteps = useRef(new Map<number, number>())
+  /** (item 2026) how far on from their way each of them's stepped up to the leaf they're drawing open (less than 0: back from it), and how far along it they were taken to be for that (none: said and done) */
+  const gateSteps = useRef(new Map<number, { v: number; d: number | null }>())
+  const gateStepOf = (wi: number) => { let s = gateSteps.current.get(wi); if (!s) gateSteps.current.set(wi, (s = { v: 0, d: null })); return s }
   /** (item 1528) the first counter's aisle's narrow stretches (game/staff/narrowTurn: by the waiting benches and the cats' stand room for one
    * body), made again as what stands against its wall is measured again (wallKeep's `full`); the counter's frame they're in */
   const narrowKeep = useRef<{ full: number; boxes: number; list: Stretch[]; f: AisleFrame }>({ full: -1, boxes: -1, list: [], f: { x: 0, z: 0, ax: 1, az: 0, lx: 0, lz: 1 } })
@@ -11770,7 +11775,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1528: stood waiting short of a narrow stretch, the whole of it, as at a gate)
           const ho = headOnStep(p, dir, d, w.len, wi, step, (gateWait >= 1 && GATE_SWITCH.wait) || narrowWait >= 1)
           p.x += ho.x; p.z += ho.z
-          gateStepped(wi, p, dir)
+          gateStepped(wi, p, dir, d)
         }
         w.pos.copy(p)
         // (item 1145: a short first leg off a sharp turn (stepping back out from beside a customer to the aisle) walked turning to the next)
@@ -14507,7 +14512,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           p.x += po.x; p.z += po.z
           const ho = headOnStep(p, BACK_DIR, d, w.len, wi, step, (gateWait >= 1 && GATE_SWITCH.wait) || narrowWait >= 1)
           p.x += ho.x; p.z += ho.z
-          gateStepped(wi, p, BACK_DIR)
+          gateStepped(wi, p, BACK_DIR, d)
         }
         w.pos.copy(p)
         // (item 1145: stepping back out from beside the customer to the aisle, turned to the way on as they go: pivotDir)
