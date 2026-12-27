@@ -39,8 +39,8 @@ export const copyPose = (from: HomePose, out: HomePose) => blendPose(from, from,
 
 /** what a pose is made from */
 export type PoseIn = {
-  /** `walk`: on their way; `down`: getting down to it or up from it */
-  pose: PoseId | 'walk' | 'down'
+  /** `walk`: on their way (item 2015: `sidle`, along under the balcony's pole with the washing over their arm); `down`: getting down to it or up from it */
+  pose: PoseId | 'walk' | 'sidle' | 'down'
   /** how long at this stretch of it, and how long it is in all (s) */
   t: number; s: number
   hold: HoldId | null
@@ -54,6 +54,8 @@ export type PoseIn = {
   places?: readonly (Pt & { yaw: number })[] | null; way?: string | null
   /** what they came for is behind them (what they had is eaten: only its stick or its wrapper left) */
   after?: boolean
+  /** which of the washing it is (game/staff/dormWash) */
+  piece?: number
   /** saying something out loud just now (a word over their head) */
   says: boolean; hears: boolean
   /** at the game (dormGame): how hard they're steering (-1..1), how tense it is (0..1), and how it's gone (1 won, -1 lost, 0 on), for how long (s) */
