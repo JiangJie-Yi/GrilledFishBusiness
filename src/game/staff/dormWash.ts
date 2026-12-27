@@ -16,8 +16,10 @@ const DRY = 90, AIRING = 40, TAKING = 30
 const OUT = [70, 30] as const, OUT_LAST = 200, IN = [275, 10] as const, DUSK = [430, 30] as const
 const rainOn = (day: number, minute: number) => rainAt(weatherOf(businessDay(day, minute)), minute)
 
-/** the hours for it on the day `day` up there (the calendar's: from its ten in the morning); null: it's not to be hung out, there's no hour and a half without rain for it */
-export function washDay(day: number, rain: (day: number, minute: number) => number = rainOn): WashPlan | null {
+/** the hours for it on the day `day` up there (the calendar's: from its ten in the morning); null: it's not to be hung out, there's no hour and a half without rain for it, or nobody lives up there
+ * (`lodged`: it's theirs) */
+export function washDay(day: number, rain: (day: number, minute: number) => number = rainOn, lodged = true): WashPlan | null {
+  if (!lodged) return null
   const wet = (m: number) => rain(day, m + 600) >= WET
   const dry = (from: number) => { for (let m = from; m <= from + DRY; m += 5) if (wet(m)) return false; return true }
   let out = OUT[0] + Math.round(OUT[1] * unit2(day, 2015))

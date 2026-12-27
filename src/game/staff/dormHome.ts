@@ -139,6 +139,16 @@ export const armful = (h: Home) => Math.max(0, WASH_ALL - h.wash.clothes - h.was
 function intoBasket(h: Home) { h.wash.clothes = CLOTHES - Math.min(CLOTHES, h.line.out); h.wash.towels = TOWELS - Math.max(0, h.line.out - CLOTHES) }
 /** whoever's at it, or about to be */
 const atWash = (h: Home, but?: HomePerson) => { for (const q of h.who.values()) if (q !== but && ((q.act && AIRS.has(q.act)) || (q.wish && AIRS.has(q.wish)))) return q; return null }
+/** nobody left up here to take it in, this long past its hour (minutes): it's been seen to, by whoever went down last */
+const LEFT_OUT = 30
+/** in again without anybody seen at it: the towels over their rack, the clothes folded (the clock put on from noon to four, those up here down the stair at once: it hung out there till midnight, rain or no) */
+function seenTo(h: Home) {
+  h.line.out = 0; h.line.done = true
+  h.wash = { clothes: 0, towels: 0, piled: CLOTHES, hung: TOWELS }
+  h.done.towels = h.done.fold = 1
+}
+/** whether there's anybody up here who'd see to a thing (not the owner, not on their way out) */
+const someoneUp = (h: Home) => { for (const q of h.who.values()) if (q.id !== OWNER_AT_HOME && !q.due) return true; return false }
 /** somebody sees to it as it falls due: whoever's out there already, or with nothing on, or at a thing one can leave; with the rain on it, or late, whoever there is. Never the owner */
 function tendWash(h: Home, ctx: HomeCtx) {
   const l = h.line, p = l.plan
@@ -162,7 +172,7 @@ function tendWash(h: Home, ctx: HomeCtx) {
     const k = q.act === 'breeze' ? 0 : !q.act ? 1 : askable(q) ? 2 : !rush ? 9 : q.act === 'nap' || q.call ? 5 : q.pair || q.next ? 4 : 3
     if (k < best) { best = k; who = q }
   }
-  if (!who) return
+  if (!who) { if (due === 'bringIn' && !someoneUp(h) && sinceTen(ctx.minute) >= Math.min(inAt(p, ctx), p.wet) + LEFT_OUT) seenTo(h); return }
   endPair(who)
   who.wish = due
   closeUp(who)
@@ -172,8 +182,7 @@ export function askIn(h: Home): boolean {
   const p = h.line.plan
   if (!p || !h.line.out) return false
   p.in = p.dusk = Math.min(p.in, sinceTen(h.minute))
-  for (const q of h.who.values()) if (q.id !== OWNER_AT_HOME && !q.due) return true
-  return false
+  return someoneUp(h)
 }
 /** (the player's click on the balcony's rail) one of them asked out there for some air: who; null: nobody free to, it's raining, or there's somebody out there */
 export function askOut(h: Home, ctx: HomeCtx): string | null {

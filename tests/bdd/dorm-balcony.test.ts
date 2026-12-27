@@ -134,6 +134,19 @@ feature('二樓的陽台與曬衣服（第 2015 項）', () => {
     })
   }, 60000)
 
+  scenario('該收的時候樓上沒有人：不會一直掛到半夜', ({ given, when, then, and }) => {
+    given('中午衣服都掛在外面，兩個人在樓上', (w) => { w.ctx = ctxOf({ minute: 12 * 60 + 40 }); w.h = homeOf(11, w.ctx, ['a', 'b']); expect(w.h.line.out).toBe(WASH_ALL) })
+    when('時間一下子跳到四點，兩個人馬上下樓上班', (w) => { w.ctx.minute = 16 * 60; for (const id of ['a', 'b']) callAway(w.h, id); run(w.h, w.ctx, 1, DRY, () => {}); for (const id of ['a', 'b']) leaveHome(w.h, id); run(w.h, w.ctx, 1, DRY, () => {}) })
+    then('衣服已經收進來：毛巾在架子上、衣服摺好，一件不少', (w) => { expect(w.h.line).toMatchObject({ out: 0, done: true }); expect(w.h.wash).toEqual({ clothes: 0, towels: 0, piled: 5, hung: 4 }) })
+    and('跳了時間、但還有人在樓上：由他去收，不是憑空不見', () => {
+      const ctx = ctxOf({ minute: 12 * 60 + 40 }), h = homeOf(11, ctx, ['a', 'b'])
+      ctx.minute = 16 * 60; callAway(h, 'a'); let one = true, was = WASH_ALL
+      run(h, ctx, 90, DRY, () => { if (was - h.line.out > 1) one = false; was = h.line.out })
+      expect(one).toBe(true); expect(h.line).toMatchObject({ out: 0, done: true })
+    })
+    and('沒有人住樓上的日子，不曬', () => { expect(washDay(3, DRY, false)).toBeNull(); const h = newHome(2); newDay(h, 3, 12 * 60 + 40, null); expect(h.line.out).toBe(0) })
+  }, 60000)
+
   scenario('點陽台上的衣服，請人現在收；點欄杆，請人出來吹風', ({ then, and }) => {
     then('衣服馬上有人去收，今天不再曬', () => {
       const ctx = ctxOf({ minute: 13 * 60 }), h = homeOf(3, ctx, ['a', 'b'])
