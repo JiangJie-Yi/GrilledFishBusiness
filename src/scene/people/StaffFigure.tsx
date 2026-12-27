@@ -609,7 +609,7 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part; inked?: boolean 
 // (a yukata built once for each face it's worn with (their job's: `look`), nothing in its hands)
 function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVariant = v as CrewVariant): Built {
   // (item 1842: a cook's tray too, the third cook lending the floor a hand: what he carried out, and what he cleared, was drawn on nothing before his hands)
-  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'courier' ? ['clip'] : v === 'chef' || v === 'chefF' ? ['fan', 'knife', 'tray', 'sticks'] : v === 'stock' || v === 'stockF' ? ['clip', 'roll', 'tissue'] : ['tray']
+  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'courier' ? ['clip'] : v === 'chef' || v === 'chefF' ? ['fan', 'knife', 'tray', 'sticks'] : v === 'stock' || v === 'stockF' ? ['clip', 'roll', 'tissue'] : v === 'part' || v === 'partF' ? ['tray', 'roll', 'tissue'] : ['tray']
   const s = scene.clone(true)
   // (a cook's uchiwa the shop's own (item 511): the fan from its holder by the seasonings (scene/uchiwa), its size there, for the little
   // round of plain paper on a stick boss.py made: that one out of their one mesh, the shop's put on the fan's node once it's made (below);
@@ -892,7 +892,7 @@ const HOME_HINT: Record<DormDoing, readonly [string, string, string]> = {
 /** one of the shop's own off duty (not of the hired: nothing for a click to open): just that, and what they're doing if they're up there */
 const OFF_WORD = ['下班了', '退勤後', 'Off duty'] as const
 const offHint = (doing: DormDoing | null, k: 0 | 1 | 2) => (!doing ? OFF_WORD[k] : doing === 'down' || doing === 'woke' ? HOME_HINT[doing][k] : `${OFF_WORD[k]}${k === 2 ? ' · ' : '・'}${HOME_HINT[doing][k]}`)
-function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false, upstairs = null, yukata = false, acting, board = false, swaps = false, courier }: { id: string; role: Role; look: StaffLook; moving?: boolean
+function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, lent = false, asleep = false, upstairs = null, yukata = false, acting, board = false, swaps = false, courier }: { id: string; role: Role; look: StaffLook; moving?: boolean
   /** (item 1977) none of the shop's: a supplier's driver, in his firm's colour. Nothing of the staff's comes over him (their moods, their naps, their phone): whoever moves him says what he's at */
   courier?: Courier
   /** (item 1828) the acting over their pose, frame by frame, in place of their job's (the motion editor's, on its stage) */
@@ -917,6 +917,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   offDuty?: boolean
   /** (item 845) the floor's round tray in their hands as a server's is, whatever their role: the second cook out carrying for the floor */
   tray?: boolean
+  /** (item 2029) a part-timer on the stock keeper's round (guestbar/partStock): their hands as his are, no tray in them, what he carries carried so */
+  lent?: boolean
   /** (item 1043, the owner's 「睡覺時不該這樣顯示」 over one asleep in the dorm named 「下班了・點一下：慰勞或陪伴」) asleep (DormRoom, under their
    * quilt): named asleep as the pointer's over them, nothing to be done with them (a click opens no popover: they're not woken for it) */
   asleep?: boolean
@@ -924,7 +926,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   upstairs?: DormDoing | null }) {
   const own = featuresOf(id, who)
   /** (a server's, a part-timer's (item 2029), or one carrying for the floor) the round tray before them */
-  const onFloor = role === 'server' || role === 'part', trays = onFloor || tray
+  const onFloor = role === 'server' || role === 'part', trays = (onFloor && !lent) || tray, stocks = role === 'stock' || lent
   const h = own.h
   const seed = h % 997
   // (sat at all: the till's chair (true) or a counter that far up (a number))
@@ -1843,7 +1845,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (the stock keeper's hands out before him, his clipboard or what he carries (`carry`: a case, a roll, a box, a bag) in them, but where
     // whoever moves him puts them down (`handsDown`, item 854: held out holding nothing, they went into the stock room's cartons as he came
     // up to them))
-    const carrying = !offDuty && (trays || (role === 'stock' && !job?.handsDown) || !!job?.carry)
+    const carrying = !offDuty && (trays || (stocks && !job?.handsDown) || !!job?.carry)
     const holdWant = carrying ? (trays && job?.trayDown && !job?.holding ? 0 : 1) : (role === 'cashier' || role === 'manager') && !offDuty ? 0.6 : 0
     // (eased back from what they held as it was held: a cook's hands, done carrying, went by the cashier's place on their way down)
     if (holdWant > 0) heldAs.current = carrying
@@ -2232,7 +2234,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     cell.tuck += ((phoning && cell.stow < 0 && !home ? 1 : 0) - cell.tuck) * Math.min(1, dt * PHONE_TUCK)
     if (cell.tuck < 0.002) cell.tuck = 0
     if (fig.handR && fig.handL && fig.phone && fig.point) {
-      if (phoning) phoneHands(cell, cell.e?.stance ?? (satK < 1 ? 'stand' : job?.counter ? 'counter' : 'sit'), fig.handR, fig.handL, fig.phone, fig.point, fig.head, t, (trays && holder && !job?.trayDown) || role === 'stock' ? UNDER_HAND : null)
+      if (phoning) phoneHands(cell, cell.e?.stance ?? (satK < 1 ? 'stand' : job?.counter ? 'counter' : 'sit'), fig.handR, fig.handL, fig.phone, fig.point, fig.head, t, (trays && holder && !job?.trayDown) || stocks ? UNDER_HAND : null)
       else phoneAway(cell, fig.phone, fig.point)
     }
     // (item 689: no hand across more than HAND_SPEED of their own frame a second (the game's): a pose put on at once (the scrub at the sink,
@@ -2257,7 +2259,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       K.r = toShare(K.r, told ? 1 : 1 - Math.max(reachK.current, oneK.current, tuckK.current[1], phoneK), dt)
       K.l = toShare(K.l, told ? 1 : 1 - Math.max(reachK.current, tuckK.current[0], phoneK), dt)
       // (done at it and still bent over it, as they were till they're up again: their hands went down with the lean into what they were let go over)
-      const at = !!job?.prep || job?.shape !== undefined || job?.scrub !== undefined, held = holder && !trays && (role !== 'stock' || job?.carry) ? hold : 0, up = workLean < 0.03
+      const at = !!job?.prep || job?.shape !== undefined || job?.scrub !== undefined, held = holder && !trays && (!stocks || job?.carry) ? hold : 0, up = workLean < 0.03
       K.kept = toShare(K.kept, acting || steady ? 0 : at ? 1 : up ? held : Math.max(held, K.kept), dt)
       K.bent = toShare(K.bent, job?.prep ? 0 : at || held > 0 || up ? 1 : K.bent, dt)
       const kept = K.kept * (1 - reachK.current)
@@ -2326,7 +2328,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       fig.clip.position.x -= 0.1 * Math.sin(Math.PI * k)
     }
     // (item 1602: his toilet roll or his box of tissues, while guestbar/stocker has him carry one (his group's `holds`))
-    const holds = role === 'stock' && !offDuty ? job?.holds : undefined
+    const holds = stocks && !offDuty ? job?.holds : undefined
     fig.roll?.scale.setScalar(holds === 'roll' ? 1 : 0)
     fig.tissue?.scale.setScalar(holds === 'tissue' ? 1 : 0)
     // (a server's broom: swept, or carried at their side in their right hand, there and back; their tray put by meanwhile)

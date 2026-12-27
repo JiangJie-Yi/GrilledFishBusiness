@@ -13,7 +13,7 @@ import { partPlaces, seatCrew } from '@/game/staff/handover'
 import { APPLICANTS, fillHires, makeCandidates, pickHires, seeded, wageOf, withRoles } from '@/game/staff/hiring'
 import { asksToday, DORM_CAP, lodgeAtHiring, lodgeWhy, MANAGER_ASKS, NOT_WHY, PART_WHY, SAYS_FIRST, wantsLodging } from '@/game/staff/lodging'
 import { breakPlan } from '@/game/staff/mealBreak'
-import { dutyBeside, partJobs, type PartSees, SHORT_AFTER, SWEEP_EVERY, SWEEP_WORTH, sweepsNow } from '@/game/staff/partTime'
+import { calledBack, dutyBeside, partJobs, type PartSees, SHORT_AFTER, STOCK_LATE, stockBy, stockPresses, SWEEP_EVERY, SWEEP_WORTH, sweepsNow } from '@/game/staff/partTime'
 import { crewFor, PART_AT, PARTS_AT, planWeek, seatHours, type Hand } from '@/game/staff/rotaPlan'
 import type { Duty, Span } from '@/game/staff/shifts'
 
@@ -228,9 +228,41 @@ feature('工讀生先做哪一件（第 2029 項）', () => {
   scenario('什麼事都沒有', ({ then, and }) => {
     then('撿掉在地上的，再拿掃把掃走道', () => { expect(partJobs(quiet)).toEqual(['strays', 'sweep']) })
     and('不管多忙，清單裡都沒有掌爐、穿串、調味、收錢', () => {
-      const all = partJobs({ boxes: 'theirs', dirty: 5, bench: true, servers: 0, free: false, food: 40, bowls: 40, box: 40, sink: 'now' })
-      expect([...new Set(all)].sort()).toEqual(['bowls', 'box', 'boxes', 'clear', 'food', 'sink', 'strays', 'sweep'].sort())
+      const all = partJobs({ boxes: 'theirs', dirty: 5, bench: true, servers: 0, free: false, food: 40, bowls: 40, box: 40, sink: 'now', stock: { now: true, waited: 0 } })
+      expect([...new Set(all)].sort()).toEqual(['bowls', 'box', 'boxes', 'clear', 'food', 'sink', 'stock', 'strays', 'sweep'].sort())
     })
+  })
+})
+
+feature('倉儲不在的晚上，他那一輪是工讀生的（第 2029 項）', () => {
+  scenario('有人在等的先去', ({ then, and, but }) => {
+    const now = { now: true, waited: 0 }
+    then('廁所沒紙、飲水機沒水、紙杯沒了、米桶見底、水槽邊的垃圾桶滿了，都算', () => {
+      for (const c of [{ kind: 'roll', who: 'f' }, { kind: 'jug' }, { kind: 'cups' }, { kind: 'rice' }, { kind: 'bin', which: 'food' }] as const) expect(stockPresses(c, false, 0)).toBe(true)
+    })
+    and('冰箱裡有一種飲料賣光了、或老闆在補貨頁點了，也算', () => { expect(stockPresses({ kind: 'drinks', unit: 0 }, false, 1)).toBe(true); expect(stockPresses({ kind: 'drinks', unit: 0 }, true, 0)).toBe(true) })
+    and('比洗碗、放太久的菜先', () => { expect(first({ stock: now, sink: 'due', free: false, food: 30 })).toBe('stock') })
+    but('外面有人等位子，先收位子', () => { expect(first({ stock: now, dirty: 1, bench: true })).toBe('clear') })
+  })
+  scenario('不急的等有空', ({ then, and, but }) => {
+    then('冰箱少了幾瓶、面紙快用完：位子收好、碗也洗了再去', () => {
+      expect(stockPresses({ kind: 'drinks', unit: 1 }, false, 0)).toBe(false)
+      expect(stockPresses({ kind: 'tissue', seat: 3 }, false, 0)).toBe(false)
+      expect(partJobs({ ...quiet, dirty: 1, sink: 'due', stock: { now: false, waited: 5 } }).slice(0, 3)).toEqual(['clear', 'sink', 'stock'])
+    })
+    but(`碗一直有得洗：等了 ${STOCK_LATE} 分鐘就先去一趟`, () => { expect(first({ sink: 'due', stock: { now: false, waited: STOCK_LATE } })).toBe('stock') })
+    and('都比拿掃把先', () => { expect(partJobs({ ...quiet, stock: { now: false, waited: 0 } })).toEqual(['stock', 'strays', 'sweep']) })
+  })
+  scenario('去到一半，外場缺人', ({ then, and, but }) => {
+    then('手上這件做完，剩下的先放著回來：有人在等的位子還髒著', () => { expect(calledBack({ dirty: 1, bench: true, sink: null })).toBe(true) })
+    and('髒了兩個位子，或沒有乾淨的碗了，也回來', () => { expect(calledBack({ dirty: 2, bench: false, sink: null })).toBe(true); expect(calledBack({ dirty: 0, bench: false, sink: 'now' })).toBe(true) })
+    but('外場沒事，就一次做完', () => { expect(calledBack({ dirty: 1, bench: false, sink: 'due' })).toBe(false) })
+  })
+  scenario('兩位工讀生都在', ({ given, then, and }) => {
+    const a = { id: 'a' }, b = { id: 'b' }
+    given('一位顧外場、一位去後面', () => {})
+    then('第二位去', () => { expect(stockBy([a, b])).toBe(b) })
+    and('只有一位在，就是他；去休息、下班的不算', () => { expect(stockBy([a, null])).toBe(a); expect(stockBy([a, { ...b, off: true }])).toBe(a); expect(stockBy([null, { ...b, off: true }])).toBe(null) })
   })
 })
 

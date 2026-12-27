@@ -236,8 +236,9 @@ import { slurpHeard } from '@/shops/grill/sounds/chewSound'
 import { ARRIVE_LATE, COMPANION, LAST_CALL, LATE_IN, LODGERS, ON_DUTY, OWNER_AT, PREP_CREW, SHOP, clockIn, comeInNow, goneHome, staffAtDoor } from '@/game/world/shopState'
 import { floorHeld, keptOutside } from '@/game/staff/handover'
 import { onBreak } from '@/game/staff/mealBreak'
-import { dutyBeside, SWEEP_EVERY, sweepsNow } from '@/game/staff/partTime'
+import { calledBack, dutyBeside, stockBy, SWEEP_EVERY, sweepsNow } from '@/game/staff/partTime'
 import { FIRST_PART, PART_AT, PART_ROUND, partTurn, SINK_WAY, sinkWants, WALKERS } from './guestbar/partTurn'
+import { offOnStock, PART_STOCK, stockAtIt, stockDue, stockLent } from './guestbar/partStock'
 import { HALF_STEP, SETS_OFF, STANDS_FREE, setOffPace, stillTurning } from '@/game/staff/setOff'
 import { benchToFan, dropGuestFan, fanFrame, fanTurn, guestFanStep, passToFan, type GuestFanRun } from './guestbar/guestFan'
 import { CAT_ASK, benchBusy, catFrame, catWord, guestCat, othersComing } from './guestbar/guestCat'
@@ -977,6 +978,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 1393) how many of the floor's two places have a server on today: not an empty one, nor one whose server's off (finishing up to go home);
    * and whether the server `wi` is off */
   const floorN = servers.reduce((n, s, i) => n + (s && !s.off && !isPart(i) ? 1 : 0), 0)
+  // (item 2029) with no stock keeper in, his round's one of the part-timers' (guestbar/partStock); the one out on it's on it till they're back, whoever's come in meanwhile
+  const parts = ownerServes ? [] : servers.slice(FIRST_PART)
+  const lent = parts.find((x) => offOnStock(x?.id)) ?? (stocker ? null : stockBy(parts)), keeper = lent ? { ...lent, lent: true } : stocker
   // (item 1837: one not needed for the last takeaways (SHOP.few), still in as the shop's left: with the others again, at what's left to close up)
   const offToday = (wi: number) => wi !== H && !!servers[wi]?.off && !(SHOP.leaving && SHOP.few)
   /** (item 1975) whether the server `wi`'s only off for their break: their cloth kept on them, not washed and hung up for the night */
@@ -2630,6 +2634,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 1407: their cloth for the bar: to the sink with it once it's worn, washed there and wrung out; to the aisle before the stock room's
     // doorway, waiting there for its lane, in along it to the hooks on the end wall, the one they've brought hung up and a dry one taken)
     | 'clothSinkGo' | 'clothWash' | 'clothGo' | 'clothWait' | 'clothIn' | 'clothHook'
+    // (item 2029: a part-timer off on the stock keeper's round, him not in: to the aisle before his room's doorway, waiting there for its lane, and lent to it (guestbar/partStock))
+    | 'stockGo' | 'stockWait' | 'lent'
     // (item 1210: the shop shut and empty, before they go home: to a seat, its paper taken up (item 1237: only that: the bar's wiped in the
     // getting ready))
     | 'closeGo' | 'closeTake'
@@ -8978,7 +8984,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (!first && SHOP.open) {
         const what = goodsSaid(goods, lang, 2), from = inLang(VAN_NAME[van], lang), mgr = managerSat()
         if (mgr) STAFF_TALK.push(crewWord(performance.now() + 0.2, mgr, LINES[lang].deliveryChecked(from, what), 3400))
-        if (stocker) STAFF_TALK.push(crewWord(performance.now() + 0.3, stocker.id, LINES[lang].deliveryIn(from, what), 3200))
+        if (keeper) STAFF_TALK.push(crewWord(performance.now() + 0.3, keeper.id, LINES[lang].deliveryIn(from, what), 3200))
       }
     }
     TILL_STATE.queue = queue
@@ -9068,7 +9074,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1406: one at the bar clearing or wiping it gone by further off, as far as there's room, and behind them)
         if (bar) { f.barX = bar.x; f.barZ = bar.z; f.apart = BAR_APART }
       })
-      if (STOCKER_FIG.o?.visible) addFolk(c, STOCKER_KEY, STOCKER_FIG.o.position.x, STOCKER_FIG.o.position.z, false, late, wayOf(STOCKER_FIG.o)).trip = onTrip(stocker?.id)
+      if (STOCKER_FIG.o?.visible) addFolk(c, STOCKER_KEY, STOCKER_FIG.o.position.x, STOCKER_FIG.o.position.z, false, late, wayOf(STOCKER_FIG.o)).trip = onTrip(keeper?.id)
       // (item 1393: and the kitchen's and the till's people on their way in or out with the shop open, changing over: they keep to their way)
       if (frame.current) for (const [id, t] of COMMUTERS) if (t.trip && id !== stocker?.id && !servers.some((x) => x?.id === id)) {
         const p = frame.current.worldToLocal(CROWD_AT.copy(t.p))
@@ -11457,7 +11463,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const ho = headOff.current.get(STOCKER_KEY), hx = PAST_AT.x - (ho?.x ?? 0), hz = PAST_AT.z - (ho?.z ?? 0)
         const vx = sw.seen && step > 0 ? (hx - sw.x) / step : 0, vz = sw.seen && step > 0 ? (hz - sw.z) / step : 0
         sw.x = hx; sw.z = hz; sw.seen = true
-        if (STAFF_PASS.on && vx * vx + vz * vz < WALK_MOST * WALK_MOST) other(STOCKER_KEY, hx, hz, vx, vz, true, stocker?.id)
+        if (STAFF_PASS.on && vx * vx + vz * vz < WALK_MOST * WALK_MOST) other(STOCKER_KEY, hx, hz, vx, vz, true, keeper?.id)
       } else sw.seen = false
       // (item 1977: and a supplier's driver with his boxes: stepped aside for, as those on their way in are; he goes round them himself (staff/goBy))
       const dw = driverWas.current
@@ -12895,7 +12901,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           food: k >= 0 ? firstFor.current[k] : -1, box: box ? now - (box.readyMin ?? now) : -1,
           bowls: !STATION_OBJ.group ? -1 : passQ.current.reduce((m, b) => (b.server === undefined && guestSits(b.guest, b.seat) ? Math.max(m, b.wait) : m), fills ? fillableWait() : -1),
           sink: sinkWants(chore, urgent || out || chore === 'skewers' && washUrgent(SKEWERS.s), PLATE_RACK.n, inSink),
+          stock: storeLane && !winds ? stockDue(servers[wi]?.id, now) : null,
         }, {
+          stock: () => { go(byGate(wi) ? homeToLane(wi, w.pos) : [...kitchenRoute(w.pos, home.at), ...homeToLane(wi).slice(1)], 'stockGo'); return true },
           sink: () => {
             if (!chore || !(chore in SINK_WAY)) return false
             const how = chore as keyof typeof SINK_WAY
@@ -14669,6 +14677,22 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (!w.inLane && kitLaneFree(wi)) { w.inLane = true; w.laneOut = undefined; STORE_PASS.until = performance.now() + 600 }
         if (open && !SHOP.leaving && !offToday(wi) && w.t > (ragLeft(wi) ? CLOTH_WAIT : RAG_WAIT)) clothOff()
         else if (w.inLane && (kitClear() || w.t > KIT_WAIT_MOST)) { const way = clothWay(); if (way) go(way.lane, 'clothIn'); else clothOff() }
+      }
+      // (item 2029: a part-timer on the stock keeper's round: before his doorway handed over to the loop that walks it, once the lane's clear; and theirs of the floor again as they come out,
+      // called back to it for what can't wait there)
+      else if (w.phase === 'stockGo') walk(() => { w.phase = 'stockWait'; w.t = 0; if (storeLane) face(storeLane.out) })
+      else if (w.phase === 'stockWait') {
+        if (!stockDue(servers[wi]?.id, 0) || offToday(wi) || winding() || w.t > KIT_WAIT_MOST) go([...homeToLane(wi), w.pos.clone()], 'back')
+        else if (kitLaneFree(wi) && kitClear()) { stockLent(w.pos, w.look ?? w.yaw, waiterObjs.current[wi]); STORE_PASS.clear = STORE_PASS.stay = false; w.phase = 'lent' }
+      } else if (w.phase === 'lent') {
+        if (stockAtIt()) {
+          if (STOCKER_FIG.o && PART_STOCK.in) w.pos.copy(STOCKER_FIG.o.position).setY(home.at.y)
+          // (the stock keeper come in for the evening, waiting to: his again)
+          if (thinks()) PART_STOCK.call = !!stocker || winding() || calledBack({ dirty: dirtyLeft().length, bench: BENCH.ids.length > 0, sink: PLATE_RACK.n <= 0 || sinkWants('wash', false, 1, staffSink(dirty.current, PILE.n)) === 'now' ? 'now' : null })
+        } else {
+          w.pos.copy(PART_STOCK.at); w.yaw = w.look = PART_STOCK.yaw
+          go([...homeToLane(wi), w.pos.clone()], 'back')
+        }
       }
       // (before the hooks: the one they've brought on its own hook, a dry one off its; done for the day, only hung up; with none of their own, only taken, wet if
       // there's none dry)
@@ -16465,7 +16489,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (the owner's figure here only while he's out serving: at his place, Roasting draws him; out washing up, his washing figure (item 216:
         // this one was shown whenever he was out for anything, a second owner standing by the pass while he washed at the sink))
         // (item 1842: nor one gone home already, the shop just shut, till the redraw takes them off)
-        o.visible = wi === H ? !!aide && !goneHome(aide.id) && HELPER_OUT.id === aide.id : ownerServes ? OWNER_OUT.by === 'serve' : !goneHome(servers[wi]?.id ?? `server${wi}`)
+        o.visible = wi === H ? !!aide && !goneHome(aide.id) && HELPER_OUT.id === aide.id : ownerServes ? OWNER_OUT.by === 'serve' : !goneHome(servers[wi]?.id ?? `server${wi}`) && !offOnStock(servers[wi]?.id)
         // (item 1393: nothing in hand, stood at their post inside the gate: aside for the others on their way by them)
         o.userData.standby = !ownerServes && wi !== H && w.phase === 'idle' && w.run === null
         o.position.copy(w.pos)
@@ -17957,7 +17981,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       <Later stage={3}>
       {/* (item 1814: what's asked for at the drinks' panel with no stock keeper in to see to it) */}
       {given && fridges && <DrinkAskHand />}
-      {given && fridges && stocker && <Stocker key={stocker.id} counters={counters} fridges={fridges} who={stocker} />}
+      {given && fridges && keeper && <Stocker key={keeper.id} counters={counters} fridges={fridges} who={keeper} />}
       {/* (item 1977: what's been ordered brought: a supplier's truck at the front, its driver in and out with the boxes) */}
       {given && <Delivery counters={counters} />}
       {/* (item 1181: the cockroaches and rats a messy shop draws) */}
@@ -18009,7 +18033,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, 'other'); o.userData.staffId = w.id }
         }} position={homes[i].at} rotation-y={homes[i].yaw} scale={STAFF_SCALE}>
           <BlobShadow r={0.17} />
-          <StaffFigure id={w.id} role={i < FIRST_PART ? 'server' : 'part'} look={w.look} />
+          <StaffFigure id={w.id} role={i < FIRST_PART ? 'server' : 'part'} look={w.look} swaps={i >= FIRST_PART} />
         </group>
       ))}
       {/* (item 845) the one lending the floor a hand out carrying for it (his own figure at his place, Roasting's, hidden meanwhile); item 1525:
@@ -18465,7 +18489,7 @@ const KIT_LANE = new Set<string>(['kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitDu
   'kitCloth', 'kitHang', 'clothGo', 'clothWait', 'clothIn', 'clothHook'])
 /** (item 1842) the waits that end by themselves, however long: before the stock room's doorway, for its lane (whoever's in it done there) and for the stock keeper to step
  * out of it (KIT_WAIT_MOST at the most), and sat at the till for those still to pay */
-const WAITS_OUT: ReadonlySet<string> = new Set(['kitWait', 'kitHold', 'clothWait', 'tillAt'])
+const WAITS_OUT: ReadonlySet<string> = new Set(['kitWait', 'kitHold', 'clothWait', 'tillAt', 'stockWait', 'lent'])
 /** (item 1407) whoever swept has the floor's cloth from its hook back to it; and what they're at the sink for, or on their way to it: one at a time */
 const FLOOR_CLOTH: ReadonlySet<string> = new Set(['kitCloth', 'kitTake', 'sweepGo', 'sweepLook', 'sweep', 'wipeFloor', 'kitHold', 'kitGo', 'kitWait', 'kitIn', 'kitDump', 'kitPut', 'kitHang'])
 const AT_SINK: ReadonlySet<string> = new Set(['washGo', 'wash', 'unloadGo', 'unloadTake', 'handGo', 'handwash', 'basketGo', 'basketTake', 'skSinkGo', 'skWash', 'chSinkGo', 'chTip', 'chWash',
