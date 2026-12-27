@@ -35,13 +35,16 @@ import { crewBreath, crewPace, crewWord, echoAfter, holdFor } from '@/game/world
 import { talkPart } from '@/game/staff/talkTime'
 import { replaces } from '@/scene/kit/hot'
 import { EAVE_SAY } from '@/data/eaveLines'
+import { PART_WORK } from '@/data/partLines'
+import type { PartJob } from '@/game/staff/partTime'
+import { partLifeOf, partOwn } from '@/game/staff/partWords'
 
 /** those in the shop and at work just now, the owner first */
 export const inShop = () => ['owner', ...[...ON_DUTY.in.keys()].filter((id) => !ON_DUTY.out.has(id))]
 /** each one's job (App's CREW_ROLES), the owner his own */
 const roleOf = (id: string): Role | 'owner' | undefined => (id === 'owner' ? 'owner' : CREW_ROLES.get(id))
-/** who's out on the floor and sees the door (item 1549: the manager at the counter too), who's in the kitchen */
-const onFloor = (id: string) => { const r = roleOf(id); return r === 'server' || r === 'cashier' || r === 'manager' }
+/** who's out on the floor and sees the door (item 1549: the manager at the counter too; item 2029: and the part-timers), who's in the kitchen */
+const onFloor = (id: string) => { const r = roleOf(id); return r === 'server' || r === 'part' || r === 'cashier' || r === 'manager' }
 /** the person an id speaks as (the till's words go by its role, or the owner's with no cashier: StaffWords' `who`) */
 const speaker = (id: string) => SPEAKERS.get(id) ?? id
 const aCook = (id: string) => { const r = roleOf(id); return r === 'chef' || r === 'sous' }
@@ -222,6 +225,13 @@ export function crewBehind(lang: Lang, id: string, cook?: string) {
   sayOver(id, line(CREW_BEHIND[lang], id), 0, 1400)
   if (cook && cook !== id && Math.random() < 0.4) sayOver(cook, line(CREW_BEHIND_OK[lang], cook), 550, 1200)
 }
+/** (item 2029) what a part-timer says setting about a job, by the job; how often they do, and the least between two of theirs (ms) */
+const PART_SAYS: Partial<Record<PartJob | 'stock', keyof typeof PART_WORK>> = { clear: 'clear', sink: 'sink', sweep: 'sweep', food: 'food', bowls: 'food', boxes: 'boxes', stock: 'stock' }, PART_OFTEN = 0.45, PART_REST = 24000
+export function crewPartGoes(lang: Lang, id: string, job: PartJob | 'stock') {
+  const pool = PART_SAYS[job]
+  if (!pool || Math.random() > PART_OFTEN || performance.now() - (spoke.get(id) ?? -1e9) < 6000 || !due(`part-${id}`, PART_REST)) return
+  sayOver(id, line(PART_WORK[pool][lang], id), 0, 2200)
+}
 /** busy: a call from `id` (the plates short, the fire wanting coal), not oftener than every half a minute each */
 export function crewCall(lang: Lang, kind: 'plates' | 'coal', id: string) {
   if (!id || !due(kind, 30000)) return
@@ -285,7 +295,10 @@ export function crewChatTick(lang: Lang, dt: number, busy: boolean, pairs: Recor
       const own = !!mine?.length && (Math.random() < 0.6 || !time.length)
       // (item 1969: now and then one of their own, as only somebody like them would say it)
       const nature = natureBy(id)
-      if (nature && Math.random() < OWN_WAY) sayOver(id, line(NATURE_SELF[nature][lang]), 0, 2600)
+      // (item 2029: a part-timer's, half the time, of what they are the rest of the day: class, a thesis, the next place to see; their exams, their room up the stair, their shift nearly done)
+      const life = role === 'part' && Math.random() < 0.5 ? partLifeOf(id, getClock().day, minute) : null
+      if (life) sayOver(id, line(partOwn(life, lang), id), 0, 2600)
+      else if (nature && Math.random() < OWN_WAY) sayOver(id, line(NATURE_SELF[nature][lang]), 0, 2600)
       else if (own && mine) sayOver(id, line(mine, id), 0, 2600)
       else if (time.length) sayOver(id, line(time, id), 0, 2600)
     }
