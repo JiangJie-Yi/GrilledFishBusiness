@@ -5,8 +5,9 @@ import { drawerTotal, drawerWorth, takeTakings, type Denom, type DrawerCash } fr
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { useEsc } from '@/ui/kit/useEsc'
 import { Glyph } from '@/ui/art/GameIcons'
-import { money, type Currency } from '@/data/currency'
+import { money } from '@/data/currency'
 import { CASH, cashName, cashText, faceText, unitsOf } from '@/data/cash'
+import { placed, sheetOf } from '@/ui/art/CashPic'
 
 /**
  * The till's own panel (item 366, the owner's, 2026-11-19: 「收銀櫃的錢要另外畫個介面，可以與總金額結合」): opened from the till's chip beside
@@ -15,12 +16,6 @@ import { CASH, cashName, cashText, faceText, unitsOf } from '@/data/cash'
  * coins in their cups, each with how many and what they come to, a click on one taking it out to the cash in hand (as a click on it in the
  * room does); the day's takings out, leaving the float for change, or all of it; and the day so far as the closing sheet will reckon it.
  */
-
-/** (item 1978, the owner's 「每當切換幣值時它是會變動的(美、台、日幣，面額大小及實際樣式)」) the money's own pictures, the room's notes and coins small (scripts/
- * cash-art.mjs's sheet: the notes down its left side, four places, the coins down its right, six and a half; it was a patch of colour and a disc): a note's
- * or a coin's place on the sheet, whatever size it's shown at */
-const sheetOf = (cur: Currency) => `url(${import.meta.env.BASE_URL}textures/cash-${cur}.webp)`
-const placed = (i: number, coin: boolean) => (coin ? `98.214% ${(i * 64) / 3.52}%` : `0 ${(i * 100) / 3}%`)
 
 /** the day so far, as the closing sheet reckons it (App's, from the books at the opening): null before the shop's opened */
 export type TillDay = { from: string; revenue: number; cashIn: number; taken: number; spent: number; profit: number } | null
