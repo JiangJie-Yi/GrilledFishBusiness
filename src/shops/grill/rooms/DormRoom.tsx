@@ -8,6 +8,7 @@ import { commuteOf, unit } from '@/game/staff/commute'
 import { CLIMB_S, SLEEP_TO, WAKE_SPREAD, WALK_MPS, dormDoing, stepped, upstairs, type SitsUp } from '@/game/staff/dormLife'
 import { BACK, BELLY, homePose, newPose, type PoseIn } from '@/game/staff/dormPoses'
 import { OWNER_AT_HOME, UP_S, callAway, canTalk, enterHome, leaveHome, onlyThose, wakeHome, wantsTv, wayOut, type HomePerson } from '@/game/staff/dormHome'
+import { FACES, wallsAway } from '@/game/staff/dormView'
 import { STAIR_TOP, footOver, lengthOfWay, stepAlong, wayBetween, type Pt } from '@/game/staff/dormPlaces'
 import { UP_FUTONS } from '@/game/staff/bossBedUp'
 import { bedFit } from '@/game/staff/nightTogether'
@@ -145,7 +146,7 @@ const BIN_TIP = nameOver('網狀垃圾桶', '房間的垃圾丟這裡；滿了�
 /** where it stands in the world: off to the side of the shop, on its floor's level (the dining room's floor, the staff door's foot: bar.ts's
  * GRILL_OFFSET; -1.16 it was written, the floor's level till item 1085 brought the floors up 0.22 with the lowered bar) */
 export const DORM_AT = new THREE.Vector3(60, GRILL_OFFSET.y, -1.69)
-const DORM_SCALE = 2
+export const DORM_SCALE = 2
 /** the stair's well in the room's frame (blender/dorm.py: the board strip's front, 0.84 by 1.45), to be clicked */
 const STAIR = { x: 1.35, z: 0.625, w: 0.8, d: 1.4 }
 /** the bathroom's door (item 427, blender/dorm.py's DormBathDoor): the doorway's middle and size (the room's metres), how far the door
@@ -230,7 +231,7 @@ function roomThing(tip: () => Parameters<typeof setTip>[0], go: () => void, alt?
 const FIG_SCALE = 1.646 / DORM_SCALE
 /** the pieces shown or put away by what's going on: the table and its tea, the table folded away, each futon laid */
 const PIECES = /^Dorm(Table|TableAway|Bedding\d)$/
-const CAM_IN = new THREE.Vector3()
+const CAM_IN = new THREE.Vector3(), AWAY = wallsAway(0, 0)
 /** (item 1640) pointed at only while the back wall it's on is there (three's ray goes through what's hidden): behind the room, that wall
  * taken away, the stair and the room's things are pointed at through where the bathroom's door was */
 function rayWithWall(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
@@ -1665,7 +1666,7 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
   // (item 1244: the yukatas they're in after their bath, loaded with the room (none fetched as the first of them comes out of the tub))
   useGLTF(YUKATA_URLS[0])
   useGLTF(YUKATA_URLS[1])
-  const { root, look, marks, pieces, quilts, leftCut, leftX, bathDoor, bathX, bathCut, bathCutX, backCut, backZ, bathWin, mats, tv, led, binAt, lid: tubLid, safe, life, lifeMat, shade, lampAt } = useMemo(() => {
+  const { root, look, marks, pieces, quilts, cuts, leftX, bathDoor, bathX, faces, bathWin, mats, tv, led, binAt, lid: tubLid, safe, life, lifeMat, shade, lampAt } = useMemo(() => {
     const r = (gltf.scene.getObjectByName('DormRoot') ?? gltf.scene).clone(true)
     r.position.set(0, 0, 0)
     // (the wastebasket (item 1163): its own model stood on the room's mark, one of the room's things from here on: its toon with the room's
@@ -1758,10 +1759,14 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     const backZ = r.getObjectByName('DormBackFace')?.position.z ?? -1.35
     // (item 1244: and the tub's lid's two back boards, taken off it while someone's in it)
     const tubLid = r.getObjectByName('DormTubLid') ?? null
-    mergeByMaterial(r, (o) => PIECES.test(o.name) || o === leftCut || o === bathDoor || o === bathCut || o === backCut || o === tubLid || o === safeDoor || o === safeCash)
+    // (item 2016, the owner's 「然後2樓視角要跟一樓一樣可以360度轉。」: and the low right wall, and the front one, there with the view on any other side of the room: blender/dorm.py's DormRightCut and
+    // DormFrontCut)
+    const rightCut = r.getObjectByName('DormRightCut') ?? new THREE.Group(), frontCut = r.getObjectByName('DormFrontCut') ?? new THREE.Group()
+    const cuts = { left: leftCut, right: rightCut, back: backCut, front: frontCut, bath: bathCut }, walls = Object.values(cuts)
+    mergeByMaterial(r, (o) => PIECES.test(o.name) || walls.includes(o) || o === bathDoor || o === tubLid || o === safeDoor || o === safeCash)
     // (item 1640: each cut piece's ink lines one draw, not one for each of its materials (its meshes by material are one each already))
     // (item 1960: and the table's, with the cushions)
-    for (const cut of [leftCut, bathCut, backCut, ...(table ? [table] : []), ...(safeCash ? [safeCash] : [])]) mergeByMaterial(cut)
+    for (const cut of [...walls, ...(table ? [table] : []), ...(safeCash ? [safeCash] : [])]) mergeByMaterial(cut)
     // (the screen, alone in its material, left as it was by the merge: where it is, how big)
     const tvBox = screen ? new THREE.Box3().setFromObject(screen) : null
     const at = (n: string, d: THREE.Vector3) => r.getObjectByName(n)?.position.clone() ?? d
@@ -1779,7 +1784,7 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     // (the glow round the set (its colour and how strong set each frame), let go with the room's own materials)
     const halo = new THREE.MeshBasicMaterial({ map: haloTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false })
     return { root: r, look: lk ? lk.position.clone() : new THREE.Vector3(0.15, 0.6, 0.1), marks: mk, pieces: ps, quilts: quiltsOf(byName),
-      leftCut, leftX, bathDoor, bathX: bathDoor?.position.x ?? 0, bathCut, bathCutX, backCut, backZ, bathWin: byName('DormBathWindow') as THREE.MeshToonMaterial | null,
+      cuts, leftX, bathDoor, bathX: bathDoor?.position.x ?? 0, faces: { ...FACES, left: leftX, back: backZ, bath: bathCutX }, bathWin: byName('DormBathWindow') as THREE.MeshToonMaterial | null,
       mats: [...made.values(), halo, led],
       tv: { g: tvCanvas.getContext('2d')!, tex: tvTex, box: tvBox, halo, last: -1, dark: false, left: 0, game: null as GameId | null, heard: heardNone() }, led, binAt,
       lid: tubLid ? { o: tubLid, at: tubLid.position.clone() } : null, safe: { door: safeDoor, dial: safeDial, lever: safeLever, cash: safeCash } satisfies SafeNodes,
@@ -1866,22 +1871,15 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
   // (asleep: the table folded away, each sleeper's futon laid; else the table out, the futons in the closet)
   useFrame(({ camera }, dt) => {
     if (++layered.current % 20 === 0 && outer.current) toDorm(outer.current)
-    // (the left wall and the closet's shell away while the camera's out past it (item 426), back as it comes round)
+    // (each of its walls away while the camera's out past it, back as it comes round (game/staff/dormView's wallsAway): the left one and the closet's shell (item 426), the back one and the bathroom's
+    // behind it, with the bathroom's door and what hangs over its way in (its noren, its pointer box) and the window's view (item 1640), the bathroom's right one and the one across it (item 427); item
+    // 2016: the low right one, and the front one, there only with the view on some other side)
     CAM_IN.copy(camera.position)
     root.worldToLocal(CAM_IN)
-    const out = CAM_IN.x < leftX - 0.05
-    if (leftCut.visible === out) leftCut.visible = !out
-    // (item 1640: the back wall and the bathroom's walls behind it while it's out past the back wall's inner face, the bathroom's door and
-    // what hangs over its way in (its noren, its pointer box) and the window's view with them)
-    const behind = CAM_IN.z < backZ - 0.05
-    if (backCut.visible === behind) backCut.visible = !behind
-    if (bathDoor && bathDoor.visible === behind) bathDoor.visible = !behind
-    const hung = backHung.current, view = alley.current
-    if (hung && hung.visible === behind) hung.visible = !behind
-    if (view && view.visible === behind) view.visible = !behind
-    // (and the bathroom's right wall while it's out past that (item 427), or behind (item 1640: the wall across stood between it and the room))
-    const outR = CAM_IN.x > bathCutX + 0.05 || behind
-    if (bathCut.visible === outR) bathCut.visible = !outR
+    const away = wallsAway(CAM_IN.x, CAM_IN.z, faces, AWAY)
+    const stand = (o: THREE.Object3D | null, on: boolean) => { if (o && o.visible !== on) o.visible = on }
+    stand(cuts.left, !away.left); stand(cuts.right, !away.right); stand(cuts.back, !away.back); stand(cuts.front, !away.front); stand(cuts.bath, !away.bath)
+    stand(bathDoor, !away.back); stand(backHung.current, !away.back); stand(alley.current, !away.back)
     // (the bathroom's door sliding (item 427): a little pull the other way first, along into the wall's pocket, a few millimetres past and
     // back as it stops)
     if (bathDoor && BATH_STATE.t0 >= 0) {
