@@ -121,6 +121,23 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
       expect(Math.hypot(y - ey - (hy - ey) * k, z - ez - (hz - ez) * k)).toBeGreaterThan(0.22)
     })
   })
+  scenario('添飯：一手還在電鍋蓋那麼高，一手往檯面下拿碗，照著比較遠的那隻手站，臉不會栽進電鍋', ({ given, when, then }) => {
+    given('電鍋在正前方，右手在鍋口上面，左手在檯面下的架子上', (w) => { w.at = [p(-0.04, 0.99, 0.55), p(0.09, 0.31, 0.33)] })
+    when('身體過去', (w) => {
+      const body = new THREE.Group(), head = new THREE.Group(), hands = [new THREE.Group(), new THREE.Group()], arms = [new THREE.Group(), new THREE.Group()]
+      new THREE.Group().add(body); body.add(head); head.position.set(0, 0.63, 0)
+      arms.forEach((a, i) => { const hang = [i ? 0.23 : -0.23, 0.29, 0.06], to = w.at[i]; a.userData.arm = { T: [i ? 0.21 : -0.21, 0.475, 0], Wh: hang, rest: hang }; hands[i].position.set(to.x, to.y, to.z); body.add(a, hands[i]) })
+      const reach = newFigureReach(body, hands, arms, [], [head])
+      for (let i = 0; i < 90; i++) { undoReach(reach); applyReach(reach, 1 / 60, WORKING) }
+      body.updateMatrix(); head.updateMatrix()
+      w.face = new THREE.Vector3(0, 0.16, 0).applyMatrix4(head.matrix).applyMatrix4(body.matrix)
+    })
+    then('頭在電鍋的上面或前面，沒有陷進去', (w) => {
+      // (the cooker: round, 0.18 across from its middle 0.61 before them, its lid 0.9 up)
+      const out = Math.max(0, Math.hypot(w.face.x, w.face.z - 0.61) - 0.18), over = Math.max(0, w.face.y - 0.9)
+      expect(Math.hypot(out, over)).toBeGreaterThan(0.2)
+    })
+  })
   scenario('托盤舉過水槽的檯面：身子跟著拉長', ({ given, when, then }) => {
     given('兩手把托盤端到眼睛那麼高', (w) => { w.l = p(-0.2, 0.86, 0.3); w.r = p(0.2, 0.86, 0.3) })
     when('走過去', (w) => { w.up = after(w.l, w.r, LIFTING); w.flat = after(w.l, w.r, CARRYING) })

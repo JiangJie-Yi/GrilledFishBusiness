@@ -72,7 +72,7 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
   body.updateMatrix()
   B.copy(body.matrix)
   const e = B.elements, size = Math.cbrt(Math.abs(B.determinant()))
-  let unit = size, any = false, low = Infinity, lost = 0, head = false
+  let unit = size, any = false, low = 0, lows = 0, lost = 0, head = false
   for (let i = 0; i < 2; i++) {
     const hand = f.hands[i], a = f.arms[i], arm = a?.userData.arm as Arm | undefined
     ON[i] = null; f.loose[i] = f.hung[i] = 0
@@ -99,12 +99,15 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     // (one within an arm of its shoulder's at nothing it can't get to: it stays where it is, and goes along with the body only as far as an arm has it)
     const at = f.far[i] * (1 - f.loose[i])
     if (d > SHORT_ARM.most * unit && at > 0.02) {
-      any = true; low = Math.min(low, WR[i].y / unit)
+      // (what's before them is by the one with the further to go: a hand up at the rice cooker's lid, the other down at the shelf under it and all but there: they'd bent down into the cooker)
+      const by = d / unit - SHORT_ARM.most + 1e-6
+      any = true; low += (WR[i].y / unit) * by; lows += by
       if (at < 1) WR[i].lerp(V.lerp(WR[i], (SHORT_ARM.most * unit) / d), 1 - at)
     } else ON[i] = null
   }
   let left = 0
   if (any) {
+    low /= lows
     Object.assign(f.room, room)
     // (what they lean over eased as the hand comes up over it: their feet went back and forward with it)
     f.room.edge = edgeFor(room, low); f.room.slow = room.slow; f.room.step = room.step; f.room.over = room.over; f.room.back = room.back; f.room.slide = room.slide; f.room.bend = room.bend
