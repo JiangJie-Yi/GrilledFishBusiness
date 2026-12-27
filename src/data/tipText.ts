@@ -496,6 +496,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '前面有人，打不開': ['前に人がいて開かない', 'Someone’s in the way'],
   '客人坐著，等他走了再開': ['お客さんが座っている、帰ってから', 'A customer’s sat there: wait till they go'],
   客滿時客人坐在這裡等位子: ['満席のときお客さんがここで待つ', 'Where customers wait when it’s full'],
+  '付錢時站上來，手就搆得到零錢盤': ['お会計のときここに上がると、つり銭受けに手が届く', 'Step up here to pay and the tray’s in reach'],
   '很乾淨・點一下沖水': ['きれい・クリックで流す', 'Clean · click to flush'],
   '拖出來，放到桌上或客人面前': ['引き出して、台やお客さんの前へ', 'Drag it out, onto a table or before a customer'],
   拖曳移動: ['ドラッグで移動', 'Drag to move'],

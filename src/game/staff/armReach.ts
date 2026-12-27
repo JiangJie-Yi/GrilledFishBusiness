@@ -84,6 +84,29 @@ export function aimSleeve(tx: number, ty: number, tz: number, ax: number, ay: nu
   return out
 }
 
+/** (item 1953) an arm bent at its elbow: from the shoulder to the elbow (e), and on from there to the wrist (f, unit) */
+export type Elbow = { ex: number; ey: number; ez: number; fx: number; fy: number; fz: number; upper: number; fore: number }
+export const newElbow = (): Elbow => ({ ex: 0, ey: 0, ez: 0, fx: 0, fy: 0, fz: 0, upper: 0, fore: 0 })
+/**
+ * (item 1953, the owner's 「我看客人都要身很長的手來結帳」: nearer the counter now, an arm drawn straight out to the tray was still a pipe) The elbow of an arm that goes
+ * `d` along (ux, uy, uz) (unit) from its shoulder to its wrist: `bend` of that off the straight line, out to the figure's own side (`side`, + its left) by `out` and up by the
+ * rest of it (up over a counter's edge, as an arm goes in over one), as far along that its two halves are `ratio` to one another (upper to fore: a sleeve's own, either
+ * side of its ring)
+ */
+export function elbowOf(ux: number, uy: number, uz: number, d: number, bend: number, side: number, out: number, ratio: number, to: Elbow) {
+  // (the way it's off the line: out and up, less what of that lies along the line)
+  const up = Math.sqrt(Math.max(0, 1 - out * out)), along = side * out * ux + up * uy
+  let px = side * out - along * ux, py = up - along * uy, pz = -along * uz
+  const pl = Math.hypot(px, py, pz) || 1
+  px /= pl; py /= pl; pz /= pl
+  const q = ratio * ratio, k = Math.abs(1 - q) < 1e-6 ? 0.5 : (-q + Math.sqrt(Math.max(0, q * q - (1 - q) * (bend * bend * (1 - q) - q)))) / (1 - q)
+  to.ex = (ux * k + px * bend) * d; to.ey = (uy * k + py * bend) * d; to.ez = (uz * k + pz * bend) * d
+  const fx = ux * d - to.ex, fy = uy * d - to.ey, fz = uz * d - to.ez
+  to.upper = Math.hypot(to.ex, to.ey, to.ez); to.fore = Math.hypot(fx, fy, fz) || 1
+  to.fx = fx / to.fore; to.fy = fy / to.fore; to.fz = fz / to.fore
+  return to
+}
+
 /**
  * (item 1706, the owner's 「肩膀留意一下，要有連貫感」) How much of a point of the sleeve goes with his body rather than the sleeve, by how far
  * down the sleeve it is from its shoulder (`d`, boss.py's units, along the way it hangs; up into his shoulder is less than 0): the ring its top
