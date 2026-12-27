@@ -10,6 +10,7 @@ import { newPairChat, opener, pairDue, pairOpened, pairReply, pickPair, type Pai
 import { GUEST_SAYING, echoAfter, guestBreath, guestPace } from '@/game/world/speechPace'
 import { askMotion } from '@/game/guests/motion'
 import { nodsAlong } from '@/game/guests/motionCues'
+import { BLESS } from '@/game/world/shopState'
 import type { GuestView } from '@/game/types'
 
 /** (the shown customer's part this needs: who, and what they're doing) */
@@ -55,7 +56,8 @@ export function pairChatFrame(chats: Map<number, PairChat>, shown: readonly Sat[
         if (l?.laugh) {
           if (l.laugh !== 'b') askMotion(other, 'laugh', heard, 1500)
           if (l.laugh !== 'a') askMotion(c.reply.id, 'laugh', heard + 150, 1500)
-        } else if (nodsAlong(other, c.count)) askMotion(other, 'nod', heard - 400, 1200)
+        } else if (BLESS.on && c.count % 2) askMotion(other, 'laugh', heard, 1500)
+        else if (nodsAlong(other, c.count)) askMotion(other, 'nod', heard - 400, 1200)
       }
       // (item 1723: a three-way one: the one who began has a last word once the answer's been heard)
       const third = turn === 'say' ? lines[c.last]?.c : undefined
@@ -65,7 +67,7 @@ export function pairChatFrame(chats: Map<number, PairChat>, shown: readonly Sat[
       } else if (turn === 'say' || turn === 'drop') c.reply = undefined
       continue
     }
-    if (!bothSat || !o || !pairDue(c, clockS) || saying(g.id, nowMs) || saying(o.id, nowMs)) continue
+    if (!bothSat || !o || !pairDue(c, clockS, BLESS.on) || saying(g.id, nowMs) || saying(o.id, nowMs)) continue
     if (g.state === 'angry' || o.state === 'angry' || g.state === 'done' || o.state === 'done') continue
     // (about their food once either has had theirs come; a child's the kind 'kid')
     const eat = g.state === 'eating' || o.state === 'eating'

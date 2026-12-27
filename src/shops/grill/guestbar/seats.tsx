@@ -114,6 +114,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** (item 1529) this sip a toast with the one they came with (paused for it as the drink's up: game/guests/motionCues), toasted already this
    * visit, its word said; when they began a stretch before getting up, done eating (-1: they don't) */
   toast?: boolean; toasted?: boolean; toastSaid?: boolean; stretchAt?: number
+  /** (item 2027) which of Ebisu's blessings they've lifted their drinks to each other again for (when it came, shopState's BLESS.at) */
+  cheeredAt?: number
   /** (a mouthful of their miso soup under way since (the bar's clock), and when the next is due (item 345)) */
   soupSipAt?: number; soupNext?: number
   /** (item 1870) what they do with the shared soy, seven spice and wasabi this meal, in turn (undefined not thought of yet), how many of them they have; since when

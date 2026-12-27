@@ -834,9 +834,10 @@ export const nameOver = (title: string, hint: string) => ({
   onPointerOver: (e: { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title, hint }) },
   onPointerOut: () => { if (HOVER.paused) return; setTip(null) },
 })
-/** `handOver` (or `over`: lensOver) that also names the thing and says what to do with it, in a tag by the pointer */
-export const tipOver = (title: string, hint: string, over: typeof handOver = handOver) => ({
-  onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => { over.onPointerOver(e); setTip({ title, hint }) },
+/** `handOver` (or `over`: lensOver) that also names the thing and says what to do with it, in a tag by the pointer (`hint` a function: as it stands
+ * when it's pointed at, how many are left) */
+export const tipOver = (title: string, hint: string | (() => string), over: typeof handOver = handOver) => ({
+  onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => { over.onPointerOver(e); setTip({ title, hint: typeof hint === 'string' ? hint : hint() }) },
   onPointerOut: (e: Parameters<typeof handOver.onPointerOut>[0]) => { over.onPointerOut(e); setTip(null) },
 })
 /** each toilet's door's width, and how far one's reckoned to slide open where the toilets are set along the wall (toiletsOf); how far their panels

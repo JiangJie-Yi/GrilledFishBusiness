@@ -38,7 +38,8 @@ import { act as actOut, BESIDE, FaceOnly, HELD_DIP, heightsOn, litFrom, layBody,
 import { ACT_OF_FACE, crewCue, noCue, sizeOfFace } from '@/game/staff/moodCues'
 import { faceNow, gladShows, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { actSize, mannerBy, natureBy, PLAIN_MANNER, restFace, shortWith } from '@/game/staff/nature'
-import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, CREW_SPOTS, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
+import { BLESS_AIR, blessBuffs } from '@/game/play/blessing'
+import { ATMOS, BLESS, CREW_BONDS, CREW_LOAD, CREW_MOOD, CREW_SPOTS, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
 import { CALL_MS, crashNear, dozeStep, dozing, freshDoze, nodDroop, STAFF_DOZE, tillCalls, wakeOf, type DozeIn, type DozePhase, type DozeState, type Watch } from '@/game/staff/doze'
 import { BOSS_CATCH, STAFF_NUDGE, STAFF_SORRY, STAFF_WOKE } from '@/data/dozeLines'
 import { facing, NEAR, nerveBy, NERVE_TELL, rushOn, STRAIN, steadyNow, strainOf, strainStep } from '@/game/staff/nerve'
@@ -1315,8 +1316,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     // (item 1969: as one of their nature takes it: how much of a rush it is to them, how often they hum, short of temper or not)
     const manner = viewer ? PLAIN_MANNER : mannerBy(id)
-    const feeling = viewer ? null : crewMood((moodS.current ??= newCrewMood(nowMs, seed)), { now: nowMs, tired: STAFF_TIRED.has(id), hums: manner.hums, short: shortWith(natureBy(id), nerveBy(id)),
-      load: loadFor(role, offDuty || STAFF_IDLE.has(id), CREW_LOAD.value) * manner.press, bond: CREW_BONDS.get(id) ?? 50, atmos: ATMOS.value,
+    const feeling = viewer ? null : crewMood((moodS.current ??= newCrewMood(nowMs, seed)), { now: nowMs, tired: STAFF_TIRED.has(id), hums: manner.hums * blessBuffs(BLESS.on).hums, short: shortWith(natureBy(id), nerveBy(id)),
+      load: loadFor(role, offDuty || STAFF_IDLE.has(id), CREW_LOAD.value) * manner.press, bond: (CREW_BONDS.get(id) ?? 50) + (BLESS.on ? BLESS_AIR : 0), atmos: ATMOS.value,
       rushAt: heard.current.t, urgedAt: URGED.get(id), feel: CREW_MOOD.get(id), crowd,
       doze: nap === 'awake' || (nap === 'sheepish' && dozeS.current?.by === 'self') ? undefined : nap }, seed)
     const B = bearing.current, ease = Math.min(1, dt * 4)

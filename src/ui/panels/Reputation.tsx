@@ -48,6 +48,14 @@ const REMARK: Record<Remark, [string, string, string][]> = {
     ['店員好貼心，心情都變好了', '店員さんの気づかいで元気が出た', 'Such thoughtful staff, it made my day'],
     ['等了一下，但店員一句話就暖了', '少し待ったけど、ひと言で温まった', 'A bit of a wait, but a kind word made up for it'],
   ],
+  // (item 2027: in while Ebisu's blessing was on the shop: how good it was to be there)
+  lively: [
+    ['氣氛很好，坐著就開心', 'いい雰囲気で、いるだけで楽しい', 'Such a good mood in there, a joy just to sit'],
+    ['店裡的人都笑咪咪的，吃得好開心', 'お店の人もみんな笑顔で、楽しく食べられた', 'Smiles all round from the staff. A lovely time'],
+    ['整間店暖洋洋的，捨不得走', '店じゅうが温かくて、帰りたくなかった', 'The whole place felt warm. Didn’t want to leave'],
+    ['心情一好，東西也特別好吃', '気分がいいと、料理もいつもよりうまい', 'In a mood like that, even the food tastes better'],
+    ['氣氛和味道都沒話說', '雰囲気も味も言うことなし', 'Atmosphere and food, nothing to fault'],
+  ],
   curt: [
     ['好吃，但店員有點不耐煩', 'おいしいけど、店員さんがちょっとイライラ', 'Good food, but the staff were a bit short with me'],
     ['店員臉好臭…', '店員さんの顔がこわい…', 'The staff looked fed up...'],

@@ -26,6 +26,7 @@ import { Scene } from '@/app/Scene'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { DISHES } from '@/data/menu'
 import { treasureLuck } from '@/ui/kit/treasureStore'
+import { BLESS_MORE } from '@/game/play/blessing'
 import type { ChatCore } from '@/app/core/chat'
 import type { ViewCore } from '@/app/core/view'
 import type { MoneyCore } from '@/app/core/money'
@@ -154,7 +155,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
             fire={fire} heat={heat} frame={frame} menuFolded={menuFolded} onOffFire={sceneOffFire}
             onEat={onEat} onNotice={sceneNotice}
             resetView={resetView} pins={viewMenu} view={view} onView={(v) => goView(v)} dorm={dorm} onDormDrawn={onDormDrawn} ai={ai} prep={prep} research={research} hand={hand} onOrder={sceneOrder} onAddCharcoal={addCharcoal} onSay={talk}
-            lang={lang} notes={notes} spotOn={spotOn && !opened[dish.id]} chefOf={chefOf} crowdOf={(id) => (staffOf(id, 'cashier').length || staffOf(id, 'manager').length ? 1 : 1.8) * (blessed ? 0.65 : 1) / treasureLuck()} blessed={blessed}
+            lang={lang} notes={notes} spotOn={spotOn && !opened[dish.id]} chefOf={chefOf} crowdOf={(id) => (staffOf(id, 'cashier').length || staffOf(id, 'manager').length ? 1 : 1.8) / (blessed ? BLESS_MORE : 1) / treasureLuck()} blessed={blessed}
             omiki={omikiProp} onDrink={onDrink} onWalkOut={refund} onVisit={treasuresPart.onVisit} entriesOf={entriesOf} onOrderEntry={onOrderEntry}
             guestsBy={guestsBy}
             crewOf={(id) => (id === dish.id ? crewNow : [])} onGuests={setShopGuests}
