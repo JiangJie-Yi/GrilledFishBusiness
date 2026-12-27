@@ -6642,7 +6642,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1851: down by the cat, his arms reach all the way to his hands: scene/people/sleeves)
     // (item 1954: and at the till's phone, on its marble)
     const armsOut = bedOn && trip && bd.phase === 'cat' ? easeIO(crouchOf(trip.t, trip.order)) : atCounter?.arm ?? 0
-    reachArm(parts.handR, act === 'lids' ? LIDS_LIE.R.k : armsOut); reachArm(parts.handL, act === 'lids' ? LIDS_LIE.L.k : armsOut)
+    // (item 2012: and his right on the front door's leaf, a short arm to it as well)
+    const doorArm = bedOn ? easeIO(trip?.gate?.hand ?? 0) : 0
+    reachArm(parts.handR, act === 'lids' ? LIDS_LIE.R.k : Math.max(armsOut, doorArm)); reachArm(parts.handL, act === 'lids' ? LIDS_LIE.L.k : armsOut)
     if (bd.phase !== 'cat') CAT_FEED.rubbing = false
     if (bedOn && trip && parts.handR && parts.handL && (bd.phase === 'toCat' || bd.phase === 'cat' || bd.phase === 'back')) {
       palm.current ??= drawnCentre(root, parts.handR)
