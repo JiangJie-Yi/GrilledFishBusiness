@@ -2,7 +2,7 @@ import { feature, scenario } from './bdd'
 import { expect } from 'vitest'
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import type { Motion } from '@/game/staff/acting'
-import { ACROSS, DOORS, GO, OPEN, gripAt, gripsOf, handFor, handOn, leafHeld, leafLet, leafRolls, leafShown, letGo, newDoes, newLeaf, newPass, newSees, othersAt, passStep, pullAlong, shadeOf, standFor, type AtDoor, type DoorId, type DoorSpec, type Leaf, type PassDoes } from '@/game/world/doorHands'
+import { ACROSS, DOORS, GO, OPEN, gripAt, gripsOf, handFor, handOn, leafHeld, leafLet, leafRolls, leafShown, letGo, newDoes, newLeaf, newPass, newSees, othersAt, passStep, pullAlong, shadeOf, SIDE_V, sidle, standFor, type AtDoor, type DoorId, type DoorSpec, type Leaf, type PassDoes } from '@/game/world/doorHands'
 
 // (item 2026, the owner's 「老闆下來前門就開了，很不合邏輯，請製作開門的動作」: a door on its own, the people at it walking up to it, through it and on, as the shop has them)
 const WALK = 0.95, BODY = 0.24
@@ -106,6 +106,21 @@ feature('每一扇門都要有人用手開', () => {
     and('下來的那位先過', (w) => expect(w.down.gone).toBeLessThan(w.up.gone))
     and('從來沒有兩個人同時擠在門裡', (w) => expect(w.both).toBe(0))
     and('最後門關好了', (w) => expect(w.w.leaf.k).toBe(0))
+  })
+  scenario('讓路是走過去的：聽到裡面有人走過來就先站到旁邊，等他過去、回到門把前面才伸手', ({ given, when, then, and }) => {
+    const see = (toStop: number, walks: boolean) => { const w = world('stair'), a = comes(w, true, 0.4), b = comes(w, false, toStop), s = newSees(); b.walks = walks; othersAt(a, w.who, s); return s.busy }
+    given('門外的人停在門前，門把在他手邊', (w) => { w.p = newPass(); w.p.step = 'wait'; w.s = newSees(); w.o = newDoes(); w.go = () => passStep(w.p, w.s, CREW_MOTIONS.slideOpen, CREW_MOTIONS.slideShut, 1 / 60, w.o) })
+    when('裡面有人正走過來，還有一步多', (w) => { w.s.busy = see(1.5, true); w.go() })
+    then('他先站到旁邊，不搶著開；裡面的人只是站在那裡，就不用等', (w) => { expect(w.s.busy).toBe(true); expect(w.o.aside).toBe(true); expect(w.p.step).toBe('wait'); expect(see(1.5, false)).toBe(false) })
+    and('那個人過去了，他還站在旁邊：手先不伸', (w) => { w.s.busy = false; w.s.toSide = 0.7; w.go(); expect(w.p.step).toBe('wait'); expect(w.o.aside).toBe(false) })
+    and('回到門把前面，手才伸出去', (w) => { w.s.toSide = 0.1; w.go(); expect(w.p.step).toBe('open') })
+    and('橫著走跟平常走路一樣快，起步、停下都慢慢來，到了就站定', () => {
+      for (const h of [1 / 60, 1 / 20, 0.1]) {
+        const at = { slide: 0, sv: 0 }; let most = 0, was = 0, first = NaN
+        for (let t = 0; t < 1.6; t += h) { sidle(at, 0.8, h); if (Number.isNaN(first)) first = at.sv; most = Math.max(most, (at.slide - was) / h); expect(at.slide).toBeGreaterThanOrEqual(was - 1e-6); was = at.slide }
+        expect(most).toBeLessThanOrEqual(SIDE_V + 1e-6); expect(first).toBeLessThan(SIDE_V * 0.75); expect(at.slide).toBeCloseTo(0.8, 2); expect(at.slide).toBeLessThan(0.81)
+      }
+    })
   })
   scenario('兩手抱著箱子：用肩膀把門頂開，過去以後再頂回來', ({ given, when, then, and }) => {
     given('一位員工兩手抱著東西走向門', (w) => { w.w = world('stair'); w.a = comes(w.w, true, 1.2, 0, true) })

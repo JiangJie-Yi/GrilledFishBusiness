@@ -65,6 +65,8 @@ function run(w: World, s: number, h = 1 / 60) {
   }
 }
 const log = () => DOOR_LOG.rows.map((r) => r.what)
+/** (the same throws of it every time) */
+const rnd = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 const IDS: DoorId[] = ['stair', 'wcM', 'wcF', 'front', 'balcony']
 
 feature('店裡的門真的照手走', () => {
@@ -100,6 +102,36 @@ feature('店裡的門真的照手走', () => {
     then('每個人都過去了', () => { for (const { name, w } of all) for (const m of w.men) expect(m.d, name).toBe(m.len) })
     and('門只開一次、只關一次，都在手裡', () => { for (const { name, w, rows } of all) { expect(rows, name).toEqual(['open in hand', 'open let go', 'shut in hand', 'shut let go']); expect(w.k, name).toBe(0) } })
     and('誰也沒有疊在誰身上，也沒有從門板穿過去', () => { for (const { name, w } of all) { expect(w.near, name).toBeGreaterThan(2 * BODY); expect(w.squeezed, name).toBe(0) } })
+    and('讓路、站開、回到門把前面，都是一步一步走過去，不是一格就到旁邊', () => { for (const { name, w } of all) for (const m of w.men) expect(m.quick, name).toBeLessThan(2.2) })
+  })
+  scenario('一整晚的人潮：幾個人、哪個方向、手上有什麼、誰半路不見、玩家點幾下，都隨機', ({ given, when, then, and }) => {
+    const all: { name: string; w: World; rows: string[]; vanished: number; clicks: number }[] = []
+    given('一百二十場，每場二到六個人，一格 1/60 到 1/10 秒', () => {
+      for (let seed = 1; seed <= 120; seed++) {
+        const r = rnd(seed), id = IDS[Math.floor(r() * IDS.length)], w = world(id), h = [1 / 60, 1 / 30, 1 / 20, 0.1][Math.floor(r() * 4)], spread = 1 + r() * 12
+        const gone: { m: Man; at: number }[] = [], clicks = Array.from({ length: r() < 0.2 ? 1 + Math.floor(r() * 3) : 0 }, () => r() * 14), n = clicks.length
+        for (let i = 2 + Math.floor(r() * 5); i > 0; i--) {
+          const how: How | undefined = r() < 0.6 ? undefined : r() < 0.5 ? { hands: 'one', free: r() < 0.5 ? 1 : -1 } : { hands: 'full', load: r() < 0.5 ? 0.42 : 0 }
+          const m = comes(w, r() < 0.5, r() * spread, how)
+          if (r() < 0.1) gone.push({ m, at: m.from + 1 + r() * 5 })
+        }
+        for (let t = 0; t < 40 && !w.men.every((m) => m.gone || m.d === m.len); t += 0.5) {
+          for (const g of gone) if (!g.m.gone && w.t >= g.at) { g.m.gone = true; w.room.remove(g.m.o) }
+          for (let i = clicks.length - 1; i >= 0; i--) if (w.t >= clicks[i]) { slideDoor(id); clicks.splice(i, 1) }
+          run(w, 0.5, h)
+        }
+        // (left open by the player's hand: shut again by it)
+        if (LIVE[id].kept) slideDoor(id)
+        run(w, 8, h)
+        all.push({ name: `${seed} ${DOORS[id].zh}`, w, rows: log(), vanished: gone.length, clicks: n })
+      }
+    })
+    when('全部走完', () => {})
+    then('沒有一個人卡住', () => { for (const { name, w } of all) for (const m of w.men) if (!m.gone) expect(m.d, name).toBe(m.len) })
+    and('門都關好了，沒有一次是沒有人碰就開的；人沒有半路不見，也沒有一次是沒有人碰就關的', () => {
+      for (const { name, w, rows, vanished } of all) { expect(w.k, name).toBe(0); expect(rows, name).not.toContain('opened by nobody'); if (!vanished) expect(rows, name).not.toContain('shut by nobody') }
+    })
+    and('沒有人從門板穿過去，沒有人瞬移', () => { for (const { name, w } of all) { expect(w.squeezed, name).toBe(0); for (const m of w.men) expect(m.quick, name).toBeLessThan(2.2) } })
   })
   scenario('人在半路不見了（跳時間、下班）：門自己拉上，下一個人照樣能用', ({ given, when, then }) => {
     const all: { name: string; w: World; rows: string[] }[] = []
