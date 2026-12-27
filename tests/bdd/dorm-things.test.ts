@@ -143,6 +143,13 @@ feature('二樓的東西：點了有變化、有人來用', () => {
     and('拿下樓以後，空手回到房間', () => { expect(w.till(() => ![...w.h.who.values()].some((p) => p.hold === 'bag' || p.act === 'rubbish'), 60)).toBe(true); expect(w.h.who.size).toBe(3) })
   })
 
+  scenario('大家都在忙的時候點，說了「等一下就去」，就真的會去', ({ given, when, then }) => {
+    const tries = [4, 9, 11, 14, 25, 26].map((seed) => ({ seed, w: lived(at(seed % 2 ? 15 : 11, 30), {}, seed), who: 'a' as string | null }))
+    given('三個人各做各的', () => { for (const { w, seed } of tries) w.step(30 + seed * 3) })
+    when('請 c 來看看他的架子', () => { for (const x of tries) x.who = askFor(x.w.h, 'own', x.w.ctx, 'c'); expect(tries.some((x) => x.who === '')).toBe(true) })
+    then('有空的馬上來，正在忙的兩分鐘內也來了', () => { for (const { w, seed } of tries) expect([seed, w.till(() => w.h.who.get('c')?.act === 'own', 130)]).toEqual([seed, true]) })
+  })
+
   scenario('燈的拉繩三段：亮、小夜燈、關；暗的時候沒人看書', ({ given, when, then, and }) => {
     const { t, a } = room(at(3), { dark: true })
     given('晚上有人在，燈是亮的', () => { expect(t.lamp).toBe(2) })

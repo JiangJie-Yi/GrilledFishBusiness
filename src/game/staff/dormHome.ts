@@ -228,14 +228,26 @@ function freest(h: Home, act: SoloAct, who?: string, rush = false): HomePerson |
   }
   return best < 9 ? one : null
 }
-/** how long a thing to be seen to waits for the next of them who's done with what they're at (goOn), before whoever can leave theirs is asked away from it (s); what the player's asked for, till it's let go */
-const WAITS = 14, WANTED = 75
+/** how long a thing to be seen to waits for the next of them who's done with what they're at (goOn), before whoever can leave theirs is asked away from it (s); what the player's asked for with all of them
+ * busy (told they'd be along): after so long whoever there is leaves theirs for it, one at something for the room once that's done, one lying down let lie three times as long; past the last, nobody could */
+const WAITS = 14, WANTED = 36, GIVEN_UP = 400
 function tendRoom(h: Home, step: number, ctx: HomeCtx) {
   // (looked over a few times a second)
   if ((h.tend += step) < 0.2) return
   const dt = h.tend
   h.tend = 0
-  if (h.wants.length) h.wants = h.wants.filter((x) => h.t - x.at < WANTED)
+  if (h.wants.length) {
+    h.wants = h.wants.filter((x) => h.t - x.at < GIVEN_UP)
+    for (const x of h.wants) {
+      const long = h.t - x.at, q = long > WANTED && able(x.act, ctx) && !inUse(x.act, placesTaken(h, null, [])) ? freest(h, x.act, x.who, true) : null
+      if (!q || (q.act && (ERRANDS.has(q.act) || AT_WASH.has(q.act) || q.act === 'vacuum')) || ((q.act === 'nap' || q.call) && long < WANTED * 3)) continue
+      h.wants = h.wants.filter((w) => w !== x)
+      endPair(q)
+      q.wish = x.act
+      closeUp(q)
+      break
+    }
+  }
   const d = dueNow(h, ctx)
   if (!d || !able(d.act as SoloAct, ctx)) { h.wait = 0; return }
   h.wait += dt
