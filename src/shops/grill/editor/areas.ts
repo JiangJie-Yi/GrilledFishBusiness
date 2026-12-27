@@ -15,7 +15,7 @@ export const AREAS: Record<string, readonly string[]> = {
   till: ['grp-till', 'till-omamori', 'till-box-bags', 'till-box-napkins', 'till-box-rolls', 'till-box-coasters', 'till-box-chopsticks', 'takeoutstand', 'willow'],
   // (the way in, the wall and the benches of those who wait, and all that's out of doors at the front)
   genkan: ['facade', 'genkandoor', 'noren', 'doortv', 'exitsign', 'lightswitch-room', 'lightswitch-door', 'shoecab', 'kasatate', 'coatrack', 'grp-signboard', 'grp-corkboard', 'outingphoto', 'wallfan',
-    'menutags', 'bench', 'bench2', 'paystep', 'doorbamboo', 'stonelantern', 'menuboard', 'scooter', 'catbox', 'frontgarden'],
+    'menutags', 'bench', 'bench2', 'paystep', 'doorbamboo', 'stonelantern', 'menuboard', 'scooter', 'frontgarden', 'yardpots', 'yardhose'],
   altar: ['grp-altar', 'art-4.5_-2.43', 'staffdoor'],
   window: ['art-4.5_-1.07', 'grp-doorcats', 'grp-kabuto', 'catclock', 'digiclock'],
   drinks: ['drinkfridge0', 'drinkfridge1', 'waterdisp', 'cuptube', 'cupbin'],
@@ -23,8 +23,9 @@ export const AREAS: Record<string, readonly string[]> = {
   // (the sink and the cold chest along the kitchen's back, the rice station over against the till, the rice and the sake in the corner)
   back: ['grp-sink', 'grp-racks', 'freezer', 'servecounter', 'grp-ricestation', 'grp-ricecorner', 'ricemat', 'sake'],
   store: ['storenoren', 'storemat', 'storetv', 'grp-coolposters', 'crates', 'supplies', 'jugrack', 'sweepkit', 'clothhooks'],
-  // (item 1976: out behind the shop: the bins, the crates by the back door's steps, the wall and its lamp, what stands by the tap)
-  yard: ['dumpster', 'recyclecart', 'fooddrum', 'yardcrates', 'yardwall', 'streetlamp', 'yardpots', 'yardhose', 'watermeter', 'gutter'],
+  // (item 1976: out behind the shop: the bins, the crates by the back door's steps, the wall and its lamp; item 2011: the cardboard's corner, the cats' box in it, the roof
+  // over the recycling)
+  yard: ['dumpster', 'recyclecart', 'fooddrum', 'yardpaper', 'catbox', 'yardroof', 'yardcrates', 'yardwall', 'streetlamp', 'watermeter', 'gutter'],
 }
 /** each thing's area (its view's id) */
 export const AREA_OF: Record<string, string> = Object.fromEntries(Object.entries(AREAS).flatMap(([view, ids]) => ids.map((id) => [id, view])))

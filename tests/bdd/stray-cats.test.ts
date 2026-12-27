@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CAT_COATS, DOOR_CLEAR, DRY_S, FIRST_CAT, OUT_PACE, PEEK_S, PIVOT_BACK, RAIN_DRY, RAIN_WET, RUN_NEAR, SHAKE_S, SHELTER_NEAR, SHELTER_S,
-  STOP_GAP, TURN_S, WALL_OFF, boardUnder, boardWays, catGap, catWay, catWet, catYield, dryWays, underBoard, wayToShelter, hopAt, hopLeap, planCatVisit, planRainVisit, rainCover, shelterMost,
+import { CAT_COATS, DOOR_CLEAR, DRY_S, OUT_PACE, PEEK_S, PIVOT_BACK, RAIN_DRY, RAIN_WET, RUN_NEAR, SHAKE_S, SHELTER_NEAR, SHELTER_S,
+  STOP_GAP, TURN_S, WALL_OFF, boardUnder, boardWays, catWay, catWet, catYield, dryWays, underBoard, wayToShelter, hopAt, hopLeap, planCatVisit, planRainVisit, rainCover, shelterMost,
   shelterNext, shelterYaw, stepTop, stopReach, wayFromShelter, wayLen, wayOff, type CatFront, type CatSteps, type CatStreet, type CatVisit,
   type CatWay, type ShelterStage } from '@/game/world/strayCats'
 import { PERCH, lidAt, perchSpots } from '@/game/world/catPlay'
@@ -36,29 +36,6 @@ const LID = lidAt({ x1: 0.935, zb: -0.535, zf: 0.63, yb: 1.295, yf: 1.245, t: 0.
 const ST_LID: CatStreet = { ...ST, lid: LID }
 
 feature('外面偶爾會有野貓經過（第 1192 項）', () => {
-  scenario('偶爾才經過，晚上比白天常來', ({ given, when, then, and }) => {
-    given('一個固定的亂數', (w) => { w.r = seeded(1192) })
-    when('連著排 30 天的貓', (w) => {
-      const at: number[] = []
-      let t = FIRST_CAT[0]
-      while (t < 30 * 1440) { at.push(t); t += catGap(t % 1440, w.r) }
-      w.at = at
-    })
-    then('平均一天來 4 到 8 隻', (w) => {
-      const perDay = w.at.length / 30
-      expect(perDay).toBeGreaterThanOrEqual(4)
-      expect(perDay).toBeLessThanOrEqual(8)
-    })
-    and('晚上（18:30～05:00）每小時來的比白天（06:30～17:00）多', (w) => {
-      const m = (t: number) => t % 1440
-      const night = w.at.filter((t: number) => m(t) >= 18.5 * 60 || m(t) < 5 * 60).length / (10.5 * 30)
-      const day = w.at.filter((t: number) => m(t) >= 6.5 * 60 && m(t) < 17 * 60).length / (10.5 * 30)
-      expect(night).toBeGreaterThan(day)
-    })
-  })
-  scenario('第一隻不會等太久', ({ then }) => {
-    then('遊戲開始後一個遊戲小時內就會來', () => { expect(FIRST_CAT[1]).toBeLessThanOrEqual(60) })
-  })
   scenario('不進店裡、不踩碎石，只走店外的泥土路', ({ given, then }) => {
     given('400 隻貓各自的路', (w) => { w.ways = visits(400, 7).map((v) => catWay(v, ST).pts) })
     then('店面那一段都在路緣石外，兩側都在建物外', (w) => {

@@ -409,8 +409,9 @@ block("DormWallRight", (X1, 0.0, QDP), (X1 + WALL, 0.9, Z1), "plaster", 1.2, gro
 block("DormRightCap", (X1 - 0.004, 0.9, QDP), (X1 + WALL + 0.004, 0.94, Z1), "wood", 0.6, group=RIGHT_CUT)
 block("DormWallRightT", (X1, QDH + 0.06, Z0), (X1 + WALL, H, QD1), "plaster", 1.2, group=RIGHT_CUT)
 block("DormWallRightBk", (X1, 0.0, Z0), (X1 + WALL, QDH + 0.06, QD0 - 0.02), "plaster", 1.2, group=RIGHT_CUT)
-for nm, lo, hi in (("Post", (X1 - 0.008, 0.0, QD1), (X1 + WALL + 0.008, H + 0.004, QDP)), ("Jamb", (X1 - 0.008, 0.0, QD0 - 0.02), (X1 + WALL + 0.008, QDH + 0.001, QD0)),
-                   ("Head", (X1 - 0.012, QDH, QD0 - 0.03), (X1 + WALL + 0.012, QDH + 0.06, QD1)), ("Sill", (X1 - 0.012, 0.0, QD0), (X1 + WALL + 0.03, FLOOR + 0.01, QD1)),
+# (none of their ends in the floor's, or in the balcony's kerb's, own planes)
+for nm, lo, hi in (("Post", (X1 - 0.008, 0.002, QD1 - 0.001), (X1 + WALL + 0.008, H + 0.004, QDP)), ("Jamb", (X1 - 0.008, 0.002, QD0 - 0.02), (X1 + WALL + 0.008, QDH + 0.001, QD0 + 0.001)),
+                   ("Head", (X1 - 0.012, QDH, QD0 - 0.03), (X1 + WALL + 0.012, QDH + 0.06, QD1)), ("Sill", (X1 - 0.012, 0.002, QD0), (X1 + WALL + 0.03, FLOOR + 0.01, QD1 + 0.002)),
                    ("Track", (X1 + 0.047, FLOOR + 0.01, QD0), (X1 + 0.053, FLOOR + 0.016, QD1)), ("TrimTop", (X1 - 0.02, 2.13, Z0), (X1, 2.17, QD1))):
     block(f"DormBalcony{nm}", lo, hi, "wood", 0.6, group=RIGHT_CUT)
 
@@ -959,12 +960,12 @@ for e, z in (("F", IZ + PW / 2), ("B", -QZ + 0.002 + PW / 2)):
     bars(e, [(IX0 + (IX1 - IX0) * (k + 0.5) / NE_, z) for k in range(NE_)])
 for k, x in enumerate((LINE_X, LINE_X + 0.2)):
     tube(f"DormDeckPole{k}", x, LINE_Y, -QZ - 0.03, QZ + 0.03, 0.013, "hinoki", 8)
-for k, (z, mat) in enumerate(((-0.92, "bottle_b"), (-0.86, "mikan"), (-0.62, "bottle_w"), (0.3, "flask"), (0.37, "bottle_b"), (0.9, "wcslipper"))):
+for k, (z, mat) in enumerate(((-0.92, "bathmat"), (-0.86, "flask"), (-0.62, "frp"), (0.3, "flask"), (0.37, "bathmat"), (0.9, "wcslipper"))):
     block(f"DormPeg{k}", (LINE_X + 0.2 - 0.019, LINE_Y - 0.034, z - 0.006), (LINE_X + 0.2 + 0.019, LINE_Y + 0.02, z + 0.006), mat, 0.2)
 for sd in (-1, 1):
     soft(f"DormDeckSlipper{sd}", (QX0 + 0.1, FLOOR, -0.8 + sd * 0.05 - 0.037), (QX0 + 0.3, FLOOR + 0.024, -0.8 + sd * 0.05 + 0.037), "wcslipper", r=0.012, segs=1)
 lathe("DormDeckPot", 2.86, FLOOR, 1.14, [(0.05, 0.0), (0.07, 0.085), (0.076, 0.085), (0.076, 0.105), (0.062, 0.105)], "flask", 12)
-lathe("DormDeckBush", 2.86, FLOOR + 0.1, 1.14, [(0.02, 0.0), (0.085, 0.03), (0.1, 0.085), (0.07, 0.14), (0.024, 0.16)], "bottle_g", 10)
+lathe("DormDeckBush", 2.86, FLOOR + 0.1, 1.14, [(0.02, 0.0), (0.085, 0.03), (0.1, 0.085), (0.07, 0.14), (0.024, 0.16)], "wcslipper", 10)
 soft("DormCooler", (2.63, FLOOR + 0.03, -1.29), (2.98, FLOOR + 0.34, -1.11), "frp", r=0.014, tile=0.6, segs=1)
 for k, x in enumerate((2.68, 2.9)):
     block(f"DormCoolerFoot{k}", (x, FLOOR, -1.28), (x + 0.03, FLOOR + 0.03, -1.12), "dark", 0.3)

@@ -3,21 +3,23 @@
 // who else is in the room. Each thing done is a few stretches one after another (a book fetched off the shelf, read on their cushion, put back). Pure
 // rules; game/staff/dormHome carries them out.
 import type { NatureId } from '@/data/natures'
-import type { SpotId } from './dormPlaces'
+import { WASH_ALL, type LineId, type SpotId } from './dormPlaces'
 import { SCENE_WEIGHT, heldFor, satFor, sceneLong, type SceneAct } from './heartScenes'
 
-/** `practice`: at the console by themselves */
-export type SoloAct = 'book' | 'manga' | 'phone' | 'diary' | 'tea' | 'stretch' | 'vacuum' | 'wipe' | 'fold' | 'towels' | 'handheld' | 'tv' | 'nap' | 'practice'
+/** `practice`: at the console by themselves; (item 2015) `air`, `bringIn`: the washing hung out on the balcony, taken in; `breeze`: out there at its rail for some air */
+export type SoloAct = 'book' | 'manga' | 'phone' | 'diary' | 'tea' | 'stretch' | 'vacuum' | 'wipe' | 'fold' | 'towels' | 'handheld' | 'tv' | 'nap' | 'practice' | 'air' | 'bringIn' | 'breeze'
 export type PairAct = 'chat' | 'supper' | 'game' | SceneAct
 export type HomeAct = SoloAct | PairAct
-export const SOLO_ACTS: readonly SoloAct[] = ['book', 'manga', 'phone', 'diary', 'tea', 'stretch', 'vacuum', 'wipe', 'fold', 'towels', 'handheld', 'tv', 'nap', 'practice']
+export const SOLO_ACTS: readonly SoloAct[] = ['book', 'manga', 'phone', 'diary', 'tea', 'stretch', 'vacuum', 'wipe', 'fold', 'towels', 'handheld', 'tv', 'nap', 'practice', 'air', 'bringIn', 'breeze']
+/** (item 2015) the washing out on the balcony and in again: when, by the clock and the rain (dormHome's washDue), never as it takes them */
+export const AIRS: ReadonlySet<HomeAct> = new Set<HomeAct>(['air', 'bringIn'])
 /** what any two of them might do of a day (what they're seen at besides by how it stands between them: game/staff/heartScenes) */
 export const PAIR_ACTS: readonly PairAct[] = ['chat', 'supper', 'game']
 export const isScene = (act: HomeAct): act is SceneAct => act in SCENE_WEIGHT
 /** the housework among them */
 export const CHORES: ReadonlySet<HomeAct> = new Set<HomeAct>(['vacuum', 'wipe', 'fold', 'towels'])
 /** what they can be asked away from to do something with someone (the rest they finish first) */
-export const LEAVES: ReadonlySet<HomeAct> = new Set<HomeAct>(['book', 'manga', 'phone', 'tea', 'handheld', 'tv', 'stretch', 'practice'])
+export const LEAVES: ReadonlySet<HomeAct> = new Set<HomeAct>(['book', 'manga', 'phone', 'tea', 'handheld', 'tv', 'stretch', 'practice', 'breeze'])
 /** (item 1684's words between two of them) what they're too far off or too loud for */
 export const TOO_LOUD: ReadonlySet<HomeAct> = new Set<HomeAct>(['vacuum', 'nap'])
 
@@ -33,18 +35,29 @@ export type HoldId = 'book' | 'manga' | 'diary' | 'mug' | 'cloth' | 'vacuum' | '
 /** how they're down: stood, sat on their cushion, or lying on the mat on their front or their back */
 export type Stance = 'stand' | 'sit' | 'belly' | 'back'
 /** the look of what they're at (game/staff/dormPoses has each) */
-export type PoseId = SoloAct | PairAct | 'mangaBack' | 'phoneBack' | 'take' | 'put' | 'grab' | 'dock' | 'scoop' | 'pour' | 'toss' | 'idle' | 'wait' | 'beaten' | 'won' | 'lay' | 'roll'
+export type PoseId = SoloAct | PairAct | 'mangaBack' | 'phoneBack' | 'take' | 'put' | 'grab' | 'dock' | 'scoop' | 'drop' | 'pour' | 'toss' | 'idle' | 'wait' | 'beaten' | 'won' | 'lay' | 'roll'
 /** which way they turn: as the place has it, to the television, to whoever they're with, three quarters to the room's front (item 2014: never straight at that wall) */
 export type TurnTo = 'spot' | 'tv' | 'them' | 'front'
 
 /** a stretch of what they're at: where, how they're down, what it looks like, how long (`gate`: till the two of them are done), with what in their hands,
- * round which way as they go (the vacuum's); `scene`: each to their own place of it (heartScenes' placesOf) */
-export type Beat = { at?: SpotId | 'seat' | 'scene'; stance: Stance; pose: PoseId; s: number; turn?: TurnTo; hold?: HoldId; round?: boolean; gate?: boolean; main?: boolean }
+ * round which way as they go (the vacuum's); `scene`: each to their own place of it (heartScenes' placesOf); `piece`: which of the washing it is (dormWash) */
+export type Beat = { at?: SpotId | 'seat' | 'scene'; stance: Stance; pose: PoseId; s: number; turn?: TurnTo; hold?: HoldId; round?: boolean; gate?: boolean; main?: boolean; piece?: number }
 
 const TAKE = (hold: HoldId): Beat => ({ at: 'shelf', stance: 'stand', pose: 'take', s: 1.5, hold })
 export const PUT: Beat = { at: 'shelf', stance: 'stand', pose: 'put', s: 1.2 }
 /** what's left of a late bite into the wastebasket */
 export const TOSS: Beat = { at: 'bin', stance: 'stand', pose: 'toss', s: 1.3 }
+
+/** (item 2015) hanging a piece out: when it's taken off the armful, shaken out, the hop up to the pole (its start and its end), over it at the top of that; the whole of it (s). Taking one in: the hop,
+ * off the pole at the top of it, in with the armful. The armful let go of into the basket */
+export const AIR = { taken: 0.3, out: 0.62, hop: [1.62, 2.12], at: 1.87, s: 2.9 } as const
+export const BRING = { hop: [0.35, 0.85], at: 0.6, in: 0.92, s: 1.5 } as const
+export const DROP_AT = 0.6
+export const DROP: Beat = { at: 'fold', stance: 'stand', pose: 'drop', s: 1.25 }
+/** the washing from its basket out onto the balcony's pole, a piece at a time, `out` of it there already; and all that's out there in again, the last first */
+export const airBeats = (out: number): Beat[] => [{ at: 'fold', stance: 'stand', pose: 'scoop', s: 1.8, hold: 'bundle' },
+  ...Array.from({ length: WASH_ALL - out }, (_, i): Beat => ({ at: `line${out + i}` as LineId, stance: 'stand', pose: 'air', s: AIR.s, hold: 'bundle', piece: out + i, main: i === 0 }))]
+export const inBeats = (out: number): Beat[] => [...Array.from({ length: out }, (_, i): Beat => ({ at: `line${out - 1 - i}` as LineId, stance: 'stand', pose: 'bringIn', s: BRING.s, hold: 'bundle', piece: out - 1 - i, main: i === 0 })), DROP]
 
 /** what doing it comes to, a stretch at a time (`r`: 0..1 of its own for this once: how long, which of its ways; `mat`: the open mat's free to lie on) */
 export function beatsOf(act: SoloAct, r: number, mat = true): Beat[] {
@@ -68,6 +81,9 @@ export function beatsOf(act: SoloAct, r: number, mat = true): Beat[] {
       : [{ at: 'seat', stance: 'sit', pose: 'tv', s: long + 8, turn: 'tv', main: true }]
     case 'practice': return [TAKE('pad'), { at: 'seat1', stance: 'sit', pose: 'game', s: 40 + 26 * r, turn: 'tv', hold: 'pad', main: true }, PUT]
     case 'nap': return [TAKE('fish'), { at: 'lieBack', stance: 'back', pose: 'nap', s: long + 8, hold: 'fish', main: true }, PUT]
+    case 'air': return airBeats(0)
+    case 'bringIn': return inBeats(WASH_ALL)
+    case 'breeze': return [{ at: 'rail', stance: 'stand', pose: 'breeze', s: 14 + 12 * r, main: true }]
   }
 }
 /** one piece of the washing folded and put on the pile (s); how many towels are hung at a time, and each one's while (s) */
@@ -88,16 +104,17 @@ export const pairLong = (act: PairAct, r: number, way: string | null = null) => 
 
 /** what each comes to by itself */
 const BASE: Readonly<Record<HomeAct, number>> = { book: 1, manga: 1.1, phone: 0.9, diary: 0.5, tea: 0.8, stretch: 0.6, vacuum: 0.8, wipe: 0.45, fold: 0.7, towels: 0.5, handheld: 0.9, tv: 1.5, nap: 0.35, practice: 0.8,
+  air: 0, bringIn: 0, breeze: 0.6,
   chat: 2.6, supper: 2.2, game: 2.4, ...SCENE_WEIGHT }
 /** and by what they're like: how much more (or less) of it than anyone */
 export const LEANS: Readonly<Record<NatureId, Partial<Record<HomeAct, number>>>> = {
-  cool: { book: 2.4, diary: 1.6, handheld: 1.3, practice: 1.2, tea: 1.2, manga: 0.7, nap: 0.4, chat: 0.8 },
+  cool: { book: 2.4, diary: 1.6, handheld: 1.3, practice: 1.2, tea: 1.2, manga: 0.7, nap: 0.4, chat: 0.8, breeze: 1.7 },
   bold: { stretch: 2.4, tv: 1.5, handheld: 1.2, game: 1.7, practice: 1.4, supper: 1.4, book: 0.4, diary: 0.2, fold: 0.6 },
   sunny: { chat: 1.7, supper: 1.4, game: 1.3, tv: 1.3, vacuum: 1.3, fold: 1.2, phone: 1.2, book: 0.6 },
   gentle: { fold: 2, towels: 1.8, wipe: 1.6, tea: 1.8, chat: 1.4, diary: 1.2, game: 0.8, practice: 0.5 },
   shy: { manga: 2, diary: 1.8, phone: 1.6, handheld: 1.4, practice: 1.3, chat: 0.6, game: 0.9 },
   hasty: { vacuum: 2.2, wipe: 1.8, stretch: 1.4, game: 1.4, towels: 1.2, book: 0.5, nap: 0.4, tea: 0.6 },
-  dreamy: { nap: 2, manga: 1.6, diary: 1.6, tea: 1.3, phone: 1.3, vacuum: 0.6 },
+  dreamy: { nap: 2, manga: 1.6, diary: 1.6, tea: 1.3, phone: 1.3, vacuum: 0.6, breeze: 2 },
   sharp: { book: 1.5, wipe: 1.4, phone: 1.4, tv: 1.4, handheld: 1.1, chat: 0.9 },
 }
 /** worn out: lying about, not at the housework */
@@ -116,6 +133,8 @@ export function byHour(act: HomeAct, minute: number): number {
     case 'nap': return morning ? 0.2 : late ? 0.3 : 1.3
     case 'supper': return late ? 2 : morning ? 0.9 : 0.35
     case 'game': return morning ? 0.6 : 1
+    // (item 2015: the sun going down over the roofs; the lights out over the town)
+    case 'breeze': return m >= 17 * 60 && m < 19 * 60 ? 2.2 : late ? 0.7 : 1
     default: return 1
   }
 }
@@ -125,10 +144,12 @@ export type HomeWho = { nature?: NatureId; worn: boolean }
  * places taken; what they did last (the latest first) */
 export type HomeNow = { minute: number; watching: number; chores: number; tvOff: boolean; taken: ReadonlySet<string>; last: readonly HomeAct[]
   /** the table's out (no futon down); how often each has been done today by any of them; someone's asleep in the room */
-  table: boolean; done: Partial<Record<HomeAct, number>>; asleep: boolean }
+  table: boolean; done: Partial<Record<HomeAct, number>>; asleep: boolean
+  /** (item 2015) what there's no doing just now: the washing out or still to go out (none of it to fold), the balcony in the rain */
+  not?: ReadonlySet<HomeAct> }
 
 /** which places an act wants to itself (two at one of these at once would be in one another) */
-const NEEDS: Partial<Record<HomeAct, readonly string[]>> = { manga: ['mat'], nap: ['mat'], stretch: ['mat'], vacuum: ['mat', 'corner'], fold: ['corner'], towels: ['corner'],
+const NEEDS: Partial<Record<HomeAct, readonly string[]>> = { manga: ['mat'], nap: ['mat'], stretch: ['mat'], vacuum: ['mat', 'corner'], fold: ['corner'], towels: ['corner'], air: ['balcony', 'corner'], bringIn: ['balcony', 'corner'], breeze: ['balcony'],
   // (item 1960's console: one game on it at a time)
   game: ['console'], practice: ['console'] }
 const ON_MAT: readonly string[] = ['mat']
@@ -136,7 +157,7 @@ export const needsOf = (act: HomeAct): readonly string[] => NEEDS[act] ?? (isSce
 
 /** how likely `act` is next for them (0: not now) */
 export function weightOf(act: HomeAct, w: HomeWho, now: HomeNow): number {
-  if (needsOf(act).some((p) => now.taken.has(p))) return 0
+  if (now.not?.has(act) || needsOf(act).some((p) => now.taken.has(p))) return 0
   if ((act === 'tv' || act === 'game' || act === 'practice') && now.tvOff) return 0
   if (!now.table && (SEATED.has(act) || isScene(act))) return 0
   if ((now.done[act] ?? 0) >= (A_DAY[act] ?? Infinity)) return 0

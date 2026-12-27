@@ -94,15 +94,17 @@ const DROPS = 40, SPLASHES = 48
  * (The cats' box is card: as wood, the bounce taken out of it) */
 // (item 1976: and in the yard, where the bins are now; the back door's canopy and its steps are no pieces of the developer mode's, but the house's own: found by
 // their group's own word (`userData.rained`); `above`: only what's of it over that height gets wet (the canopy, not the frame and the way in under it))
+// (item 2011: the roof over the recycling and the back door's canopy first, laid before what's under them: nothing of that's wet, rings on or drips then)
 const THINGS: readonly { id: string; on: FilmKind; round?: boolean; above?: number }[] = [
+  { id: 'yardroof', on: 'plastic' }, { id: 'backdoor', on: 'metal', above: 1.44 },
   { id: 'dumpster', on: 'plastic' }, { id: 'recyclecart', on: 'plastic' }, { id: 'fooddrum', on: 'metal', round: true }, { id: 'menuboard', on: 'wood' },
-  { id: 'stonelantern', on: 'stone' }, { id: 'catbox', on: 'wood' }, { id: 'yardcrates', on: 'plastic' }, { id: 'yardwall', on: 'stone' }, { id: 'backdoor', on: 'metal', above: 1.44 },
+  { id: 'stonelantern', on: 'stone' }, { id: 'catbox', on: 'wood' }, { id: 'yardcrates', on: 'plastic' }, { id: 'yardwall', on: 'stone' },
   { id: 'backsteps', on: 'stone' },
   // (item 2032: the owner's scooter, beside the menu board)
   { id: 'scooter', on: 'plastic' },
 ]
-/** (item 1976) the back door's canopy, on the map */
-const CANOPY = THINGS.findIndex((t) => t.id === 'backdoor') + 1
+/** (item 1976) the back door's canopy, on the map; (item 2011) and the roof over the recycling */
+const CANOPIES: readonly number[] = ['backdoor', 'yardroof'].map((id) => THINGS.findIndex((t) => t.id === id) + 1)
 /** (item 1929) the strip seen from above, in 4 cm squares (item 1976: and on through the house to the back lane); and off each of them, where the water leaves
  * it, how much of it the rain's on, how wet it is */
 const OVER = rainMap([-6.3, 1.5], [-10.9, 2.86], 0.04)
@@ -180,11 +182,11 @@ const fromAt = (s: Streak) => Math.max(topAt(s.x, s.z), s.floor + 0.35)
 /** (item 1929) whether the rain gets there at all: not under the front's eave */
 const rainedOn = (x: number, z: number) => z < BEHIND || !(x > EAVE.x[0] - 0.04 && x < EAVE.x[1] + 0.04 && z < EAVE.z + 0.06)
 /** whether one there (their head, an umbrella's tip) is out in it: past the front's eave or either end of it; (item 1976) in the yard, out from under the back
- * door's canopy */
+ * door's canopy (item 2011: or the roof over the recycling) */
 const outInIt = (x: number, y: number, z: number) => {
   if (z > BEHIND) return z > EAVE.z - 0.1 || x < EAVE.x[0] || x > EAVE.x[1]
   const q = squareAt(OVER, x, z)
-  return z < GROUND.back + 0.05 && !(q >= 0 && OVER.on[q] === CANOPY && OVER.top[q] > y)
+  return z < GROUND.back + 0.05 && !(q >= 0 && CANOPIES.includes(OVER.on[q]) && OVER.top[q] > y)
 }
 /** a streak's place in the area (x, z) and where it ends (`floor`): the ground; over the eave its roof's tiles (item 1611: it was kept out of
  * the eave's whole column), not its edge; none in the door's bamboo (as far out as it reaches, 1.36: say 1.4). As many to a square metre
@@ -285,14 +287,14 @@ let CORNERS = new Float32Array(3 * 2048)
 /** each of them as it stood when it was measured: a lid come up, the piece moved, its film's put away and it's measured afresh once it's still */
 type Stood = { m: THREE.Mesh; at: THREE.Matrix4 }
 const STOOD: Stood[][] = THINGS.map(() => [])
-/** what's solid of a piece and shown: not its ink lines, nor a box a pointer finds, nor what's see-through (item 2032: a moving model's own shape as it stands, never drawn itself, is:
- * `userData.rainShape`) */
+/** what's solid of a piece and shown: not its ink lines, nor a box a pointer finds, nor what's see-through (item 2011: but for the yard's roof's clear sheets,
+ * `userData.rainOn`: the rain comes down on them; item 2032: and a moving model's own shape as it stands, never drawn itself, is: `userData.rainShape`) */
 function solidOf(root: THREE.Object3D, each: (m: THREE.Mesh, pos: THREE.BufferAttribute) => void) {
   root.traverse((o) => {
     const m = o as THREE.Mesh
     if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || (m as THREE.InstancedMesh).isInstancedMesh || Array.isArray(m.material)) return
     const mat = m.material as THREE.Material, pos = m.geometry?.attributes.position as THREE.BufferAttribute | undefined
-    if (!pos || (!mat?.visible && !m.userData.rainShape) || mat.transparent || !mat.colorWrite || mat.side === THREE.BackSide) return
+    if (!pos || (!mat?.visible && !m.userData.rainShape) || (mat.transparent && !m.userData.rainOn) || !mat.colorWrite || mat.side === THREE.BackSide) return
     for (let a: THREE.Object3D | null = m; a && a !== root; a = a.parent) if (!a.visible) return
     each(m, pos)
   })
@@ -322,7 +324,7 @@ function findThings(g: THREE.Object3D) {
 /** the `i`-th of them laid on the map as it stands now (moved in the editor, a lid up), in the drips' frame (`g`'s), and under the rain's film */
 function measureThing(i: number, g: THREE.Object3D, film: ThingFilm) {
   liftOff(OVER, i + 1)
-  const root = FOUND[i], run = RUNS[i], still = STOOD[i], at: number[] = [], ways: number[] = [], above = THINGS[i].above ?? -Infinity
+  const had = STOOD[i].length > 0, root = FOUND[i], run = RUNS[i], still = STOOD[i], at: number[] = [], ways: number[] = [], above = THINGS[i].above ?? -Infinity
   still.length = 0
   let top = GROUND_Y
   if (root?.parent) {
@@ -352,6 +354,8 @@ function measureThing(i: number, g: THREE.Object3D, film: ThingFilm) {
   if (!off.area) at.length = ways.length = 0
   film.set(i, new Float32Array(at), new Int8Array(ways), top, THINGS[i].round)
   filmOver(OVER, [EAVE.x[0] - 0.04, EAVE.x[1] + 0.04, EAVE.z + 0.06, 0])
+  // (item 2011: a roof come, moved or gone: what was under it, or is now, to be laid again after it)
+  if ((had || still.length) && CANOPIES.includes(i + 1)) for (let j = 0; j < THINGS.length; j++) if (!CANOPIES.includes(j + 1)) STOOD[j].length = 0
 }
 /** (item 1929) how wet each of them looks this frame, it raining `k` hard on them (0: not): soaked in some seconds, dry again in a couple of minutes; its
  * film put away while its lid's up or it's being moved, and laid afresh where it's come to stand */
