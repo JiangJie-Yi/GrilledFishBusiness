@@ -19,9 +19,9 @@ import { phoneLeft } from './lostPhones'
 export type QrSeat = PlaceAt & { card: readonly [number, number, number]; n: number }
 /** `from`, `into`: out of the drawer at their place to begin with, into it at the end (else their pocket) */
 type Act = { id: number; what: QrAct; t0: number; seat: QrSeat; read: boolean; sent: boolean; beat: QrBeat; from: boolean; into: boolean; drawer: DrawerBeat }
-/** those out now, by whose; how many of each there've been; `order`, `pay`: what the card's used for (QR_USE); `cards` (item 1965: those who'd have paid by card, paysByPhone): each put off
- * by hand to measure a night without it (tests/e2e/_night1965.mjs, outside git) */
-export const QR = keep(import.meta.hot, 'QR', { ...QR_USE, cards: true, acts: new Map<number, Act>(), done: { order: 0, pay: 0, bill: 0, take: 0 } })
+/** those out now, by whose; how many of each there've been; `order`, `pay`: what the card's used for (QR_USE), each put off by hand to measure a night without it (tests/e2e/_night1965.mjs,
+ * outside git) */
+export const QR = keep(import.meta.hot, 'QR', { ...QR_USE, acts: new Map<number, Act>(), done: { order: 0, pay: 0, bill: 0, take: 0 } })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __qr: QR })
 /** as many as are drawn at once (QrPhones): one more's taken out as another's put away */
 export const QR_MOST = 4

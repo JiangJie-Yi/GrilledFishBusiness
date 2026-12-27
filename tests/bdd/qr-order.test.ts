@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { byPhone, newQrBeat, paysByPhone, QR_BEATS, QR_S, qrBeat, sitsAgain, type QrAct } from '@/game/guests/qrOrder'
+import { byPhone, newQrBeat, ordersHere, paysByPhone, paysSat, QR_BEATS, QR_S, QR_USE, qrBeat, sitsAgain, type QrAct } from '@/game/guests/qrOrder'
 import { comesAt, isChild, kindOf } from '@/data/guests'
 import { paysAtTill, paysByCard, type Tab } from '@/game/money/till'
 
@@ -40,6 +40,17 @@ feature('座位的 QR 碼：拿手機掃一下就點餐，吃完也用手機付'
     then('十位裡只剩一兩位去櫃台', (w) => { const n = w.till.length / w.all.length; expect(n).toBeGreaterThan(0.06); expect(n).toBeLessThan(0.2) })
     and('有人在櫃台時會在座位上付的，沒人在時也一樣', (w) => { for (const id of w.all) if (paysByPhone(id)) expect(paysByPhone(id, undefined, false)).toBe(true) })
     but('阿公阿嬤多半還是走到櫃台', () => { const old = of('grandpa', 'grandma', 'ama', 'monk'); expect(old.filter((id) => paysByPhone(id, undefined, false)).length / old.length).toBeLessThan(0.45) })
+  })
+  // (the owner's word for the card is 「做為點餐用」: paying by it is ours, to be put off by itself)
+  scenario('掃碼點餐與座位付款是兩個分開的開關', ({ given, when, then, and, but }) => {
+    const orders = (use: typeof QR_USE, ids: number[]) => ids.filter((id) => ordersHere(use, id)).length, pays = (use: typeof QR_USE, ids: number[]) => ids.filter((id) => paysSat(use, id)).length
+    given('平常兩個都開著', (w) => { w.all = IDS.filter((id) => !isChild(id)).slice(0, 2000); expect(QR_USE).toEqual({ order: true, pay: true }) })
+    when('只關掉付款', (w) => { w.use = { ...QR_USE, pay: false } })
+    then('照樣掃碼點餐', (w) => { expect(orders(w.use, w.all)).toBe(orders(QR_USE, w.all)); expect(orders(w.use, w.all)).toBeGreaterThan(0) })
+    but('每一位都到櫃台付，沒有人坐著就付掉', (w) => { expect(pays(w.use, w.all)).toBe(0); expect(w.all.some((id: number) => paysSat(w.use, id, undefined, false))).toBe(false) })
+    when('只關掉點餐', (w) => { w.use = { ...QR_USE, order: false } })
+    then('每一位都用喊的點', (w) => { expect(orders(w.use, w.all)).toBe(0) })
+    and('在座位上付款的還是一樣多', (w) => { expect(pays(w.use, w.all)).toBe(pays(QR_USE, w.all)) })
   })
   // (item 1965: 13 of a night's 36 at the till, where six pay at it: done at the toilet, the fridge or on a call, they'd gone straight up to it from there)
   scenario('最後一口吃完時人正好離開座位（洗手間、冰箱、講電話）', ({ then, and, but }) => {

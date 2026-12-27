@@ -111,5 +111,6 @@ feature('收銀台旁那一疊菜單', () => {
     given('2、5、9 號座的抽屜各有一份', () => { w.all = newMenus(); for (const s of [2, 5, 9]) { const m = takeMenu(w.all, 0, s)!; layMenu(m, 0); stowMenu(m) } })
     then('夠一趟了', () => expect(menusDue(w.all, 0, FETCH_MOST).length).toBeGreaterThanOrEqual(FETCH_FROM))
     and('從 8 號座出發，先收 9 號，再來 5 號、2 號', () => expect(menusDue(w.all, 8, FETCH_MOST).map((m) => m.seat)).toEqual([9, 5, 2]))
+    and('有人坐著的座位先不去開他的抽屜', () => { expect(menusDue(w.all, 8, FETCH_MOST, (s) => s !== 9).map((m) => m.seat)).toEqual([5, 2]); expect(menusDue(w.all, 8, FETCH_MOST, () => false)).toEqual([]) })
   })
 })

@@ -35,6 +35,10 @@ export function paysByPhone(id: number, mate?: number, manned = true): boolean {
   if (isChild(id)) return mate !== undefined && !isChild(mate) && paysByPhone(mate, undefined, manned)
   return byPhone(id) || (paysByCard(id) && unit2(id, 1965) < CARD_SHARE) || (!manned && (SHARE[kindOf(id).kind] ?? 0.5) >= KNOWS_HOW && unit2(id, 1966) < UNMANNED_SHARE)
 }
+/** whether customer `id` orders by the card at their place, and whether they pay by it there, `use` the two switches (QR_USE), each its own: ordering off, everyone calls it out (or over a
+ * menu) and those who'd pay sat still do; paying off, those who order by it still do, and everybody's up to the till as before */
+export const ordersHere = (use: { order: boolean }, id: number, mate?: number) => use.order && byPhone(id, mate)
+export const paysSat = (use: { pay: boolean }, id: number, mate?: number, manned = true) => use.pay && paysByPhone(id, mate, manned)
 /**
  * (item 1965) One who'd had all they ordered while they were off their stool (at the toilet, the fridge, on a call by the wall): whether they sit at it again before they go, their bill to pay
  * on their phone there (`owes`, `pays`), or that phone in the drawer at their place yet (`phone`). Not one off in a huff (`content` false). All of them went straight up to the till: over a

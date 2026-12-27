@@ -265,7 +265,7 @@ import { BAR_MENUS, DOWN as MENU_DOWN, FIND, GET as MENU_GET, LAY as MENU_LAY, m
 import { MenusOut } from './guestbar/menuPile'
 import { cardInstead, menuAt, onPile, wantsMenu } from '@/game/service/menus'
 import { QrPhones } from './guestbar/qrPhones'
-import { byPhone, hasPhoneOut, paysByPhone, sitsAgain, type QrAct } from '@/game/guests/qrOrder'
+import { hasPhoneOut, ordersHere, paysSat, sitsAgain, type QrAct } from '@/game/guests/qrOrder'
 import { cardAt } from './roasting/lipPlan'
 import { servedWarm } from '@/game/stock/fridgeTemp'
 import { arrivals, buyCase, caseCost } from '@/game/stock/drinkStock'
@@ -4314,9 +4314,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** whether `s` orders and pays by the card at their place (game/guests/qrOrder); not with a dish more to have for the sake of whoever's looking after them (item 1945): that's asked
    * of them, face to face */
   const mateOf = (s: Shown) => guestsRef.current.find((x) => x.id === s.id)?.partner
-  const onPhone = (s: Shown) => QR.order && byPhone(s.id, mateOf(s))
+  const onPhone = (s: Shown) => ordersHere(QR, s.id, mateOf(s))
   /** (item 1965) and whether they pay by it there: more of them with nobody of its own at the till */
-  const paysOn = (s: Shown) => QR.pay && (byPhone(s.id, mateOf(s)) || (QR.cards && paysByPhone(s.id, mateOf(s), cashierIn())))
+  const paysOn = (s: Shown) => paysSat(QR, s.id, mateOf(s), cashierIn())
   /** their phone out for it, on this frame: 'sent' as it's done (what they'd like sent; what they've had paid), 'over' as it's away again; null, at it, or waiting for their hands to be free */
   const phoneAct = (s: Shown, what: QrAct): 'sent' | 'over' | null => {
     if (QR.acts.has(s.id)) return qrTurn(s.id, clock.current)
