@@ -14687,8 +14687,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       } else if (w.phase === 'lent') {
         if (stockAtIt()) {
           if (STOCKER_FIG.o && PART_STOCK.in) w.pos.copy(STOCKER_FIG.o.position).setY(home.at.y)
-          // (the stock keeper come in for the evening, waiting to: his again)
-          if (thinks()) PART_STOCK.call = !!stocker || winding() || calledBack({ dirty: dirtyLeft().length, bench: BENCH.ids.length > 0, sink: PLATE_RACK.n <= 0 || sinkWants('wash', false, 1, staffSink(dirty.current, PILE.n)) === 'now' ? 'now' : null })
+          // (the stock keeper come in for the evening, waiting to: his again; or their own break, or their hours, up)
+          if (thinks()) PART_STOCK.call = !!stocker || offToday(wi) || winding() || calledBack({ dirty: dirtyLeft().length, bench: BENCH.ids.length > 0, sink: PLATE_RACK.n <= 0 || sinkWants('wash', false, 1, staffSink(dirty.current, PILE.n)) === 'now' ? 'now' : null })
         } else {
           w.pos.copy(PART_STOCK.at); w.yaw = w.look = PART_STOCK.yaw
           go([...homeToLane(wi), w.pos.clone()], 'back')
