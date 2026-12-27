@@ -467,7 +467,8 @@ function atBoard(j: PlaterJob, t: number, shop: PlaterShop): boolean {
 // ---- the plates: off a pile into his arms, and down onto another
 
 /** his hands by a stack's foot in his arms (under it), and round it by its rims on a pile (up from its foot, back toward him), his own units */
-const UNDER = { x: 0.13, y: -0.064, z: -0.02 }, RIM = { x: 0.03, y: 0.02, z: -0.09 }
+// (item 2012: under the near half of it, as far out as his arms go)
+const UNDER = { x: 0.13, y: -0.064, z: -0.12 }, RIM = { x: 0.03, y: 0.02, z: -0.09 }
 const IN_ARMS = new THREE.Vector3(0, 0.4243, 0.4)
 /** a round plate he carries, its radius (his own units) */
 const HELD_R = PLATE_DIMS.round.w / 2 / STAFF_SCALE

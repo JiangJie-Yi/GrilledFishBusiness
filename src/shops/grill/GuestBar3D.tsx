@@ -163,7 +163,7 @@ import { BOWL_ACROSS, CLEAR_MOST, OBON_OUT, bowlWithPlate, bowlsGoWith, carriedB
 import { paperAt, paperLen, paperStackDelta, paperStart, paperWhere, paperWipe } from '@/game/service/barPaper'
 import { BAR_APART, CLEAR_BEAT, CLEAR_LEN, CLOTH_IN, DISH_BACK, DISH_OFF, HAND_UP, MAT_AT, PAIR_BY, PAIR_FROM, PASS, PUT, SQUARE_BACK, STRIP, clearAt, clearSkip, clearStart, clearWay, clothInHand, crumpleAt, dishAway, handLow,
   holdBehind, newClothAt, newCrumple, pairOut, paperOff, passHand, passNext, passSpeed, passStart, passStroke, putAt, putOver, putUp, roundUp, sidePace, slowIn, slowOut,
-  strokeAt, trayFrom, type WipePass } from '@/game/service/barWipe'
+  putFacing, strokeAt, trayFrom, type WipePass } from '@/game/service/barWipe'
 import { LAY_MAT, MAT_OUT, PALM, RIDGES, matAt, newMatNow, newOutNow, newPalmNow, outAt, palmAt, palmOut } from '@/game/service/placemat'
 import { barReady, layJob, papersToLay, prepStart, sweepJob, TIDY_S, wipeJob, type BarRound } from '@/game/service/barPrep'
 import { SET_DOWN, SET_UP, setAt, setAwayAt, setDown, setJob, setLen, setLoadIndex, setLoadS, setLoaded, setReach, setSteps, wantsSet, type SetRound, type SetStep,
@@ -15053,10 +15053,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           w.putWas = w.put?.seat
           w.put = putFor(wi, w.seat)
         }
-        const d = w.put ? offSquare(w.pos, w.put.seat) : Infinity, k = w.put ? putAt(d) : 0
+        const yaw = w.look ?? w.yaw, dx = w.put ? w.put.at.x - w.pos.x : 0, dz = w.put ? w.put.at.z - w.pos.z : 0
+        const rx = dx * Math.cos(yaw) - dz * Math.sin(yaw), fz = dx * Math.sin(yaw) + dz * Math.cos(yaw)
+        const d = w.put ? offSquare(w.pos, w.put.seat) : Infinity, k = w.put ? putAt(d) * putFacing(Math.atan2(rx, fz)) : 0
         if (w.put && k > 0) {
-          const yaw = w.look ?? w.yaw, dx = w.put.at.x - w.pos.x, dz = w.put.at.z - w.pos.z
-          const rx = dx * Math.cos(yaw) - dz * Math.sin(yaw), fz = dx * Math.sin(yaw) + dz * Math.cos(yaw)
           w.trayOff = trayFrom(k, OBON_AT[2] * STAFF_SCALE, Math.atan2(rx, fz), Math.hypot(rx, fz), w.trayOff ?? [0, 0])
           // (item 1420: and turned about its middle as it goes, square to the counter on it, its long side along it, whichever way they came up)
           w.trayTurn = wrapPi(barYaw(w.put.seat) - yaw) * k
@@ -15524,7 +15524,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         to[1] = off ? off[1] / STAFF_SCALE - OBON_AT[2] : 0
         o.userData.trayOff = to
         o.userData.trayTurn = w.trayTurn
-      } else if (o) { o.userData.trayOff = undefined; o.userData.trayTurn = undefined }
+        // (item 2012: how far out to that side it is, on the one hand under its middle)
+        o.userData.trayByHand = w.put ? 0 : binEase(w.aside ?? 0)
+      } else if (o) { o.userData.trayOff = undefined; o.userData.trayTurn = undefined; o.userData.trayByHand = 0 }
       // (item 1381: at the bins, the tray kept in the left hand as the right works (StaffFigure, ownerWalker: put by while both hands are at a job))
       // (item 1392: and at a place on the round for the pairs, rests and dishes, at the cabinets with the settings and at a place setting them:
       // the left hand on its rim all the while (chHands, setHands); put by as the hands went out, what was on it was drawn on nothing)

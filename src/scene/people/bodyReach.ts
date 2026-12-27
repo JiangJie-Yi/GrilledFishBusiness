@@ -47,7 +47,7 @@ export const SHORT_DEV: { off: boolean; seen?: (f: FigureReach, s: THREE.Vector3
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __shortArm: SHORT_DEV })
 
 const B = new THREE.Matrix4(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), V = new THREE.Vector3(), W = new THREE.Vector3(), AX = new THREE.Vector3(), S3 = new THREE.Vector3(), P3 = new THREE.Vector3()
-const OWNED = new THREE.Vector3(), PIV = new THREE.Vector3(), HEAD = new THREE.Vector3(), FACE = new THREE.Vector3(), FACE0 = new THREE.Vector3(), UPWARD = new THREE.Vector3(0, 1, 0), NONE = newReach(), TURNED = newReach()
+const AHEAD = new THREE.Vector3(0, 0, 1), OWNED = new THREE.Vector3(), PIV = new THREE.Vector3(), HEAD = new THREE.Vector3(), FACE = new THREE.Vector3(), FACE0 = new THREE.Vector3(), UPWARD = new THREE.Vector3(0, 1, 0), NONE = newReach(), TURNED = newReach()
 const Q = new THREE.Quaternion(), QO = new THREE.Quaternion(), QN = new THREE.Quaternion(), QH = new THREE.Quaternion(), M4 = new THREE.Matrix4()
 const SH = [new THREE.Vector3(), new THREE.Vector3()], WR = [new THREE.Vector3(), new THREE.Vector3()], ON: (THREE.Vector3 | null)[] = [null, null], NOW = newReach(), BACK = [new THREE.Vector3(), new THREE.Vector3()]
 /** `o`'s own frame in `top`'s (above it): what's between them brought up to date */
@@ -97,7 +97,7 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
   if (any) {
     Object.assign(f.room, room)
     // (what they lean over eased as the hand comes up over it: their feet went back and forward with it)
-    f.room.edge = edgeFor(room, low); f.room.slow = room.slow; f.room.step = room.step; f.room.over = room.over; f.room.back = room.back
+    f.room.edge = edgeFor(room, low); f.room.slow = room.slow; f.room.step = room.step; f.room.over = room.over; f.room.back = room.back; f.room.slide = room.slide; f.room.bend = room.bend
     f.room.top = room.top > 0 ? room.top : topUnder(low)
     left = reachFor(SH, ON, e, unit, f.room, to)
   } else to.lx = to.lz = to.tall = to.up = to.held = to.turn = to.on = to.by = to.piv = 0
@@ -184,7 +184,14 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     const h = f.whole[0]?.o
     if (h) HEAD.set(0, HEAD_MID.up, HEAD_MID.on).applyMatrix4(under(h, ar.parent!, M3)); else HEAD.set(0, 0.79, 0.015)
     P3.applyMatrix4(M3.copy(M).invert())
-    clearOf(P3, HEAD)
+    // (and still an arm's length off: put out of their head alone, a hand after something past it was up on their brow, twice as far)
+    S3.fromArray(arm.T)
+    for (let n = 0; n < 6; n++) {
+      clearOf(P3, HEAD)
+      const far = armsLength(AHEAD, P3.x - S3.x, P3.y - S3.y, P3.z - S3.z)
+      if (far <= SHORT_ARM.most + SHORT_ARM.slack) break
+      P3.sub(S3).multiplyScalar(SHORT_ARM.most / far).add(S3)
+    }
     BACK[i].copy(P3.applyMatrix4(M)).sub(W)
     hand.position.applyMatrix4(M2).add(BACK[i]).applyMatrix4(M2.invert())
   }

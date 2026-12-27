@@ -77,7 +77,7 @@ import { BOOK, CARDS, MENU, PAPER, cardHole, cardRing, coverOffset, leafHinge, p
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { addSleeves, armOf, bodyRound, PHONE_CUFF, reachArm, sleeveCuff, sleeveShare } from './sleeves'
 import { applyReach, newFigureReach, undoReach } from './bodyReach'
-import { AT_WORK, CHILD_FETCHING, FETCHING, overEdge, POSED, REACHING, type Room } from '@/game/staff/shortArm'
+import { AT_THE_LEAF, AT_WORK, CHILD_FETCHING, FETCHING, overEdge, POSED, REACHING, type Room } from '@/game/staff/shortArm'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { cloth, curls } from './patterns'
 import type { Mood } from './people'
@@ -3494,7 +3494,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       // (over the bar they're sat at, or the till's marble as they pay: how far off its edge is, how high its top, in their own measure)
       const atBar = !walking && !ground && seat === SEAT, own = fit * spec.size
       if (atBar) { overIt.bar.top = barNow; overIt.bar.edge = BAR_NEAR / own } else { overIt.till.top = TILL_OVER / own; overIt.till.edge = TILL_NEAR / own - payNearer(spec.size) / 1.3 / own }
-      reachBy.current = fe ? (spec.size < 0.85 ? CHILD_FETCHING : FETCHING) : rk > 0 || eating || sipping || souping || chopMove || dashNow || workNow || gearOn || rice.k > 0 || onPull || poseNow === 'Wipe' || pose === 'Wash' ? (atBar ? overIt.bar : reachEasy?.() ? overIt.till : pose === 'Wash' ? AT_WORK : REACHING) : POSED
+      reachBy.current = fe ? (fe.take < 0.02 && !fe.has && !(fe.rise > 0) ? AT_THE_LEAF : spec.size < 0.85 ? CHILD_FETCHING : FETCHING) : rk > 0 || eating || sipping || souping || chopMove || dashNow || workNow || gearOn || rice.k > 0 || onPull || poseNow === 'Wipe' || pose === 'Wash' ? (atBar ? overIt.bar : reachEasy?.() ? overIt.till : pose === 'Wash' ? AT_WORK : REACHING) : POSED
       if (import.meta.env?.DEV) fig.body.userData.reachAct = fe ? 'fetch' : rk > 0 ? 'pay' : souping ? 'soup' : dashNow ? 'dash' : sipping ? 'sip' : chopMove ? 'chops' : workNow ? 'work' : gearOn ? 'gear' : rice.k > 0 ? 'rice' : onPull ? 'pull' : eating ? 'eat' : `as ${pose ?? '-'}`
       // (the bowl in their hands, from when they've hold of it till it's down again: midway between them, as they are, tipped with them)
       if (soupKey) {

@@ -1437,6 +1437,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (item 1406) and out from where it's held (their own frame: across to their +x, on out before them): put down on the bar beside a place
        * as they clear it, and taken up again */
       trayOff?: [number, number]
+      /** (item 2012) how far out to a side of them it's held on the one hand (0 to 1) */ trayByHand?: number
       /** (item 1420) and turned about its middle as it's put down there (radians, about their up): square to the counter whichever way they
        * came up to it */
       trayTurn?: number
@@ -1918,7 +1919,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (act) layWaistActing(act, fig.body, fig.waist)
     if (home) layWaistActing(home.a, fig.body, fig.waist)
     // (item 1406: and put down on the bar beside a place they clear: where it is from them)
-    const offX = trays ? job?.trayOff?.[0] ?? 0 : 0, offZ = trays ? job?.trayOff?.[1] ?? 0 : 0, trayTurn = trays ? job?.trayTurn ?? 0 : 0
+    const offX = trays ? job?.trayOff?.[0] ?? 0 : 0, offZ = trays ? job?.trayOff?.[1] ?? 0 : 0, trayTurn = trays ? job?.trayTurn ?? 0 : 0, aside = trays && holder && !job?.trayDown ? job?.trayByHand ?? 0 : 0
     // (item 1829: back from their own tray as it's lifted up before their chin (over the sink's top, by the bins): leant into their walk, their head down to what they're at, its
     // near edge was in their face, 5 cm of it)
     {
@@ -2050,10 +2051,12 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       // (item 1420: under the oblong tray's short ends, turned with it as it's put down)
       // (with it put by for something else held before them (a takeaway's bag, the skewers): out for that as they were)
       const out = trays && holder && !job?.trayDown
-        ? HAND_OUT.set(sd * OBON_HAND_X, 0, -0.02).applyAxisAngle(UP_Y, trayTurn).add(STEADY_P.set(offX, OBON_HAND_Y + lift, OBON_AT[2] + offZ))
+        ? HAND_OUT.set(sd * OBON_HAND_X * (sd * offX > 0 ? 1 - aside : 1), 0, -0.02).applyAxisAngle(UP_Y, trayTurn).add(STEADY_P.set(offX, OBON_HAND_Y + lift, OBON_AT[2] + offZ))
         : HAND_OUT.set(sd * (holder ? 0.13 : 0.12) + (holder ? offX : 0), holder ? TRAY_AT[1] - 0.04 + lift : 0.22, holder ? TRAY_AT[2] - 0.02 + offZ : 0.26)
       if (steady) out.lerp(STEADY_P.copy(out).applyMatrix4(STEADY_M), 1 - hug)
-      hand.position.lerpVectors(rest, out, hold)
+      // (item 2012: held out to a side of them it's on that side's hand, under its middle, as they toss off it; the other's off it: at its far end and its near, the one was half as far
+      // again as an arm goes)
+      hand.position.lerpVectors(rest, out, sd * offX > 0 ? hold : hold * (1 - aside))
       if (!holder) hand.position.z += swing
       else if (hold < 1) hand.position.z += swing * (1 - hold)
       hand.rotation.x = holder ? -1.1 * hold : 0
@@ -2408,7 +2411,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       fig.tray.matrixWorldNeedsUpdate = true
     }
     // (item 2012, last of all: their hands no further off than a short arm goes, their body after them; sat, from the waist up; at something of the shop's, off the floor for it if need be)
-    applyReach(reaching, dt, satK > 0.5 ? SAT : walk > 0.5 ? CARRYING : job?.byBar ? BY_THE_BAR : reachK.current > 0.002 ? AT_WORK : home || phoning || holder || job?.prep || job?.shape !== undefined || job?.scrub !== undefined || job?.sweep !== undefined || job?.mopping !== undefined
+    applyReach(reaching, dt, satK > 0.5 ? SAT : walk > 0.5 && !(job?.trayOff && !aside) ? CARRYING : job?.byBar ? BY_THE_BAR : reachK.current > 0.002 ? AT_WORK : home || phoning || holder || job?.prep || job?.shape !== undefined || job?.scrub !== undefined || job?.sweep !== undefined || job?.mopping !== undefined
       || job?.floorWipe !== undefined || job?.broom || job?.mop || oneK.current > 0.002 || toCloth > 0.001 ? WORKING : POSED)
   })
   // (clicked: the owner's ways with them (App's popover, item 348); the same handler from one redraw to the next (item 374: a new one each

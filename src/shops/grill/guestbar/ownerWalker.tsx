@@ -444,10 +444,12 @@ function OwnerWalkerImpl() {
       // (where the hand is when no job has it: at the tray's end as far as he's taken it up, else where it rests)
       const base = HOLD_BASE[h.upper ? 1 : 0]
       if (holds && o.parent) {
-        OWNER_HAND.set((h.upper ? 1 : -1) * OBON_HAND_X, 0, -0.02).applyAxisAngle(UP, trayTurn)
+        // (item 2012: out to a side of him on that hand, under its middle; the other off it: as the staff's)
+        const aside = (o.parent.userData.trayByHand as number | undefined) ?? 0, there = (h.upper ? 1 : -1) * (trayOff?.[0] ?? 0) > 0, off = there ? 0 : aside
+        OWNER_HAND.set((h.upper ? 1 : -1) * OBON_HAND_X * (there ? 1 - aside : 1), 0, -0.02).applyAxisAngle(UP, trayTurn)
           .add(HOLD_P.set(OBON_AT[0] + (trayOff?.[0] ?? 0), OBON_HAND_Y + trayLift, OBON_AT[2] + (trayOff?.[1] ?? 0)))
         base.copy(parent.worldToLocal(o.parent.localToWorld(OWNER_HAND))).sub(palm)
-        base.lerpVectors(h.at, base, carryK)
+        base.lerpVectors(h.at, base, carryK * (1 - off))
       } else base.copy(h.at)
       // (item 1851: down to a cat, his arm all the way out to his hand)
       // (item 1931: and to a drinks fridge's door and in to its shelves, both of them)
