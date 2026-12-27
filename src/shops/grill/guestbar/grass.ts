@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { Sprigs } from '@/scene/props/foliage'
+import { Sprigs, type P3 } from '@/scene/props/foliage'
 
 /**
  * The grass on the ground before the shop, a blade at a time (item 2006, as every plant there: scene/props/foliage; it was a picture of a tuft on
@@ -28,12 +28,12 @@ function tuft(kind: number, turn: number): Sprigs {
   if (kind === 0) {
     for (let i = 0; i < 8; i++) {
       const [a, x, z] = round(8, i), arch = i % 2 === 0
-      s.blade(x, z, a, h * (arch ? 0.55 + rnd() * 0.3 : 0.75 + rnd() * 0.25), w * (arch ? 0.34 + rnd() * 0.16 : 0.12 + rnd() * 0.08), 0.0075 + rnd() * 0.002, DARK, MONDO[i % 2], arch)
+      s.blade(x, z, a, h * (arch ? 0.55 + rnd() * 0.3 : 0.75 + rnd() * 0.25), w * (arch ? 0.34 + rnd() * 0.16 : 0.12 + rnd() * 0.08), 0.0105 + rnd() * 0.003, DARK, MONDO[i % 2], arch)
     }
   } else if (kind === 1) {
     for (let i = 0; i < 8; i++) {
       const [a, x, z] = round(8, i), up = h * (0.5 + rnd() * 0.5), out = w * (0.08 + rnd() * 0.24)
-      s.blade(x, z, a, up, out, 0.0055 + rnd() * 0.0015, FINE0, FINE[i % 2])
+      s.blade(x, z, a, up, out, 0.0085 + rnd() * 0.002, FINE0, FINE[i % 2])
       // (its seed head: a grain or two along its tip)
       if (i % 4 === 0) s.blade(x + Math.cos(a) * out * 0.8, z + Math.sin(a) * out * 0.8, a + 0.5, h * 0.17, w * 0.05, 0.0065, HEAD0, SEED, false, up * 0.86)
     }
@@ -48,26 +48,26 @@ function tuft(kind: number, turn: number): Sprigs {
       }
     }
     // (its flower: a ball of white, the four faces of it seen from over it)
-    const f = 0.0105, y = h * 0.86, fx = foot * 0.3 * (turn ? -1 : 1)
+    const f = 0.0125, y = h * 0.84, fx = foot * 0.3 * (turn ? -1 : 1)
     s.blade(0, 0, turn, y, fx, 0.0028, CLOVER0, STALK)
     for (let k = 0; k < 4; k++) {
       const p = (q: number): [number, number, number] => [fx + Math.cos((q * Math.PI) / 2) * f, y - f * 0.2, Math.sin((q * Math.PI) / 2) * f]
-      s.tri([p(k + 1), p(k), [fx, y + f * 1.1, 0]], [[0, 0], [0, 1], [1, 0.5]], [CREAM, CREAM, WHITE], 'petal')
+      s.tri([p(k + 1), p(k), [fx, y + f * 0.75, 0]], [[0, 0], [0, 1], [1, 0.5]], [CREAM, CREAM, WHITE], 'petal')
     }
   } else {
     for (let i = 0; i < 4; i++) {
       const [a, x, z] = round(4, i)
-      s.blade(x, z, a, h * (0.22 + rnd() * 0.22), w * (0.2 + rnd() * 0.14), 0.0075, FOX0, FOX[i % 2])
+      s.blade(x, z, a, h * (0.22 + rnd() * 0.22), w * (0.2 + rnd() * 0.14), 0.0105, FOX0, FOX[i % 2])
     }
     for (let i = 0; i < 3; i++) {
       const [a, x, z] = round(3, i), up = h * (0.62 + rnd() * 0.24), out = w * (0.12 + rnd() * 0.12), c = Math.cos(a), sn = Math.sin(a)
       s.blade(x, z, a, up, out, 0.0034, FOX0, HEAD0)
-      // (its head nodding on past the stem's end: a long lozenge, thick at its middle)
-      const L = h * 0.21, o: [number, number, number] = [x + c * out * 0.96, up * 0.985, z + sn * out * 0.96], e: [number, number, number] = [o[0] + c * L * 0.75, o[1] + L * 0.5, o[2] + sn * L * 0.75]
-      const m = o.map((q, k) => q + (e[k] - q) * 0.45), b = 0.0085
-      const l: [number, number, number] = [m[0] - sn * b, m[1] + b * 0.5, m[2] + c * b], r: [number, number, number] = [m[0] + sn * b, m[1] + b * 0.5, m[2] - c * b]
-      s.tri([o, r, l], [[0, 0.5], [0.45, 1], [0.45, 0]], [HEAD0, HEAD, HEAD])
-      s.tri([l, r, e], [[0.45, 0], [0.45, 1], [1, 0.5]], [HEAD, HEAD, HEAD])
+      // (its head on the stem's end, slim, on the way its stem goes and nodding over at its middle: widest there)
+      const tip: P3 = [x + c * out, up, z + sn * out], L = h * 0.3, b = 0.0046
+      const mx = tip[0] + c * L * 0.2, my = up + L * 0.44, mz = tip[2] + sn * L * 0.2
+      const l: P3 = [mx - sn * b, my, mz + c * b], r: P3 = [mx + sn * b, my, mz - c * b], e: P3 = [tip[0] + c * L * 0.62, up + L * 0.72, tip[2] + sn * L * 0.62]
+      s.tri([tip, r, l], [[0, 0.5], [0.45, 1], [0.45, 0]], [HEAD0, HEAD, HEAD])
+      s.tri([l, r, e], [[0.45, 0], [0.45, 1], [1, 0.5]], [HEAD, HEAD, HEAD0])
     }
   }
   return s

@@ -123,7 +123,7 @@ C = {k: leaf_lin(v) for k, v in {
 # (each bloom: its rings of petals, each so many, how far its petals lean from the way it faces (rad), how long and wide (of its half size),
 # how far their ends turn up; round-ended (4 faces) or pointed (2); its petals' colours, foot and end; its heart)
 BLOOMS = {
-    "mumWhite": ([(9, 1.32, 1.0, 0.46, 0.1, 2)], "whiteIn", "white", 0.26), "mumYellow": ([(9, 1.32, 1.0, 0.46, 0.1, 2)], "yellowIn", "yellow", 0.26),
+    "mumWhite": ([(11, 1.32, 1.12, 0.44, 0.1, 2)], "whiteIn", "white", 0.28), "mumYellow": ([(11, 1.32, 1.12, 0.44, 0.1, 2)], "yellowIn", "yellow", 0.28),
     "ballWhite": ([(9, 1.35, 0.98, 0.5, 0.35, 2), (7, 0.85, 0.86, 0.46, 0.3, 2), (5, 0.35, 0.72, 0.42, 0.25, 2)], "whiteIn", "white", 0),
     "ballGold": ([(9, 1.35, 0.98, 0.5, 0.35, 2), (7, 0.85, 0.86, 0.46, 0.3, 2), (5, 0.35, 0.72, 0.42, 0.25, 2)], "goldIn", "gold", 0),
     "spiderGold": ([(12, 1.3, 1.05, 0.13, 0.34, 2), (8, 0.75, 0.75, 0.13, 0.3, 2)], "goldIn", "gold", 0.16),
@@ -227,7 +227,8 @@ def leaves_on(kind, path, width, side):
         g = own.uniform(0.85, 1.2)
         way = (o * 0.82 + d * 0.62 - UPV * 0.1).normalized() if sd else d
         c0, c1 = ("leaf", "leafTip") if kind == "sakaki" else ("mumLeaf", "mumLeafTip")
-        out.append((at, at + way * (L * width * own.uniform(0.9, 1.1)), L * width * (0.4 if kind == "sakaki" else 0.5), tuple(q * g for q in C[c0]), tuple(q * g for q in C[c1])))
+        big = 1.25 if kind == "sakaki" else 1.15
+        out.append((at, at + way * (L * width * big * own.uniform(0.9, 1.1)), L * width * big * (0.46 if kind == "sakaki" else 0.55), tuple(q * g for q in C[c0]), tuple(q * g for q in C[c1])))
     return out
 
 

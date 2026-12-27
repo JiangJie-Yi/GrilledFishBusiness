@@ -15,8 +15,8 @@ function partsOf(file: string): Part[] {
 /** each plant: its model's file, its leaves' node, how many faces of them at the most */
 const PLANTS: [string, string, string, number][] = [
   ['門口的南天竹', 'backyard', 'GardenNandina', 1000], ['門口的綠竹', 'bamboo', 'BambooLeaves', 850], ['店裡的竹盆栽', 'bambooPot', 'BambooLeaves', 400],
-  ['柳樹', 'willow', 'WillowLeaves', 1100], ['招財樹', 'tillDesk', 'TreeLeaves', 400], ['神棚的榊與小菊', 'shrineVase', 'VaseCards', 550],
-  ['神棚的白金菊', 'shrineVase0', 'VaseCards', 950], ['神棚的紅粉花', 'shrineVase1', 'VaseCards', 950], ['男廁的苔玉', 'wcDecor', 'KokedamaFern', 160], ['女廁的山茶', 'wcDecor', 'CamelliaBloom', 130],
+  ['柳樹', 'willow', 'WillowLeaves', 1300], ['招財樹', 'tillDesk', 'TreeLeaves', 400], ['神棚的榊與小菊', 'shrineVase', 'VaseCards', 550],
+  ['神棚的白金菊', 'shrineVase0', 'VaseCards', 1000], ['神棚的紅粉花', 'shrineVase1', 'VaseCards', 1000], ['男廁的苔玉', 'wcDecor', 'KokedamaFern', 160], ['女廁的山茶', 'wcDecor', 'CamelliaBloom', 130],
 ]
 
 feature('葉子、花、草都是同一種做法（店主 12-27，第 2006 項）', () => {

@@ -433,25 +433,6 @@ class Piece:
             self.face(pts, cell, uv=uv, cols=cs, smooth=True)
             self.face(pts[::-1], cell, uv=uv[::-1], cols=[tuple(q * 0.8 for q in c) for c in cs[::-1]], smooth=True)
 
-    def leaflet(self, root, tip, width, cell, tint, tipt, fold=0.25):
-        """a small pointed leaf: two halves folded a little along its midrib, both sides of it"""
-        a, b_ = Vector(root), Vector(tip)
-        d = b_ - a
-        s = d.cross(Vector((0, 1, 0)))
-        s = s.normalized() if s.length > 1e-6 else Vector((1, 0, 0))
-        up = s.cross(d).normalized()
-        m = a + d * 0.42
-        l, r = m - s * width / 2 + up * fold * width, m + s * width / 2 + up * fold * width
-        cx, cy, cw, ch = CELLS[cell]
-        T, E = lin(tint), lin(tipt)
-        mid = tuple((T[i] + E[i]) / 2 for i in range(3))
-        U = lambda q, w: ((cx + 3 + q * (cw - 6)) / A, (cy + 3 + w * (ch - 6)) / A)
-        for pts, uv, cs in (((a, r, b_), ((0.5, 0), (0.9, 0.42), (0.5, 1)), (T, mid, E)), ((a, b_, l), ((0.5, 0), (0.5, 1), (0.1, 0.42)), (T, E, mid))):
-            pts = [tuple(p) for p in pts]
-            uv = [U(*q) for q in uv]
-            self.face(pts, cell, uv=uv, cols=list(cs), smooth=True)
-            self.face(pts[::-1], cell, uv=uv[::-1], cols=[tuple(q * 0.78 for q in c) for c in cs[::-1]], smooth=True)
-
     def rock(self, at, size, sd, cell="granite", tint=(1, 1, 1), moss=0.0, sub=2):
         """a boulder set in the ground: an icosphere knocked about, flat of foot; moss over its top"""
         tmp = bmesh.new()

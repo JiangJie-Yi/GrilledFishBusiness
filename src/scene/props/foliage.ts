@@ -66,7 +66,7 @@ export function leafed(m: THREE.Mesh): boolean {
   return true
 }
 
-type P3 = readonly [number, number, number]
+export type P3 = readonly [number, number, number]
 /** blades and leaves put together in code: triangles, each point its place, its place in the picture and its colour; their normals up, lit as the
  * ground they grow from is */
 export class Sprigs {

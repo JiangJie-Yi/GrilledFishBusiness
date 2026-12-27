@@ -34,7 +34,7 @@ PREVIEW = argv[1] if len(argv) > 1 else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 rnd = random.Random(23)
 npr = np.random.default_rng(23)
-A_TWIG = 16          # (so many leaves down a twig)
+A_TWIG = 20          # (so many leaves down a twig)
 
 
 def P(x, y, z):
@@ -247,7 +247,7 @@ for j, (p, d) in enumerate(hang):
         # (by turns to one side and the other, the pair's plane turning round the twig as it goes down: body from any side)
         a_ = round_ + m * math.pi + (m // 2) * 0.9 + tone.uniform(-0.35, 0.35)
         o = side * math.cos(a_) + dd * math.sin(a_)
-        long_ = L / 128 * width * 1.5
+        long_ = L / 128 * width * 1.9
         tip = q + (o * math.sin(ang) + Vector((0, -math.cos(ang), 0))) * long_
         green = np.clip(g * 0.45 + (DEEP * (1 - f) + FRESH * f) * 0.75, 0, 1)
         leaves.leaf(q, tip, long_ * 0.17, leaf_lin(green * 0.8), leaf_lin(np.clip(green * 1.12, 0, 1)), at=0.38, fold=0.2, twist=tone.uniform(-0.9, 0.9), row="blade")
