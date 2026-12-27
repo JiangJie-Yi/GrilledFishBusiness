@@ -20,8 +20,9 @@ export const BACK = 7, FADE = 0.8
 /** how many customers a night's weather leaves of a fine one's: fewer out in the rain, half in a typhoon (game/guests/flow's gaps are longer than that, but the seats are full
  * part of any night) */
 export const SKY_TRADE: Readonly<Record<Sky, number>> = { clear: 1, cloudy: 1, thunder: 0.9, rain: 0.78, typhoon: 0.5 }
-/** a shop with no night behind it yet: how many come, what one of them leaves once their food's paid for (NT$), how long past closing it shuts (minutes) */
-export const FIRST = { guests: 38, leaves: 370, late: 120 } as const
+/** a shop with no night behind it yet: how many come, what one of them leaves once their food's paid for (NT$), how long past closing it shuts (minutes): what two ordinary
+ * nights at ten seats came to (item 1965: 36 and 39 customers, 349 and 313 each, 93 and 108 minutes) */
+export const FIRST = { guests: 38, leaves: 330, late: 100 } as const
 /** what a night costs beside the wages and the food: the rent, and about the power and water */
 export const FIXED = RENT_PER_DAY + 260
 
