@@ -6,8 +6,8 @@ import { DRINKS, type DrinkId } from '@/shops/grill/bar'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { DRINK_SCALE, formOf, shapeOf, liteBodyColour, soju, KIND_OF, glassAlpha } from './drinkKinds'
 import { shelfTall, shelfSize } from './shelves'
-import { DRINK_INK, DRINK_LINE, LINE_ORDER, drinkLine, type LineOf } from './drinkLine'
-import { BOTTLE_SHAPE, BOTTLE_DRINK, LITE_PTS, LITE_FAR, farLabel, LITE_GEO, BOTTLE_GEO, LABEL_W, LABEL_H, CELL_W, CELL_H, ATLAS_COLS, cellOf, LABEL_ATLAS, labelGeo, tinted, LABEL_MAT, GLASS, CAN, FILL, PARTS, SHELF_PARTS, SHELF_LABEL, SHELF_GLASS, SHELF_METAL, shaded, shadedGlass, liteDrink, CAN_LID, LITE_CAN_LID, LITE_CAN_LID_FAR, SMALL_FAR, SMALL_LID, SMALL_LID_FAR, CAN_TAB, PACK, shadedLabel, MARBLE, DEW } from './bottleGeometry'
+import { DRINK_INK, DRINK_LINE, LINE_ORDER, bottleSize, drinkLine, type LineOf } from './drinkLine'
+import { BOTTLE_SHAPE, BOTTLE_DRINK, mouthOf, LITE_PTS, LITE_FAR, farLabel, LITE_GEO, BOTTLE_GEO, LABEL_W, LABEL_H, CELL_W, CELL_H, ATLAS_COLS, cellOf, LABEL_ATLAS, labelGeo, tinted, LABEL_MAT, GLASS, CAN, FILL, PARTS, SHELF_PARTS, SHELF_LABEL, SHELF_GLASS, SHELF_METAL, shaded, shadedGlass, liteDrink, CAN_LID, LITE_CAN_LID, LITE_CAN_LID_FAR, SMALL_FAR, SMALL_LID, SMALL_LID_FAR, CAN_TAB, PACK, shadedLabel, MARBLE, DEW } from './bottleGeometry'
 
 /** (item 1830, the owner's 「飲料櫃裡的所有飲品都要加上黑線」) the ink line round a drink where it stands (`of`: which of its drawings,
  * drinkLine). One behind another's drawn after it, so it isn't seen through the glass of the one before it */
@@ -289,10 +289,20 @@ export const DrinkBottleLite = memo(function DrinkBottleLite({ id, back = false,
   </>)
 })
 /** (`level`: how much is left in it, 1 full: drunk down sip by sip at the customer's place, and left there empty, or nearly, when they've
- * gone (the owner's, 2026-11-10: it vanished at the last moment and a glass from nowhere stood there); what's inside shown that high) */
-function DrinkBottleImpl({ id, wet = false, level = 1 }: { id: DrinkId; wet?: boolean; level?: number }) {
-  return <><group scale={DRINK_SCALE[id]}><DrinkBottleRaw id={id} wet={wet} level={level} /></group><DrinkLine id={id} of="full" /></>
+ * gone (the owner's, 2026-11-10: it vanished at the last moment and a glass from nowhere stood there); what's inside shown that high)
+ * (`open`: item 1947: its cap off, as it stands at a customer's place and as they drink from it: they drank through the cap) */
+function DrinkBottleImpl({ id, wet = false, level = 1, open = false }: { id: DrinkId; wet?: boolean; level?: number; open?: boolean }) {
+  return <><group scale={DRINK_SCALE[id]}><DrinkBottleRaw id={id} wet={wet} level={level} open={open} /></group><DrinkLine id={id} of={open ? 'open' : 'full'} /></>
 }
+/** (item 1947) a bottle's cap by itself, taken off it: the same shape, colour and line as on it, its foot at its own origin */
+export const DrinkCap = memo(function DrinkCap({ id }: { id: DrinkId }) {
+  const cap = DRINKS.find((x) => x.id === id)!.cap, shaped = shapeOf(id), { lo } = bottleSize(id)
+  const of = shaped && shaped !== 'ramune' ? BOTTLE_SHAPE[shaped] : null
+  const [g, y] = KIND_OF[id] === 'small' ? [tinted(BOTTLE_GEO.smallTop, cap), 0.074] : !of ? [tinted(BOTTLE_GEO.ramuneCap, cap), 0.182]
+    : id === 'milk' && of.foil ? [joined(`cap|${of.cap.uuid}|${of.foil.uuid}|${cap}|#f4efe2`, ['position', 'normal', 'color'], () => [[tinted(of.cap, cap), AT_Y(of.capY)], [tinted(of.foil!, '#f4efe2'), AT_Y(of.foilY)]]), 0]
+    : [tinted(of.cap, cap), of.capY]
+  return <group position-y={-lo}><group scale={DRINK_SCALE[id]}><mesh geometry={g} position-y={y} rotation-y={-Math.PI / 2} material={PARTS} /></group><DrinkLine id={id} of="cap" /></group>
+})
 /** (item 1602) a drink's parts of one material that never move apart, as one shape (made once a drink): one draw for them, where each was one
  * (a can's body, lid and ring pull, three draws of the same aluminium; a bottle's cap and the foil or collar under it; a pack's seam and its
  * straw). A customer with a can in hand drew 7 times, 2,518 triangles (the figure and its ink 2; the can 5, the one on the bar hidden while it's
@@ -315,7 +325,17 @@ function joined(key: string, keep: readonly string[], parts: () => readonly (rea
   }
   return g
 }
-function DrinkBottleRaw({ id, wet = false, level = 1 }: { id: DrinkId; wet?: boolean; level?: number }) {
+/** (item 1947) an open bottle's mouth: its lip's colour (its glass, its plastic), and what's in it, in the shade */
+const MOUTH: Partial<Record<DrinkId, readonly [string, string]>> = {
+  greenTea: ['#e6ece4', '#66763c'], cola: ['#dfe3e4', '#34190d'], sports: ['#e8f0f4', '#7fa6b8'], oolong: ['#e6e6e0', '#613812'], milk: ['#eef2f0', '#d9d3c2'], ramune: ['#c4e8f1', '#6aa3b5'],
+  shochu: ['#62a86f', '#245a30'], grapeSoju: ['#62a86f', '#245a30'], beer: ['#80501f', '#2e180a'], darkBeer: ['#4f2f16', '#170b04'], sake: ['#e6eceb', '#a9b0ac'], umeshu: ['#e6eceb', '#84561f'],
+}
+function mouthParts(id: DrinkId, body: THREE.BufferGeometry): [THREE.BufferGeometry, null][] {
+  const { lip, inside } = mouthOf(body), [a, b] = MOUTH[id] ?? ['#e6eceb', '#8a8f8c']
+  return [[tinted(lip, a), null], [tinted(inside, b), null]]
+}
+const mouth = (id: DrinkId, body: THREE.BufferGeometry) => joined(`mouth|${id}`, ['position', 'normal', 'color'], () => mouthParts(id, body))
+function DrinkBottleRaw({ id, wet = false, level = 1, open = false }: { id: DrinkId; wet?: boolean; level?: number; open?: boolean }) {
   const d = DRINKS.find((x) => x.id === id)!
   const kind = KIND_OF[id]
   const label = LABEL_MAT
@@ -356,7 +376,9 @@ function DrinkBottleRaw({ id, wet = false, level = 1 }: { id: DrinkId; wet?: boo
     <group rotation-y={-Math.PI / 2}>
       <mesh geometry={labelGeo(BOTTLE_GEO.small, id)} position-y={0.036} material={label} />
       {wet && <mesh geometry={BOTTLE_GEO.small} position-y={0.036} material={DEW} scale={[1.02, 1, 1.02]} />}
-      <mesh geometry={tinted(BOTTLE_GEO.smallTop, d.cap)} position-y={0.074} material={PARTS} />
+      {/* (opened: the drink in its mouth, a hair within its rim) */}
+      {open ? level > 0.03 && <mesh geometry={tinted(BOTTLE_GEO.smallTop, d.color)} position-y={0.0706} scale={[0.82, 1, 0.82]} material={PARTS} />
+        : <mesh geometry={tinted(BOTTLE_GEO.smallTop, d.cap)} position-y={0.074} material={PARTS} />}
     </group>
   )
   // the bottles proper, each shaped as it is in a shop: the beer's long neck, the sake's slim shoulder, the big tea bottle
@@ -374,9 +396,11 @@ function DrinkBottleRaw({ id, wet = false, level = 1 }: { id: DrinkId; wet?: boo
       {/* (its cap, and the foil round the beer's neck, the sake's paper collar: one shape, item 1602) */}
       {shaped.foil ? (() => {
         const foil = f === 'beer' ? '#d4b04a' : id === 'umeshu' ? '#b8261c' : '#f4efe2', ring = shaped.foil
+        // (opened: the foil or the collar left round its neck, and its mouth; the milk's paper cap off it whole)
+        if (open) return <mesh geometry={id === 'milk' ? mouth(id, shaped.body) : joined(`open|${id}`, ['position', 'normal', 'color'], () => [[tinted(ring, foil), AT_Y(shaped.foilY)], ...mouthParts(id, shaped.body)])} material={PARTS} />
         return <mesh geometry={joined(`cap|${shaped.cap.uuid}|${ring.uuid}|${d.cap}|${foil}`, ['position', 'normal', 'color'], () => [[tinted(shaped.cap, d.cap), AT_Y(shaped.capY)],
           [tinted(ring, foil), AT_Y(shaped.foilY)]])} material={PARTS} />
-      })() : <mesh geometry={tinted(shaped.cap, d.cap)} position-y={shaped.capY} material={PARTS} />}
+      })() : open ? <mesh geometry={mouth(id, shaped.body)} material={PARTS} /> : <mesh geometry={tinted(shaped.cap, d.cap)} position-y={shaped.capY} material={PARTS} />}
     </group>
   )
   // the ramune: its pale aqua glass, the fizzy drink in it, the glass marble held up in the neck's pinch, the blue plastic cap, a paper band
@@ -387,7 +411,7 @@ function DrinkBottleRaw({ id, wet = false, level = 1 }: { id: DrinkId; wet?: boo
       <mesh geometry={glass(BOTTLE_GEO.ramune)} material={glassMat} />
       {wet && <mesh geometry={BOTTLE_GEO.ramune} material={DEW} scale={[1.006, 1, 1.006]} />}
       <mesh geometry={labelGeo(BOTTLE_GEO.ramuneLabel, id)} position-y={0.055} material={label} />
-      <mesh geometry={tinted(BOTTLE_GEO.ramuneCap, d.cap)} position-y={0.182} material={PARTS} />
+      {open ? <mesh geometry={mouth(id, BOTTLE_GEO.ramune)} material={PARTS} /> : <mesh geometry={tinted(BOTTLE_GEO.ramuneCap, d.cap)} position-y={0.182} material={PARTS} />}
     </group>
   )
 }

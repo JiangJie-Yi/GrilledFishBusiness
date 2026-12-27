@@ -39,8 +39,8 @@ export function eatBeat(m: Pick<Meal, 'of' | 'k' | 'held' | 'inHand' | 'piece' |
   if (k < TEETH_K) {
     if (mine && m.held) o.up = kept + (1 - kept) * ss(k, 0.22, 0.45)
     else {
-      o.down = ss(k, 0, 0.17)
-      o.up = ss(k, PICK_K + 0.02, 0.46)
+      o.down = ss(k, 0, 0.19)
+      o.up = ss(k, PICK_K + 0.01, 0.47)
       o.dip = k > 0.15 && k < 0.31 ? Math.sin(((k - 0.15) / 0.16) * Math.PI) : 0
       o.open = ss(k, 0.02, 0.15) * (1 - ss(k, 0.19, PICK_K))
     }

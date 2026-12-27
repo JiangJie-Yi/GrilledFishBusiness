@@ -17,7 +17,7 @@ import { feelOf } from '@/game/guests/chew'
 import { MEALS, toEat, type Meal } from '@/game/guests/meal'
 import { moodOf } from '@/scene/people/people'
 import type { Lang } from '@/data/i18n'
-import { DrinkBottle } from '@/shops/grill/dining/bottles'
+import { DrinkBottle, DrinkCap } from '@/shops/grill/dining/bottles'
 import { DrinkCup } from '@/shops/grill/dining/cups'
 import { cupped, sipWayOf } from '@/shops/grill/dining/drinkKinds'
 import { CALM_ASK, DRINKS, FUMING, EAT_FEEL, FED, KITCHEN, RICE_SEATS, PAY_REACH, WASH_SPOT, WATER_DISP, kidTreat, type DrinkId } from '@/shops/grill/bar'
@@ -32,6 +32,8 @@ import { FOLK_FIT } from './decorTex'
 import type { Shown } from './seats'
 import { SIP_S, SOUP_SIP_S } from './service'
 import { dashHand } from './condiments'
+import { OPENING, capOff, nearOf, openHands, placeOpening } from './uncapping'
+import { capIs, opensAtPlace } from '@/game/guests/uncap'
 import { parcelHand } from './parcelGift'
 import { qrHand } from './qrScan'
 import { HELD_CUP_R, HeldCup, PulledCup } from '@/shops/grill/decor/cupTube'
@@ -176,23 +178,28 @@ const CalmButton = memo(function CalmButton({ id, lang }: { id: number; lang: La
  * A seated customer's drink on the bar (its sake cup by it): as much left in it as they've not drunk; the one they sip from (the cup, or the
  * bottle) off the bar while it's up in their hand (FolkFigure's sip)
  */
-export const SeatDrink = memo(function SeatDrink({ s, id, at, cupAt, clock, level }: { s: Shown; id: DrinkId; at: [number, number, number]
-  cupAt: [number, number, number] | null; clock: { current: number }; level: number }) {
+// (item 1947: a bottle they open themselves (guestbar/uncapping), `opened`: before them as they do, its cap off and laid by it, where a cup would be)
+export const SeatDrink = memo(function SeatDrink({ s, id, at, cupAt, clock, level, opened }: { s: Shown; id: DrinkId; at: [number, number, number]
+  cupAt: [number, number, number] | null; clock: { current: number }; level: number; opened: boolean }) {
   const bottle = useRef<THREE.Group>(null)
   const cup = useRef<THREE.Group>(null)
+  const cap = useRef<THREE.Group>(null)
+  const theirs = opensAtPlace(id, cupped(id))
   useFrame(() => {
     const k = s.sipAt === undefined ? -1 : sipShare(toastSipK(clock.current - s.sipAt, SIP_S, !!s.toast))
     const up = k >= 0.2 && k < 0.86
     const sipped = cupAt ? cup.current : bottle.current
     if (sipped && sipped.visible === up) sipped.visible = !up
+    if (theirs && bottle.current) placeOpening(s, clock.current, k, id, bottle.current, cap.current)
   })
   return (
     <>
-      <group ref={bottle} position={at}><DrinkBottle id={id} wet level={level} /></group>
+      <group ref={bottle} position={at}><DrinkBottle id={id} wet level={level} open={capIs(id, cupped(id), 'set', opened) !== 'on'} /></group>
+      {theirs && opened && <group ref={cap} name="drink-cap" position={OPENING.spots[s.seat]?.cap ?? at}><DrinkCap id={id} /></group>}
       {cupAt && <group ref={cup} position={cupAt}><DrinkCup id={id} level={level > 0.01 ? 0.8 : 0} /></group>}
     </>
   )
-}, (a, b) => a.s === b.s && a.id === b.id && a.level === b.level && a.at.every((v, i) => v === b.at[i]) && (a.cupAt === null) === (b.cupAt === null))
+}, (a, b) => a.s === b.s && a.id === b.id && a.level === b.level && a.opened === b.opened && a.at.every((v, i) => v === b.at[i]) && (a.cupAt === null) === (b.cupAt === null))
 
 /** (item 1717) a cup of water from the dispenser at a place (where a drink would stand): off the bar while it's up at their mouth (`s`: the
  * one sat there, none once they've gone); (item 1792) as much water in it as is left, lower by each sip as it's set down */
@@ -228,6 +235,7 @@ const cupFullOf = (s: Shown, sip: number) => (s.phase === 'wcIn' ? (s.wc?.run ? 
  * a hand put out to the tube, the bin (FolkFigure's reach) */
 const WATER_POSE: Partial<Record<string, string>> = { pour: 'Pour', dry: 'Pour', turn: 'Pour', drink: 'Gulp' }
 
+const NEAR_AT = new THREE.Vector3()
 /** one customer's figure, moved by the bar's clock each frame (read from the ref: nothing re-renders for it) */
 // (drawn again only when what's shown of them changes (their phase, eating or not, the drink in hand, who they turn to, how they're
 // getting on), not each time the bar above them redraws, several times a second; `phase` and `drink` are passed only so it notices them)
@@ -242,7 +250,7 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
    * plate that's eaten with them (their rice, a dish from the stove: the world's), for the hand to go to */
   chopsOf?: (seat: number) => THREE.Matrix4 | null
   sideOf?: (seat: number) => THREE.Vector3 | null
-  drunk?: number }) {
+  drunk?: number; opened?: boolean }) {
   // (a drink in hand: carried back from the fridge, or up off the bar for a sip (a sake's cup for it, not its bottle); at the size it stands on
   // the bar (the hand's frame is the figure's, smaller), held round its middle)
   const cup = (!!s.drink && cupped(s.drink)) || (!s.drink && !!water)
@@ -265,7 +273,9 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
     <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(s.id).size)}><group position-y={-0.022}>{atWater ? <PulledCup turn={() => cupTurnOf(s)} full={() => cupFullOf(s, -1)} /> : <HeldCup full={() => cupFullOf(s, sipK())} />}</group></group>
   ) : s.wc && s.wc.who !== 'drink' && !sat ? undefined : fetched || (s.drink && (s.phase === 'wcBack' || sat || refill)) ? (
     <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(s.id).size)}>
-      <group position-y={cup && sat ? (s.drink === 'beer' ? -0.04 : -0.012) : -0.07}>{cup && sat ? <DrinkCup id={s.drink!} level={0.8} /> : <DrinkBottle id={fetched ?? (s.drink as DrinkId)} wet level={fetched ? 1 : 1 - (s.drunk ?? 0)} />}</group>
+      <group position-y={cup && sat ? (s.drink === 'beer' ? -0.04 : -0.012) : -0.07}>{cup && sat ? <DrinkCup id={s.drink!} level={0.8} /> : <DrinkBottle id={fetched ?? (s.drink as DrinkId)} wet level={fetched ? 1 : 1 - (s.drunk ?? 0)}
+        // (item 1947: its cap off as they drink from it; and a beer's, opened by the fridge, on its way back)
+        open={!fetched && capIs(s.drink!, cupped(s.drink!), sat ? 'set' : refill ? 'again' : 'carried', capOff(s)) !== 'on'} />}</group>
     </group>
   ) : undefined
   // (their own boundary: a customer still loading shows nothing a moment, never blanks the shop round them)
@@ -283,13 +293,13 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
     // (item 1792: a cup of water by its side: open, looked down into, the hand was in the middle of it)
     heldBy={waterHeld ? GRIP_SIDE + HELD_CUP_R / (STAFF_SCALE * folkSpec(s.id).size) : 0}
     // (item 1947: their meal, a mouthful at a time (game/guests/meal): their hand, their jaw and what's on the plate all by its clock)
-    sip={() => (s.phase === 'sit' && (s.drink || water) ? sipK() : -1)} drinkAt={() => (s.drink ? drinkOf(s.seat, cup) : water ? drinkOf(s.seat, false) : null)} meal={() => MEALS.get(s.id)}
+    sip={() => (s.phase === 'sit' && (s.drink || water) ? sipK() : -1)} drinkAt={() => (s.drink ? (s.capFront && sipK() < 0.5 ? nearOf(s.seat, NEAR_AT) : null) ?? drinkOf(s.seat, cup) : water ? drinkOf(s.seat, false) : null)} meal={() => MEALS.get(s.id)}
     // (item 1933: what their mouthful's like, the dish off the grill's as Roasting has it, else their rice's or the stove's dish's; and each beat of it heard)
     feel={() => { const m = MEALS.get(s.id); return m ? feelNow(m, s.id) : FED.has(s.id) ? EAT_FEEL.get(s.id) ?? 'tender' : RICE_SEATS.has(s.seat) ? 'soft' : feelOf(KITCHEN.seats.get(s.seat)?.[0] ?? '') }}
     chew={(beat, feel, head) => chewHeard(s.id, beat, feel, head.getWorldPosition(MOUTH_AT), GULPER[GULPS_AS[folkSpec(s.id).face]].low)}
-    // (item 1979: or both hands on their present for the owner)
+    // (item 1979: or both hands on their present for the owner; item 1947: or on their bottle, opening it)
     // (item 1957: or their phone, held to the card at their place)
-    dash={() => (s.phase === 'sit' ? parcelHand(s.id, clock.current) ?? qrHand(s.id, clock.current, dashOut) ?? dashHand(s.id, clock.current, dashOut) : null)}
+    dash={() => (s.phase === 'sit' ? parcelHand(s.id, clock.current) ?? openHands(s, clock.current, folkSpec(s.id).size) ?? qrHand(s.id, clock.current, dashOut) ?? dashHand(s.id, clock.current, dashOut) : null)}
     soup={() => (s.phase === 'sit' && s.soupSipAt !== undefined ? (clock.current - s.soupSipAt) / SOUP_SIP_S : -1)} soupAt={() => soupOf?.(s.seat) ?? null}
     soupKey={s.phase === 'sit' ? `soup:${s.seat}` : undefined} fume={() => FUMING.get(s.id) ?? 0}
     // (item 1565: the chopsticks to what they're eating: the plate off the grill; else their rice or a dish from the stove; and taken up off

@@ -96,8 +96,8 @@ function brick(s: Shape, x: number, z: number, y0: number, y1: number, c: number
 /** how far off the shelf (or the table) the line's foot lies, so the two aren't in one plane */
 const FOOT = 0.0006
 /** which of a drink's drawings the line's for: the shelf's front one, the plainer one behind it (both DrinkBottleLite's; those further back
- * are pictures, their lines drawn in them: bottles.tsx), and the full one out of the fridge (DrinkBottle) */
-export type LineOf = 'front' | 'back' | 'full'
+ * are pictures, their lines drawn in them: bottles.tsx), and the full one out of the fridge (DrinkBottle); that one `open`, its cap off (item 1947), and its `cap` by itself */
+export type LineOf = 'front' | 'back' | 'full' | 'open' | 'cap'
 const LINES = new Map<string, THREE.BufferGeometry>()
 /** the line round a drink, at the size and turned the way it stands in the shop (made once each) */
 export function drinkLine(id: DrinkId, of: LineOf): THREE.BufferGeometry {
@@ -107,7 +107,9 @@ export function drinkLine(id: DrinkId, of: LineOf): THREE.BufferGeometry {
   const s: Shape = { pos: [], nor: [], idx: [] }
   const k = DRINK_SCALE[id], w = DRINK_LINE / k, foot = FOOT / k
   const kind = KIND_OF[id], shaped = shapeOf(id)
-  if (shaped) bottle(s, id, shaped, of, w, foot)
+  const lid = of === 'cap' ? lidOf(id) : null
+  if (of === 'cap') { if (lid) hull(s, lid.map(([r, y], i): Ring => [r, i ? y : y + foot]), 12, w, { stands: true }) }
+  else if (shaped) bottle(s, id, shaped, of, w, foot)
   else if (kind === 'can') can(s, of, w, foot)
   else if (kind === 'small') little(s, of, w, foot)
   else pack(s, of, w, foot)
@@ -124,9 +126,31 @@ export function drinkLine(id: DrinkId, of: LineOf): THREE.BufferGeometry {
 
 const turnedOf = (g: THREE.BufferGeometry) => (g as THREE.LatheGeometry).parameters.points.map((p): Ring => [p.x, p.y])
 const bandOf = (g: THREE.BufferGeometry, y: number) => { const p = (g as THREE.CylinderGeometry).parameters; return { rt: p.radiusTop, rb: p.radiusBottom, lo: y - p.height / 2, hi: y + p.height / 2 } }
-/** a bottle: its glass from its foot up to its cap, out as far as its label and the foil or the paper round its neck; its cap over that */
+/** (item 1947) a bottle's cap by itself, where it is on it, as rings up its side (the drink's own size): a screw cap out to its ribs, the milk's paper cap and its skirt, a foil lid,
+ * the ramune's plug; none, a can or a pack */
+function lidOf(id: DrinkId): Ring[] | null {
+  const shaped = shapeOf(id)
+  if (KIND_OF[id] === 'small') return [[0.0155, 0.072], [0.0155, 0.076]]
+  if (!shaped) return null
+  if (shaped === 'ramune') { const b = bandOf(BOTTLE_GEO.ramuneCap, 0.182); return [[b.rb, b.lo], [b.rt, b.hi]] }
+  const of = BOTTLE_SHAPE[shaped], b = bandOf(of.cap, of.capY), r = b.rb * (of.cap.parameters.radialSegments === 16 ? 1.04 : 1)
+  const skirt = shaped === 'milk' && of.foil ? bandOf(of.foil, of.foilY) : null
+  return skirt ? [[skirt.rb, skirt.lo], [r, b.lo], [r, b.hi]] : [[r, b.lo], [r, b.hi]]
+}
+const SIZES = new Map<string, { r: number; lo: number; hi: number }>()
+/** (item 1947) how far out a drink is at its widest, and from where up to where its cap is, as it stands in the shop (m) */
+export function bottleSize(id: DrinkId) {
+  let s = SIZES.get(id)
+  if (!s) {
+    const k = DRINK_SCALE[id], lid = lidOf(id), g = drinkLine(id, 'open')
+    g.computeBoundingBox()
+    SIZES.set(id, s = { r: g.boundingBox!.max.x - DRINK_LINE, lo: (lid ? lid[0][1] : 0) * k, hi: (lid ? lid[lid.length - 1][1] : 0) * k })
+  }
+  return s
+}
+/** a bottle: its glass from its foot up to its cap, out as far as its label and the foil or the paper round its neck; its cap over that (`open`: up to its mouth, no cap) */
 function bottle(s: Shape, id: DrinkId, shaped: keyof typeof LITE_PTS, of: LineOf, w: number, foot: number) {
-  const lite = LITE_GEO[shaped], full = of === 'full', whole = full && shaped !== 'ramune' ? BOTTLE_SHAPE[shaped] : null
+  const lite = LITE_GEO[shaped], open = of === 'open', full = open || of === 'full', whole = full && shaped !== 'ramune' ? BOTTLE_SHAPE[shaped] : null
   const sides = full ? 8 : of === 'back' ? 6 : 7
   const pts: readonly Ring[] = full ? turnedOf(whole ? whole.body : BOTTLE_GEO.ramune) : of === 'back' ? LITE_FAR_PTS[shaped] : LITE_PTS[shaped]
   const label = (whole ? whole.label : lite.label).parameters.radiusTop
@@ -134,13 +158,13 @@ function bottle(s: Shape, id: DrinkId, shaped: keyof typeof LITE_PTS, of: LineOf
   const lid = whole ? bandOf(whole.cap, whole.capY) : full ? bandOf(BOTTLE_GEO.ramuneCap, 0.182) : { rb: 0.013 * lite.capR, lo: lite.capY - 0.005 * lite.capR, hi: lite.capY + 0.005 * lite.capR }
   // (a screw cap's ribs stand out a twenty-fifth of it: bottleGeometry's ribbedCap)
   const capR = whole && whole.cap.parameters.radialSegments === 16 ? lid.rb * 1.04 : lid.rb
-  const neck = whole ? whole.foil && bandOf(whole.foil, whole.foilY) : !full && of === 'front' && !soju(id) && lite.collar ? bandOf(lite.collar.geo, lite.collar.y) : null
+  const neck = whole ? whole.foil && !(open && shaped === 'milk') && bandOf(whole.foil, whole.foilY) : !full && of === 'front' && !soju(id) && lite.collar ? bandOf(lite.collar.geo, lite.collar.y) : null
   // (its glass's rings from its foot up to where it goes in under its cap; not the ribs between its widest ones)
   const wide = Math.max(...pts.map(([r]) => r)), first = pts.findIndex(([r]) => r === wide), last = pts.findLastIndex(([r]) => r === wide)
   const glass: Ring[] = []
   for (const [i, [r, y]] of pts.entries()) {
     if (r === 0 || (i > first && i < last)) continue
-    if (y >= lid.lo - 1e-6) { const [r0, y0] = glass[glass.length - 1]; glass.push([r0 + ((lid.lo - y0) / Math.max(1e-6, y - y0)) * (r - r0), lid.lo]); break }
+    if (!open && y >= lid.lo - 1e-6) { const [r0, y0] = glass[glass.length - 1]; glass.push([r0 + ((lid.lo - y0) / Math.max(1e-6, y - y0)) * (r - r0), lid.lo]); break }
     glass.push([r, glass.length ? y : foot])
   }
   solid(s, glass, sides)
@@ -149,12 +173,12 @@ function bottle(s: Shape, id: DrinkId, shaped: keyof typeof LITE_PTS, of: LineOf
     // (at the band round its neck, or a hair off either end of it: as far out as the band there)
     if (!neck || y < neck.lo - 0.003 || y > neck.hi + 0.003) return [r, y]
     return [Math.max(r, neck.rb + (neck.rt - neck.rb) * THREE.MathUtils.clamp((y - neck.lo) / (neck.hi - neck.lo), 0, 1)), y]
-  }), sides, w, { stands: true, openTop: true })
-  hull(s, [[capR, lid.lo], [capR, lid.hi]], full ? 12 : of === 'back' ? 6 : 8, w)
+  }), sides, w, { stands: true, openTop: !open })
+  if (!open) hull(s, [[capR, lid.lo], [capR, lid.hi]], full ? 12 : of === 'back' ? 6 : 8, w)
 }
 /** a can: its print, and its lid's shoulder drawn in to its rim */
 function can(s: Shape, of: LineOf, w: number, foot: number) {
-  if (of === 'full') { hull(s, [[0.0168, foot], [0.0198, 0.004], [0.0215, 0.011], [0.0215, 0.081], [0.0187, 0.0928], [0.0181, 0.0935]], 8, w, { stands: true }); return }
+  if (of === 'full' || of === 'open') { hull(s, [[0.0168, foot], [0.0198, 0.004], [0.0215, 0.011], [0.0215, 0.081], [0.0187, 0.0928], [0.0181, 0.0935]], 8, w, { stands: true }); return }
   const r = LITE_GEO.canLabel.parameters.radiusTop
   if (of === 'back') { hull(s, [[r, foot], [0.0214, 0.0884], [0.0181, 0.0935]], 6, w, { stands: true }); return }
   // (its print seven round, its lid eight: a hull each, the lid's down over the print's top)
@@ -164,7 +188,7 @@ function can(s: Shape, of: LineOf, w: number, foot: number) {
 /** the little cultured milk bottle: its waist, its foil lid */
 function little(s: Shape, of: LineOf, w: number, foot: number) {
   const back = of === 'back'
-  hull(s, back ? [[0.016, foot], [0.017, 0.02], [0.013, 0.036], [0.0155, 0.076]] : [[0.016, foot], [0.017, 0.02], [0.013, 0.036], [0.016, 0.056], [0.0155, 0.076]],
+  hull(s, back ? [[0.016, foot], [0.017, 0.02], [0.013, 0.036], [0.0155, 0.076]] : [[0.016, foot], [0.017, 0.02], [0.013, 0.036], [0.016, 0.056], of === 'open' ? [0.015, 0.072] : [0.0155, 0.076]],
     back ? 6 : 8, w, { stands: true })
 }
 /** a paper pack: its brick, the fin sealed along its top */
