@@ -184,7 +184,8 @@ export function slideDoorSound(opening: boolean, near = 1, seconds = 0.55) {
 }
 
 /**
- * (item 1968, the owner's 「滑輪統一改在地板」) A door on wheels (戸車) run along a rail in the floor: the staff's, the toilets', the way in's. No wood
+ * (item 1968, the owner's 「滑輪統一改在地板」) A door on wheels (戸車) run along a rail in the floor: the back door's (item 2018: the staff's, the
+ * toilets' and the way in's run in wooden grooves now, slideDoorSound theirs again). No wood
  * drawn over wood: the wheels' low roll (ゴロゴロ), beating as they turn, quicker as the door gets going and slower as it comes up; the brass
  * rail singing faintly under them; a light tick as they're set going; and at the end the panel against its stop or its post, a soft knock and a
  * smaller one as it rocks back on its wheels (duller and firmer shutting). `seconds` how long it runs, `near` how loud (0..1) for how near the
