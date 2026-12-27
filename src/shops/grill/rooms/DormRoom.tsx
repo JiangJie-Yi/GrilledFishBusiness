@@ -1894,6 +1894,9 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     wasIn.current = new Set(living.map((m) => m.id))
     if (was) for (const m of living) if (!was.has(m.id) && !residents.includes(m)) { DORM_LIFE.upAt.set(m.id, performance.now()); DORM_LIFE.downAt.delete(m.id) }
   }, [living, residents])
+  // (item 2030: their futons set out as the room's first looked at too, whoever's asleep in it by then; after that only with none of them laid (layBeds, in the frame below). Looked at first
+  // with three asleep, the third's was over the stair's well, and the quilt over the two of them had no room beside it: her hand came out at its side)
+  useLayoutEffect(() => { layBeds(marks, living) }, [marks]) // eslint-disable-line react-hooks/exhaustive-deps
   // (item 1960: one who lives in no more while the room's looked at isn't gone from it on the spot: drawn on, across and down the stair)
   const [were, setWere] = useState(living), [going, setGoing] = useState<readonly Living[]>(NOBODY)
   if (were !== living) {
