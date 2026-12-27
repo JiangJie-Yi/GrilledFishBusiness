@@ -16,10 +16,11 @@ import type { WallFace } from '@/game/world/stoneWall'
 import { seigaiha } from '@/scene/props/edoPatterns'
 import { GROUND_WET, STREET_PLAN, ShopGround, streetGround, type GroundMore } from './ground'
 import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
-import { ROAD_FROM, ROAD_Y, SLAB_Y, backWay, parking, yardPlan } from '@/game/world/yard'
+import { PAPER, ROAD_FROM, ROAD_Y, SIDE_PLOT, SLAB_Y, backWay, parking, roofOver, yardPlan } from '@/game/world/yard'
 import { YARD_PLACE } from './yardPlace'
 import { Paving } from './paving'
-import { Backyard, FrontGarden, yardFeet } from './backyard'
+import { Backyard, FrontGarden, SideGarden, yardFeet } from './backyard'
+import { PaperArea } from './paperArea'
 import { YardLamp } from './yardLamp'
 import { FloodPool } from './floodPool'
 import { FOOD_DRUM } from './foodDrum'
@@ -27,6 +28,7 @@ import { GUTTER, GUTTER_CLEAR, ShopGutter } from './drain'
 import { RECYCLE_CART, RecycleCart } from './recycleCart'
 import { DUMPSTER, Dumpster } from './dumpster'
 import { CatBox } from './catBox'
+import type { Eave } from '@/game/world/catBox'
 import { StrayCat, type CatBed, type CatStone } from './strayCat'
 import { CatFight } from './catFight'
 import { METER_K, WaterMeter } from '@/shops/grill/decor/meters'
@@ -850,19 +852,22 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   /** (item 1976) the yard as the cats go through it: in by the same strips of earth along the building's two ends */
   const catYard = useMemo(() => (yard ? yardStreet(yard.plan, { sides: catStreet.sideX, all: ground.all, meter: gutter?.keep[1] ?? null, lids: DUMPSTER.lid, scale: DUMPSTER.scale,
     earth: EARTH_Y }) : null), [yard, catStreet, ground, gutter])
-  // (item 1786, the owner's 「放門口旁，偶爾小貓會進去玩耍」: the cardboard box; item 1816, his 「紙箱移到這位置」, his arrow from the gravel before
-  // the bamboo's pot round to the earth on the pot's right: up against the foot of the building's side wall, just behind the end of the gravel's
-  // curb, its front out over the side's earth. Measured in this frame (tests/e2e/_box1816.mjs): the side's plinth's foot at x 1.757, the
-  // earth's edge at 2.552, the cats' line along it at 2.422; its back flap 2.5 cm off the foot, its front flap 0.26 short of that line, its
-  // flap toward the street 5 cm behind the curb's end. Out in the open: no cat goes to it in the rain (game/world/catBox))
-  const catBoxAt = useMemo<[number, number, number]>(() => [-l0 + 0.293, EARTH_Y + 0.002, a1 - 0.276], [l0, a1])
-  const catBoxBare = useMemo<[number, number, number, number]>(() => [-l0 + 0.1, a1 - 0.64, -l0 + 0.64, a1 - 0.02], [l0, a1])
-  /** (item 1976) where no tuft grows: under the box, the yard's concrete, the lamp's pole */
-  const bare = useMemo<Rect[]>(() => [catBoxBare, ...(yard ? [...yard.plan.slab.map((r) => [r[0] - 0.03, r[1] - 0.03, r[2] + 0.03, r[3] + 0.03] as Rect),
-    [yard.plan.lamp.pole[0] - 0.08, yard.plan.lamp.pole[1] - 0.08, yard.plan.lamp.pole[0] + 0.08, yard.plan.lamp.pole[1] + 0.08] as Rect] : [])], [catBoxBare, yard])
+  // (item 1786, the owner's 「放門口旁，偶爾小貓會進去玩耍」: the cardboard box; item 1816, his 「紙箱移到這位置」, round to the earth at the foot of the
+  // building's side wall; item 2011, his 「把側邊的紙箱與種菜區對調」: in the yard among the cardboard to be collected, its front to the lane, under the roof
+  // over it (`eave`, as the yard's street has it, turned half round with it: a cat goes to it in the rain as well: game/world/catBox), and the kitchen's pots
+  // where it stood. Measured there (tests/e2e/_box1816.mjs): the side's plinth's foot at x 1.757, the earth's edge at 2.552, the cats' line along it at 2.422)
+  const { catBoxAt, catEave } = useMemo<{ catBoxAt: [number, number, number] | null; catEave: Eave | null }>(() => {
+    const p = yard?.plan
+    if (!p) return { catBoxAt: null, catEave: null }
+    const [x0, z0, x1] = roofOver(p)
+    return { catBoxAt: [p.paper.x[0] + PAPER.box[0], SLAB_Y + 0.002, p.paper.back + PAPER.box[1]], catEave: { x: [-x1, -x0], z: -z0 } }
+  }, [yard])
+  const greenBare = useMemo<Rect>(() => [-l0 + PLINTH_OUT, a1 - 0.02 - SIDE_PLOT.back, -l0 + PLINTH_OUT + SIDE_PLOT.out, a1 - 0.02], [l0, a1])
+  /** (item 1976) where no tuft grows: under the pots, the yard's concrete, the lamp's pole */
+  const bare = useMemo<Rect[]>(() => [greenBare, ...(yard ? [...yard.plan.slab.map((r) => [r[0] - 0.03, r[1] - 0.03, r[2] + 0.03, r[3] + 0.03] as Rect),
+    [yard.plan.lamp.pole[0] - 0.08, yard.plan.lamp.pole[1] - 0.08, yard.plan.lamp.pole[0] + 0.08, yard.plan.lamp.pole[1] + 0.08] as Rect] : [])], [greenBare, yard])
   /** (item 1976) the toilets' back wall's stretch along the house, for the lamp's light to be kept out of them */
   const lampShade = useMemo<[number, number]>(() => [bump ? -bump.ly[0] : -L1, -L0], [bump, L0, L1])
-  const catEave = useMemo(() => ({ x: [-gl - 0.18, -l0 + 0.17] as const, z: a1 + 0.654 }), [gl, l0, a1])
   // (the kitchen's cut out of the boards: it lies lower, KitchenPit)
   const piece = (al: [number, number], ly: [number, number], k: string) => minus(al, ly, kitchen).map(([a, l], i) => (
     <FloorPiece key={`${k}${i}`} w={l[1] - l[0]} l={a[1] - a[0]} position={[-(l[0] + l[1]) / 2, 0.004, (a[0] + a[1]) / 2]} />
@@ -908,6 +913,8 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       {yard && <Paving all={ground.all} round={STREET_PLAN.earthRound} from={roadFrom} plan={yard.plan} more={yard.feet} />}
       {yard && back && <Suspense fallback={null}>
         <Backyard plan={yard.plan} />
+        <PaperArea plan={yard.plan} />
+        <SideGarden foot={-l0 + PLINTH_OUT} front={a1 - 0.02} />
         <YardLamp plan={yard.plan} back={back.al[0]} ends={lampShade} top={BACK_TOP - WC_CAP} />
         <FrontGarden left={ground.bed[0]} foot={a1 + PLINTH_OUT} />
       </Suspense>}
@@ -929,10 +936,10 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       {dumpAt && <Movable id="dumpster" label="子母垃圾桶" ground={SLAB_Y} baseScale={DUMPSTER.scale}>
         <group position={dumpAt} rotation-y={Math.PI}><Dumpster /></group>
       </Movable>}
-      {/* (item 1786: the cardboard box by the steps, a stray kitten's to play in now and then) */}
-      <Movable id="catbox" label="紙箱" ground={EARTH_Y}>
-        <group position={catBoxAt} rotation-y={Math.PI / 2}><CatBox eave={catEave} /></group>
-      </Movable>
+      {/* (item 1786: the cardboard box, a stray kitten's to play in now and then; in the yard since item 2011) */}
+      {catBoxAt && catEave && <Movable id="catbox" label="紙箱" ground={SLAB_Y}>
+        <group position={catBoxAt} rotation-y={Math.PI}><CatBox eave={catEave} /></group>
+      </Movable>}
       {/* (item 1192: now and then a stray cat by on the street before the shop; item 1976: or through the yard behind) */}
       <StrayCat street={catStreet} yard={catYard} ground={EARTH_Y} stone={catStone} bed={catBed} />
       {/* (item 1208: now and then by night two of them fighting out there) */}

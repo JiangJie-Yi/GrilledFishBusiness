@@ -7,7 +7,7 @@
  */
 import type { Rect } from './groundLayout'
 import type { PuddleWater } from './puddles'
-import { CRATES, SLAB_Y, type YardPlan } from './yard'
+import { CRATES, SLAB_Y, paperRects, type YardPlan } from './yard'
 import { lidAt, perchSpots, type LidModel } from './catPlay'
 import { CAT_COATS, DOOR_CLEAR, STOP_GAP, STOP_SECS, THIRD, THIRD_DO, stopReach, type CatStop, type CatStopKind, type CatStreet, type CatVisit } from './strayCats'
 
@@ -27,17 +27,16 @@ const NOSE_IN = 0.12
 /** how far from the walls, the steps, the bins and the ground's edge it can be stood (guestbar/ground's WALK_EDGE); how far either side of the strips' lines by the
  * building's ends */
 const KEEP = 0.03, STRIP = 0.13
-/** how deep the pots and the hose by the tap stand out from the house */
-const GREEN_DEEP = 0.56
 
 /** the yard's street: `sides` the lines along the earth by the building's two ends (the floor's x, its left end's first: the front street's sideX), `all` the
  * whole ground's square, `meter` the water meter's ground, the dumpster's lids as its model has them at `scale`, the earth's height */
 export function yardStreet(p: YardPlan, o: { sides: readonly [number, number]; all: Rect; meter: Rect | null; lids: LidModel; scale: number; earth: number }): YardStreet {
   const { dumpster: D, cart: C, drum: F } = p.boxes, edge = p.steps.edges[p.steps.edges.length - 1], front = -D[1]
-  const pole = p.lamp.pole, [w0, w1] = p.wall.z
+  const pole = p.lamp.pole, [w0, w1] = p.wall.z, paper = paperRects(p)
   const nose = (b: Rect, share: number): YardNose => ({ x: [-b[2] + NOSE_IN, -b[0] - NOSE_IN], front: -b[1], share })
   const stuff: Rect[] = [[p.steps.x[0], edge, p.steps.x[1], 0], D, C, F, [p.crates.x[0], p.crates.back - CRATES.deep, p.crates.x[1], 0],
-    [p.green.x[0], p.green.back - GREEN_DEEP, p.green.x[1], 0], ...(o.meter ? [o.meter] : []), ...p.wall.runs.map(([a, b]) => [a, w0, b, w1] as Rect),
+    // (item 2011: the cardboard's corner and the roof's posts, where the pots stood)
+    paper.pile, paper.box, paper.den, ...paper.posts, ...(o.meter ? [o.meter] : []), ...p.wall.runs.map(([a, b]) => [a, w0, b, w1] as Rect),
     [pole[0] - 0.05, pole[1] - 0.05, pole[0] + 0.05, pole[1] + 0.05]]
   const backZ = -p.door.outside - 1.0, foot = -p.foot.back
   return {

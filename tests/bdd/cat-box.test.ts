@@ -73,7 +73,7 @@ const unit = (a: { x: number; z: number }, b: { x: number; z: number }) => {
   return { x: (b.x - a.x) / n, z: (b.z - a.z) / n }
 }
 
-feature('門口旁的紙箱，偶爾有小貓進去玩（第 1786 項）', () => {
+feature('紙箱，偶爾有小貓進去玩（第 1786 項；第 2011 項起放在後院的紙箱回收區）', () => {
   scenario('路過的貓大約三成會去紙箱玩', ({ given, then }) => {
     given('天氣好、附近沒人、好一陣子沒有貓玩過', (w) => { w.o = CLEAR })
     then(`抽到 ${BOX_SHARE} 以下的會去，以上的不去`, (w) => {

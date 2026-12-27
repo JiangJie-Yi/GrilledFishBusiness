@@ -241,12 +241,13 @@ const STEP_TO = new THREE.Vector3()
 const RUN_OF: Record<PestKind, number[]> = { roach: [0, 1, 2], rat: [1, 2] }
 /** (item 1976) the yard's run among them, once the yard's laid */
 const YARD_RUN = 3
-/** the yard's (the bar's frame): its hole under the dumpster, out at its end by the recycling bins, along the bins' feet to the pots */
+/** the yard's (the bar's frame): its hole under the dumpster, out at its end by the recycling bins, along the bins' feet to the cardboard (item 2011: along the front of its
+ * pallet, outside the roof's post) */
 function yardRun(c: Counter): Run | null {
   const p = YARD_PLACE.plan
   if (!p) return null
   const { dumpster: D, cart: C, drum: F } = p.boxes, at = (x: number, z: number) => floorToBar(c, x, z).setY(0)
-  return { hole: at((D[0] + D[2]) / 2, D[1] + 0.2), way: [at(D[2] - 0.05, D[1] - 0.07), at((C[0] + C[2]) / 2, C[1] - 0.08), at((F[0] + F[2]) / 2, F[1] - 0.09), at(F[2] + 0.3, F[1] + 0.02)] }
+  return { hole: at((D[0] + D[2]) / 2, D[1] + 0.2), way: [at(D[2] - 0.05, D[1] - 0.07), at((C[0] + C[2]) / 2, C[1] - 0.08), at((F[0] + F[2]) / 2, F[1] - 0.16), at(F[2] + 0.35, F[1] - 0.17)] }
 }
 
 export const Pests = memo(function Pests({ counters }: { counters: Counter[] }) {

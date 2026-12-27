@@ -144,7 +144,7 @@ const catTipBoard = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，鑽到�
 /** (item 1367) up on the dumpster's lids */
 const catTipPerch = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，跳到子母垃圾桶的蓋子上歇著`
 /** (item 1786) at play in the cardboard box by the steps (a press on it there has it look out) */
-const catTipBox = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，鑽進門口旁的紙箱裡玩｜點一下，牠會探出頭來看你`
+const catTipBox = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，鑽進後院的紙箱裡玩｜點一下，牠會探出頭來看你`
 /** (item 1376, the owner's 「野貓可以手動拖曳，cursor會呈現手的符號」「就是另外設計過的那種」「可以把貓拎起來」) what its tag adds while it
  * can be taken up; the pointer's own pictures over it: the open hand, and closed on its scruff as it's held (the owner's hands, as over him:
  * ui/art/glyphs) */
@@ -2242,8 +2242,8 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
       fadeOut: true, romp: null, gk: false, gkT: 9, perch: null, play: null, turnZ: 0, pitch: 0, rollSide: 1, lift: null, hops: [], hopNext: 0, hop: null,
       pivots: [], pet: null, fright: null, box: null, boxAt: null, vel: 0, gs: STRIDE, ga: 0, went: 0, spin: 0, rub: { k: 0, t: 0 }, squint: 0 }
     setWay(r, way.pts, true, !wetWay?.under, way.stopAt, way.hops, way.pivots)
-    // (item 1786: now and then off its way to play in the cardboard box by the steps, where its way goes by it: boxPlanned)
-    if (!wetWay && !back) r.boxAt = boxPlanned(r)
+    // (item 1786: now and then off its way to play in the cardboard box, where its way goes by it: boxPlanned; item 2011: in the yard now)
+    if (!wetWay && back) r.boxAt = boxPlanned(r)
     // (item 1367: now and then a stretch of its way at a run, clear of its stops (catPlay's catRomp); none hurrying through the rain)
     // (item 1786: and clear of where it's off to the box)
     if (!wetWay) r.romp = catRomp(Math.random, r.total, [...r.stopAt.map((at, i) => stopSpan(r.v.stops[i]?.kind, at)), ...boxSpan(r)], FADE_LEN)
@@ -2446,6 +2446,8 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
   /** out of the box to be fed (he's come free): sat by the door on the box's side of it, where its plate's ground is clear (catFeed's
    * begSpot) and dry (catPuddles' begDry), turning back the way it came after; null where it can't be */
   const boxBegVisit = (r: Run): CatVisit | null => {
+    // (item 2011: the box in the yard: the door's round the house's other side)
+    if (inYard.current) return null
     boxToFloor(0, 0, BX.a)
     const wayX = (street.door[0] + street.door[1]) / 2, side: 0 | 1 = BX.a.x > wayX ? 1 : 0
     const { cat: { x }, gap } = begSpot(street.door, street.laneZ, side, Math.random(), [street.sideX[0] + street.round, street.sideX[1] - street.round],
@@ -2753,7 +2755,7 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
       box: (o?: { plan?: BoxPlan; from?: 0 | 1; hold?: boolean }) => {
         BOX_DEV.force = true; BOX_DEV.plan = o?.plan ?? null; BOX_DEV.hold = !!o?.hold; CAT_BOX.last = -1e9
         const from = o?.from ?? 1
-        begin({ from, to: from === 0 ? 1 : 0, stops: [], turn: null, beg: false })
+        begin({ from, to: from === 0 ? 1 : 0, stops: [], turn: null, beg: false, yard: true })
         return run.current?.boxAt ?? null
       }, get boxRun() { return run.current?.box ?? null }, boxPose: BOX_POSE, boxDev: BOX_DEV, feed: CAT_FEED, boxFrame: () => (boxFrame() ? BX : null) }
     return () => { delete w.__cats }
