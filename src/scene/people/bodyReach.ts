@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { clearOf, HEAD_MID } from '@/game/staff/handWay'
+import { HEAD_MID, roundHim } from '@/game/staff/handWay'
 import { armsLength, easeReach, edgeFor, facing, LOST, newReach, newReachEase, reachFor, REACH_KEYS, SHORT_ARM, topUnder, type BodyReach, type ReachEase, type Room } from '@/game/staff/shortArm'
 
 /*
@@ -46,7 +46,7 @@ export function undoReach(f: FigureReach) {
 export const SHORT_DEV: { off: boolean; seen?: (f: FigureReach, s: THREE.Vector3[], w: (THREE.Vector3 | null)[], b: ArrayLike<number>, unit: number, left: number) => void } = { off: false }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __shortArm: SHORT_DEV })
 
-const B = new THREE.Matrix4(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), V = new THREE.Vector3(), W = new THREE.Vector3(), AX = new THREE.Vector3(), S3 = new THREE.Vector3(), P3 = new THREE.Vector3()
+const B = new THREE.Matrix4(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), V = new THREE.Vector3(), W = new THREE.Vector3(), AX = new THREE.Vector3(), S3 = new THREE.Vector3(), W3 = new THREE.Vector3(), P3 = new THREE.Vector3()
 const AHEAD = new THREE.Vector3(0, 0, 1), OWNED = new THREE.Vector3(), PIV = new THREE.Vector3(), HEAD = new THREE.Vector3(), FACE = new THREE.Vector3(), FACE0 = new THREE.Vector3(), UPWARD = new THREE.Vector3(0, 1, 0), NONE = newReach(), TURNED = newReach()
 const Q = new THREE.Quaternion(), QO = new THREE.Quaternion(), QN = new THREE.Quaternion(), QH = new THREE.Quaternion(), M4 = new THREE.Matrix4()
 const SH = [new THREE.Vector3(), new THREE.Vector3()], WR = [new THREE.Vector3(), new THREE.Vector3()], ON: (THREE.Vector3 | null)[] = [null, null], NOW = newReach(), BACK = [new THREE.Vector3(), new THREE.Vector3()]
@@ -57,7 +57,7 @@ function under(o: THREE.Object3D, top: THREE.Object3D, out: THREE.Matrix4) {
   return out
 }
 /** (a hand this near the middle of their own head is at their mouth, their cheek, their hat: it goes with their head; further off than the other it's the room's) */
-const OWN = { at: 0.36, off: 0.5 } as const
+const OWN = { at: 0.36, off: 0.5, more: 0.7 } as const
 /** how much of the lean and the turn after a hand their head keeps out of: they look at what they're at, not at the counter */
 const LOOK = 0.65
 const wrist = (arm: Arm, hand: THREE.Object3D, out: THREE.Vector3) => { hand.updateMatrix(); return out.set(arm.Wh[0] - arm.rest[0], arm.Wh[1] - arm.rest[1], arm.Wh[2] - arm.rest[2]).applyMatrix4(hand.matrix) }
@@ -70,7 +70,7 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
   body.updateMatrix()
   B.copy(body.matrix)
   const e = B.elements, size = Math.cbrt(Math.abs(B.determinant()))
-  let unit = size, any = false, long = false, low = Infinity, lost = 0
+  let unit = size, any = false, low = Infinity, lost = 0
   for (let i = 0; i < 2; i++) {
     const hand = f.hands[i], a = f.arms[i], arm = a?.userData.arm as Arm | undefined
     ON[i] = null
@@ -88,8 +88,6 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     if (import.meta.env?.DEV) { a.userData.want = V.distanceTo(WR[i]) / unit; a.userData.wantAt = [WR[i].x - V.x, WR[i].y - V.y, WR[i].z - V.z].map((x) => x / unit); a.userData.high = WR[i].y / unit }
     // (put at something the other end of the shop from them: at their side)
     if (d > LOST * unit) { lost |= 1 << i; ON[i] = null; continue }
-    // (up at their own hat, the pose's: no body goes after that, and an arm's no longer for it)
-    if (d > (SHORT_ARM.most + SHORT_ARM.slack) * unit) long = true
     // (one within an arm of its shoulder's at nothing it can't get to: it stays where it is, and goes along with the body only as far as an arm has it)
     if (d > SHORT_ARM.most * unit && f.far[i] > 0.02) {
       any = true; low = Math.min(low, WR[i].y / unit)
@@ -110,7 +108,7 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
   let still = true
   for (const k of REACH_KEYS) if (Math.abs(now[k]) > 1e-4) still = false
   if (import.meta.env?.DEV) for (const a of f.arms) if (a) { a.userData.left = left; a.userData.reachNow = now }
-  if (still && !any && !lost && !long) return
+  if (still && !any && !lost) return
   // ---- all of it as it is, for the next frame to have back
   f.on = true
   f.p.copy(body.position); f.q.copy(body.quaternion); f.s.copy(body.scale)
@@ -178,19 +176,22 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     V.fromArray(arm.T).applyMatrix4(under(ar.parent!, body, M)).applyMatrix4(body.matrix)
     under(hand.parent!, body, M2).premultiply(body.matrix)
     wrist(arm, hand, W).applyMatrix4(M2)
-    const d = armsLength(facing(NOW, e, FACE), W.x - V.x, W.y - V.y, W.z - V.z, facing(TURNED, e, FACE0)), most = (SHORT_ARM.most + SHORT_ARM.slack) * unit
+    // (one at their own head's the pose's: a glass at their mouth, a hand up on their hat, further off than that)
+    const d = armsLength(facing(NOW, e, FACE), W.x - V.x, W.y - V.y, W.z - V.z, facing(TURNED, e, FACE0)), most = (SHORT_ARM.most + SHORT_ARM.slack) * (1 + OWN.more * (1 - f.far[i])) * unit
     if (d <= most) continue
     BACK[i].subVectors(W, V).multiplyScalar(most / d - 1)
-    // (out of their own head and body: for something over it or round behind them, an arm's length that way was in it)
+    // (out of their own head and body, as far as what it's at is itself: for something over it or round behind them, an arm's length that way was in it; put right out of it, one a hair
+    // too far from something before their chin was thrown a head's width off that)
     P3.copy(W).add(BACK[i])
     under(ar.parent!, body, M).premultiply(body.matrix)
     const h = f.whole[0]?.o
     if (h) HEAD.set(0, HEAD_MID.up, HEAD_MID.on).applyMatrix4(under(h, ar.parent!, M3)); else HEAD.set(0, 0.79, 0.015)
     P3.applyMatrix4(M3.copy(M).invert())
+    W3.copy(W).applyMatrix4(M3)
     // (and still an arm's length off: put out of their head alone, a hand after something past it was up on their brow, twice as far)
     S3.fromArray(arm.T)
     for (let n = 0; n < 6; n++) {
-      clearOf(P3, HEAD)
+      roundHim(P3, W3, W3, HEAD)
       const far = armsLength(AHEAD, P3.x - S3.x, P3.y - S3.y, P3.z - S3.z)
       if (far <= SHORT_ARM.most + SHORT_ARM.slack) break
       P3.sub(S3).multiplyScalar(SHORT_ARM.most / far).add(S3)

@@ -77,7 +77,7 @@ import { BOOK, CARDS, MENU, PAPER, cardHole, cardRing, coverOffset, leafHinge, p
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { addSleeves, armOf, bodyRound, PHONE_CUFF, reachArm, sleeveCuff, sleeveShare } from './sleeves'
 import { applyReach, newFigureReach, undoReach } from './bodyReach'
-import { AT_THE_LEAF, AT_WORK, CHILD_FETCHING, FETCHING, overEdge, POSED, REACHING, type Room } from '@/game/staff/shortArm'
+import { atTill, AT_THE_LEAF, AT_WORK, CHILD_FETCHING, FETCHING, overEdge, POSED, REACHING, type Room } from '@/game/staff/shortArm'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { cloth, curls } from './patterns'
 import type { Mood } from './people'
@@ -2018,7 +2018,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
   }, [kasa, coats])
   // (item 2012: their arms short, the body after their hands (./bodyReach); how far it may go for them, by what they're at)
   const reaching = useMemo(() => newFigureReach(fig.body, [fig.handL, fig.handR], [fig.root.getObjectByName('armL'), fig.root.getObjectByName('armR')], [[() => fig.parked, -1], [() => rain.coat, 2]], [fig.head]), [fig, rain])
-  const reachBy = useRef<Room>(POSED), overIt = useMemo(() => ({ bar: overEdge(0, 0), till: overEdge(0, 0) }), [])
+  const reachBy = useRef<Room>(POSED), overIt = useMemo(() => ({ bar: overEdge(0, 0), till: atTill(0, 0) }), [])
   const hoodOver = useMemo(() => hoodFit(spec.hair, spec.acc), [spec])
   useEffect(() => {
     fig.handL?.add(rain.root)

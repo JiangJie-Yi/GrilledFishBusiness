@@ -40,19 +40,23 @@ export const FETCHING: Room = { ...REACHING, lean: 0.08, tall: 0.42, hop: 0, tur
 export const SAT: Room = { top: 0, lean: 0.6, tall: 0.28, squat: 0.1, toes: 0.05, hop: 0, turn: 0.6 }
 /** sat at the bar (or stood at the till), its top `top` over what they're on and its edge `edge` before their middle: pulled up to it, up off their seat and over it */
 export const overEdge = (top: number, edge: number): Room => ({ top, edge, lean: 0.95, tall: 0.4, squat: 0, toes: 0.06, hop: 0.45, over: 0.35, slide: 0.35, bend: 1.2, turn: 0.8, step: 0.18, back: 0.25, slow: 0.4 })
+/** stood at the till, its top as high as a little one's chin: up on it by their arms more than lying over it (`top` and `edge` as they're sat at the bar) */
+export const atTill = (top: number, edge: number): Room => ({ ...overEdge(top, edge), lean: 0.7, tall: 0.5, over: 0.3, slide: 0.2, bend: 0.85 })
 export const POSED: Room = { top: 0, lean: 0.06, tall: 0.05, squat: 0, toes: 0, hop: 0, turn: 0 }
 /** bent right over a counter it's nearer its edge they go over, this far before their middle (at `whole` of a lean and more: a little one's from the waist) */
 const EDGE = { at: 0.1, whole: 0.5, high: [0.45, 0.51] } as const
 /** and further over, their belly on it and their feet in the air, for what's on the far side of it (radians; no higher than `up` for it) */
 const OVER = { most: 1.05, up: 0.3 } as const
 /** someone of the shop's after something: on a counter for the most part, its edge this far off their middle and its top just under their hands; with both their hands at it (a board, a sink, a broom),
- * not off the floor; by the bar, in between two of its customers (the way in to it straight before them, as far as that: GuestBar3D's besideSeat); and on their way with something held out before them */
-export const AT_WORK: Room = { top: 0, edge: 0.4, lean: 0.85, tall: 0.35, squat: 0.2, toes: 0.07, hop: 0.6, over: 0.35, slide: 0.35, bend: 1.2, turn: 0.7, step: 0.3, slow: 0.25 }
+ * not off the floor; drawn out more than bent (bent right over the bar for the far end of a place they cleared, a server lay out flat over it, their feet as high as its top, all the while
+ * they were at it); by the bar, in between two of its customers (the way in to it straight before them, as far as that: GuestBar3D's besideSeat); and on their way with something held out before them */
+export const AT_WORK: Room = { top: 0, edge: 0.4, lean: 0.7, tall: 0.5, squat: 0.2, toes: 0.07, hop: 0.6, over: 0.3, slide: 0.15, bend: 0.8, turn: 0.7, step: 0.3, slow: 0.25 }
 export const WORKING: Room = { ...AT_WORK, hop: 0 }, BY_THE_BAR: Room = { ...WORKING, top: 0.57, edge: 0.74, step: 0.12, slow: 0.4 }
-/** the owner in his notch at the fire: the seasonings' ledge against his chest, the fire past it: bent in over it, never lying on it; what's past that's his tongs' (bossTongs' tongsTo) */
-export const AT_THE_FIRE: Room = { top: 0.63, edge: 0.26, lean: 0.75, tall: 0.5, squat: 0, toes: 0.07, hop: 0, over: 0.07, turn: 0.7, step: 0.12, slow: 0.25 }
+/** the owner in his notch at the fire: the seasonings' ledge as high as his shoulder, the fire past it: stood up at it on his toes (bent over it he's no nearer, for all that it had him off the
+ * floor and drawn out half as long again most of the night); the rest's his tongs' (bossTongs' tongsTo) */
+export const AT_THE_FIRE: Room = { top: 0.63, edge: 0.26, lean: 0.35, tall: 0.3, squat: 0, toes: 0.07, hop: 0, over: 0.07, turn: 0.7, step: 0.12, slow: 0.25 }
 /** and with no fire on (its lids, the hood's cord): right over it */
-export const OVER_THE_LEDGE: Room = { ...AT_THE_FIRE, lean: 0.95, slide: 0.35, bend: 1.2 }
+export const OVER_THE_LEDGE: Room = { ...AT_THE_FIRE, lean: 0.95, tall: 0.5, slide: 0.35, bend: 1.2 }
 /** (their chest turned to what they hold out to a side of them: a tray, by the bins) */
 export const CARRYING: Room = { top: 0, lean: 0.15, tall: 0.05, squat: 0, toes: 0, hop: 0, turn: 0.6 }
 /** and held up over something (the sink's top) on the way: drawn up tall under it */
@@ -151,8 +155,8 @@ function posture(effort: number, room: Room, out: BodyReach) {
  * little over it too: a little one's kneeling up on the stool). `AT.tilt`: how far they're leant already, as they're posed; `AT.on`: from there up to its edge */
 const BELLY = 0.2, HEAD = { neck: 0.5, up: 0.29, r: 0.27 } as const, OVER_IT = 0.05
 /** a counter this high comes to their shoulder: drawn out over it first, and leant in then (leant at once, they were up off the floor for it); something `rise` over them or more's had stood up,
- * drawn out for it, leant no more than `lean` if that has it (the cord of the hood's lamp: they lay over the fire for it) */
-const AT_SHOULDER = 0.42, TALL = { rise: 0.3, lean: 0.35 } as const
+ * drawn out for it, leant no more than `lean` if that has it, the least first (the cord of the hood's lamp: they lay over the fire for it) */
+const AT_SHOULDER = 0.42, TALL = { rise: 0.3, lean: [0.35, 0.65] } as const
 /** (a counter whose edge is known) up to it, drawn out and up till their head and shoulder are over its top as they bend over it, their belly on its edge; and `more` (0 to 1) slid on over it, their feet in the air */
 function overIt(effort: number, room: Room, out: BodyReach, more = 0) {
   const high = room.top > AT_SHOULDER, a = Math.max(0, Math.min(AT.most, room.lean + ((room.bend ?? room.lean) - room.lean) * more) - AT.tilt) * ramp(effort, high ? 0.2 : 0.1, high ? 1 : 0.9), c = Math.cos(a + AT.tilt), top = room.top, over = room.over ?? 0, slid = (room.slide ?? 0) * more
@@ -204,8 +208,8 @@ export function reachFor(s: readonly P3[], w: readonly (P3 | null)[], b: Placed,
   let was = 0, best = 0
   AT.most = 9
   if (room.edge !== undefined && AT.z > 0 && AT.rise > TALL.rise) {
-    AT.most = TALL.lean
-    for (let n = 1; n <= 8; n++) {
+    for (const lean of TALL.lean) for (let n = 1; n <= 8; n++) {
+      AT.most = lean
       posture(n / 8, room, out)
       if (past(s, w, b, unit, room.top, out) > ENOUGH) continue
       let a = (n - 1) / 8, c = n / 8

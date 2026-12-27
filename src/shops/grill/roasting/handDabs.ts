@@ -150,7 +150,7 @@ function goRound(f: THREE.Object3D, tools: readonly RowTool[], held: RowTool | n
 }
 /** (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」) how much longer than it stands in its pot its handle's drawn out, held by its end, to what's past where his arm and his body get him: the fire's as
  * deep as he's tall (as his tongs: bossTongs' tongsTo) */
-const LONGER = 1.9, OWN = new THREE.Vector3(), HANDLE = new THREE.Vector3(), AXES = ['x', 'y', 'z'] as const
+const LONGER = 2.8, OWN = new THREE.Vector3(), HANDLE = new THREE.Vector3(), AXES = ['x', 'y', 'z'] as const
 /** (Boss, his hand where it's drawn this frame) what he's seasoning with put in it: held at its handle's end, its head on the way to where it's to be. As far as it goes and no
  * further: short of a piece out of his reach, it's pointed at it, and what's on it flies the rest */
 function holdDabTool() {

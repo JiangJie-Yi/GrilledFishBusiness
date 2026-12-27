@@ -132,7 +132,7 @@ export function holdTongs(parent: THREE.Object3D, local: THREE.Matrix4, open: nu
 
 /** (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」) how much longer than on their rest they're held out, by their very end, to what's past where his arm and his body get him: a griller's
  * long tongs; `now` just now, eased. The fire's as deep as he's tall */
-const LONG = { most: 1.8, rate: 9, now: 1 }
+const LONG = { most: 2.8, rate: 9, now: 1 }
 const TO_AT = new THREE.Vector3(), TO_WAY = new THREE.Vector3(), TO_WAS = new THREE.Vector3(), TO_Q = new THREE.Quaternion()
 /** them in his hand at `pos`, turned `q` (his model's frame, `own`): their teeth right on what they're aimed at, or as near it as they go; not after anything (`at`), as long as they are; into `out` */
 export function tongsTo(own: THREE.Object3D, pos: THREE.Vector3, q: THREE.Quaternion, dt: number, at: boolean, out: THREE.Matrix4) {
