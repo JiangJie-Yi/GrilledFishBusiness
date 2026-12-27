@@ -10,7 +10,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { COUNTER, LID_OPENS, THINGS, careBack, carePours, careThing, careWater, onThing, restOf, type Thing } from '@/game/staff/counterRound'
+import { COUNTER, LID_OPENS, PAIL, THINGS, careBack, carePours, careSoupRuns, careThing, careWater, onThing, restOf, type Thing } from '@/game/staff/counterRound'
 import { CARE_OWNER } from '@/game/service/counterCare'
 import { SHOP } from '@/game/world/shopState'
 import { NO_RAY } from '@/scene/interact/pickable'
@@ -121,6 +121,9 @@ function figureOf(who: string): THREE.Object3D | null {
   return (l.find((x) => x?.visible) ?? null) as THREE.Object3D | null
 }
 
+/** what runs out over the pail: the hand water, and (item 1989) what's left of the soup, over the pot's lip (that far out from its ears' middle, so high over it) */
+const WATER = { color: '#cfe4ea', opacity: 0.72 } as const, BROTH = { color: '#b57f3f', opacity: 0.9 } as const, LIP = { out: 0.326, up: 0.084 } as const
+
 function counterModel(prepScene: THREE.Object3D, careScene: THREE.Object3D, food: StoveFood) {
   const prep = (prepScene.getObjectByName('PrepCounter') ?? prepScene).clone(true), care = (careScene.getObjectByName('PrepCare') ?? careScene).clone(true), look = careLook(careScene)
   prep.position.set(0, 0, 0)
@@ -176,7 +179,7 @@ function counterModel(prepScene: THREE.Object3D, careScene: THREE.Object3D, food
   fare.raycast = NO_RAY
   fare.userData.inked = true
   // (the hand water running out of the bowl into the pail: from its lip down, so long)
-  const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.011, 1, 7, 1, true).translate(0, -0.5, 0), new THREE.MeshToonMaterial({ color: '#cfe4ea', transparent: true, opacity: 0.72, depthWrite: false }))
+  const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.011, 1, 7, 1, true).translate(0, -0.5, 0), new THREE.MeshToonMaterial({ color: WATER.color, transparent: true, opacity: WATER.opacity, depthWrite: false }))
   jet.name = 'care-water'
   jet.raycast = NO_RAY
   jet.visible = false
@@ -267,11 +270,13 @@ export function PrepCounter({ at, face, front }: { at: THREE.Vector3; face: numb
       cloth.visible = !things.pad.visible
       const w = careWater(p, t), pours = carePours(p, t)
       if (water) { water.visible = w > 0.3; water.position.y = waterY - 0.03 * (1 - w) }
-      jet.visible = pours > 0.02
+      const soup = careSoupRuns(p, t), run = Math.max(pours, soup)
+      jet.visible = run > 0.02
       if (jet.visible) {
-        const b = things.bowl
-        jet.position.set(0, 0.09, -0.12).applyQuaternion(b.quaternion).add(b.position)
-        jet.scale.set(pours * (1 + 0.14 * Math.sin(t * 43)), Math.max(0.02, jet.position.y - 0.4), pours * (1 + 0.14 * Math.cos(t * 37)))
+        const b = things.bowl, of = soup > 0 ? BROTH : WATER, wide = soup > 0 ? 2.1 * run : run
+        jet.material.color.set(of.color); jet.material.opacity = of.opacity
+        if (soup > 0) { onThing(careThing(p, t, 'pot', ROW), LIP.out, LIP.up, 0, AT3); jet.position.set(AT3[0], AT3[1], AT3[2]) } else jet.position.set(0, 0.09, -0.12).applyQuaternion(b.quaternion).add(b.position)
+        jet.scale.set(wide * (1 + 0.14 * Math.sin(t * 43)), Math.max(0.02, jet.position.y - (soup > 0 ? PAIL.water : 0.4)), wide * (1 + 0.14 * Math.cos(t * 37)))
       }
     }
     const step = (dt: number) => {
