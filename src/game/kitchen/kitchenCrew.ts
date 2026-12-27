@@ -1,3 +1,5 @@
+import { OPEN_AT } from '@/game/world/hours'
+
 /**
  * Who does what in the kitchen while the shop's open (the owner's three-way split): the owner, the head chef (大廚), is at the fire, taking
  * things on and off it; the second cook (二廚) fetches each order out of its store and skewers it at the board; the third cook (三廚) plates,
@@ -52,6 +54,23 @@ export function fetchTurn(s: { lone: boolean; due: null | 'some' | 'bare'; trips
   if (!s.lone || !s.due) return null
   if (s.due === 'some' || s.pots || s.trips >= tripsRun(s.waiting)) return 'after'
   return s.plates <= 0 && s.racks > 0 && s.onFire > 0 ? 'plates' : 'first'
+}
+
+/** (item 1965) till when of an afternoon the evening's rice is left to the owner to say he'll wash and to go and wash (game/kitchen/rice's riceErrandDue): half an hour before the doors open */
+export const OWNER_RICE_BY = OPEN_AT - 30
+/**
+ * (item 1965, and item 1117's 「再還未營業前員工就應該得陸續先進店裡來忙一些前置作業。」) what a cook who's in before the doors open does next, the rice-ball counter set out (`ready`): the evening's soup
+ * (`soup`: none in the pot; a few minutes' work, and it heats by itself), its rice (`rice`: none put on for tonight, the owner not at it nor off to it) from OWNER_RICE_BY on, then plates out to
+ * the plating place (`plates`: it's short of them). All three were begun on once the doors were open: with the one cook in, the first customers' fish lay an hour and a quarter in its store before
+ * anybody came for it, and as many as five of them had given up on half of what they'd ordered
+ */
+export const beforeDoors = (s: { minute: number; ready: boolean; soup: boolean; rice: boolean; plates: boolean }): 'soup' | 'rice' | 'plates' | null =>
+  !s.ready ? null : s.soup ? 'soup' : s.rice && s.minute >= OWNER_RICE_BY ? 'rice' : s.plates ? 'plates' : null
+/** (item 1965) whose the kitchen's getting ready is, of those down for the early shift, in right behind the floor's (game/staff/commute's arrivalsOf): the second cook, who sets the rice-ball
+ * counter out (game/service/counterCare's careWho), or the third with no second */
+export function readiesKitchen(crew: readonly (Cook & { id: string })[]): ReadonlySet<string> {
+  const who = crew.find((w) => w.role === 'chef') ?? crew.find((w) => w.role === 'sous')
+  return new Set(who ? [who.id] : [])
 }
 
 /**

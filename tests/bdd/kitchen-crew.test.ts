@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { fetchSays, fetchTurn, freeHand, ordersForCook, platerFree, platerOf, seatsFirst, carriesFirst, HELP_AFTER } from '@/game/kitchen/kitchenCrew'
+import { beforeDoors, fetchSays, fetchTurn, freeHand, ordersForCook, OWNER_RICE_BY, platerFree, platerOf, readiesKitchen, seatsFirst, carriesFirst, HELP_AFTER } from '@/game/kitchen/kitchenCrew'
+import { OPEN_AT } from '@/game/world/hours'
 
 const HOUSE = { id: 'house-chef', role: 'chef' }
 /** (item 1844) an evening's moment for the second cook on his own: orders in their stores, nothing raw on the board, plates enough, food on the fire */
@@ -14,6 +15,20 @@ feature('內場分工：老闆掌爐、二廚取料穿串、三廚擺盤顧火',
     given('只雇了二廚', (w) => { w.crew = [{ id: 'a', role: 'chef' }, { id: 'c', role: 'server' }] })
     then('擺盤的是二廚', (w) => { expect(platerOf(w.crew, HOUSE).id).toBe('a') })
     and('一個廚師都沒雇時是店裡自己的二廚', () => { expect(platerOf([{ id: 'c', role: 'server' }], HOUSE).id).toBe('house-chef') })
+  })
+  // (item 1965: with one cook in, the soup and the rice were only begun once the doors were open: the first orders waited an hour and more in their stores for them to be done)
+  scenario('開店前先到的廚師把湯、飯、盤子準備好，門一開就能去拿第一張單的料', ({ given, then, and, but }) => {
+    given('飯糰台擺好了，湯鍋是空的，老闆還沒去洗米', (w) => { w.s = { minute: OPEN_AT - 50, ready: true, soup: true, rice: true, plates: true } })
+    then('先煮湯', (w) => { expect(beforeDoors(w.s)).toBe('soup') })
+    and('湯好了：飯先留給老闆去洗，他去拿盤子', (w) => { expect(beforeDoors({ ...w.s, soup: false })).toBe('plates') })
+    but('開店前半小時老闆還沒去洗米，就由他洗', (w) => { expect(beforeDoors({ ...w.s, soup: false, minute: OWNER_RICE_BY })).toBe('rice'); expect(OWNER_RICE_BY).toBe(OPEN_AT - 30) })
+    and('都好了就在位置上等開門', (w) => { expect(beforeDoors({ ...w.s, soup: false, rice: false, plates: false })).toBeNull() })
+    and('飯糰台還沒擺出來，先擺那個', (w) => { expect(beforeDoors({ ...w.s, ready: false })).toBeNull() })
+  })
+  scenario('開店前先到、把廚房準備好的是二廚；沒排二廚才是三廚', ({ then, and }) => {
+    const crew = [{ id: 'c', role: 'server' }, { id: 'b', role: 'sous' }, { id: 'a', role: 'chef' }]
+    then('排了二廚就是他', () => { expect([...readiesKitchen(crew)]).toEqual(['a']) })
+    and('只有三廚就是三廚，都沒有就沒有人', () => { expect([...readiesKitchen(crew.slice(0, 2))]).toEqual(['b']); expect(readiesKitchen(crew.slice(0, 1)).size).toBe(0) })
   })
   scenario('二廚正在取料或穿串時，不會被叫去拿盤子或炭', ({ then, and, but }) => {
     then('取料途中不走', () => { expect(platerFree(true, true)).toBe(false) })

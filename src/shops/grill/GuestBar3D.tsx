@@ -239,7 +239,7 @@ import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
 import { ownerCoal } from '@/game/kitchen/fireTend'
 import { backAlong, ownerReady, ownerRound, rightTo } from './bar'
-import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsAlone, bowlsBeforeFood, bowlsByServers, carriesFirst, fetchTurn, freeHand, helperJobs, platerFree, sakeOverdue, seatsFirst } from '@/game/kitchen/kitchenCrew'
+import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, beforeDoors, bowlRunGoes, bowlsAlone, bowlsBeforeFood, bowlsByServers, carriesFirst, fetchTurn, freeHand, helperJobs, platerFree, sakeOverdue, seatsFirst } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SETTING_OFF, SEATS_DIRTY, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED, BASKETS } from './bar'
 import { drawCarried } from './guestbar/carried'
 import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, REST_GRAB, REST_S, ballsFor, basketOf, cabinetOvernight, chopsPlace, chopsWashS, onPlace,
@@ -9675,6 +9675,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           away(true)
           forCoal()
         }
+        // (item 1965: and the evening's soup, its rice if the owner hasn't seen to it, plates out to the pass, by whichever cook's in, before the doors open and the rice-ball counter set out:
+        // game/kitchen/kitchenCrew's beforeDoors. All of it was only begun as they opened, the first orders waiting in their stores for it)
+        if (!open && !SHOP.leaving && plater && !pl.owner && !ownerRice && ow.saidAt === 0 && !PREP_JOB.on && PREP_JOB.want !== 'plates' && pl.phase === 'idle' && pl.t > PICK_S
+          && ON_DUTY.in.has(plater.id) && !ON_DUTY.out.has(plater.id) && !plater.off) {
+          const ck = getClock(), next = beforeDoors({ minute: ck.minute, ready: counterReady(plater.id), soup: soupGoes(SOUP.pot) && soupMore() && anyInStock(['MisoSoup']),
+            rice: !potToday() && !sackComing() && riceErrandDue({ open, kama: RICE.kama, washing: RICE.washing, inStock: anyInStock(['Onigiri']), doneDay: ow.day, today: businessDay(ck.day, ck.minute), said: false }),
+            plates: platerGoes(PLATING.stock, PLATING.coming, PLATE_RACK.n + LOW_RACK.n) })
+          if (next) pl.t = 0
+          if (next === 'soup') soupRun()
+          else if (next === 'rice') riceRun()
+          else if (next === 'plates') goPlates(true)
+        }
         // (the second cook, plating with no third cook to: not while he's fetching an order or skewering it at the board)
         // (the owner doing it, with no third cook: not while he's off on another job, the washing up (item 216: two of him at once))
         // (and not with the shop open till the third cook's in at his place (game/shopState's ON_DUTY: his walk in from the door done): sent off
@@ -10207,6 +10219,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (pl.phase === 'load' && pl.t > 0.8) {
         // (item 1580: the owner's of an afternoon: the night before's pot tipped out for it, and today's, kept on as the shop opens)
         if (pl.owner) { const ck = getClock(); tipsPot(); RICE_ERRAND.day = businessDay(ck.day, ck.minute) }
+        // (item 1965: a cook's, before the doors open: the same)
+        else if (!open) tipsPot()
         // (into the pot, its lid on, the fire under it: cooking, as much as was measured out of the bin (item 1952))
         RICE.kama = setOn()
         RICE.batch = potIn()

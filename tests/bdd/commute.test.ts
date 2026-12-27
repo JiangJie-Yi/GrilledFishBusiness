@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { ARRIVE_LATE, comeInNow, LODGERS, ON_DUTY, PREP_CREW, SHOP } from '@/game/world/shopState'
-import { ARRIVE_FROM, ARRIVE_TO, arrivalsOf, commuteOf, delayOf, lineOf, paceOf, talkersOf, yieldTo } from '@/game/staff/commute'
+import { ARRIVE_FROM, ARRIVE_TO, FIRST_BY, arrivalsOf, commuteOf, delayOf, lineOf, paceOf, talkersOf, yieldTo } from '@/game/staff/commute'
 import { OPEN_AT } from '@/game/world/hours'
 import { BREAK_BACK, BREAK_GO, CLOSE_DORM, CLOSE_HOME, LAST_ORDER, linesFor, NEW_HERE, NIGHT_OFF_CALL, OPEN_DORM, OPEN_HOME, SHIFT_DONE, SHIFT_IN, STAND_IN_OFF, TAKES_OVER, type Heard, type Spoken } from '@/data/commuteLines'
 import { NATURE_PRAISED, NATURE_SELF } from '@/data/natureLines'
@@ -182,6 +182,24 @@ feature('開店前員工陸續進店（第 1117 項：「再還未營業前員�
       for (let day = 1; day < 31; day++) {
         const t = [...arrivalsOf(crew, day, floor).values()].sort((a, b) => a - b)
         for (let k = 1; k < t.length; k++) expect(t[k] - t[k - 1]).toBeGreaterThan(2)
+      }
+    })
+  })
+  // (item 1965: one server and one cook on the early shift: the cook came in at the very minute the doors opened, the counter still to be set out and the soup to be made)
+  scenario('準備廚房的那位廚師跟在外場後面到：早班只有一位外場、一位廚師時也一樣', ({ then, and }) => {
+    const floor = new Set(['server-d']), cook = new Set(['chef-a'])
+    then('外場先到，廚師第二個到，都在 16:05 以前', () => {
+      for (let day = 1; day < 31; day++) {
+        const t = arrivalsOf(['chef-a', 'server-d'], day, floor, cook)
+        expect(t.get('server-d')!, `第 ${day} 天`).toBeLessThan(t.get('chef-a')!); expect(t.get('chef-a')!).toBeLessThan(FIRST_BY); expect(FIRST_BY).toBe(16 * 60 + 5)
+      }
+    })
+    and('人多的晚上：外場、那位廚師、其他人，還是一個接一個到，都在開店前', () => {
+      for (let day = 1; day < 31; day++) {
+        const t = arrivalsOf(crew, day, new Set(['server-d', 'server-e']), cook), by = [...t].sort((a, b) => a[1] - b[1])
+        expect(by[2][0]).toBe('chef-a')
+        for (let k = 1; k < by.length; k++) expect(by[k][1] - by[k - 1][1]).toBeGreaterThan(2)
+        expect(by[by.length - 1][1]).toBeLessThanOrEqual(ARRIVE_TO); expect(by[0][1]).toBeGreaterThanOrEqual(ARRIVE_FROM)
       }
     })
   })

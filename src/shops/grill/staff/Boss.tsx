@@ -2519,6 +2519,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     let last: { s: BossSituation; i: number } | null = null
     let n = 0
     let h = 0
+    let readBy = 0
     const next = () => {
       // (one bubble over him at a time (the owner's): while he's saying something to the shop (a greeting, a welcome: STAFF_TALK), his
       // muttering waits)
@@ -2578,14 +2579,23 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       } else text = nervousLine(bossLineText(s, i, lang), lang, w, Math.random(), Math.random())
       setSayAsIs({ text, key: ++n })
       OWNER_CHAT.selfAt = performance.now()
+      readBy = OWNER_CHAT.selfAt + holdFor(text, 4200, crewPace('owner'))
       // (taken down once it's said and read (below, item 1088), then a while quiet before the next; item 1264: shut with his staff in, a
       // little longer (his words are with them now, staff/closedTalk), to himself as often as before with the place to himself)
       h = window.setTimeout(next, holdFor(text, 4200, crewPace('owner')) + (open ? 10000 + Math.random() * 10000
         : crewSeen.current.in ? 6000 + Math.random() * 6000 : 3000 + Math.random() * 4000))
     }
     h = window.setTimeout(next, 1500)
+    // (item 1965: the afternoon's rice said, and gone to, as its time comes (riceSayNow), what he's saying read out first; not whenever his next word would have been: at ×3 that's as much as an
+    // hour of the game's on, and he was still at the sink as the doors opened, the rice let go of and a cook's to begin again)
+    const look = open ? 0 : window.setInterval(() => {
+      const m = getClock().minute
+      if (!riceSayNow(m) || performance.now() < readBy || !doesLineDue(bossSituation(m, open), bossNow(open, talkWas.current))) return
+      window.clearTimeout(h)
+      next()
+    }, 1000)
     // (a line said in the language just left goes with it)
-    return () => { window.clearTimeout(h); setSay(null) }
+    return () => { window.clearTimeout(h); window.clearInterval(look); setSay(null) }
   }, [open, lang])
   const sayRef = useRef(say)
   sayRef.current = say
