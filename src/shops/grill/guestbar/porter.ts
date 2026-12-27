@@ -34,6 +34,9 @@ const OVER = 0.035
 const WAITS = { door: 5, one: 10, by: 14, aisle: 5, lane: 9, out: 14 } as const
 /** in by the counter's end (the floor's x and z), out of the way of those coming out along the first aisle; past there one of them at a time */
 const LET_BY = { x: 0.66, z: 2.2, i: 7.6 } as const, INSIDE_Z = 1.76, OUT_Z = 2.45
+/** ... and where one just out of the kitchen lets one coming in with his arms full by, who may be to stand there himself: a body's width back, in the mouth of the bar's gate (item 2029: with three of
+ * them at it, two stood on the one spot) */
+const MOUTH = { x: 0.34, z: 2.26 } as const
 /** out on the steps (the floor's z), the ground before the stacks somebody's yet: to one side of them, the way in and whoever signs left room, till it's his */
 const OFF = { from: 4.1, x: 1.32, z: 5.12 } as const
 /** the owner on his way out to them, how far short of IN_BY (the floor's units) he's by the bar's gate, clear of whoever goes by there; and from how far the stock keeper lets him out before him */
@@ -80,6 +83,8 @@ export function portWanted(who: Porter, inside = !byGate(who)): boolean {
   return !!asked(who) || (leftOut() > 0 && carriers().includes(who) && !!nextStack(ON_ORDER.orders.list, heldKeys(), upKeys()))
 }
 const nextIn = (o: PortTrip) => o.aim === 'store' && o.did.has('by') && o.at.z > INSIDE_Z
+/** ... or to be: at the stacks taking his up, or on his way in with it */
+const comesNext = (o: PortTrip) => o.phase === 'take' || (o.aim === 'store' && o.at.z > INSIDE_Z)
 /** the same, and only somebody else in the way of it just now: he stays by for it, nothing else begun meanwhile (a fridge filled first, he was at it in the owner's way with the stacks stood out there) */
 export const portSoon = (who: Porter) => !!DOOR.scene && (!!asked(who) || carriers().includes(who))
 /** the stock keeper come to work, the doors not open yet and what a van's brought stood there signed for: up to it along the pavement, and a stack of it in with him; null with none for him.
@@ -131,10 +136,10 @@ function iNow(T: PortTrip) {
 function go(T: PortTrip, w: Way, aim: PortTrip['aim'], to: THREE.Vector3, i: number) {
   const { out, ks } = along(w, T.i, i), inward = T.i < i, holds: Hold[] = [], door = ks.includes(w.door) && ks.includes(w.far)
   // (the owner, setting out from in there: by the counter's end first, while there's no room out there for him, or somebody's on their way in; where he is, on his way out from in there already: they go in by there for him)
-  const waits = !inward && door && !ks.includes(w.cut) && (staysIn(T) || comersIn(DOOR.scene!.frame) || !stepMine(T.id, true)), inside = T.did.has('in'), aside = waits && !inside, n = (k: number) => ks.indexOf(k) + (aside ? 2 : 1)
+  const waits = !inward && door && !ks.includes(w.cut) && (staysIn(T) || comersIn(DOOR.scene!.frame) || !stepMine(T.id, true)), inside = T.did.has('in'), aside = waits && !inside, late = aside && another(T, comesNext), n = (k: number) => ks.indexOf(k) + (aside ? 2 : 1)
   T.ks = [T.i, ...(aside ? [LET_BY.i] : []), ...ks, i]
-  if (aside) out.unshift(new THREE.Vector3(LET_BY.x, 0, LET_BY.z))
-  if (waits) { holds.push(holdAt(aside ? 1 : 0, WAITS.out, (t) => staysIn(T) || DOOR_ASK.waits(true, t) || comersIn(DOOR.scene!.frame) || !stepMine(T.id, true))) }
+  if (aside) out.unshift(late ? new THREE.Vector3(MOUTH.x, 0, MOUTH.z) : new THREE.Vector3(LET_BY.x, 0, LET_BY.z))
+  if (waits) { holds.push(holdAt(aside ? 1 : 0, WAITS.out, (t) => staysIn(T) || (late && another(T, nextIn)) || DOOR_ASK.waits(true, t) || comersIn(DOOR.scene!.frame) || !stepMine(T.id, true))) }
   // (come along the pavement to them: short of the ground before the stacks till that's his)
   if (aim === 'stack' && !door && T.at.x > COMES.x) { out.push(new THREE.Vector3(COMES.x, 0, COL.stand)); T.ks.splice(-1, 0, i); holds.push(holdAt(1, WAITS.out, () => !standMine(T.id))) }
   // (signed for, from where he stood for that: once the other of them's by with his, out or in, and the ground before the stacks is his or the door's clear)
@@ -327,7 +332,7 @@ export function portStep(T: PortTrip, o: THREE.Object3D, dt: number, now: number
   }
   T.walking = T.phase === 'walk' && !!T.walk && T.walk.v > 0.12
   const c = COMMUTERS.get(T.id)
-  if (c) c.aside = T.phase === 'walk' && !T.walking && Math.hypot(T.at.x - LET_BY.x, T.at.z - LET_BY.z) < 0.1
+  if (c) c.aside = T.phase === 'walk' && !T.walking && [LET_BY, MOUTH].some((q) => Math.hypot(T.at.x - q.x, T.at.z - q.z) < 0.1)
   if (T.aim === 'stack' ? T.at.z > LET_BY.z + 0.1 || (T.at.z > INSIDE_Z && T.walking) : T.aim === 'store' && onStand(T.at.x, T.at.z)) standMine(T.id)
   atDoors(T, w, o, now)
   arms(T, w, dt, bob)

@@ -1,6 +1,6 @@
 // (item 1999) The owner and the stock keeper seeing to what's by the front door together, run as the game runs them (shops/grill/guestbar/porter): nobody walks through anybody, all of it ends
 // up in the stock room, and nothing's left spoken for.
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 import * as THREE from 'three'
 import { feature, scenario } from './bdd'
 import { packed, type Order } from '@/game/stock/deliveries'
@@ -9,12 +9,15 @@ import { lotsOf } from '@/game/stock/vanRun'
 import { SHOP } from '@/game/world/shopState'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { atStacks, BEFORE, byLantern, COL, DOOR, drawDoor, IN_BY, MEET, onStand, onStep, ROUND, signersNow, standMine, stepMine } from '@/shops/grill/guestbar/doorBoxes'
+import { boxBegin, boxesDue, boxesTo, boxStep, boxWaits, PART_PORT, partHands } from '@/shops/grill/guestbar/partPort'
 import { newPort, portAsHeComes, portStep, portWanted, roomOut, type PortTrip } from '@/shops/grill/guestbar/porter'
 import { comersIn, holdAt, newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Walk } from '@/shops/grill/guestbar/courierWalk'
 import { YARD_PLACE } from '@/shops/grill/guestbar/yardPlace'
 import { SIGNING, SIGNS } from '@/shops/grill/guestbar/vanNow'
 import { downBy, ON_ORDER, signBy } from '@/shops/grill/stock/onOrder'
 
+// (how high he stands on the steps is the shop's own to measure: flat here)
+vi.mock('@/shops/grill/guestbar/doorStand', async (real) => ({ ...(await real<object>()), standStaff: () => 0 }))
 const P = (x: number, z: number) => new THREE.Vector3(x, 0, z), SCALE = 2.41
 /** the way in from the road to the stock room as the shop lies (guestbar/delivery works it out) */
 const PTS = [P(-4.35, 5.1), P(-3.79, 4.95), P(BEFORE.driver.x, BEFORE.driver.z), P(0.96, 4.92), P(1.25, 4.41), P(1.23, 3.76), P(1.17, 3.61), P(1.17, 3.01), P(1, 1.86), P(1, 1.65), P(1, 0.6), P(1, -0.6), P(1, -1.6),
@@ -89,6 +92,58 @@ function runIt(who: readonly Porter[], { after = 0, open = false }: { after?: nu
     return { near, at, left: ON_ORDER.orders.list.length + DOOR.held.size + DOOR.floor.length, seconds, inside, signedBy }
   })
 }
+/** (item 2029) the part-timer as the floor's own loop has them (guestbar/partPort): from their place in the kitchen by the bar's gate to the door, the porter's from there on, and back in again; with the
+ * stock keeper or the owner at it too. `from`: their hands free only so many seconds in; `call`: wanted on the floor from then on; `off`: their hours up then */
+function fromTheFloor(others: readonly Porter[], { open = true, from = 0, call = 1e9, off = 1e9 }: { open?: boolean; from?: number; call?: number; off?: number } = {}) {
+  const all = [order(1, 'food', FOOD), order(2, 'drinks', DRINKS)], me = 'the-part-timer', GATE = [P(-2.75, 2.43), P(-1, 1.96), P(-0.57, 2.26), P(0.35, 2.26)], STEP = 1 / 60
+  return inTheShop(all, ({ at: clock, frame, put }) => {
+    for (const o of all) { put(o); signBy(o.id, 'driver') }
+    SHOP.open = open
+    const w = { pos: GATE[0].clone(), yaw: 0, look: 0, path: [GATE[0].clone()], len: 0, t: 0 }, o = new THREE.Group(), was = new THREE.Vector3(), figure = { owner: new THREE.Group(), stock: new THREE.Group() }
+    const trips: Partial<Record<Porter, PortTrip>> = {}
+    frame.add(o); o.position.copy(w.pos)
+    let phase: 'idle' | 'boxGo' | 'boxOut' | 'back' = 'idle', d = 0, near = 9, at = '', leap = 0, waited = 0, sets = 0, had = false, ended: string[] = [], seconds = 0, home = 0
+    const go = (path: THREE.Vector3[], to: typeof phase) => { w.path = path; w.len = path.slice(1).reduce((s, p, i) => s + p.distanceTo(path[i]), 0); d = 0; phase = to }
+    const walks = () => {
+      let left = (d = Math.min(w.len, d + 2.1 * STEP)), i = 1
+      while (i < w.path.length - 1 && left > w.path[i].distanceTo(w.path[i - 1])) left -= w.path[i].distanceTo(w.path[i++ - 1])
+      w.pos.lerpVectors(w.path[i - 1], w.path[i], Math.min(1, left / Math.max(1e-6, w.path[i].distanceTo(w.path[i - 1]))))
+      o.position.copy(w.pos)
+      return d >= w.len
+    }
+    for (let i = 0; i < 60 * 150; i++) {
+      const t = clock(1000 / 60); seconds += STEP
+      HANDS(t, others.includes('stock'), others.includes('owner'))
+      partHands(seconds < off, seconds >= from && (phase === 'idle' || phase === 'back'), phase === 'boxGo' || phase === 'boxOut')
+      was.copy(w.pos)
+      if (phase === 'idle') { if (seconds >= from && seconds < off && !(seconds >= call && boxesDue(me) === 'help') && boxesDue(me)) go([...GATE.map((p) => p.clone()), boxesTo(me, o, 0)], 'boxGo') }
+      else if (phase === 'boxGo') {
+        if (boxWaits(w.len - d, STEP)) waited += STEP
+        else if (walks()) phase = boxBegin(w, o, me) ? 'boxOut' : 'back'
+      } else if (phase === 'boxOut') {
+        PART_PORT.off = seconds >= off; PART_PORT.call = PART_PORT.off || (seconds >= call && boxesDue(me) !== 'theirs')
+        const left = boxStep(w, o, 0, STEP), holds = !!PART_PORT.trip?.load?.up
+        if (had && !holds) sets++
+        had = holds
+        if (left) { ended.push(left); go([w.pos.clone(), ...GATE.map((p) => p.clone()).reverse()], 'back') }
+      } else if (walks()) { phase = 'idle'; home = seconds }
+      leap = Math.max(leap, w.pos.distanceTo(was))
+      if (others.includes('owner') && !trips.owner && portWanted('owner') && roomOut(t, 'owner')) trips.owner = newPort('owner', 'the-owner', P(IN_BY.x, IN_BY.z), 0, IN_BY.i, null)
+      if (others.includes('stock') && !trips.stock && portWanted('stock')) trips.stock = newPort('stock', 'the-stock-keeper', HOME.clone(), 0, 17.5, { p: HOME.clone(), i: 17.5 })
+      for (const k of ['owner', 'stock'] as const) {
+        if (trips[k] && !portStep(trips[k]!, figure[k], STEP, t)) trips[k] = undefined
+        const T = trips[k]
+        if (!T) continue
+        const far = Math.hypot(T.at.x - w.pos.x, T.at.z - w.pos.z)
+        if (far < near) { near = far; at = `${phase} ${PART_PORT.trip?.phase ?? ''}>${PART_PORT.trip?.aim ?? ''} (${w.pos.x.toFixed(2)}, ${w.pos.z.toFixed(2)}) / ${T.who} ${T.phase}>${T.aim} (${T.at.x.toFixed(2)}, ${T.at.z.toFixed(2)})` }
+      }
+      drawDoor(STEP, null)
+      if (phase === 'idle' && !trips.owner && !trips.stock && (!ON_ORDER.orders.list.length || seconds > off + 30)) break
+    }
+    partHands(false, false, false)
+    return { near, at, leap, waited, sets, ended, seconds, home, left: ON_ORDER.orders.list.reduce((n, x) => n + x.boxes.filter((b) => !b.in).length, 0), held: DOOR.held.size, trip: PART_PORT.id }
+  })
+}
 /** the driver signed for at the till and off out again as the stock keeper carries in what he's put down: how near the two of them came, and how long till the last of it's in */
 function throughTheDoor() {
   const all = [order(1, 'food', FOOD)]
@@ -142,6 +197,19 @@ feature('一起把門口的貨搬進倉庫（第 1999 項）', () => {
     when('從頭搬五疊', (w) => { w.runs = [runIt(['part'], { open: true }), runIt(['part', 'owner'])] })
     then('全部進倉庫，沒有人從另一個人身上走過去', (w) => { for (const r of w.runs as Run[]) { expect(r.left).toBe(0); expect(r.inside).toBe(0); expect(r.near, r.at).toBeGreaterThan(BODY) } })
     and('一個人也在兩分鐘的時鐘裡搬完', (w) => { expect((w.runs as Run[])[0].seconds).toBeLessThan(110) })
+  })
+  scenario('他從吧台的門走出來搬，搬完走回自己的位置', ({ when, then, and, but }) => {
+    type Turn = ReturnType<typeof fromTheFloor>
+    when('自己搬、跟倉儲、跟老闆', (w) => { w.runs = [fromTheFloor([]), fromTheFloor(['stock']), fromTheFloor(['owner'], { open: false })] })
+    then('貨全部進倉庫，人回到位置，手上沒有留東西', (w) => { for (const r of w.runs as Turn[]) { expect(r.left).toBe(0); expect(r.held).toBe(0); expect(r.trip).toBeNull(); expect(r.home).toBeGreaterThan(0); expect(r.sets).toBeGreaterThan(0) } })
+    and('一路上沒有跳一下，也沒有從別人身上走過去', (w) => { for (const r of w.runs as Turn[]) { expect(r.leap, r.at).toBeLessThan(0.07); expect(r.near, r.at).toBeGreaterThan(BODY) } })
+    but('外場缺人叫他回來：手上這疊放好就走，剩下的倉儲搬完', () => {
+      for (const call of [6, 11, 18]) { const r = fromTheFloor(['stock'], { call }); expect(r.left).toBe(0); expect(r.sets).toBeLessThanOrEqual(2); expect(r.near, r.at).toBeGreaterThan(BODY) }
+    })
+    and('老闆、倉儲已經在搬，他半路才空下來加入：讓路的地方一次只站一個人', () => {
+      for (const o of [{ from: 1 }, { from: 5.8 }, { from: 16.2 }, { from: 0, call: 20.9 }]) { const r = fromTheFloor(['owner', 'stock'], { open: false, ...o }); expect(r.left).toBe(0); expect(r.near, r.at).toBeGreaterThan(BODY) }
+    })
+    and('他的下班時間到了，也是放好手上的再走，其他的留在門口', () => { const r = fromTheFloor([], { off: 12 }); expect(r.sets).toBe(1); expect(r.held).toBe(0); expect(r.left).toBeGreaterThan(0); expect(r.trip).toBeNull() })
   })
   // (the third of them walked through the one next in at the aisle's corner, and two of them stood on one spot by the counter's end; the stock keeper out to sign, through the part-timer in with a box)
   scenario('搬到一半倉儲才來：接手、出來簽收，三個人也不會撞在一起', ({ when, then }) => {

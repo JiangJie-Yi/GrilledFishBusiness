@@ -59,7 +59,7 @@ export function boxBegin(w: Walker, o: THREE.Object3D, id: string, lane = false)
   const sc = DOOR.scene, way = sc?.way()
   if (!sc || !way) return false
   sc.frame.updateWorldMatrix(true, false)
-  const at = sc.frame.worldToLocal(o.parent!.localToWorld(P.copy(w.pos)))
+  const at = sc.frame.worldToLocal(o.parent!.localToWorld(P.copy(w.pos))).setY(0)
   Object.assign(PART_PORT, { id, call: false, off: false, trip: newPort('part', id, at, (w.look ?? w.yaw) - sc.frame.rotation.y, lane ? way.lane - 1 : IN_BY.i, null) })
   w.path = [w.pos.clone()]; w.len = 0; w.t = 0
   return true
