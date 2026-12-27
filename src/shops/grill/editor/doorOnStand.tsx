@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { DOORS, gripAt, gripsOf, handFor, handOn, leafAlone, standFor, type DoorId } from '@/game/world/doorHands'
+import { DOORS, gripAt, gripsOf, handFor, handOn, leafAlone, roundTo, standFor, type DoorId } from '@/game/world/doorHands'
 import { SHOVE, shoved, shovedAt } from '@/game/staff/gateShove'
 import { GATE_LEAF, leafAt } from '@/game/staff/gateSwing'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
@@ -141,8 +141,9 @@ function TheDoor({ door: which, does, shove, boss, figure, feet, turn, home }: O
     r.position.set(0, 0, d.stop.out * u)
     // (along the wall is off to their right as they face it)
     const s0 = shove ? 0 : (handOn(d, false, start, BEGAN, does), standFor(d, false, does, BEGAN.along, side))
-    f.position.set(-(slide + (s0 - slide) * again) * u, 0, near * u)
-    f.rotation.y = shove ? -d.opens * SHOVED.round * now.grip : 0
+    const stood = slide + (s0 - slide) * again
+    f.position.set(-stood * u, 0, near * u)
+    f.rotation.y = shove ? -d.opens * SHOVED.round * now.grip : -roundTo(false, side, true, HAND.along, stood) * now.grip
     if (shove || now.grip <= 0) return
     const off = m.touch
     r.updateWorldMatrix(true, false)
