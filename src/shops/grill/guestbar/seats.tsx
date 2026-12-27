@@ -185,6 +185,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** (item 1965) `leaving`, and not in a huff: done while off their stool; and sat on it again for what's theirs there yet before they go (game/guests/qrOrder's sitsAgain) */
   doneAway?: boolean
   again?: boolean
+  /** (item 1965) going, with nothing to pay at the till: straight out the way they came in, not by it; settled as they set off */
+  straight?: boolean
   /** what they've ordered, for their bill at the till on the way out */
   items?: number
   /** how much of them shows (fading out as they go out of the door) */

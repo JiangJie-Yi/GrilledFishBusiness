@@ -10,7 +10,7 @@
  * are carried; what goes with each kind of plate, and where, by its shape: the bowls before a long one, beside a round one, and none with
  * the platter, which takes the whole tray.)
  */
-import { PLATE_DIMS, PLATE_FOOT, type PlateKind } from './plateSize'
+import { PLATE_DIMS, PLATE_FOOT, ROUND_FOOT, type PlateKind } from './plateSize'
 
 /** the tray as it's drawn, in the staff figure's own frame (scene/people/StaffFigure, drawn at the shop's STAFF_SCALE, 0.82): across it
  * (`w`, across the server carrying it) and out along it (`d`), how tall it is at its rim (`h`: 8 mm over its floor, under the ends of the
@@ -35,6 +35,24 @@ const MIDDLE: OnObon = { s: 0, fw: 0 }
 
 /** a plate as it lies on the tray, its long side across it: [across, out] */
 export const plateLies = (kind: PlateKind): [number, number] => [PLATE_DIMS[kind].l, PLATE_DIMS[kind].w]
+
+/** how far in from its edge the foot a plate stands on is */
+export const footIn = (kind: PlateKind) => (kind === 'long' || kind === 'wide' ? PLATE_FOOT.in : ROUND_FOOT)
+/**
+ * (item 1965: of thirty plates a night half were taken up with another customer's stood ready beside it, and it had a trip of its own) two customers' plates out on the one tray: the small
+ * one beside a round one or another small; two round ones corner to corner; a long one beyond another, or beyond a small one: their feet on its floor, their edges over its low rim a finger's
+ * breadth at the most, the far one as far out as it stands (their belly's behind the near one). Null when they won't both go on it: the platter and any, the long and the round
+ */
+export function pairSpots(a: PlateKind, b: PlateKind): [OnObon, OnObon] | null {
+  if (a === 'wide' || b === 'wide') return null
+  if (a === 'round' && b === 'round') return [{ s: -0.1, fw: 0.036 }, { s: 0.1, fw: -0.036 }]
+  const gap = 0.004, [aw, ad] = plateLies(a), [bw, bd] = plateLies(b), all = aw + gap + bw
+  if (all <= OBON_IN.w) return [{ s: (aw - all) / 2, fw: 0 }, { s: (all - bw) / 2, fw: 0 }]
+  // (the long one the far one)
+  if (b === 'long' && a !== 'long') { const p = pairSpots(b, a); return p && [p[1], p[0]] }
+  const edge = OBON_IN.d / 2 - FOOT_EDGE, far = edge - (ad / 2 - footIn(a)), near = far - (ad + bd) / 2 - gap
+  return near - (bd / 2 - footIn(b)) >= -edge ? [{ s: 0, fw: far }, { s: 0, fw: near }] : null
+}
 
 /** the bowls beside each other on the near part, the rice on the left, the soup on the right (as the customer has them) */
 const NEAR_FW = -(OBON_IN.d / 2 - BOWL_ACROSS.rice / 2 - OBON_EDGE), NEAR_S = 0.07

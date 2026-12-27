@@ -63,7 +63,9 @@ feature('排班：兩批員工交替輪班', () => {
       return w.crew.filter((n, i) => { const s = hours.get(`${n.role}${i}`); return role.includes(n.role) && !!s && m >= s[0] && m < s[1] }).length
     }
     given('平常的一晚', (w) => { w.crew = crewFor(FIRST.guests) })
-    then('外場從 18:00 到半夜 02:00 都有兩位', (w) => { for (let m = 18 * 60; m < 26 * 60; m += 30) expect([m, at(w as never, ['server'], m)]).toEqual([m, 2]) })
+    // (item 1965: two of them from 18:00 till 02:00 is a full night's (MID_AT); an ordinary one's third brought in nobody more, for 1,500 NT$ of wages)
+    then('外場從 20:30 到 00:30 都有兩位', (w) => { for (let m = 20 * 60 + 30; m < 24 * 60 + 30; m += 30) expect([m, at(w as never, ['server'], m)]).toEqual([m, 2]) })
+    and('客人多的晚上，18:00 到半夜 02:00 都有兩位', () => { const full = { crew: crewFor(MID_AT) }; for (let m = 18 * 60; m < 26 * 60; m += 30) expect([m, at(full as never, ['server'], m)]).toEqual([m, 2]) })
     and('全店人最多的時候在尖峰裡，開門與收店比較少', (w) => {
       const n = (m: number) => at(w as never, ['chef', 'sous', 'server', 'stock', 'manager', 'cashier'], m)
       const most = Math.max(...Array.from({ length: 24 }, (_, k) => n(990 + 30 * k)))

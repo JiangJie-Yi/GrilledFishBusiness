@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
   BOWL_ACROSS, CLEAR_MOST, DISH_ACROSS, FOOT_EDGE, OBON_EDGE, OBON_FIG, OBON_IN, OBON_OUT, OBON_RIM, OBON_SETS, PUT_CLEAR, bowlWithPlate, bowlsGoWith,
-  clearLay, clearLoad, roomFor, homeBowlSpot, homeRengeSpot, obonDown, pairSpot, plateLies, plateSpot, setSpot, withDish, type DishKind, type OnObon,
+  clearLay, clearLoad, footIn, roomFor, homeBowlSpot, homeRengeSpot, obonDown, pairSpot, pairSpots, plateLies, plateSpot, setSpot, withDish, type DishKind, type OnObon,
 } from '@/game/service/obon'
 import { PLATE_DIMS, PLATE_FOOT, offPlate, plateReach, type PlateKind } from '@/game/service/plateSize'
 import { readFileSync } from 'node:fs'
@@ -15,6 +15,9 @@ import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 // imports nothing (item 1524))
 const POSES = readFileSync('src/shops/grill/guestbar/staffPoses.ts', 'utf8')
 const TRAY_SETS = Number(/export const TRAY_SETS = (\d+)/.exec(POSES)![1])
+
+// (a round plate's edge over what it stands on: blender/tableware.py's ROUND_PROFILE)
+const ROUND_LIFT = Number(/ROUND_PROFILE = \[.*\(0\.0010, (0\.\d+)\)\]/.exec(readFileSync('blender/tableware.py', 'utf8'))![1])
 
 // (item 1420: the servers' tray an oblong お盆; what's carried on it lies on its floor, inside its rim, nothing over anything else)
 
@@ -112,6 +115,35 @@ feature('外場的托盤（お盆）', () => {
 
   scenario('烤物單獨端出去：放在托盤中間', ({ then }) => {
     then('每一種盤子都在托盤裡', () => { for (const k of KINDS) { expect(plateSpot(k, false)).toEqual({ s: 0, fw: 0 }); allFit([plate(k, plateSpot(k, false))]) } })
+  })
+
+  scenario('兩位客人的烤物都好了：放得下就一趟一起端', ({ given, then, and }) => {
+    const pairs: [PlateKind, PlateKind][] = []
+    given('每一種兩盤的配法', () => { for (const a of KINDS) for (const b of KINDS) pairs.push([a, b]) })
+    then('長配長、圓配圓、小盤配長的圓的小的都放得下；大皿佔滿托盤，長的跟圓的並不下，各端一趟', () => {
+      for (const [a, b] of pairs) {
+        const no = a === 'wide' || b === 'wide' || (a === 'long' && b === 'round') || (a === 'round' && b === 'long')
+        expect(pairSpots(a, b) === null, `${a} ${b}`).toBe(no)
+      }
+    })
+    and('兩盤的腳都站在托盤裡，彼此至少隔 2 公釐，盤緣伸出托盤不到 2 公分、比托盤的邊高', () => {
+      for (const [a, b] of pairs) {
+        const at = pairSpots(a, b)
+        if (!at) continue
+        const two = [plate(a, at[0]), plate(b, at[1])]
+        expect(apart(two[0], two[1]), `${a} ${b} apart`).toBeGreaterThanOrEqual(0.002)
+        for (const l of two) {
+          const [w, d] = plateLies(l.kind!), f = footIn(l.kind!), s = Math.abs(l.at.s) + w / 2, fw = Math.abs(l.at.fw) + d / 2
+          expect(s - f, `${a} ${b} foot across`).toBeLessThanOrEqual(OBON_IN.w / 2 - FOOT_EDGE + 1e-9)
+          expect(fw - f, `${a} ${b} foot out`).toBeLessThanOrEqual(OBON_IN.d / 2 - FOOT_EDGE + 1e-9)
+          expect(Math.max(s - OBON_OUT.w / 2, fw - OBON_OUT.d / 2), `${a} ${b} over`).toBeLessThan(0.02)
+        }
+      }
+      expect(ROUND_LIFT).toBeGreaterThan(OBON_RIM)
+    })
+    and('伸向肚子那一邊的不到 1 公分', () => {
+      for (const [a, b] of pairs) for (const [i, k] of [a, b].entries()) { const at = pairSpots(a, b); if (at) expect(-at[i].fw + plateLies(k)[1] / 2 - OBON_OUT.d / 2, `${a} ${b}`).toBeLessThan(0.01) }
+    })
   })
 
   scenario('只端飯湯或廚房的菜：一位客人的放中間一排，兩位的各佔托盤一半', ({ given, then }) => {

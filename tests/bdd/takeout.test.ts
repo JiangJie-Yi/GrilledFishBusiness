@@ -50,7 +50,7 @@ feature('外帶與外送', () => {
 
 // (item 329: takeaways taken in the last half hour were grilled past closing, the shop kept open an hour longer for them; item 1837: by game/guests/lastOrders'
 // estimate, tests/bdd/last-orders: what's packed within half an hour of closing, only the few it takes kept on for it)
-feature('最後半小時的外帶只接打烊後 30 分內裝得好的（第 329、1837 項）', () => {
+feature('最後半小時的外帶只接打烊後 20 分內裝得好的（第 329、1837、1965 項）', () => {
   scenario('04:10 離打烊 20 分鐘', ({ given, then, but }) => {
     given('離打烊 20 分鐘', (w) => { w.left = 20 })
     then('烤 10 分鐘的獅子唐辛子接得下', (w) => { expect(takesOrder([10], w.left, 0, AHEAD_MIN)).toBe(true) })

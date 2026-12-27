@@ -1,4 +1,5 @@
-import { pullOf } from '@/data/appeal'
+import { MAIN_PULL, pullOf } from '@/data/appeal'
+import { FISH } from '@/data/foodKinds'
 
 /**
  * What a customer picks off the menu (item 203: two picks at random, and with those two sold out (or the fire full) they went out with
@@ -40,6 +41,13 @@ const drawn = <T>(list: readonly T[], pull: (t: T) => number, r: number): T => {
 }
 /** (item 1594) how much a dish on the menu draws a pick: its food's pull, a set's its fish's (the most of its parts') */
 export const entryPull = (e: { parts: readonly { id: string }[] }) => e.parts.reduce((n, p, i) => (i ? Math.max(n, pullOf(p.id)) : pullOf(p.id)), 1)
+/**
+ * (item 1965, the shop's nights in the red with every stool taken: three in ten of what they ordered at a shop that grills fish was fish, a good many sat two hours over pickles or a hand
+ * roll and nothing else, and the bill came to ¥2,600 a head where item 1738 had reckoned on ¥3,000 to ¥4,000) What one sat at the bar has come for, their fish, first: till they've one
+ * ordered (`ordered`) each on the menu draws them MAIN_PULL times over; with it ordered, the rest as it comes
+ */
+export const mainPull = (ordered: readonly string[], parts: readonly { id: string }[]) =>
+  parts.some((p) => FISH.includes(p.id)) && !ordered.some((id) => FISH.includes(id)) ? MAIN_PULL : 1
 
 /**
  * How the price puts a customer off (item 210: whatever was asked was paid, a dish at any price ordered as often): at the dish's going price

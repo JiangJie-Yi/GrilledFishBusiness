@@ -82,9 +82,9 @@ feature('收銀台的接單手機（第 1403 項）', () => {
     and('外送的早點裝好就早點來', (w) => { expect(hasCome(w.app, 85)).toBe(false); expect(hasCome({ ...w.app, readyMin: 80 }, 85)).toBe(true) })
     and('來了就是來了', (w) => { expect(hasCome({ ...w.call, came: true }, 0)).toBe(true) })
   })
-  scenario('打烊後 30 分內裝得好的才在手機上接', ({ then, but, and }) => {
+  scenario('打烊後 20 分內裝得好的才在手機上接', ({ then, but, and }) => {
     then('離關店還很久都接', () => { expect(takesOrder([35], 120, 0, AHEAD_MIN)).toBe(true) })
-    but('說好的時間超過打烊後 30 分的，不接', () => { const left = readyIn([20], 0) - PACK_BY; expect(takesOrder([20], left, 0, AHEAD_MIN)).toBe(true); expect(takesOrder([20], left - 1, 0, AHEAD_MIN)).toBe(false) })
+    but('說好的時間超過打烊後 20 分的，不接', () => { const left = readyIn([20], 0) - PACK_BY; expect(takesOrder([20], left, 0, AHEAD_MIN)).toBe(true); expect(takesOrder([20], left - 1, 0, AHEAD_MIN)).toBe(false) })
     and('前面排得越多，越早停接', () => { const left = readyIn([20], 0) - PACK_BY; expect(takesOrder([20], left, 4, AHEAD_MIN)).toBe(false) })
   })
   scenario('附的味噌湯不算一道', ({ then }) => {

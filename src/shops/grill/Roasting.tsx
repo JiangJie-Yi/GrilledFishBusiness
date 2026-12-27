@@ -66,7 +66,7 @@ import { inSight, looksSoon, nextTrip, seenStep, TEND_AT, tendOf, UNSEEN } from 
 import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardColumn, boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { fetchSays, ordersForCook } from '@/game/kitchen/kitchenCrew'
-import { entryPull, pickOrders, takesAt, tooDear } from '@/game/kitchen/orderPick'
+import { entryPull, mainPull, pickOrders, takesAt, tooDear } from '@/game/kitchen/orderPick'
 import { pullOf as foodPull } from '@/data/appeal'
 import { CALLED_IN_MS, WALK_SEND_MS, type TicketKind, type TicketLine } from '@/game/kitchen/orderTickets'
 import { addWares, leftBehind, noWares, wareCount } from '@/game/service/ware'
@@ -3197,7 +3197,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const pool = devNext && entries ? entries.filter((e) => e.parts.every((pt) => devNext.includes(pt.id)) && (!TAKEOUT_NEXT_DEV.sets || e.parts.length > 1)) : entries
       // (item 1946: and by what their kind goes for, how they look at a price, how much they eat (game/guests/tastes))
       const kind = kindOf(id).kind, cap = dishCap(blessed, seated)
-      const theirs = (e: { parts: readonly { id: string }[]; price: number }) => entryPull(e) * likes(kind, e.parts, e.price), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }])
+      // (item 1965: and sat at the bar, their fish first)
+      const main = (parts: readonly { id: string }[]) => (seated ? mainPull(orders, parts) : 1)
+      const theirs = (e: { parts: readonly { id: string }[]; price: number }) => entryPull(e) * likes(kind, e.parts, e.price) * main(e.parts), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }]) * main([{ id: x }])
       // (item 1945: what they'd have had anyway, and on top of it the one more they're drawn to)
       const usual = seated ? appetite(id, want, cap) : Math.min(want, cap)
       let lastPrice = 0

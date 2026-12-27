@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { crewFor, planWeek, tillNights, type Hand } from '@/game/staff/rotaPlan'
+import { crewFor, crewOn, planWeek, tillNights, type Hand } from '@/game/staff/rotaPlan'
 import { across, hoursOn, inWith, nightAt, PEAK, rotaNight, shortOf, SIDES, spanText, type Short } from '@/game/staff/rotaView'
 import { DUTY_HOURS, dutyOf, openDay, WEEK_DAYS, weekSlot, type Duty, type Rota } from '@/game/staff/shifts'
 import { dateAt } from '@/game/world/clock'
@@ -81,7 +81,7 @@ feature('班表看得懂：每格是一晚，條畫在上班的時段，缺人�
     given('每個職位都雇滿兩班', () => { expect(hands.length).toBeGreaterThan(9) })
     when('照七天的來客排好班', () => {
       const plan = planWeek(hands, 9, come), rota = Object.fromEntries(hands.map((h) => [h.id, { fatigue: 0, week: plan[h.id] }])), till = tillNights(9, come)
-      left = come.flatMap((n, i) => SIDES.map((side) => ({ night: 9 + i, role: side.join('、'), short: shortOf(side, down(side, hoursOn(hands, rota, 9 + i)), crewFor(n, till.has(9 + i))) }))).filter((x) => x.short.length)
+      left = come.flatMap((n, i) => SIDES.map((side) => ({ night: 9 + i, role: side.join('、'), short: shortOf(side, down(side, hoursOn(hands, rota, 9 + i)), crewOn(9 + i, n, till.has(9 + i))) }))).filter((x) => x.short.length)
     })
     then('廚房、外場、倉儲每晚都沒有紅色的時段', () => expect(left).toEqual([]))
   })
