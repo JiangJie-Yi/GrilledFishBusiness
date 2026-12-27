@@ -1292,7 +1292,7 @@ export function drawFuton(parts: FutonParts, f: FutonDraw, under: QuiltUnder = Q
   parts.shiki.position.z = parts.shikiZ + from * parts.mLen
   // (item 2030: the quilt, a cloth: folded in three at its foot on the mattress till it's drawn up over the one in it (cover), turned back over itself
   // as it's put back in the morning; its length never changes, so neither does its picture: bent, not squeezed)
-  bendQuilt(parts.cloth, quiltAs(parts.pose, f.cover, f.turned ?? 0, Math.min(1, f.fold), under), parts.over)
+  bendQuilt(parts.cloth, quiltAs(parts.pose, f.cover, f.turned ?? 0, Math.min(1, f.fold), under), parts.over, f.widen)
   parts.kake.scale.x = (1 - (1 - parts.hugX) * (f.hug ?? 0)) * (f.widen ?? 1)
   parts.kake.position.set(f.shift ?? 0, (1 - len) * FUTON.top * 1.6, f.head ? (parts.mLen - parts.qLen) * Math.min(1, from * 1.5) : 0)
   // (the pillow: dropped at its head, a little bounce; on the folded stack in the morning: item 1364, up first, then over onto the quilt's

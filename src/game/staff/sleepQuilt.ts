@@ -292,6 +292,25 @@ export function layQuilt(p: QuiltPose, o: QuiltOver, V: ArrayLike<number>, A: Ar
     }
   }
 }
+/**
+ * (item 2030) Let out over two of a night (item 1674) it's drawn wider than it's cut: where on it, laid flat, each place across the middle of a row reads its print, so what's printed there is
+ * as big as ever (drawn out along with it, its little flowers were nearly twice as wide as they're high): as far in from the last of them as the cloth between is drawn, and on past its middle
+ * into its other half's, the same the other way round. `x`, `z`: the row's `n` places laid flat, from its middle's (x 0) out to the one that stays where it is; `by`: how many times as long as
+ * it's cut each piece from one to the next is drawn; into `X` (less than nothing past its middle) and `Z`
+ */
+export function letOut(n: number, x: ArrayLike<number>, z: ArrayLike<number>, by: ArrayLike<number>, X: Float64Array, Z: Float64Array) {
+  const long = (i: number) => Math.hypot(x[i + 1] - x[i], z[i + 1] - z[i])
+  X[n - 1] = x[n - 1]; Z[n - 1] = z[n - 1]
+  for (let i = n - 2, d = 0; i >= 0; i--) {
+    d += long(i) * by[i]
+    // (in to its middle, then out over its other half)
+    let left = d, k = n - 2
+    while (k >= 0 && left > long(k)) left -= long(k--)
+    if (k >= 0) { const f = left / long(k); X[i] = lerp(x[k + 1], x[k], f); Z[i] = lerp(z[k + 1], z[k], f); continue }
+    for (k = 0; k < n - 2 && left > long(k);) left -= long(k++)
+    const f = clamp(left / long(k)); X[i] = -lerp(x[k], x[k + 1], f); Z[i] = lerp(z[k], z[k + 1], f)
+  }
+}
 
 // ---- drawn up and put back by the one under it
 /** how far drawn up it is as he sits up in it: turned back off his face to his chest first (`back`: 0 .. 1), `first` of the way to his lap; the rest of it

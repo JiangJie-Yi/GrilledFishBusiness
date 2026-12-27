@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
-  CHEST_BY_BREATH, FOLD, HANDS, LAP, OVER_OWNER, OVER_STAFF, QUILT, SHAKE, coverSat, creaseAt, edgeShort, foldsOf, handOn, holdsAfter, layQuilt, newQuilt, quiltSway,
+  CHEST_BY_BREATH, FOLD, HANDS, LAP, OVER_OWNER, OVER_STAFF, QUILT, SHAKE, coverSat, creaseAt, edgeShort, foldsOf, handOn, holdsAfter, layQuilt, letOut, newQuilt, quiltSway,
   shoulderRock, slipOf, stirOf, type QuiltOver, type QuiltPose,
 } from '@/game/staff/sleepQuilt'
 import { FLOOR_FAR, FUTON, FUTON_ROOM, GRILL_COUNTERS, seatsOf } from '@/shops/grill/bar'
@@ -324,6 +324,25 @@ feature('老闆睡覺的棉被：蓋到鼻子下、看得到身體、搖醒時�
       const P = laid({ short: 0.5 }, OVER_STAFF)
       expect(topAt(P, 0, 0.45)!).toBeCloseTo(topAt(w.P, 0, 0.45)!, 3)
       for (const s of [1, -1]) expect(topAt(P, s * 0.33, 0.45)! - topAt(w.P, s * 0.33, 0.45)!).toBeGreaterThan(0.08)
+    })
+    and('兩個人一床、被子放寬時，上面平的那一段花紋還是原來的大小，不跟著變寬；往外的花紋與白邊都不動', () => {
+      // (its middle and the two places next to it, either side of it the same: roasting/quiltCloth's FLAT_TOP; let out as far as it ever is, item 1674's bedFit)
+      const flat = quiltFlat(), n = 3, WIDE = 1.78, rows: number[] = flat.along.map((s: number) => s * QUILT.long), P = new Float64Array(rows.length * n * 3)
+      layQuilt(pose({ slip: 0.02, short: 0.15 }), OVER_STAFF, rows, flat.across.slice(0, n), P)
+      rows.forEach((_, j) => {
+        const x: number[] = flat.staff.x[j], z: number[] = flat.staff.z[j], X = new Float64Array(n), Z = new Float64Array(n)
+        const piece = (i: number, wide: number) => { const a = (j * n + i) * 3; return Math.hypot((P[a + 3] - P[a]) * wide, P[a + 4] - P[a + 1], P[a + 5] - P[a + 2]) }
+        letOut(n, x, z, [1, 1], X, Z)
+        for (let i = 0; i < n; i++) { expect(X[i]).toBeCloseTo(x[i], 9); expect(Z[i]).toBeCloseTo(z[i], 9) }
+        letOut(n, x, z, [0, 1].map((i) => piece(i, WIDE) / piece(i, 1)), X, Z)
+        expect([X[n - 1], Z[n - 1]]).toEqual([x[n - 1], z[n - 1]])
+        // (the white over its head's edge has no print on it)
+        if (rows[j] < QUILT.long - 0.101) for (const i of [0, 1]) {
+          const seen = piece(i, WIDE) / Math.hypot(X[i + 1] - X[i], Z[i + 1] - Z[i]), was = piece(i, WIDE) / Math.hypot(x[i + 1] - x[i], z[i + 1] - z[i])
+          expect(was, `row ${j} piece ${i}`).toBeGreaterThan(1.5)
+          expect(seen, `row ${j} piece ${i}`).toBeGreaterThan(0.9); expect(seen, `row ${j} piece ${i}`).toBeLessThan(1.12)
+        }
+      })
     })
     and('兩側一樣斜著往下，看得到肩膀', (w) => { expect(edgeAt(w.P, 0) - w.P[(R - 1) * C * 3 + 2]).toBeGreaterThan(0.18) })
   })

@@ -7,12 +7,14 @@
  * cloth it's come to: so few of them do for a third of it folded away, turned back at his lap, or a crease running down it.
  */
 import * as THREE from 'three'
-import { FOLD, QUILT, SHAKE, foldsOf, layQuilt, quiltRows, type QuiltOver, type QuiltPose } from '@/game/staff/sleepQuilt'
+import { FOLD, QUILT, SHAKE, foldsOf, layQuilt, letOut, quiltRows, type QuiltOver, type QuiltPose } from '@/game/staff/sleepQuilt'
 
 /** folded away its layers are pressed down to so much of how thick it is */
 const PRESSED = 0.7
 /** what's told apart of how it lies (radians and the futon's units): less than that, it's left as it was last bent */
 const TOLD = 4e-4
+/** how much of the cloth its picture covers, across it and along (blender/futon.py's KUW, KVH) */
+export const PICTURE = [0.74, 1.12] as const
 
 export type QuiltCloth = ReturnType<typeof makeQuiltCloth>
 /** the loaded quilt's own shape (`flat`, left as it is) as a cloth of its own to be bent (its geometry `g`); `theirs`: its picture's one of those of the
@@ -44,8 +46,9 @@ export function makeQuiltCloth(flat: THREE.BufferGeometry, theirs = false) {
     uv: new Float64Array(many * 4), was: new Float64Array(TELLS).fill(NaN), over: null as QuiltOver | null }
 }
 /** has how it lies changed from what it was last bent to (told down as it is now, if so)? */
-function changed(c: QuiltCloth, p: QuiltPose, over: QuiltOver) {
+function changed(c: QuiltCloth, p: QuiltPose, over: QuiltOver, wide: number) {
   const w = c.was, now = NOW, old = c.over !== over
+  now[11] = wide
   now[0] = p.up; now[1] = p.turned; now[2] = p.sit; now[3] = p.heave; now[4] = p.face; now[5] = p.roll; now[6] = p.slip; now[10] = p.short
   for (let i = 0; i < 3; i++) now[7 + i] = p.shakes[i] < SHAKE.over ? p.shakes[i] : SHAKE.over
   let far = old
@@ -54,7 +57,26 @@ function changed(c: QuiltCloth, p: QuiltPose, over: QuiltOver) {
   return far
 }
 /** how many numbers how it lies is told by */
-const TELLS = 11, NOW = new Float64Array(TELLS)
+const TELLS = 12, NOW = new Float64Array(TELLS)
+/** how many of its places either side of its middle its print's put right on, let out over two: the flat of its top, drawn out the most (1.7 to 1.8 times; 1.2 down its sides), its rows laid
+ * flat straight there; past them its white edges stay where they are, straight */
+const FLAT_TOP = 2
+const LX = new Float64Array(FLAT_TOP + 1), LZ = new Float64Array(FLAT_TOP + 1), LBY = new Float64Array(FLAT_TOP), TX = new Float64Array(FLAT_TOP + 1), TZ = new Float64Array(FLAT_TOP + 1)
+/** its print on row `j` as big as ever there, the cloth drawn `wide` times as wide as it's cut (sleepQuilt's letOut; the same on its two halves, whose middle's one line of points) */
+function letOutRow(c: QuiltCloth, j: number, wide: number) {
+  const m = j * c.C + (c.C - 1) / 2, n = FLAT_TOP + 1, P = c.mid
+  for (let i = 0; i < n; i++) { LX[i] = c.uv[(m + i) * 4] * PICTURE[0]; LZ[i] = c.uv[(m + i) * 4 + 1] * PICTURE[1] }
+  for (let i = 0; i + 1 < n; i++) {
+    let cut = 0, drawn = 0
+    for (let s = 1; s > -2; s -= 2) {
+      const a = (m + s * i) * 3, b = a + s * 3, x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2]
+      cut += Math.hypot(x, y, z); drawn += Math.hypot(x * wide, y, z)
+    }
+    LBY[i] = drawn / (cut || 1)
+  }
+  letOut(n, LX, LZ, LBY, TX, TZ)
+  for (let i = 0; i < n; i++) for (let s = 1; s > -2; s -= 2) { const u = (m + s * i) * 4; c.uv[u] = TX[i] / PICTURE[0]; c.uv[u + 1] = TZ[i] / PICTURE[1] }
+}
 /** the way out of a grid of points `P` (from its `o`th on) at row j, column i: across its two neighbours' ways, into N there, `s` 1 or -1 */
 function outOf(P: Float64Array, N: Float64Array, o: number, C: number, R: number, j: number, i: number, s: number) {
   const m = o + (j * C + i) * 3, a = o + (j * C + Math.min(C - 1, i + 1)) * 3, b = o + (j * C + Math.max(0, i - 1)) * 3, c = o + (Math.min(R - 1, j + 1) * C + i) * 3, d = o + (Math.max(0, j - 1) * C + i) * 3
@@ -62,9 +84,9 @@ function outOf(P: Float64Array, N: Float64Array, o: number, C: number, R: number
   const x = wy * uz - wz * uy, y = wz * ux - wx * uz, z = wx * uy - wy * ux, l = (s * 1) / (Math.hypot(x, y, z) || 1)
   N[m] = x * l; N[m + 1] = y * l; N[m + 2] = z * l
 }
-/** bent to lie as `p` says over `over` (nothing done, if it lies so already) */
-export function bendQuilt(c: QuiltCloth, p: QuiltPose, over: QuiltOver) {
-  if (!changed(c, p, over)) return
+/** bent to lie as `p` says over `over` (nothing done, if it lies so already); drawn by its frame `wide` times as wide as that (let out over two), its print isn't */
+export function bendQuilt(c: QuiltCloth, p: QuiltPose, over: QuiltOver, wide = 1) {
+  if (!changed(c, p, over, wide)) return
   const { A, S, C, R, V, mid, way, pts, nor, half, pic, at, g } = c, many = R * C, L = QUILT.long
   foldsOf(p); quiltRows(R, V, p.shakes)
   layQuilt(p, over, V, A, mid)
@@ -79,6 +101,7 @@ export function bendQuilt(c: QuiltCloth, p: QuiltPose, over: QuiltOver) {
       for (let q = 0; q < 3; q++) { pts[k * 3 + q] = mid[k * 3 + q] + h * way[k * 3 + q]; pts[(many + k) * 3 + q] = mid[k * 3 + q] - h * way[k * 3 + q] }
       for (let q = 0; q < 4; q++) c.uv[k * 4 + q] = pic[a * 4 + q] + (pic[b * 4 + q] - pic[a * 4 + q]) * f
     }
+    if (wide !== 1) letOutRow(c, j, wide)
   }
   // (each side's way out as it's puffed up; round its very edge, one line of points both sides': out past it, between the two)
   for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) {
