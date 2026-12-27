@@ -53,7 +53,7 @@ html[lang='en'] .treasure-chest > h2 { letter-spacing: 0.04em; text-indent: 0.04
 }
 /* (how many lie together: the safe's money; and what's said on its lining with nothing in it) */
 .treasure-n { position: absolute; right: 5px; bottom: 5px; padding: 2px 5px 3px; border-radius: 3px; background: rgb(20 14 10 / 0.88); color: var(--g); font: 700 13px/1 var(--brush); font-variant-numeric: tabular-nums; pointer-events: none; }
-.treasure-none { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 6px; margin: 0; color: #d9d3bb; font-size: 15px; }
+.treasure-none { position: absolute; inset: 0; display: grid; justify-items: center; gap: 6px; width: fit-content; height: fit-content; margin: auto; padding: 14px 24px 16px; border-radius: 7px; background: rgb(25 17 12 / 0.94); color: #d9d3bb; font-size: 15px; }
 .treasure-none > :first-child { font-size: 20px; font-weight: 700; }
 /* (where the one carried would lie: green where it goes, red where it doesn't; the one it changes places with, where that one'd go) */
 .treasure-spot { z-index: 1; border-radius: 5px; background: rgb(96 200 104 / 0.36); box-shadow: inset 0 0 0 2px #8bea92; pointer-events: none; }

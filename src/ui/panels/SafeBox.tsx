@@ -2,7 +2,7 @@
 // picture the safe seen into. The money in it lies on the squares in the currency shown, strapped, loose and in coins, just what's there
 // (game/money/safeStacks); only looked at and laid out, never taken: the owner's own trips up with the takings go on as they did.
 import { memo, useMemo } from 'react'
-import { cashName, cashText, unitsOf } from '@/data/cash'
+import { CASH, cashName, cashText, unitsOf } from '@/data/cash'
 import { tl, type Lang } from '@/data/i18n'
 import { layStack, placedStacks, safeStacks, sizeOfStack, STRAP, type SafeStack } from '@/game/money/safeStacks'
 import type { Currency } from '@/data/currency'
@@ -27,7 +27,7 @@ function Words({ lang, s, cur }: { lang: Lang; s: SafeStack; cur: Currency }) {
       <FitLine className="treasure-about">{tl(lang, `一共 ${sum}`, `合わせて ${sum}`, `${sum} in all`)}</FitLine>
       <FitLine className="treasure-whence">{s.straps
         ? s.straps > 1 ? tl(lang, `${s.straps} 束，每 ${STRAP} 張綁一束`, `${s.straps}束（${STRAP}枚ずつ帯封）`, `${s.straps} straps of ${STRAP}`) : tl(lang, `整整 ${STRAP} 張，用紙帶綁好`, `ちょうど${STRAP}枚、帯封つき`, `A full strap of ${STRAP}`)
-        : s.note ? tl(lang, '還沒滿一束的鈔票', 'まだ束になっていない札', 'Loose, not yet a full strap') : tl(lang, '零錢', '小銭', 'Small change')}</FitLine>
+        : !s.note ? tl(lang, '零錢', '小銭', 'Small change') : s.v === CASH[cur].notes[0] ? tl(lang, '還沒滿一束的鈔票', 'まだ束になっていない札', 'Loose, not yet a full strap') : tl(lang, '零散的鈔票', 'ばらの札', 'Loose notes')}</FitLine>
     </>
   )
 }

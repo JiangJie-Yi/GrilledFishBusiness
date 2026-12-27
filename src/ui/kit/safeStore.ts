@@ -19,5 +19,7 @@ export const safeHeld = (held: number) => { if (STORE.now.held !== held) set({ h
 /** laid out so by hand; none, laid out tidily again */
 export const laySafe = (lies: Safe['lies']) => set({ lies })
 export const safeNow = () => STORE.now
-export const useSafe = () => useSyncExternalStore((f) => { STORE.subs.add(f); return () => { STORE.subs.delete(f) } }, safeNow)
+const subscribe = (f: () => void) => { STORE.subs.add(f); return () => { STORE.subs.delete(f) } }
+export const useSafe = () => useSyncExternalStore(subscribe, safeNow)
+export const useSafeOpen = () => useSyncExternalStore(subscribe, () => STORE.now.step === 'open')
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __safeLook: { get: safeNow, open: openSafe, shut: shutSafe } })
