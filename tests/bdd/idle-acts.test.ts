@@ -4,7 +4,7 @@ import { NATURE_IDS, type NatureId } from '@/data/natures'
 import { BOSS_SEES, IDLE_TALK, IDLE_TOPICS, PHONE_CAUGHT, PHONE_MUTTER, TALK_ENDS, type Say3 } from '@/data/idleTalk'
 import { CALL_MORE, CALL_NODS, PHONE_CALLS } from '@/data/phoneCalls'
 import { phoneHabit } from '@/game/people/phoneActs'
-import { deal, drops, due, IDLE_S, idleFor, idlePick, idleTopic, kindOfTopic, mayTalk, newPack, nextTalk, OWNER_BY, settles, TALK_BY, talkRank, type IdleAct, type IdleWho, type Pack, type TalkKind, type TalkMate } from '@/game/staff/idleActs'
+import { deal, drops, due, HER_PHONE, IDLE_S, type IdleAct, idleFor, idlePick, idleTopic, type IdleWho, kindOfTopic, mayTalk, newPack, nextTalk, OWNER_BY, type Pack, settles, TALK_BY, type TalkKind, type TalkMate, talkRank } from '@/game/staff/idleActs'
 import { jobsOf, newQuiet, quietStep, tillWants, type QuietState } from '@/game/staff/quietTill'
 import { STAFF_TV, staffTurn } from '@/game/world/tvWatch'
 
@@ -118,10 +118,14 @@ feature('員工沒事做的時候（第 1958、1959 項）', () => {
     and('手上有事或坐著，最多轉不到四分之一圈', () => { for (const [stood, free] of [[true, false], [false, true], [false, false]] as const) { expect(staffTurn(stood, free)).toBe(STAFF_TV.turn); expect(STAFF_TV.turn).toBeLessThan(Math.PI / 2) } })
   })
   scenario('越久沒有人聊天、看電視，就越輪得到', ({ given, then, and }) => {
-    const share = (since: { talk: number; tv: number }, act: IdleAct) => { const r = dice(17); let n = 0; for (let i = 0; i < 4000; i++) if (idlePick({ nature: 'shy', female: true }, { talk: true, tv: true, phone: true }, null, r(), since) === act) n++; return n / 4000 }
+    const share = (since: { talk: number; tv: number }, act: IdleAct, female = false) => { const r = dice(17); let n = 0; for (let i = 0; i < 4000; i++) if (idlePick({ nature: 'shy', female }, { talk: true, tv: true, phone: true }, null, r(), since) === act) n++; return n / 4000 }
     given('剛剛才有人聊過的店裡，和已經安靜了一陣子的店裡', () => { expect(due('talk', 0)).toBe(1); expect(due('tv', 0)).toBe(1) })
-    then('安靜了一陣子之後，連害羞的女店員也比較會開口、會抬頭看電視', () => { expect(share({ talk: 60, tv: 0 }, 'talk')).toBeGreaterThan(share({ talk: 0, tv: 0 }, 'talk') * 2.5); expect(share({ talk: 0, tv: 90 }, 'tv')).toBeGreaterThan(share({ talk: 0, tv: 0 }, 'tv') * 1.8) })
-    and('她最常做的還是手機', () => { expect(share({ talk: 999, tv: 999 }, 'phone')).toBeGreaterThan(0.5) })
+    then('安靜了一陣子之後，連害羞的人也比較會開口、會抬頭看電視', () => { expect(share({ talk: 60, tv: 0 }, 'talk')).toBeGreaterThan(share({ talk: 0, tv: 0 }, 'talk') * 2.5); expect(share({ talk: 0, tv: 90 }, 'tv')).toBeGreaterThan(share({ talk: 0, tv: 0 }, 'tv') * 1.8) })
+    and('女店員再久沒人聊，最常做的還是手機，手上的事一停就拿得出來', () => {
+      expect(share({ talk: 999, tv: 999 }, 'phone', true)).toBeGreaterThan(0.6)
+      for (const n of NATURE_IDS) expect(settles(n, true)).toBeLessThan(settles(n) * 0.6)
+      expect(HER_PHONE).toBeGreaterThan(IDLE_S.phone[0])
+    })
   })
   scenario('旁邊沒人就不會自言自語地聊天，電視沒開就不會盯著電視', ({ given, then }) => {
     const got = new Set<IdleAct>()

@@ -24,8 +24,8 @@ export const IDLE_LIKES: Readonly<Record<NatureId, Readonly<Record<IdleAct, numb
   shy: { phone: 6, talk: 1, tv: 2, stand: 1.5 }, hasty: { phone: 4, talk: 2, tv: 1, stand: 1.5 }, dreamy: { phone: 3, talk: 2, tv: 4, stand: 3 }, sharp: { phone: 4, talk: 2.5, tv: 2.5, stand: 2 },
 }
 const PLAIN: Readonly<Record<IdleAct, number>> = { phone: 3, talk: 3, tv: 2, stand: 2 }
-/** the women's phone, over their nature's: more than half of what they turn to, and it's what they're longest at */
-export const HERS = 9
+/** the women's phone, over their nature's: more than half of what they turn to, and it's what they're longest at; a talk's no likelier than so many times over for the time since the last */
+export const HERS = 18, HER_TALK = 1.3
 /** what they've just been at, less of it straight again (a woman's phone but a little) */
 const AGAIN = { phone: 0.45, talk: 0.3, tv: 0.35, stand: 0.15 } as const
 export type IdleWho = { nature?: NatureId; female?: boolean }
@@ -42,7 +42,7 @@ const NO_WAIT: IdleSince = { talk: 0, tv: 0 }
 /** what one turns to (`r` 0..1), what they were last at `last`; how long since anybody was at each (`since`) */
 export function idlePick(who: IdleWho, can: IdleCan, last: IdleAct | null, r: number, since: IdleSince = NO_WAIT): IdleAct {
   const like = who.nature ? IDLE_LIKES[who.nature] : PLAIN
-  const w = { phone: can.phone ? like.phone + (who.female ? HERS : 0) : 0, talk: can.talk ? like.talk * due('talk', since.talk) : 0, tv: can.tv ? like.tv * due('tv', since.tv) : 0, stand: like.stand }
+  const w = { phone: can.phone ? like.phone + (who.female ? HERS : 0) : 0, talk: can.talk ? like.talk * Math.min(who.female ? HER_TALK : Infinity, due('talk', since.talk)) : 0, tv: can.tv ? like.tv * due('tv', since.tv) : 0, stand: like.stand }
   if (last) w[last] *= last === 'phone' && who.female ? 0.8 : AGAIN[last]
   let p = r * (w.phone + w.talk + w.tv + w.stand)
   for (const k of ['phone', 'talk', 'tv', 'stand'] as const) if ((p -= w[k]) < 0) return k
@@ -52,7 +52,9 @@ export function idlePick(who: IdleWho, can: IdleCan, last: IdleAct | null, r: nu
 /** how long with nothing to do before they turn to anything (the shop's s: a minute of its clock), by their nature: an impatient one straight away, a steady one in their own time. (A busy
  * evening's idle moments are a few seconds long: at twice this, the whole of most of them went by just stood there) */
 const SETTLES: Partial<Record<NatureId, number>> = { hasty: 1.4, sunny: 1.8, bold: 2.2, shy: 3, cool: 4 }
-export const settles = (n?: NatureId) => SETTLES[n as NatureId] ?? 2.6
+export const settles = (n?: NatureId, female = false) => (SETTLES[n as NatureId] ?? 2.6) * (female ? HER_EASE : 1)
+/** (the women's phone is out the sooner, and out again the sooner once what it was put away for is over; not begun on with a word for so long after (s)) */
+export const HER_EASE = 0.5, HER_PHONE = 30
 /** how long they're at each (s): the phone, the TV, stood; between one thing and the next, a moment of nothing. A talk's as long as what's said. `glance`: up at the TV with their hands still at
  * what they have at their place, no longer than a cook takes their eyes off it */
 export const IDLE_S: Readonly<Record<'phone' | 'tv' | 'stand' | 'gap' | 'glance', readonly [number, number]>> = { phone: [16, 44], tv: [9, 20], stand: [4, 8], gap: [1.5, 4], glance: [2.6, 5] }

@@ -19,7 +19,7 @@ import { callFits, callLen } from '@/game/guests/guestCalls'
 import { CALLED, callAt, newPhoneSpan, phoneAt, phoneHabit } from '@/game/people/phoneActs'
 import { pairNow } from '@/game/staff/affinity'
 import { DOZE_SEEN, NUDGES, PRESSED_MS, type Seen } from '@/game/staff/dozeNudge'
-import { CALL_ODDS, CREW_PHONE, deal, dealFit, drops, IDLE_NOW, idleFor, idlePick, idleTopic, kindOfTopic, mayTalk, newPack, nextTalk, OWNER_BY, settles, TALK_BY, TALK_LOAD, TALK_WAITS, talkRank, type IdleAct, type Pack, type TalkKind, type TalkMate } from '@/game/staff/idleActs'
+import { CALL_ODDS, CREW_PHONE, deal, dealFit, drops, HER_EASE, HER_PHONE, IDLE_NOW, idleFor, idlePick, idleTopic, kindOfTopic, mayTalk, newPack, nextTalk, OWNER_BY, settles, TALK_BY, TALK_LOAD, TALK_WAITS, talkRank, type IdleAct, type Pack, type TalkKind, type TalkMate } from '@/game/staff/idleActs'
 import { tillCalls } from '@/game/staff/doze'
 import { SMALL } from '@/game/staff/moodCues'
 import { CREW_WOMEN, natureBy } from '@/game/staff/nature'
@@ -89,7 +89,7 @@ function over(id: string, x: One, gap = true) {
   if (x.act === 'phone') CREW_PHONE.delete(id)
   if (STAFF_GAZE.get(id) === x.gaze) STAFF_GAZE.delete(id)
   if (x.act !== 'stand') x.last = x.act
-  x.act = 'stand'; x.hands = false; x.call = undefined; x.till = S.t + (gap ? idleFor('gap', natureBy(id), Math.random()) : 0)
+  x.act = 'stand'; x.hands = false; x.call = undefined; x.till = S.t + (gap ? idleFor('gap', natureBy(id), Math.random()) * (CREW_WOMEN.has(id) ? HER_EASE : 1) : 0)
   IDLE_NOW.delete(id)
 }
 function begin(id: string, x: One, act: IdleAct, ms: number, hands = false) {
@@ -197,7 +197,8 @@ function mateFor(id: string, s: Seen, ms: number): string {
     MATE.d = Math.hypot(o.x - s.x, o.z - s.z)
     MATE.free = o.free && STAFF_IDLE.has(k)
     MATE.stays = o.stays; MATE.atPost = atPost(k, o); MATE.passing = o.passing
-    MATE.quiet = !CREW_PHONE.get(k)?.call && !called(k, ms) && !greeting(k, ms)
+    const e = CREW_PHONE.get(k)
+    MATE.quiet = !e?.call && !(e && CREW_WOMEN.has(k) && e.at < HER_PHONE) && !called(k, ms) && !greeting(k, ms)
     if (mayTalk(MATE, flatOut) && talkRank(MATE) < least) { best = k; least = talkRank(MATE) }
   }
   return best
@@ -258,7 +259,7 @@ function idleLife(dt: number) {
     if (S.t < x.till || idle === undefined || !(free || works) || wanted || others(x, id, ms)) { if (idle === undefined || !free) IDLE_NOW.delete(id); continue }
     const n = natureBy(id)
     // (a cook's count is begun again every frame (Roasting has them at something, and not, in the one frame): our own, too)
-    if (Math.max(idle, S.t - x.from) < settles(n) && !S.force) continue
+    if (Math.max(idle, S.t - x.from) < settles(n, CREW_WOMEN.has(id)) && !S.force) continue
     const sees = !!show && seesTv(id, s, works), mate = mateFor(id, s, ms)
     const f = S.force && (!S.force.id || S.force.id === id) ? S.force : null
     const act = f?.act === 'talk' && !mate ? 'stand' : f?.act ?? idlePick({ nature: n, female: CREW_WOMEN.has(id) }, { talk: !!mate, tv: sees, phone: free && him > OWNER_BY.out }, x.last, Math.random(), since())
