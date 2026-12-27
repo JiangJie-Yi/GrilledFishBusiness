@@ -80,14 +80,15 @@ export const RICE_LIKES: Record<RiceDish, Partial<Bite>> = {
   HandRoll: { sticky: -2, sweet: -1, scent: 0.5, spring: 1.5 },
 }
 
-/** what a customer says of a rice that suits what they've just had it in: a word on it; then one who asks what it is, which whoever's serving can answer (RICE_ANSWER) */
+/** what a customer says of a rice that suits what they've just had it in: a word on it; then one who asks what it is, which whoever's serving can answer (riceAnswer). Said a few mouthfuls into
+ * whatever it is, hot: true of a bowl of it and of what else it's best for */
 export const RICE_PRAISE: Record<RiceId, { says: Says; asks: Says }> = {
   hino: { says: { zh: '飯粒飽滿，吃起來很安心。', ja: 'ふっくらしていて、ほっとする味だ。', en: 'Plump grains. Tastes like home.' },
-    asks: { zh: '放涼了還是好吃，這是什麼米？', ja: '冷めてもうまいね。何の米？', en: "Good even once it's cooled. What rice is it?" } },
+    asks: { zh: '越嚼越甜，這是什麼米？', ja: '噛むほど甘いね。何の米？', en: 'Sweeter the more you chew. What rice is it?' } },
   kinunose: { says: { zh: '飯很清爽，一點都不黏口。', ja: 'さっぱりして、べたつかないご飯だ。', en: 'Light rice, not sticky at all.' },
     asks: { zh: '米粒一顆一顆的，是哪裡的米？', ja: '粒が立ってるね。どこの米？', en: 'Every grain stands apart. Where is it from?' } },
   kinumusume: { says: { zh: '這飯好軟，帶一點甜。', ja: 'ふんわりして、ほんのり甘い。', en: 'So soft, with a touch of sweetness.' },
-    asks: { zh: '飯粒亮晶晶的，用的是什麼米？', ja: 'つやがいいねえ。何の米？', en: 'What a shine. What rice is this?' } },
+    asks: { zh: '這飯吃起來好潤，是什麼米？', ja: 'しっとりしていいねえ。何の米？', en: 'Lovely and moist. What rice is this?' } },
   inochi: { says: { zh: '米粒好大！嚼起來很有彈性。', ja: '粒が大きい！噛みごたえがある。', en: 'These grains are huge! So springy.' },
     asks: { zh: '米香好濃，這是什麼米？', ja: '香りがすごい。何の米？', en: 'What a scent. What rice is this?' } },
   mizukagami: { says: { zh: '飯很有彈性，甜味剛剛好。', ja: '弾力があって、甘さもちょうどいい。', en: 'Springy, and just sweet enough.' },
