@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { deliverySays } from '@/data/deliveryText'
+import { coming } from '@/game/stock/deliveries'
 import { supplyRows } from '@/game/stock/supplyTable'
 import { tablewareList, traysAt } from '@/game/service/tableware'
 import { LOADS, USES, POWER_BASE, POWER_TIERS, WATER_TIERS, GAS_BASE, GAS_TIERS, BILL_DAYS, type Meter, type Use } from '@/game/money/utilities'
@@ -25,6 +27,8 @@ import { FREEZER_TEMP } from '@/shops/grill/decor/Decor'
 import { GRILL_SEATS, KAKUBAT, PLATE_COUNT, SERVICE, WARE } from '@/shops/grill/bar'
 import { WARE_ALL, type WareKind } from '@/game/service/ware'
 import { DrinkStockBody } from './DrinkStockPanel'
+import { OnOrderLine, OnTheWay } from './OnTheWay'
+import { useOrders } from './onOrder'
 import { SupplyTable } from './SupplyTable'
 import { supplyNow, supplyState } from './supplyNow'
 import { frostSound, usePanelSound } from '@/ui/kit/uiSound'
@@ -185,6 +189,8 @@ export function StockPanel(p: Props) {
             )
           })}
         </nav>
+        {/* (item 1977: what's on its way; not on the tableware's, none of it bought here) */}
+        {tab !== 'tableware' && <OnTheWay lang={lang} />}
         {tab === 'drinks' ? <DrinkStockBody lang={lang} /> : tab === 'supplies' ? <SupplyTable lang={lang} stock={p.stock} cash={buyP.cash} onBuySupply={p.onBuySupply} /> : tab === 'tableware' ? <Tableware lang={lang} /> : <Foods {...buyP} zone={tab} foods={foods} />}
       </section>
     </>,
@@ -213,7 +219,8 @@ type MeterState = 'out' | 'low' | 'ok' | 'full'
 const METER_SAYS: Record<MeterState, [string, string, string]> = {
   out: ['缺貨', '品切れ', 'Out'], low: ['偏少', '少なめ', 'Low'], ok: ['夠用', '十分', 'OK'], full: ['滿載', '満杯', 'Full'],
 }
-function StockMeter({ lang, have, par, state, unit, cost }: { lang: Lang; have: number; par: number; state: MeterState; unit: string; cost: ReactNode }) {
+function StockMeter({ lang, have, due = 0, par, state, unit, cost }: { lang: Lang; have: number; /** (item 1977) how many more are on their way */ due?: number; par: number; state: MeterState; unit: string; cost: ReactNode }) {
+  const at = Math.min(100, (have / Math.max(1, par)) * 100)
   return (
     <span className={`chiller-stock is-${state}`} aria-hidden="true">
       <span className="chiller-stock-row">
@@ -222,7 +229,8 @@ function StockMeter({ lang, have, par, state, unit, cost }: { lang: Lang; have: 
         {unit && <span className="chiller-stock-unit">{unit}</span>}
         <span className="chiller-stock-tag">{tl(lang, ...METER_SAYS[state])}</span>
       </span>
-      <span className="chiller-stock-bar"><i style={{ width: `${Math.min(100, (have / Math.max(1, par)) * 100)}%` }} /></span>
+      {/* (item 1977: and in a paler stretch after it, what's ordered) */}
+      <span className="chiller-stock-bar"><i style={{ width: `${at}%` }} />{due > 0 && <i className="is-due" style={{ width: `${Math.min(100 - at, (due / Math.max(1, par)) * 100)}%` }} />}</span>
       <span className="chiller-stock-foot">
         {cost}
         <small>{tl(lang, `平常備 ${par}`, `通常 ${par}`, `Usual ${par}`)}</small>
@@ -233,11 +241,15 @@ function StockMeter({ lang, have, par, state, unit, cost }: { lang: Lang; have: 
 
 function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
   const { lang, zone, stock, cash, research } = p
+  // (item 1977: what's on its way, each good's: what a card's own buttons order goes by it too)
+  const orders = useOrders(), way = useMemo(() => coming(orders), [orders])
   const [nudge, setNudge] = useState<{ id: string; k: number } | null>(null)
   const st = STORAGES.find((s) => s.id === zone)!
   const goods = p.foods.filter((x) => storageOf(x.id) === zone)
   const seasonings = SEASONINGS.filter((k) => storageOf(seasonId(k)) === zone)
   const count = p.foods.reduce((n, x) => n + (p.quantities[x.id] ?? 0), 0)
+  /** why its 補 does nothing: enough there, or (item 1977) what's wanting ordered already */
+  const enough = (ordered: boolean) => (ordered ? deliverySays(lang).allComing : tl(lang, '已經夠了', '十分あります', 'Enough already'))
   const bin = (x: Dish['items'][number]) => {
     const n = p.quantities[x.id] ?? 0
     const name = stockNameOf(x.id, lang) ?? nameIn(lang, x)
@@ -254,9 +266,10 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
     // (item 1952: the rice's own: two sacks' worth, the bin's with it)
     const rice = x.id === 'Onigiri'
     const par = rice ? RICE_KEPT : Math.max(PAR, pack)
-    const need = inPacks(x.id, par - have)
+    const due = way[x.id] ?? 0
+    const need = inPacks(x.id, par - have - due)
     // (no buying past the room there is (STOCK_CAP): a button's off once it's full; what's asked for past it isn't bought)
-    const room = roomFor(x.id, have)
+    const room = roomFor(x.id, have + due)
     const full = room <= 0
     const can = (k: number) => k > 0 && room > 0 && cash >= cost * Math.min(k, room)
     // (item 1737: what it paid rising out of the button; one that can't buy shakes)
@@ -294,11 +307,12 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
         {/* (item 1695, the owner's 「庫存呈現不是很清楚」: the count said twice (庫存容量 3/100 over its bar, 庫存 3 under it), small, the bar
             against the room of 100 all but empty whatever's in: now one line, the count big with what it means beside it (out, low, enough,
             full), the bar against the usual stock (PAR) it's filled up to, and that usual stock said under it with the cost) */}
-        <StockMeter lang={lang} have={have} par={par} state={out ? 'out' : full ? 'full' : have < par ? 'low' : 'ok'}
+        <StockMeter lang={lang} have={have} due={due} par={par} state={out ? 'out' : roomFor(x.id, have) <= 0 ? 'full' : have < par ? 'low' : 'ok'}
           unit={pack > 1 ? tl(lang, '份', '人前', '') : tl(lang, '份', '個', '')}
           cost={<small className="chiller-day-price" title={pack > 1 ? `${tl(lang, `一袋 ${pack} 份`, `1袋 ${pack}人前`, `${pack} a bag`)}，${priceTip}` : priceTip}>
             <FitLine min={8}>{tl(lang, '今日', '本日', 'Today')} <em>{money(cost * pack)}</em>{trend !== 'same' && <i className={`chiller-trend is-${trend}`}>{trend === 'up' ? tl(lang, '漲', '高', 'up') : tl(lang, '跌', '安', 'down')}</i>}</FitLine>
           </small>} />
+        <OnOrderLine lang={lang} orders={orders} id={x.id} n={due} />
         {!out && !keepsDry(x.id) && (
           <span className={`chiller-fresh is-${grade}`} aria-hidden="true" title={grade === 'spoiled'
             ? tl(lang, `鮮度 ${f}%：已經壞了，不可食用（做出來很難吃，客人吃了容易拉肚子）`, `鮮度 ${f}%：傷んでいて食べられない（まずく、客がお腹を壊しやすい）`, `Freshness ${f}%: spoiled, not fit to eat (it tastes bad, and may well upset a customer's stomach)`)
@@ -330,7 +344,7 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
                 : room < 10 ? tl(lang, `只放得下 ${room} 份`, `あと ${room} しか入らない`, `Room for ${room} only`) : tl(lang, '叫 10 份', '10個仕入れる', 'Order 10')} onClick={buy(10)}>+10</span>
           </>}
           <span role="button" tabIndex={-1} className={`chiller-btn chiller-fill${can(need) ? '' : ' is-off'}`}
-            title={need ? tl(lang, `補到 ${par} 份（${need} 份，${money(cost * need)}）`, `${par}まで補充（${need}）`, `Fill up to ${par} (${need}, ${money(cost * need)})`) : tl(lang, '已經夠了', '十分あります', 'Enough already')}
+            title={need ? tl(lang, `補到 ${par} 份（${need} 份，${money(cost * need)}）`, `${par}まで補充（${need}）`, `Fill up to ${par} (${need}, ${money(cost * need)})`) : enough(due > 0 && have < par)}
             onClick={buy(need)}>{tl(lang, '補', '補', '+')}</span>
         </span>
       </div>
@@ -348,21 +362,22 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
   }
   const garnishBin = (id: string) => {
     const look = GARNISH_LOOK[id], par = GARNISH_PAR[id], unitCost = GARNISH_GOODS.find((g) => g.id === id)?.cost ?? 0
-    const have = stock[id] ?? 0
+    const have = stock[id] ?? 0, due = way[id] ?? 0
     const out = have <= 0
-    const need = Math.max(0, par - have)
+    const need = Math.max(0, par - have - due)
     const can = (n: number) => n > 0 && cash >= unitCost * n
     const buy = (n: number) => (e: MouseEvent<HTMLElement>) => { e.stopPropagation(); spent(e, can(n) && p.onBuy(id, n)) }
     const unit = tl(lang, ...look.unit)
     return (
       <div key={id} className={`chiller-bin season-bin is-still${out ? ' is-out' : ''}`} aria-label={`${supplyName(id, lang)}，${tl(lang, '庫存', '在庫', 'Stock')} ${have}`}>
         <span className="chiller-bin-head"><FoodArt id={look.art} store={look.store} band /><FitLine className="chiller-bin-name">{supplyName(id, lang)}<Waters id={look.art} lang={lang} /></FitLine></span>
-        <StockMeter lang={lang} have={have} par={par} state={out ? 'out' : have < par / 3 ? 'low' : 'ok'} unit={unit.trim()}
+        <StockMeter lang={lang} have={have} due={due} par={par} state={out ? 'out' : have < par / 3 ? 'low' : 'ok'} unit={unit.trim()}
           cost={<small>{tl(lang, ...look.each)} <em>{unitCost}</em></small>} />
+        <OnOrderLine lang={lang} orders={orders} id={id} n={due} />
         <span className="chiller-buy season-buy">
           <span role="button" tabIndex={-1} className={`chiller-btn${can(10) ? '' : ' is-off'}`} title={tl(lang, `叫 10${unit.trim()}`, `10${unit.trim()}仕入れる`, 'Order 10')} onClick={buy(10)}>+10</span>
           <span role="button" tabIndex={-1} className={`chiller-btn chiller-fill${can(need) ? '' : ' is-off'}`}
-            title={need ? tl(lang, `補到 ${par}${unit}（${money(unitCost * need)}）`, `${par}${unit.trim()}まで補充`, `Fill up to ${par} (${money(unitCost * need)})`) : tl(lang, '已經夠了', '十分あります', 'Enough already')}
+            title={need ? tl(lang, `補到 ${par}${unit}（${money(unitCost * need)}）`, `${par}${unit.trim()}まで補充`, `Fill up to ${par} (${money(unitCost * need)})`) : enough(due > 0 && have < par)}
             onClick={buy(need)}>{tl(lang, '補', '補', '+')}</span>
         </span>
       </div>
@@ -370,21 +385,22 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
   }
   const seasonBin = (k: Seasoning) => {
     const id = seasonId(k)
-    const have = stock[id] ?? 0
+    const have = stock[id] ?? 0, due = way[id] ?? 0
     const out = have <= 0
-    const need = Math.max(0, SEASON_PAR - have)
+    const need = Math.max(0, SEASON_PAR - have - due)
     const cost = SEASON_COST[k]
     const can = (n: number) => n > 0 && cash >= cost * n
     const buy = (n: number) => (e: MouseEvent<HTMLElement>) => { e.stopPropagation(); spent(e, can(n) && p.onBuy(id, n)) }
     return (
       <div key={id} className={`chiller-bin season-bin is-still${out ? ' is-out' : ''}`} aria-label={`${supplyName(id, lang)}，${tl(lang, '庫存', '在庫', 'Stock')} ${have}`}>
         <span className="chiller-bin-head"><SeasonIcon k={k} /><FitLine className="chiller-bin-name">{supplyName(id, lang)}</FitLine></span>
-        <StockMeter lang={lang} have={have} par={SEASON_PAR} state={out ? 'out' : have < SEASON_PAR / 3 ? 'low' : 'ok'} unit={tl(lang, '份', '回', '')}
+        <StockMeter lang={lang} have={have} due={due} par={SEASON_PAR} state={out ? 'out' : have < SEASON_PAR / 3 ? 'low' : 'ok'} unit={tl(lang, '份', '回', '')}
           cost={<small>{tl(lang, '每份', '1回', 'Each')} <em>{money(cost)}</em></small>} />
+        <OnOrderLine lang={lang} orders={orders} id={id} n={due} />
         <span className="chiller-buy season-buy">
           <span role="button" tabIndex={-1} className={`chiller-btn${can(10) ? '' : ' is-off'}`} title={tl(lang, '叫 10 份', '10回分仕入れる', 'Order 10')} onClick={buy(10)}>+10</span>
           <span role="button" tabIndex={-1} className={`chiller-btn chiller-fill${can(need) ? '' : ' is-off'}`}
-            title={need ? tl(lang, `補到 ${SEASON_PAR} 份（${money(cost * need)}）`, `${SEASON_PAR}まで補充`, `Fill up to ${SEASON_PAR} (${money(cost * need)})`) : tl(lang, '已經夠了', '十分あります', 'Enough already')}
+            title={need ? tl(lang, `補到 ${SEASON_PAR} 份（${money(cost * need)}）`, `${SEASON_PAR}まで補充`, `Fill up to ${SEASON_PAR} (${money(cost * need)})`) : enough(due > 0 && have < SEASON_PAR)}
             onClick={buy(need)}>{tl(lang, '補', '補', '+')}</span>
         </span>
       </div>

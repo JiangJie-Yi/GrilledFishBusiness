@@ -17,6 +17,7 @@ import { FRY_PAPER, papersFor } from '@/game/stock/consumables'
 import { noteUses, USE_KEY } from '@/shops/grill/stock/inUse'
 import { TREASURES_KEY } from '@/ui/kit/treasureStore'
 import { RICE_KEY } from '@/game/kitchen/riceBin'
+import { ORDERS_KEY } from '@/shops/grill/stock/onOrder'
 import { startingSupplies } from '@/game/stock/supplies'
 import { useRef, useEffect, useCallback } from 'react'
 import { BOSS_FX } from '@/shops/grill/staff/Boss'
@@ -78,6 +79,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       localStorage.removeItem(TREASURES_KEY)
       // (and the rice: the sacks still sewn up by the bin (item 1952))
       localStorage.removeItem(RICE_KEY)
+      // (and what was ordered and still on its way, how fast each good went (item 1977))
+      localStorage.removeItem(ORDERS_KEY)
       // (and this tab's kept progress, from a lost 3D view: never brought back over the fresh start)
       sessionStorage.removeItem(RESUME_KEY)
     } catch {

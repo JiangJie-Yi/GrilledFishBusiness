@@ -16,6 +16,7 @@ import { PREP_AT } from '@/app/timing'
 import { deliverySays } from '@/data/deliveryText'
 import { hhmm } from '@/game/world/clock'
 import { foodDue } from '@/shops/grill/stock/onOrder'
+import { NextVan } from '@/shops/grill/stock/OnTheWay'
 import { pauseTagShown } from '@/game/world/pause'
 import { TOOL_PAGE } from '@/scene/interact/toolPage'
 import type { ChatCore } from '@/app/core/chat'
@@ -129,6 +130,8 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
         <button type="button" className={`fridge-toggle${fridgeOpen ? ' is-on' : ''}`} onClick={() => setFridgeOpen((v) => !v)} aria-pressed={fridgeOpen}
           title={tl(lang, '打開／關上庫存', '在庫を開く／閉じる', 'Open / close the stock')}>
           <FridgeIcon />
+          {/* (item 1977: and what's on its way there) */}
+          <NextVan lang={lang} />
         </button>
       )}
       {editOn && (

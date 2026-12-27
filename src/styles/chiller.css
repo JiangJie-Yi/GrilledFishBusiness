@@ -282,7 +282,7 @@
 }
 
 .chiller-stock-bar {
-  display: block;
+  display: flex;
   height: 6px;
   border-radius: 3px;
   background: rgb(59 42 32 / 0.16);
@@ -295,7 +295,7 @@
 }
 
 .chiller-stock-bar i {
-  display: block;
+  flex: none;
   height: 100%;
   border-radius: 3px;
   background: var(--meter);
@@ -381,9 +381,9 @@
   cursor: pointer;
   transition: background-color 160ms ease;
 }
-.fridge-toggle svg { display: block; width: 22px; height: 22px; transition: transform 160ms ease; }
+.fridge-toggle > svg { display: block; width: 22px; height: 22px; transition: transform 160ms ease; }
 .fridge-toggle:hover { background: color-mix(in srgb, var(--washi) 75%, transparent); }
-.fridge-toggle:hover svg { transform: translateY(-1px); }
+.fridge-toggle:hover > svg { transform: translateY(-1px); }
 .fridge-toggle.is-on {
   background: color-mix(in srgb, var(--washi) 75%, transparent);
   outline: 2px solid color-mix(in srgb, var(--text) 40%, transparent);

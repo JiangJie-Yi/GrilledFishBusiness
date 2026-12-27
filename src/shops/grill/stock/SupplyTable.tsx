@@ -2,6 +2,8 @@
 // they're for, each with how much is left (and of the one in use: the gas in the torch's can ...), about how much of it goes in a night and how many nights that's enough for, what one costs,
 // under how many the stock keeper orders it in, and a pack to be ordered now. Its rows in game/stock/supplyTable, how they stand in ./supplyNow, their pictures in ./supplyIcons.
 import { useMemo } from 'react'
+import { coming } from '@/game/stock/deliveries'
+import { comingSaid, useOrders } from './onOrder'
 import { money, moneyFine } from '@/data/currency'
 import { tl, type Lang } from '@/data/i18n'
 import type { Stock } from '@/game/money/economy'
@@ -26,7 +28,8 @@ function Row({ lang, row, stock, cash, onBuySupply }: { lang: Lang; row: SupplyR
   const now = supplyNow(row.id, stock, lang), state = supplyState(row, now)
   const unit = row.unit[lang === 'ja' ? 1 : lang === 'en' ? 2 : 0], some = (n: number | string) => (unit ? `${n} ${unit}` : `${n}`)
   const per = perNight(USED.nights, row), lasts = nightsLeft(now.have + (now.open ?? 0), per)
-  const roomy = row.id !== JUG || rackFits(stock[JUG] ?? 0, 1), can = roomy && cash >= row.cost
+  const orders = useOrders(), due = useMemo(() => coming(orders)[row.id] ?? 0, [orders, row.id])
+  const roomy = row.id !== JUG || rackFits((stock[JUG] ?? 0) + due, 1), can = roomy && cash >= row.cost
   return (
     <div role="row" className={`supply-row is-${state}`} data-id={row.id} title={supplyTip(row.id, lang)}>
       <span role="cell" className="supply-what">
@@ -37,7 +40,8 @@ function Row({ lang, row, stock, cash, onBuySupply }: { lang: Lang; row: SupplyR
         </span>
       </span>
       <span role="cell" className="supply-left">
-        <FitLine><b>{now.have}</b>{unit && ` ${unit}`}</FitLine>
+        {/* (item 1977: and what's on its way) */}
+        <FitLine min={8}><b>{now.have}</b>{unit && ` ${unit}`}{due > 0 && <em className="supply-due" title={comingSaid(orders, row.id, due, lang)}>+{due}</em>}</FitLine>
         {/* (against what there is just after the stock keeper's order) */}
         <Level k={now.have / (row.low - 1 + row.n)} className="supply-level" />
       </span>

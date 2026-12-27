@@ -41,6 +41,7 @@
 @import './styles/reputation.css';       /* the shop's rating */
 @import './styles/stock-office.css';     /* the stock panel in the office's finish */
 @import './styles/supply-table.css';     /* the stock's supplies as a table (item 1973) */
+@import './styles/delivery.css';         /* what's on its way: the suppliers' vans (item 1977) */
 @import './styles/boss-floats.css';      /* the owner's answers, hearts, Zz, coins, the full house, a review's card */
 @import './styles/day-summary.css';      /* the day's closing sheet */
 @import './styles/autosave.css';         /* the save point's tag under the sign, over the closing sheet's veil (item 1671) */

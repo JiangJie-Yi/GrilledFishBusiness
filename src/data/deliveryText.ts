@@ -22,13 +22,17 @@ export const deliverySays = (lang: Lang) => {
   return {
     /** the strip over the stock's shelves */
     title: t('路上的貨', '届く荷物', 'On the way'),
-    none: t('沒有訂單', '注文なし', 'Nothing ordered'),
+
     ordered: t('已訂', '注文済', 'Ordered'),
     road: t('路上', '配送中', 'On its way'),
     door: (done: number, all: number) => t(`搬貨中 ${done}/${all} 箱`, `搬入中 ${done}/${all}箱`, `Unloading ${done}/${all}`),
+    /** at the door, on its tile: how many boxes the driver's still to carry in */
+    carrying: (n: number) => t(`送貨員搬進倉庫，還有 ${n} 箱`, `倉庫へ搬入中、あと${n}箱`, `${n} to carry in`),
+    /** the one after it, in its tip */
+    next: (when: string) => t(`下一趟${when}`, `次の便は${when}`, `Next: ${when.toLowerCase()}`),
     /** when it's at the door: tomorrow's said so */
     at: (hhmm: string, tomorrow: boolean) => (tomorrow ? t(`明天 ${hhmm} 到`, `明日 ${hhmm}着`, `${hhmm} tomorrow`) : t(`${hhmm} 到`, `${hhmm}着`, `Due ${hhmm}`)),
-    left: (min: number) => (min >= 120 ? t(`還有 ${Math.round(min / 60)} 小時`, `あと${Math.round(min / 60)}時間`, `in ${Math.round(min / 60)} h`)
+    left: (min: number) => (min >= 90 ? t(`還有 ${Math.round(min / 60)} 小時`, `あと${Math.round(min / 60)}時間`, `in ${Math.round(min / 60)} h`)
       : t(`還有 ${Math.max(1, Math.round(min))} 分`, `あと${Math.max(1, Math.round(min))}分`, `in ${Math.max(1, Math.round(min))} min`)),
     paid: (sum: string) => t(`已付 ${sum}`, `支払済 ${sum}`, `Paid ${sum}`),
     more: (n: number) => t(`等 ${n} 樣`, `ほか${n}品`, `+${n} more`),

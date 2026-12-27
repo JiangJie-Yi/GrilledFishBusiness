@@ -15,7 +15,7 @@ export type GlyphId =
   | 'ledger' | 'staff' | 'bonds' | 'pot' | 'book' | 'snow' | 'fridge' | 'sack' | 'bottle' | 'bowl' | 'star' | 'info' | 'restart'
   | 'hire' | 'dismiss' | 'swap' | 'cheers' | 'raise' | 'cut' | 'home' | 'moveOut' | 'clock' | 'arrowD' | 'spark' | 'image' | 'coins'
   | 'heartBreak' | 'gift' | 'send' | 'chat' | 'cart' | 'play' | 'skip' | 'lantern' | 'chef' | 'flag' | 'delivery' | 'shogi' | 'baseball'
-  | 'tea' | 'sorry' | 'autoplay' | 'autosave' | 'trip' | 'volume' | 'back' | 'tidy'
+  | 'tea' | 'sorry' | 'autoplay' | 'autosave' | 'trip' | 'volume' | 'back' | 'tidy' | 'truck'
 
 const S = 1.6
 export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
@@ -87,6 +87,9 @@ export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
     { d: 'M6 5.4 7.6 8.2 6.7 7.6 6 8.4 5.3 7.6 4.4 8.2Z', cut: true }],
   flag: [{ d: 'M3.6 1.6v12.8', stroke: 1.5 }, { d: 'M4.4 2.2h9.4l-2.2 3.1 2.2 3.1H4.4Z' }],
   delivery: [{ d: 'M6.2 3.6h8.4v9.2H6.2ZM9.7 3.6v3.2h1.4V3.6Z', eo: true }, { d: 'M1 6h3.4M2 8.6h2.4M1 11.2h3.4', stroke: 1.3 }],
+  // (item 1977: the suppliers' box van, facing right: its box, its cab's window, two wheels clear of the body)
+  truck: [{ d: 'M.8 3.2h8.8v7.4H7.1a2.6 2.6 0 0 0-5 0H.8ZM10.4 5.4h2.5l2.3 3v2.2h-.4a2.6 2.6 0 0 0-4.4-.9ZM11.5 6.6v1.8h2.2l-1.4-1.8Z', eo: true },
+    { d: 'M4.6 9.8a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 1 1 0-3.2ZM12.4 9.8a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 1 1 0-3.2Z' }],
   shogi: [{ d: 'M8 1.4 12.4 3.4l1.8 11.2H1.8L3.6 3.4Z' }],
   baseball: [{ d: 'M8 1.8a6.2 6.2 0 1 1 0 12.4A6.2 6.2 0 1 1 8 1.8Z', stroke: 1.3 }, { d: 'M4.6 3.2c1.7 1.5 1.7 8.1 0 9.6M11.4 3.2c-1.7 1.5-1.7 8.1 0 9.6', stroke: 1.1 }],
   tea: [{ d: 'M2.6 6.4h10.8l-.9 6.2a2 2 0 0 1-2 1.7H5.5a2 2 0 0 1-2-1.7Z' }, { d: 'M6 4.6c-.7-.8.7-1.5 0-2.6M10 4.6c-.7-.8.7-1.5 0-2.6', stroke: 1.1 }],

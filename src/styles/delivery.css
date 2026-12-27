@@ -1,0 +1,101 @@
+/* ---- (item 1977) what's on its way (shops/grill/stock/OnTheWay): the three suppliers side by side under the stock panel's tabs, each its van's place on its road to the shop and
+   when it's at the door; always as tall, with an order or without; on a card, how many more are ordered; on the button that opens it, the next van ---- */
+.way {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--card-line);
+  background: var(--zone-paper);
+  color: var(--ink);
+  list-style: none;
+}
+.way-van {
+  --van: #3c8a63;
+  --road: color-mix(in srgb, var(--ink) 16%, transparent);
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 9px 7px;
+  border: 1px solid var(--card-line);
+  border-radius: 10px;
+  background: var(--card);
+}
+.way-van.is-drinks { --van: #3a62a0; }
+.way-van.is-goods { --van: #b0741c; }
+:root[data-theme='dark'] .way-van { --van: #6fc79a; }
+:root[data-theme='dark'] .way-van.is-drinks { --van: #8fb3ea; }
+:root[data-theme='dark'] .way-van.is-goods { --van: #e9b45c; }
+.way-van:is(.is-ordered, .is-road, .is-door) { border-color: color-mix(in srgb, var(--van) 55%, transparent); cursor: help; }
+.way-head { display: flex; align-items: center; gap: 6px; height: 18px; }
+.way-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; line-height: 18px; }
+.way-head > i {
+  flex: none;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--van) 17%, transparent);
+  color: color-mix(in srgb, var(--van) 72%, var(--ink));
+  font: 700 11px/18px var(--brush);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.way-head > i b { margin-left: 4px; font-weight: 700; opacity: 0.75; }
+/* (the road: a line on the ground, what's been driven of it in the van's colour, the shop at its end) */
+.way-road { position: relative; display: block; height: 21px; margin-right: 17px; }
+.way-line { position: absolute; inset: auto 0 1px; height: 3px; border-radius: 2px; background: var(--road); }
+.way-line i { display: block; height: 100%; border-radius: 2px; background: var(--van); transition: width 1s linear; }
+.way-truck { position: absolute; inset: 0; transition: transform 1s linear; }
+.way-truck svg { display: block; width: 38px; height: 20px; }
+.way-van:not(.is-ordered, .is-road, .is-door) :is(.way-truck, .way-shop) { opacity: 0.38; }
+.way-road .way-shop { position: absolute; right: -17px; bottom: 0; color: var(--van); }
+.way-when { color: var(--ink-soft); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.way-when b { color: var(--ink); font-weight: 700; }
+/* (on its road it bounces a little on its springs; at the door it stands, its lights going) */
+.way-van.is-road .way-truck svg { animation: way-drive 0.42s ease-in-out infinite; }
+.way-van.is-door .way-truck svg { animation: way-lights 0.9s steps(2, jump-none) infinite; }
+@keyframes way-drive { 50% { transform: translateY(-1px); } }
+@keyframes way-lights { 0% { filter: none; } 100% { filter: brightness(1.16); } }
+@media (prefers-reduced-motion: reduce) { .way-van .way-truck svg { animation: none; } .way-truck, .way-line i { transition: none; } }
+
+/* (a card: under its bar, what's ordered of it; a stretch of the bar after what's there, paler) */
+.chiller-stock-bar i.is-due { border-radius: 0 3px 3px 0; background: color-mix(in srgb, var(--meter) 42%, transparent); }
+.chiller-way {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: 11px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.chiller-way svg.game-icon { width: 13px; height: 13px; }
+.chiller-way .fit-line { flex: 1; min-width: 0; color: var(--ink); font-weight: 700; }
+.chiller-way em { margin-left: 6px; color: var(--ink-soft); font-style: normal; font-weight: 500; }
+.supply-due { margin-left: 5px; color: color-mix(in srgb, #3a62a0 80%, var(--ink)); font-size: 11px; font-style: normal; font-weight: 700; cursor: help; }
+:root[data-theme='dark'] .supply-due { color: #a9c6f2; }
+
+/* (on the stock's button: a tag hung from its foot, the next van and how long it'll be) */
+.way-next {
+  --van: #2f7350;
+  position: absolute;
+  top: calc(100% - 7px);
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px 0 6px;
+  border-radius: 999px;
+  background: var(--van);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+  color: #fff;
+  font: 700 11px/18px var(--brush);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.way-next.is-drinks { --van: #345a94; }
+.way-next.is-goods { --van: #96601a; }
+.way-next.is-door { animation: way-lights 0.9s steps(2, jump-none) infinite; }
