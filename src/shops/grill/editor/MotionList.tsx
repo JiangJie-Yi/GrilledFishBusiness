@@ -1,15 +1,15 @@
 // (item 2026, the owner's 「一些細節動作可以加入到編輯器內，不會只有表情也含動作，這樣方便後續動作製作與調整」) The motions of whoever's on the character viewer's stage, beside
-// their expressions: found by a word of any of the three languages or by what they're for, one picked played on the stage and its curves opened along the foot
+// their expressions: found by a word of any of the three languages (findMotion) or by what they're for, one picked played on the stage and its curves opened along the foot
 // of the screen (MotionEditor). Those that have been changed are marked.
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { tl, type Lang } from '@/data/i18n'
 import { Glyph } from '@/ui/art/GameIcons'
 import { FitLine } from '@/ui/kit/FitLine'
+import { foundBy } from './findMotion'
 import { playMotion, usePlayed } from './motionPlayer'
 import type { Rig } from './motionRigs'
 
 type Said = { zh: string; ja: string; en: string }
-const plain = (s: string) => s.toLocaleLowerCase().replace(/\s+/g, '')
 
 export function MotionList({ lang, rig }: { lang: Lang; rig: Rig }) {
   const [, again] = useReducer((n: number) => n + 1, 0)
@@ -19,9 +19,9 @@ export function MotionList({ lang, rig }: { lang: Lang; rig: Rig }) {
   const [kind, setKind] = useState<string | null>(null)
   const id = usePlayed(rig), list = useRef<HTMLDivElement>(null)
   const name = (x: Said) => tl(lang, x.zh, x.ja, x.en)
-  const asked = plain(word), has = (x: Said) => [x.zh, x.ja, x.en].some((s) => plain(s).includes(asked))
+  const asked = word.trim()
   // (a word looked for: in all of them, by their own names or their kind's)
-  const shown = rig.groups.filter((g) => asked || !kind || g.en === kind).map((g) => ({ g, of: g.motions.filter((x) => !asked || has(x) || has(g)) })).filter((x) => x.of.length)
+  const shown = rig.groups.filter((g) => asked || !kind || g.en === kind).map((g) => ({ g, of: g.motions.filter((x) => foundBy(asked, x, x.id) || foundBy(asked, g)) })).filter((x) => x.of.length)
   const now = rig.groups.flatMap((g) => g.motions).find((x) => x.id === id)
   // (the one it's on in sight, as the list's opened)
   useEffect(() => { list.current?.querySelector('.is-on')?.scrollIntoView({ block: 'nearest' }) }, [rig])

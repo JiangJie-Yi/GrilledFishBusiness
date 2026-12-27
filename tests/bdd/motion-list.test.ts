@@ -7,6 +7,7 @@ import { PLAIN } from '@/data/moodActs'
 import { actAt, readMotion, sized, stillActing, TOUCH_MOST, type Motion } from '@/game/staff/acting'
 import { crewGo, newCrewNow, type CrewNow } from '@/game/staff/crewActs'
 import { CREW_MOTION_NAMES, CREW_MOTIONS, FROM_WAIST } from '@/game/staff/crewMotions'
+import { foundBy } from '@/shops/grill/editor/findMotion'
 import { givesChange, LAID, ringsUp, RINGS_TO } from '@/game/staff/floorActs'
 import { newGo } from '@/game/staff/player'
 import { newStairActs, STAIR, STAIR_GAIT, stairActs } from '@/game/staff/stairWay'
@@ -41,6 +42,17 @@ feature('編輯器裡列出來的動作（第 2026 項）', () => {
         'fan', 'season', 'turn', 'skewer', 'feed', 'climb', 'descend']) expect(crew.has(id), `店員 ${id}`).toBe(true)
       for (const id of ['slideOpen', 'slideShut', 'shoes', 'sitDown', 'standUp', 'raise', 'gassho', 'bite', 'sip', 'pay', 'fridge']) expect(guests.has(id), `客人 ${id}`).toBe(true)
     })
+  })
+
+  scenario('用平常會說的話就找得到動作', ({ then, and }) => {
+    const staff = (word: string) => CREW_MOTION_NAMES.filter((x) => foundBy(word, x, x.id)).map((x) => x.id)
+    then('店主說的每一種都找得到那一個', () => {
+      for (const [word, id] of [['開門', 'slideOpen'], ['關門', 'slideShut'], ['開門', 'shoveDoor'], ['開櫃', 'openLid'], ['墊腳', 'fromHigh'], ['彎腰', 'fromLow'], ['端盤', 'carry'], ['放盤', 'serve'], ['收盤', 'clear'], ['抱箱', 'heave'], ['放箱', 'setDown'], ['擦桌', 'wipe'], ['掃地', 'sweep'],
+        ['洗碗', 'wash'], ['按收銀', 'till'], ['找零', 'change'], ['鞠躬', 'bow'], ['招手', 'wave'], ['接電話', 'call'], ['划手機', 'swipe'], ['搧火', 'fan'], ['撒鹽', 'season'], ['翻面', 'turn'], ['穿串', 'skewer'], ['餵貓', 'feed'], ['樓梯', 'climb'], ['door', 'slideOpen'], ['引き戸', 'slideShut']] as const)
+        expect(staff(word), word).toContain(id)
+    })
+    and('不相干的不會跑出來', () => { expect(staff('掃地')).toEqual(['sweep']); expect(staff('鞠躬')).toEqual(['bow']); expect(staff('沒有這個')).toEqual([]) })
+    and('一個字都沒打，全部都在', () => expect(staff(' ').length).toBe(CREW_MOTION_NAMES.length))
   })
 
   scenario('手上在做什麼，就是那一個動作', ({ then, and }) => {
