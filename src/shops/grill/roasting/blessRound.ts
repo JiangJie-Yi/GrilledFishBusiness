@@ -3,7 +3,7 @@
  * light springs out at the shrine two or three of those sat look up at it one after another, those who've the least to turn first: one with a word of it, one with their hands together, one nodding;
  * and one or two of the staff are glad of it. Then, till it goes, someone sat laughs or nods every few seconds, with a word now and then of how good it is to be here (their talk with the one they
  * came with, twice as often: guestbar/pairChat; their drinks lifted to each other again: GuestBar3D). And how long it's been on by the shop's clock, for what of each one's wait isn't felt
- * (blessEased): the time their eyes are on the TV (tvRound's tvEased) counted with it.
+ * (blessEased), beside the time their eyes are on the TV (tvRound's tvEased).
  */
 import type * as THREE from 'three'
 import { Vector3 } from 'three'
@@ -18,7 +18,6 @@ import { GUEST_SAYING } from '@/game/world/speechPace'
 import { FUMING, SAY_SEATED, SEATS_SAT } from '@/shops/grill/bar'
 import { sayNow } from '@/shops/grill/staff/talkNow'
 import type { Guest } from './guests'
-import { tvEased } from './tvRound'
 
 /** how high over the altar's table they look (the mirror before the shrine's doors, where the light springs from), how long, how far round on the seat past their neck (as at the TV), and past
  * what of their patience they've no eyes for it */
@@ -29,9 +28,7 @@ const S = keep(import.meta.hot, 'BLESS_ROUND_2027', { at: -1e9, glad: 0, word: 0
 const AT = new Vector3()
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
-/** what of a wait since `since` (the shop's clock) `id` doesn't feel: the TV over the way in, the blessing on the shop */
-export const easedOf = (id: number, since: number, now: number) => tvEased(id) + blessEased(BLESS.spans, since, now)
-/** the blessing's own part of it alone (a takeaway's, waiting stood up by the till) */
+/** what of a wait since `since` (the shop's clock) isn't felt with the blessing on the shop: beside what of it the TV over the way in takes for those sat (tvRound's tvEased) */
 export const blessEasedOf = (since: number, now: number) => blessEased(BLESS.spans, since, now)
 /** whether one in since `since` has been in under it, so their visit's a blessed one */
 export const wasBlessed = (since: number, now: number) => blessedFor(BLESS.spans, since, now) >= BLESSED_AT

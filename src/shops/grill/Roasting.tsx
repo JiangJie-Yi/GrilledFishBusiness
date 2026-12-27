@@ -143,8 +143,8 @@ import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { GAZE_AT, baseName, SIDE_LEAD, SIDE_MOST, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH, BALL_OVER, IN_FRONT } from './roasting/tuning'
 import { type Guest, MAX_SEATED, COUPLE_HIM, COUPLE_HER, PATIENCE } from './roasting/guests'
-import { tvRound } from './roasting/tvRound'
-import { blessEasedOf, blessRound, easedOf, wasBlessed } from './roasting/blessRound'
+import { tvEased, tvRound } from './roasting/tvRound'
+import { blessEasedOf, blessRound, wasBlessed } from './roasting/blessRound'
 import { blessBuffs, blessDish, blessPull } from '@/game/play/blessing'
 import { BAR_SEATS, BAR_AT_SCENE, BAR_FOOD_SCALE, PLATING_FRAME, SKEWER_SCALE, SKEWER_DROP, skewerHolderAt, skewerUsedAt, PLATING_DIR, readyFoodAt, TURN_Q, LOW_AT, REST_RAY, REST_STALE, TRAY_SPOT, TRAY_REST_MS, REST_SIDE, REST_ACROSS, REST_LONG, REST_ROLL, REST_BOX, drawnUp, seatFoodAt, HOVER_GLOW, PLATE_MIDDLE } from './roasting/barPlaces'
 import { coalClink } from './roasting/sounds'
@@ -3213,7 +3213,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const seated = guests.current.filter((g) => !g.takeout && (g.state === 'waiting' || g.state === 'eating'))
     // (item 1800: who of them looks up at the TV over the way in, and how much of their wait goes by unnoticed meanwhile (tvEased, below))
     tvRound(now, 0.8, seated, lang, (id, text) => onSay?.('guest', text, id))
-    // (item 2027: and Ebisu's blessing on the shop, how glad they are of it (blessRound); what of their waits goes by unfelt with it, easedOf, below)
+    // (item 2027: and Ebisu's blessing on the shop, how glad they are of it (blessRound); what of their waits goes by unfelt with it, blessEasedOf, below)
     blessRound(now, seated, lang, room, (id, text) => onSay?.('guest', text, id))
     // (no room drawn, on a phone: nobody walks to the fridge, but they still help themselves to a drink, once each)
     if (!bar && onDrink) for (const g of seated) {
@@ -3434,7 +3434,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const cup = WATER_SERVE.credit.get(id)
         if (cup !== undefined) { WATER_SERVE.credit.delete(id); BENCH.since.set(id, servedSince(BENCH.since.get(id) ?? now, now, BENCH_WAIT, cup)) }
         // (or past their hour while they waited (data/guests' pastHour, item 377): a child, a high schooler, the old folk gone home, not sat down)
-        const waited = now - (BENCH.since.get(id) ?? now), waitedOut = feltWait(waited, easedOf(id, now - waited, now)) > BENCH_WAIT, home = pastHour(id, getClock().minute)
+        const waited = now - (BENCH.since.get(id) ?? now), waitedOut = feltWait(waited, tvEased(id) + blessEasedOf(now - waited, now)) > BENCH_WAIT, home = pastHour(id, getClock().minute)
         if (SHOP.closing || LAST_CALL.on || !onOrder || waitedOut || home) {
           BENCH.ids = BENCH.ids.filter((x) => x !== id)
           BENCH.since.delete(id)
@@ -3808,7 +3808,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     for (const g of seated) {
       const limit = PATIENCE * flowerBuffs(SHRINE_FLOWERS).patience * musicBuffs(MUSIC.on).patience * patienceIn(mood) * RATING_FLOW.patience
       // (item 1800: the time their eyes were on the TV counts half)
-      const felt = feltWait(now - g.since, easedOf(g.id, g.since, now))
+      const felt = feltWait(now - g.since, tvEased(g.id) + blessEasedOf(g.since, now))
       FUMING.set(g.id, g.lastAte === undefined ? Math.min(1, felt / limit) : 0)
       // (item 1837: nor kept with nothing left of what they'd ordered, the last of it burnt)
       if (g.lastAte === undefined && (felt > limit || !g.orders.length)) {
@@ -3853,7 +3853,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       FACE_IN.taste = g.eaten.length ? sum / g.eaten.length : null
       FACE_IN.waited = (g.firstAte ?? now) - g.since
       FACE_IN.fuming = FUMING.get(g.id) ?? 0
-      FACE_IN.nextWait = g.state === 'eating' && g.lastAte !== undefined && !FED.has(g.id) ? nextWaitShare(g.lastAte, now - easedOf(g.id, g.lastAte, now)) : 0
+      FACE_IN.nextWait = g.state === 'eating' && g.lastAte !== undefined && !FED.has(g.id) ? nextWaitShare(g.lastAte, now - tvEased(g.id) - blessEasedOf(g.lastAte, now)) : 0
       FACE_IN.gripes = GRIPES.get(g.id)
       FACE_IN.sick = SICK.has(g.id)
       FACE_IN.toilet = WC_GRUMBLE.has(g.id)
@@ -3984,7 +3984,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (sideUntil), they stay for; for what's still on its way, at most HOLD_MAX past when they'd have gone: 456 sat 35 minutes for a soup
       // that stood 44 at the counter)
       // (item 1800: watching the TV meanwhile, the wait for the next as long as it's felt)
-      const tired = g.state === 'eating' && gaveUpOnNext(g.lastAte ?? now, now - easedOf(g.id, g.lastAte ?? now, now))
+      const tired = g.state === 'eating' && gaveUpOnNext(g.lastAte ?? now, now - tvEased(g.id) - blessEasedOf(g.lastAte ?? now, now))
       const going = (tired && !FED.has(g.id)) || (SHOP.hurry && (!FED.has(g.id) || SHOP.late >= FED_LATE))
         || (g.ate.length > 0 && !FED.has(g.id) && overstayed(g.since, now - blessEasedOf(g.since, now)))
       if (!going) heldFrom.current.delete(g.id)
