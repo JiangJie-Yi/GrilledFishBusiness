@@ -8,7 +8,7 @@ import type { Motion } from '@/game/staff/acting'
 import type { CrewMotionId } from '@/game/staff/crewMotions'
 import type { Said } from '@/game/staff/crewActs'
 import { keep } from '@/game/system/hotKeep'
-import { DOORS, edgeAlong, gripsOf, handFor, handOn, leafHeld, leafLet, leafRolls, leafShown, letGo, newDoes, newLeaf, newPass, newSees, othersAt, passStep, roundTo, SIDE_V, sidle, standFor,
+import { DOORS, doorFor, edgeAlong, gripsOf, handFor, handOn, leafHeld, leafLet, leafRolls, leafShown, letGo, newDoes, newLeaf, newPass, newSees, othersAt, passStep, roundTo, SIDE_V, sidle, standFor,
   type AtDoor, type DoorId, type Hands, type Leaf, type PassDoes, type PassSees } from '@/game/world/doorHands'
 import { hookStep } from '@/scene/kit/sceneHook'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -143,8 +143,8 @@ export function useDoorRun(id: DoorId, root: RefObject<THREE.Object3D | null>, d
 
 /** how someone comes to it: what's in their hands, how far out before them that is (their load's front, the figures' measure; none: 0), and the way they'll go on (the world's, flat; none: on
  * straight); and how far on this way of theirs goes (its end just past the door: off another way from there). `open`, `shut`: a customer's
- * own way of it (data/motions; none: the staff's) */
-export type How = { hands: Hands; load?: number; on?: THREE.Vector3 | null; left?: number; open?: Motion; shut?: Motion
+ * own way of it (data/motions; none: the staff's); `size`: how much of a grown-up they are (a child) */
+export type How = { hands: Hands; load?: number; on?: THREE.Vector3 | null; left?: number; open?: Motion; shut?: Motion; size?: number
   /** something in the one hand: the other (1: their right) does it, whichever side it's on; and they're coming back through it soon, and leave it open for that */
   free?: 1 | -1; back?: boolean }
 const PLAIN: How = { hands: 'free' }
@@ -231,7 +231,7 @@ const HAND = { along: 0, out: 0 }, OUT = new THREE.Vector3(), ALONG = new THREE.
  * (none: they've just come to it). Turned back on their way, or done and at it again, it's begun afresh.
  */
 export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward: boolean, who: THREE.Object3D, toPane: number, dt: number, how: How = PLAIN): DoorWalk {
-  const l = LIVE[door], d = DOORS[door]
+  const l = LIVE[door], d = doorFor(door, how.size)
   let w = was
   if (w && (w.door !== door || w.inward !== inward || w.who !== who || (w.pass.step === 'done' && toPane > 0.2))) { leaveDoor(w); w = null }
   w ??= newWalk(door, inward, who)
@@ -372,7 +372,7 @@ export function doorOnWay(was: DoorWalk | null | undefined, doors: readonly Door
     if (!meets(l, path, par, d - DOOR_FROM / per)) continue
     const to = (MET.at - d) * per + ahead
     if (Math.abs(to) > DOOR_FROM) continue
-    ON_HOW.hands = how.hands; ON_HOW.load = how.load; ON_HOW.left = how.left; ON_HOW.open = how.open; ON_HOW.shut = how.shut; ON_HOW.free = how.free; ON_HOW.back = how.back
+    ON_HOW.hands = how.hands; ON_HOW.load = how.load; ON_HOW.left = how.left; ON_HOW.open = how.open; ON_HOW.shut = how.shut; ON_HOW.free = how.free; ON_HOW.back = how.back; ON_HOW.size = how.size
     ON_HOW.on = how.on ?? WAY_ON
     const w = goThrough(was, id, MET.inward, who, to, dt, ON_HOW)
     w.per = per

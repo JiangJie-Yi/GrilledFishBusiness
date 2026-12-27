@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { pathLength } from '@/shops/grill/bar'
 import type { GearAt } from '@/scene/people/rainGear3D'
+import { folkSpec } from '@/scene/people/FolkFigure'
 import { guestSheet } from '@/scene/people/guestMotionStore'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 import { DOOR_FROM, doorPlace, doorYaw, goThrough, leaveDoor, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
@@ -13,9 +14,9 @@ import type { Shown } from './seats'
 const FRONT_OUT = 0.45
 const HOW: How = { hands: 'free' }, ON = new THREE.Vector3(), PIN: Pin = { side: 1, at: new THREE.Vector3(), k: 1, palm: null }
 const OUT = { d: 0, door: null as unknown as DoorWalk }
-/** the way on, from `a` to `b` (points in the frame `par`), and the customers' own beat */
-const howOn = (par: THREE.Object3D | null, a: THREE.Vector3 | undefined, b: THREE.Vector3 | undefined, hands: Hands) => {
-  HOW.hands = hands
+/** the way on, from `a` to `b` (points in the frame `par`), and the customers' own beat; `id`: whose way it is */
+const howOn = (par: THREE.Object3D | null, a: THREE.Vector3 | undefined, b: THREE.Vector3 | undefined, hands: Hands, id: number) => {
+  HOW.hands = hands; HOW.size = folkSpec(id).size
   // (an umbrella, or their bag of food, is in their right hand: their left does it)
   HOW.free = hands === 'one' ? -1 : undefined
   HOW.on = a && b && par ? ON.subVectors(b, a).transformDirection(par.matrixWorld).setY(0) : null
@@ -32,13 +33,13 @@ export function wcDoorStep(s: Shown, g: THREE.Object3D, was: number, dt: number)
     return null
   }
   // (and on from there: round the corner in there, or back along the aisle)
-  OUT.door = w.door = goThrough(w.door, w.who === 'm' ? 'wcM' : 'wcF', go, g, to, dt, howOn(g.parent, w.path[go ? n : n - 1], w.path[go ? n + 1 : n - 2], 'free'))
+  OUT.door = w.door = goThrough(w.door, w.who === 'm' ? 'wcM' : 'wcF', go, g, to, dt, howOn(g.parent, w.path[go ? n : n - 1], w.path[go ? n + 1 : n - 2], 'free', s.id))
   OUT.d = was + w.door.hold
   return OUT
 }
 
-/** one at the front door, those sat in and the takeaways: where they were along their way the frame before, and what they're at there */
-export type AtFront = { at: number; door: DoorWalk | null }
+/** one (`id`) at the front door, those sat in and the takeaways: where they were along their way the frame before, and what they're at there */
+export type AtFront = { id: number; at: number; door: DoorWalk | null }
 /**
  * The front door, this frame: `at` where their way has them now (in at it, or going out), `pane` how far along that the leaves are; `ready`: nothing else of theirs to see to before it (an umbrella
  * being closed, someone let by); `one`: something in their other hand; `a`, `b` two points of their way on past it. How far past where they may be that is (0: on they go)
@@ -50,7 +51,7 @@ export function frontStep(f: AtFront, g: THREE.Object3D, inward: boolean, at: nu
     f.at = at
     return 0
   }
-  f.door = goThrough(f.door, 'front', inward, g, to + (ready ? 0 : 0.4), dt, howOn(g.parent, a, b, one ? 'one' : 'free'))
+  f.door = goThrough(f.door, 'front', inward, g, to + (ready ? 0 : 0.4), dt, howOn(g.parent, a, b, one ? 'one' : 'free', f.id))
   const over = Math.max(0, at - was - f.door.hold)
   f.at = at - over
   return over

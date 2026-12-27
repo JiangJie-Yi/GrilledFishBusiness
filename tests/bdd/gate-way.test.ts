@@ -1,50 +1,61 @@
 import * as THREE from 'three'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
-import { DRAW, comesUp, drawsOpen, goesOpen, newDrawing, newNearing } from '@/game/staff/gateShove'
-import { GATE_SWING, inLeafWay, springShut } from '@/game/staff/gateSwing'
+import { ARM, DRAW, HANDS_ON, armFor, comesUp, drawsOpen, goesOpen, handOnLeaf, howOn, newDrawing, newHandOn, newNearing } from '@/game/staff/gateShove'
+import { GATE_LEAF, GATE_SWING, inLeafWay, springShut, toLeaf } from '@/game/staff/gateSwing'
+import type { GateLine } from '@/game/staff/gateTurn'
 import { BAR_GATES, GATE_PULL, GATE_SHOVE } from '@/shops/grill/bar'
-import { atGate, stepsBack } from '@/shops/grill/staff/gateWay'
+import { atGate, backOnWay, byLine, facesGate, standsAt } from '@/shops/grill/staff/gateWay'
+import { shouldersAt } from './gateArms'
 
 // (item 2026: in from the floor by the gate that swings out only (the sink's), as the shop runs it: staff/gateWay for whoever's walking, and the leaf as roasting/barGate has it, a frame of each in turn)
 const LEAF = BAR_GATES[1].leaf!, FULL = BAR_GATES[1].out!, PACE = 1.32
 let clock = 0
-type Row = { t: number; short: number; k: number; hand: number; moved: boolean; off: number }
-/** how near one `short` of its line (the floor's side) the leaf comes, turned `ang` toward them */
-const nearLeaf = (short: number, ang: number) => { let d = Infinity; for (let u = 0; u <= LEAF; u += LEAF / 24) d = Math.min(d, Math.hypot(u * Math.cos(ang) - LEAF / 2, u * Math.sin(ang) - short)); return d }
+type Row = { t: number; short: number; aside: number; turn: number; k: number; hand: number; arm: number; gone: number; drawn: boolean; moved: boolean; off: number }
+/** its line, its middle at nothing, the kitchen on along z (and its leaf hung at -x, from there toward x) */
+const LINE: GateLine = { x: 0, z: 0, lx: 0, lz: 1, ax: 1, az: 0, half: 0.4 }
+/** how near one `short` of its line (the floor's side), `aside` of its middle, the leaf comes, turned `ang` toward them */
+const nearLeaf = (short: number, ang: number, aside: number) => { let d = Infinity; for (let u = 0; u <= LEAF; u += LEAF / 24) d = Math.min(d, Math.hypot(u * Math.cos(ang) - LEAF / 2 - aside, u * Math.sin(ang) - short)); return d }
 type World = { rows: Row[]; by: () => void }
 /** the leaf's own frame (barGate's): drawn by whose hand's on it, held open while it's called for or anyone's in its way back, else sprung shut */
 function leafOf() {
   const g = { ang: 0, vel: 0 }, D = newDrawing()
-  return { g, D, step(h: number, short: number) {
+  return { g, D, step(h: number, short: number, aside: number) {
     const dr = GATE_SHOVE.draws[1], c = GATE_SHOVE.comes[1], drawn = clock - c.at < 250 && dr.who === c.who && clock - dr.at < 250 && dr.t < DRAW.off
     D.drawn = -1; D.hand = 0
     if (drawn) drawsOpen(dr.t, dr.from, D)
-    if (D.drawn >= 0 || clock - GATE_PULL.call[1] < 250 || inLeafWay(LEAF / 2, short, g.ang, LEAF)) goesOpen(g, FULL, D.drawn, h)
+    if (D.drawn >= 0 || clock - GATE_PULL.call[1] < 250 || inLeafWay(LEAF / 2 + aside, short, g.ang, LEAF)) goesOpen(g, FULL, D.drawn, h)
     else springShut(g, h, 64, 8, 1)
     GATE_PULL.out[1] = Math.min(1, Math.max(0, g.ang / FULL)); GATE_SHOVE.k[1] = Math.min(1, Math.abs(g.ang) / 1.4)
   } }
 }
-/** one walked in along their way from the floor (`keys`: by the player's keys, so many units a second toward it, no way of his own), a frame `h` */
-function walksIn(h: number, keys = false): World {
-  const who = new THREE.Group(), leaf = leafOf(), rows: Row[] = [], near = newNearing(-1.6, 0), kd = { to: 0, on: false }
-  let to = 1.6, step = 0
+/** one walked in along their way from the floor (`keys`: by the player's keys, so many units a second toward it, no way of his own), a frame `h`, so far `aside` of its middle and turned so far from square to it */
+function walksIn(h: number, keys = false, aside = 0, turn = 0): World {
+  const who = new THREE.Group(), leaf = leafOf(), rows: Row[] = [], near = newNearing(-1.6, 0), kd = { to: 0, on: false }, off = { x: 0, z: 0 }, p = { x: aside, z: -1.6 }, on = newHandOn()
+  let to = 1.6, yaw = facesGate(LINE) + turn, k = 0
+  const turns = (at: number) => { yaw += Math.atan2(Math.sin(at - yaw), Math.cos(at - yaw)) * (1 - Math.exp(-8 * h)) }
   const frame = () => {
     clock += h * 1000
     const was = leaf.g.ang
-    let short: number
     if (keys) {
-      const on = kd.on, next = to - PACE * h, coming = comesUp(near, -next, 0, h) && next > 0, at = on || coming ? atGate(1, who, on ? kd.to : next, -1, h) : null
-      if (at?.hold) { if (!on) kd.to = next; kd.on = true; to = kd.to - at.step } else { kd.on = false; to = next }
-      short = to
+      const held = kd.on, next = -p.z - PACE * h, coming = comesUp(near, -next, p.x, h) && next > 0, at = held || coming ? atGate(1, who, held ? kd.to : next, -1, h, byLine({ x: p.x, z: -next }, yaw, LINE, 1)) : null
+      p.z = -next
+      if (at?.hold) { if (!held) kd.to = next; kd.on = true; p.x = aside; p.z = -kd.to; standsAt(off, p, LINE, 1, at); turns(facesGate(LINE)) } else { kd.on = false; aside = p.x }
+      to = -p.z
     } else {
-      const at = atGate(1, who, to, -1, h)
-      step = at.hold ? at.step : stepsBack(step, h)
+      const at = atGate(1, who, to, -1, h, byLine(p, yaw, LINE, 1))
       if (!at.hold) to -= PACE * (1 - at.ease) * h
-      short = to - step
+      p.x = aside; p.z = -to
+      if (at.hold) { standsAt(off, p, LINE, 1, at); turns(facesGate(LINE)) } else { backOnWay(off, p, 1, h); if (to < 1.1) turns(facesGate(LINE) + (rows.at(-1)?.k ? 0 : turn)) }
     }
-    leaf.step(h, -short)
-    rows.push({ t: rows.length * h, short, k: leaf.g.ang / FULL, hand: leaf.D.hand, moved: Math.abs(leaf.g.ang - was) > 1e-4, off: nearLeaf(short, leaf.g.ang) })
+    const short = -p.z
+    leaf.step(h, -short, p.x)
+    // (their hand on its top edge, as roasting/barGate has it)
+    const two = shouldersAt(LEAF / 2 + p.x, -toLeaf(short, -1), yaw, leaf.g.ang)
+    handOnLeaf(on, two, LEAF, GATE_LEAF.top + 0.01, 0, 0, howOn(k, k >= HANDS_ON.reaches, true))
+    k = Math.max(k - h * HANDS_ON.quick, Math.min(k + h * HANDS_ON.quick, leaf.D.hand))
+    rows.push({ t: rows.length * h, short, aside: p.x, turn: yaw - facesGate(LINE), k: leaf.g.ang / FULL, hand: k, arm: armFor(two[on.side > 0 ? 0 : 1], on.u, on.y, on.v), gone: on.gone, drawn: leaf.D.drawn >= 0,
+      moved: Math.abs(leaf.g.ang - was) > 1e-4, off: nearLeaf(short, leaf.g.ang, p.x) })
   }
   return { rows, by: () => { for (let n = 0; n < 12 / h && to > -1.4; n++) frame() } }
 }
@@ -87,6 +98,25 @@ feature('水槽旁那道只往外開的閘門', () => {
         const w = walksIn(h, keys); w.by()
         for (let i = 1; i < w.rows.length; i++) expect(Math.abs(w.rows[i].short - w.rows[i - 1].short)).toBeLessThan(4 * h)
         beforeAgain()
+      }
+    })
+  })
+  scenario('從旁邊斜斜走過來、還側著身：先轉正、站到門前正中間，才伸手拉', ({ given, then, and }) => {
+    given('偏左偏右、側著身走到門前的人，自己走的或玩家帶的', (w) => {
+      const all: World[] = []
+      for (const [h, keys] of EACH) for (const aside of [-0.32, 0.32]) for (const turn of [-1.4, 0, 1.4]) { const x = walksIn(h, keys, aside, turn); x.by(); all.push(x); beforeAgain() }
+      w.all = all
+    })
+    then('門開始動的時候，人在門口正中間、面對著門，手已經抓在門板上緣', (w) => {
+      for (const { rows } of w.all as World[]) { const f = rows.find((r) => r.moved)!; expect(f).toBeDefined(); expect(Math.abs(f.aside)).toBeLessThan(0.05); expect(Math.abs(f.turn)).toBeLessThan(0.6); expect(f.hand).toBeGreaterThan(0.95) }
+    })
+    and('拉的時候手一直在門上，手臂不拉長', (w) => { for (const { rows } of w.all as World[]) for (const r of rows) if (r.drawn) { expect(r.arm).toBeLessThan(ARM.most + 0.001); expect(r.gone).toBeLessThan(0.03) } })
+    and('門板掃不到他，走進去也不會跳一大步，五秒以內', (w) => {
+      for (const { rows } of w.all as World[]) {
+        expect(Math.min(...rows.filter((r) => r.short > 0.1 && r.k < 0.95).map((r) => r.off))).toBeGreaterThan(0.17)
+        const h = rows[1].t
+        for (let i = 1; i < rows.length; i++) expect(Math.hypot(rows[i].short - rows[i - 1].short, rows[i].aside - rows[i - 1].aside)).toBeLessThan(4 * h)
+        expect(rows.find((r) => r.short < -0.5)!.t).toBeLessThan(5)
       }
     })
   })

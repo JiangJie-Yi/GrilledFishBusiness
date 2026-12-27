@@ -28,7 +28,7 @@ function comes(w: World, inward: boolean, from = 0, how?: How): Man {
   for (const [name, x] of [['handL', -HANDS.side], ['handR', HANDS.side]] as const) { const h = new THREE.Group(); h.name = name; h.position.set(x, HANDS.up, 0.05); o.add(h) }
   const a = w.root.localToWorld(new THREE.Vector3(inward ? -2.2 : 2.2, 0, 0.05)), b = w.root.localToWorld(new THREE.Vector3(inward ? 2.2 : -2.2, 0, 0.05))
   const yaw = Math.atan2(b.x - a.x, b.z - a.z), m: Man = { o, path: [a, b], len: a.distanceTo(b), d: 0, w: null, pin: newPin(), yaw, from, how, gone: false, was: a.clone(), quick: 0 }
-  o.position.copy(a); o.rotation.y = yaw; w.room.add(o); w.men.push(m)
+  o.position.copy(a); o.rotation.y = yaw; o.scale.setScalar(how?.size ?? 1); w.room.add(o); w.men.push(m)
   return m
 }
 function step(w: World, m: Man, h: number) {
@@ -93,6 +93,12 @@ feature('店裡的門真的照手走', () => {
     and('人從門裡過的時候，門板已經讓開', () => { for (const { name, w } of all) { expect(w.most, name).toBeGreaterThan(0.99); expect(w.squeezed, name).toBe(0) } })
     and('走過去以後是他自己拉上的，沒有一扇是「沒有人碰就關」', () => { for (const { name, w, rows } of all) { expect(rows, name).toEqual(['open in hand', 'open let go', 'shut in hand', 'shut let go']); expect(LIVE[w.id].at.length, name).toBe(0); expect(w.k, name).toBe(0) } })
     and('一路上沒有一格瞬移', () => { for (const { name, m } of all) { expect(m.d, name).toBe(m.len); expect(m.quick, name).toBeLessThan(2.2) } })
+  })
+  scenario('小朋友：站得更近、手掌按在門把下面推開，手不會離開手臂飛到門把上', ({ given, then, and }) => {
+    const all: { name: string; w: World; m: Man; rows: string[] }[] = []
+    given('個子只有大人八成的小學生，自己開每一扇客人會走的門', () => { for (const id of ['wcM', 'wcF', 'front'] as DoorId[]) for (const inward of [true, false]) { const w = world(id), m = comes(w, inward, 0, { hands: 'free', size: 0.78 }); run(w, 10); all.push({ name: `${DOORS[id].zh} ${inward ? '進' : '出'}`, w, m, rows: log() }) } })
+    then('以他自己的身材來說，手臂跟大人開門一樣短', () => { for (const { name, w } of all) { expect(w.arm, name).toBeGreaterThan(0.1); expect(w.arm, name).toBeLessThan(0.38) } })
+    and('手一直在門板上，門是他開的、也是他關的，過得去', () => { for (const { name, w, m, rows } of all) { expect(w.off, name).toBeLessThan(0.02); expect(w.startGrip, name).toBeGreaterThan(0.99); expect(w.squeezed, name).toBe(0); expect(rows, name).toEqual(['open in hand', 'open let go', 'shut in hand', 'shut let go']); expect(m.d, name).toBe(m.len) } })
   })
   scenario('兩三個人一起到門口：一個一個過，站開的不會疊在一起，最後一個人關', ({ given, when, then, and }) => {
     const all: { name: string; w: World; rows: string[] }[] = []

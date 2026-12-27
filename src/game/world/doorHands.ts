@@ -43,6 +43,21 @@ export const DOORS: Record<DoorId, DoorSpec> = {
   balcony: { zh: '陽台的玻璃門', ja: 'ベランダのガラス戸', en: 'Balcony door', way: 0.732, leaf: 0.783, opens: -1, run: 0.732, pull: { up: 0.61, in: 0.052, out: 0.022 }, back: -0.016,
     stop: { out: 0.38, in: 0.385 }, past: { out: 0.4, in: 0.385 }, room: { out: 0.12, in: 0.18 }, weight: 0.95, by: ['crew'] },
 }
+/** (a child, their figure so much of a grown-up's: its pull's over their head) */
+const LITTLE = 0.85, HALF_WIDE = 0.2, SIZED = new Map<DoorId, { size: number; d: DoorSpec }>()
+/** a door as one `size` of a grown-up has it: a child's up nearer to it than that, a palm to the leaf under its pull, their arm no longer than anyone's */
+export function doorFor(door: DoorId, size = 1): DoorSpec {
+  const d = DOORS[door]
+  if (size >= LITTLE) return d
+  const was = SIZED.get(door)
+  if (was?.size === size) return was.d
+  const near = (far: number) => d.pull.out + (far - d.pull.out) * size
+  const mine: DoorSpec = { ...d, pull: { ...d.pull, up: d.pull.up * size }, stop: { out: near(d.stop.out), in: near(d.stop.in) }, past: { out: near(d.past.out), in: near(d.past.in) },
+    // (and narrower: that much more room to the side of it)
+    room: { out: d.room.out + (1 - size) * HALF_WIDE, in: d.room.in + (1 - size) * HALF_WIDE } }
+  SIZED.set(door, { size, d: mine })
+  return mine
+}
 /** where along the wall its pull is with it shut, and the edge it shuts with */
 export const pullAlong = (d: DoorSpec) => -d.opens * (d.leaf / 2 - d.pull.in)
 export const edgeAlong = (d: DoorSpec) => (-d.opens * d.leaf) / 2

@@ -342,7 +342,7 @@ import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
 import { GATE_SQUEEZE, steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
-import { atGate, stepsBack } from './gateWay'
+import { atGate, backOnWay, byLine, facesGate, standsAt, type AtGate, type OffWay } from './gateWay'
 import { FIRST_LINE, SECOND_LINE, atGates, doorLane, drawIn, firstGateLane, firstLineIn, secondLineIn, sideGateLane, waitLag } from './ownerHands'
 import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, SIDE_SQUEEZE, alongWay, doorIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, throughIn, turnPace, turnedAlong } from '@/game/staff/firstGate'
 import { GATE_LINES, GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
@@ -2964,9 +2964,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   /** (item 1493) walked by the keys: the side of the first gate he took his turn at it from (+1 the kitchen's, -1 the floor's; 0 none); whether
    * he was on a turn at it the frame before (his own way through it, or the keys) */
   const keysTurn = useRef({ side: 0 }), turnHeld = useRef(false)
-  /** (item 2026) the second gate drawn open by his own hand as he comes in by it from the floor (staff/gateWay): how far on from his way he's stepped for it (the bar's units); and walked by the keys, how
+  /** (item 2026) the second gate drawn open by his own hand as he comes in by it from the floor (staff/gateWay): how far off his way he's stood for it; and walked by the keys, how
    * he's coming at it, how far short of its line and where along it he was as he began, when (performance.now(): 0, not at it) */
-  const gateStep = useRef(0), keysDraw = useRef({ near: newNearing(0, 0), to: 0, along: 0, at: 0 })
+  const gateOff = useRef<OffWay>({ x: 0, z: 0 }), keysDraw = useRef({ near: newNearing(0, 0), to: 0, along: 0, at: 0, x: 0, z: 0 })
   /** (item 1950) walked by the keys at what he can't get by, held still at it */
   const keysHeld = useRef(notHeld())
   /** (item 1244) his turn in the bath booked, waited for at his round: where he goes after it, and how long his way up to it takes (the
@@ -4638,13 +4638,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           }
         }
         // (item 2026: the second swings out only: in by it from the floor he stands off its swing, draws it open by hand, a step up to it for that and back again along with it; out by it he eases off for it)
-        let stepped: number | null = null
+        let atLeaf: AtGate | null = null
         if (m.parent && secondLineIn(m.parent, wsc) && crossingAhead(bd.pts, null, SECOND_LINE, bd.d, wsc, TURN_CROSS)) {
-          const at = atGate(1, m, TURN_CROSS.to / GRILL_SCALE, TURN_CROSS.side, wdt)
-          if (at.hold) { turnHold = Math.min(turnHold, bd.d); stepped = at.step } else if (bedSpeed > 0) bedSpeed *= 1 - at.ease
+          const at = atGate(1, m, TURN_CROSS.to / GRILL_SCALE, TURN_CROSS.side, wdt, TURN_CROSS.side < 0 ? byLine(s, s.yaw, SECOND_LINE[0], GRILL_SCALE / wsc) : undefined)
+          if (at.hold) { turnHold = Math.min(turnHold, bd.d); atLeaf = at } else if (bedSpeed > 0) bedSpeed *= 1 - at.ease
         }
-        const stepWas = gateStep.current
-        gateStep.current = stepped ?? stepsBack(stepWas, wdt)
         const d0 = bd.d
         // (item 1476: under 0, backing along it to let one by, nowhere to step aside to)
         bd.d = Math.max(0, Math.min(bd.len, bd.d + bedSpeed * wdt))
@@ -4660,8 +4658,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // (item 2026: nor past where he stops before the stair's door, his futon's front end short of it, nor where he turns back to it, till he's done there)
         if (atDoor) bd.d = Math.min(bd.d, Math.max(d0, d0 + atDoor.hold / doorPer))
         const p = keptThrough(alongPts(bd.pts, bd.d, new THREE.Vector3()), m.parent)
-        if (stepped !== null) bedSpeed = (Math.abs(gateStep.current - stepWas) * GRILL_SCALE) / wsc / Math.max(dt, 1e-4)
-        if (gateStep.current) { const L = SECOND_LINE[0], v = (gateStep.current * GRILL_SCALE) / wsc; p.x += L.lx * v; p.z += L.lz * v }
+        const off = gateOff.current, offX = off.x, offZ = off.z
+        if (atLeaf) {
+          standsAt(off, p, SECOND_LINE[0], GRILL_SCALE / wsc, atLeaf)
+          bedSpeed = Math.hypot(off.x - offX, off.z - offZ) / Math.max(dt, 1e-4)
+        } else backOnWay(off, p, GRILL_SCALE / wsc, wdt)
         // (item 1366: on the stair behind the staff's door: as high as he stands there, a hop a tread (his round foot on each), his waddle's
         // steps as far as he goes along, not up)
         if (dr?.stair && m.parent) {
@@ -4716,6 +4717,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           const ahead = keptThrough(reachAlong(bd.pts, bd.d, bd.turnAt, p, (HELD.near + FUTON.L / 6 * GRILL_SCALE) / wsc, CAT_AHEAD), m.parent)
           if (Math.hypot(ahead.x - p.x, ahead.z - p.z) > 1e-3) onWay(Math.atan2(ahead.x - p.x, ahead.z - p.z), 8)
         }
+        // (item 2026: at the second gate, drawing it open: square to it)
+        else if (atLeaf) turnOn(facesGate(SECOND_LINE[0]))
         // (item 1456: through his own eyes, turned no faster than he's got up to (game/staff/setOff's OWN_EYES: from still to 3.5 a second over a
         // quarter of one), not at 6 from the first frame of it: the view, his eyes out before him, swung 7 cm round a frame with him. And turned
         // to his way a little on ahead of him (OWN_EYES.lead), not where this frame's step took him: into a bend as he comes to it, as one looks
@@ -5612,6 +5615,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         if (want !== null && g.k > 0) want += alongWay(want, g.way) * g.k * headingThrough(want, g.way)
       }
       const r = eyes ? driveStep(kk, s.yaw, dt) : driveToward(want, s.yaw, dg, dt)
+      const faced = s.yaw
       s.yaw = r.yaw
       const here = kitchenDeep(m, s.x, s.z)
       const may = (x: number, z: number) => onRound(x, z) || onGate(m, x, z, here) || !!BOSS_BED.clear?.(par.localToWorld(DRIVE_V.set(x, 0, z)))
@@ -5662,13 +5666,16 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       if (L1) {
         const b = par.localToWorld(SUCK_B.set(nx, 0, nz)), out = -((b.x - L1.x) * L1.lx + (b.z - L1.z) * L1.lz) / GRILL_SCALE, u = ((b.x - L1.x) * L1.ax + (b.z - L1.z) * L1.az) / GRILL_SCALE
         const now = performance.now(), on = kd.at > 0 && now - kd.at < 250, coming = comesUp(kd.near, -out, u, dt) && out > 0 && Math.abs(u) * GRILL_SCALE <= L1.half
-        const at = on || coming ? atGate(1, m, on ? kd.to : out, -1, dt) : null
+        // (how far round from square to it he is; through his own eyes he looks where he will)
+        const square = facesGate(L1), parYaw = Math.atan2(par.matrixWorld.elements[8], par.matrixWorld.elements[10])
+        const at = on || coming ? atGate(1, m, on ? kd.to : out, -1, dt, byLine(b, eyes ? square : faced + parYaw, L1, GRILL_SCALE)) : null
         if (at?.hold) {
           if (!on) { kd.to = out; kd.along = u }
           kd.at = now
-          const short = (kd.to - at.step) * GRILL_SCALE, by = kd.along * GRILL_SCALE
-          par.worldToLocal(b.set(L1.x + L1.ax * by - L1.lx * short, 0, L1.z + L1.az * by - L1.lz * short))
+          standsAt(kd, b.set(L1.x + (L1.ax * kd.along - L1.lx * kd.to) * GRILL_SCALE, 0, L1.z + (L1.az * kd.along - L1.lz * kd.to) * GRILL_SCALE), L1, GRILL_SCALE, at)
+          par.worldToLocal(b)
           nx = b.x; nz = b.z
+          if (!eyes) s.yaw = turnEase(faced, square - parYaw, dt, 8)
         } else kd.at = 0
       }
       // (item 1950: at what he can't get by, stood still at it)

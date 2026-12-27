@@ -78,7 +78,7 @@ import { tripDoor, tripFaces, tripHands } from '@/shops/grill/staff/tripDoor'
 import { actsOn, PAYS_U } from '@/shops/grill/guestbar/guestActs'
 import { folkAtDoor, frontStep, standAtDoor, wcDoorStep, type AtFront } from '@/shops/grill/guestbar/guestDoor'
 import { doneAtDoor, leaveDoor } from '@/shops/grill/staff/doorRun'
-import { atGate, stepsBack } from '@/shops/grill/staff/gateWay'
+import { atGate, backOnWay, byLine, facesGate, standsAt, type AtGate, type OffWay } from '@/shops/grill/staff/gateWay'
 import { carryHand } from '@/scene/people/cleanTools'
 import { StaffWords, TiredBadges } from '@/shops/grill/staff/StaffWords'
 import { CREW_LOAD, GAZE, HEARING, SHOP_BUSY, SPEAKERS, STAFF_GAZE, STAFF_SAY, STAFF_TALK, TILL_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
@@ -5127,13 +5127,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // Item 1508: coming in from the floor through a gate that swings out only (the one by the drinks' fridges): they stand off its swing till it's out of their way (staff/gateWay)
     let eased = 0
     if (crossingAhead(path, null, gateLines, d, 1, PULL_CROSS, back)) {
-      const at = atGate(PULL_CROSS.gate, waiterObjs.current[wi], PULL_CROSS.to, PULL_CROSS.side, step)
-      if (at.hold) { ease.set(wi, GATE_TURN.ease); const s = gateStepOf(wi); s.v = at.step; s.d = d; return 1 }
+      const o = waiterObjs.current[wi], L = gateLines[PULL_CROSS.gate]
+      const at = atGate(PULL_CROSS.gate, o, PULL_CROSS.to, PULL_CROSS.side, step, o && PULL_CROSS.side < 0 ? byLine(o.position, o.rotation.y, L, 1) : undefined)
+      if (at.hold) { ease.set(wi, GATE_TURN.ease); const s = gateStepOf(wi); s.at = L; s.short = at.short; s.aside = at.aside; return 1 }
       eased = at.ease
     }
-    // (back from that step onto their way as they go on)
-    const was = gateSteps.current.get(wi)
-    if (was) was.v = stepsBack(was.v, step)
     // (let on after waiting: up to their pace again over a fifth of a second)
     const e = ease.get(wi) ?? 0
     if (e <= 0) return eased
@@ -5141,14 +5139,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     ease.set(wi, left)
     return Math.max(eased, left / GATE_TURN.ease)
   }
-  /** (item 2026) and stood where that has them, `p` on their way, `d` along it, `dir` the way they're going. (Held there, they were let back a frame's stride from where they'd been taken for: a long frame's was a
-   * step short of the leaf, their hand out to it all that way) */
-  const gateStepped = (wi: number, p: THREE.Vector3, dir: THREE.Vector3, d: number) => {
-    const s = gateSteps.current.get(wi)
-    if (!s) return
-    if (s.d !== null) { s.v += s.d - d; s.d = null }
-    const len = s.v ? Math.hypot(dir.x, dir.z) : 0
-    if (len > 1e-6) { p.x += (dir.x / len) * s.v; p.z += (dir.z / len) * s.v }
+  /** (item 2026) and stood where that has them, `p` where their way does, or back onto it from there as they go on: which way they face for it (a yaw), or null, their own */
+  const gateStepped = (wi: number, p: THREE.Vector3, dt: number) => {
+    const s = gateSteps.current.get(wi), L = s?.at
+    if (!s) return null
+    if (!L) { backOnWay(s, p, 1, dt); return null }
+    standsAt(s, p, L, 1, s)
+    s.at = null
+    return facesGate(L)
   }
   /** (item 1508) how far the owner's drawn in (0 to 1) at `p` (the bar's frame) for the narrow way in through a gate that swings out only
    * (game/staff/gateSwing's squeezeAt: through its doorway and on between the plate rack and the root sacks inside it) */
@@ -5163,9 +5161,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** (item 1459) how much of a fifth of a second's getting going again each server has left after waiting at a gate */
   const gateEase = useRef(new Map<number, number>())
-  /** (item 2026) how far on from their way each of them's stepped up to the leaf they're drawing open (less than 0: back from it), and how far along it they were taken to be for that (none: said and done) */
-  const gateSteps = useRef(new Map<number, { v: number; d: number | null }>())
-  const gateStepOf = (wi: number) => { let s = gateSteps.current.get(wi); if (!s) gateSteps.current.set(wi, (s = { v: 0, d: null })); return s }
+  /** (item 2026) how far off their way each of them's stood by the leaf they're drawing open, or still is after; and, stood there this frame, the line of its gate and where by it (staff/gateWay's) */
+  const gateSteps = useRef(new Map<number, OffWay & Pick<AtGate, 'short' | 'aside'> & { at: GateLine | null }>())
+  const gateStepOf = (wi: number) => { let s = gateSteps.current.get(wi); if (!s) gateSteps.current.set(wi, (s = { x: 0, z: 0, short: 0, aside: 1, at: null })); return s }
   /** (item 1528) the first counter's aisle's narrow stretches (game/staff/narrowTurn: by the waiting benches and the cats' stand room for one
    * body), made again as what stands against its wall is measured again (wallKeep's `full`); the counter's frame they're in */
   const narrowKeep = useRef<{ full: number; boxes: number; list: Stretch[]; f: AisleFrame }>({ full: -1, boxes: -1, list: [], f: { x: 0, z: 0, ax: 1, az: 0, lx: 0, lz: 1 } })
@@ -7552,7 +7550,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (once whatever's over them's seen to, and those let by are: the door, through it, and a step in back round to it)
         if (pullIn && g) {
           DOOR_PULLERS.add(g)
-          const over = frontStep(s.front ??= { at: 0, door: null }, g, true, raw, doorLead.pane, raw0 >= doorEnd - 1e-6, umbIn, path[3], path[4], tick(dt))
+          const over = frontStep(s.front ??= { id: s.id, at: 0, door: null }, g, true, raw, doorLead.pane, raw0 >= doorEnd - 1e-6, umbIn, path[3], path[4], tick(dt))
           if (over > 0) { raw -= over; raw0 -= over; s.stepHold = (s.stepHold ?? 0) + over / v }
         }
         // (and with a raincoat not hung up, the stop at the step its taking off first (COAT_OFF_S), then the shoes)
@@ -8619,7 +8617,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         let toEave = withPause(toDoor, inAt, inHold)
         if (doorLead.len && g) {
           DOOR_PULLERS.add(g)
-          const over = frontStep(s.front ??= { at: toEave, door: null }, g, false, toEave, lp.len - doorLead.pane, toDoor >= inAt + inHold - 1e-6, !!s.umbLeave, lp.path[1], lp.path[0], tick(dt))
+          const over = frontStep(s.front ??= { id: s.id, at: toEave, door: null }, g, false, toEave, lp.len - doorLead.pane, toDoor >= inAt + inHold - 1e-6, !!s.umbLeave, lp.path[1], lp.path[0], tick(dt))
           if (over > 0) { toEave -= over; s.hold = (s.hold ?? 0) + over / v; s.stood = true }
         }
         if (doorLead.len && s.eaveS === undefined && toEave >= eaveAt - 0.005) {
@@ -10790,7 +10788,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const vo = visitorObjs.current.get(v.id)
           if (doorLead.len && vo) {
             DOOR_PULLERS.add(vo)
-            const over = frontStep(v.front ??= { at: 0, door: null }, vo, true, d, doorD - doorLead.waitD + doorLead.pane, raw >= doorD + doorS * sp - 1e-6, false, way.door, v.cutVia ?? v.wait, step)
+            const over = frontStep(v.front ??= { id: v.id, at: 0, door: null }, vo, true, d, doorD - doorLead.waitD + doorLead.pane, raw >= doorD + doorS * sp - 1e-6, false, way.door, v.cutVia ?? v.wait, step)
             if (over > 0) { d -= over; v.t -= over / sp }
           }
           // (item 1393: one of the staff in the doorway just then let by first, stood at the door)
@@ -10925,7 +10923,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const vo = visitorObjs.current.get(v.id)
             if (doorLead.len && vo) {
               DOOR_PULLERS.add(vo)
-              const over = frontStep(v.front ??= { at: toEave, door: null }, vo, false, toEave, len - doorLead.pane, raw >= stopAt + DOOR_SLIDE_S * sp - 1e-6, !!v.order.handed, doorLead.pts[1], doorLead.pts[0], step)
+              const over = frontStep(v.front ??= { id: v.id, at: toEave, door: null }, vo, false, toEave, len - doorLead.pane, raw >= stopAt + DOOR_SLIDE_S * sp - 1e-6, !!v.order.handed, doorLead.pts[1], doorLead.pts[0], step)
               if (over > 0) { toEave -= over; v.t -= over / sp }
             }
             if (doorLead.len && v.eaveS === undefined && toEave >= eaveAt - 0.005) {
@@ -11191,7 +11189,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           let raw = lead.length ? withPause(up, doorLead.waitD, doorS) : up
           if (lead.length && so) {
             DOOR_PULLERS.add(so)
-            const over = frontStep(v.front ??= { at: 0, door: null }, so, true, raw, doorLead.pane, up >= doorLead.waitD + doorS - 1e-6, false, way.door, v.shoeAt ?? before, step)
+            const over = frontStep(v.front ??= { id: v.id, at: 0, door: null }, so, true, raw, doorLead.pane, up >= doorLead.waitD + doorS - 1e-6, false, way.door, v.shoeAt ?? before, step)
             if (over > 0) { raw -= over; v.t -= over / sp }
             if (up >= doorLead.waitD && up < doorLead.waitD + doorS && (staffAtDoor() || doorWaits(false, v.doorWait ?? 0))) { v.t -= step; v.doorWait = (v.doorWait ?? 0) + step }
             if (raw > doorLead.len && !v.front.door) BENCH_COMING.delete(v.id)
@@ -11240,7 +11238,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const doorS = DOOR_SLIDE_S * sp, slid = raw >= stopAt + hold + doorS - 1e-6
             toOut = withPause(toOut, stopAt, doorS)
             DOOR_PULLERS.add(so)
-            const over = frontStep(v.front ??= { at: toOut, door: null }, so, false, toOut, len0 - doorLead.pane, slid, false, doorLead.pts[1], doorLead.pts[0], step)
+            const over = frontStep(v.front ??= { id: v.id, at: toOut, door: null }, so, false, toOut, len0 - doorLead.pane, slid, false, doorLead.pts[1], doorLead.pts[0], step)
             if (over > 0) { toOut -= over; v.t -= over / sp }
             // (item 1462: whoever's on their way in through it let by first, stood there)
             if (raw >= stopAt + hold && !slid && doorWaits(true, v.doorWait ?? 0)) { v.t -= step; v.doorWait = (v.doorWait ?? 0) + step }
@@ -11819,6 +11817,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           w.t = Math.max(0, w.t - mine); d = alongBy(w); ({ p, dir } = alongPath(w.path, d))
         } else if (d <= w.len - STAFF_R && !stool) w.queued = 0
         onWay(waiterObjs.current[wi], w.path, d)
+        let atGateYaw: number | null = null
         if (!w.side) {
           // (item 1133, its fifth batch: by a cook stood at their work, a step aside from them)
           const po = pastStep(p, dir, d, w.len, wi, step)
@@ -11827,7 +11826,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1528: stood waiting short of a narrow stretch, the whole of it, as at a gate)
           const ho = headOnStep(p, dir, d, w.len, wi, step, (gateWait >= 1 && GATE_SWITCH.wait) || narrowWait >= 1)
           p.x += ho.x; p.z += ho.z
-          gateStepped(wi, p, dir, d)
+          atGateYaw = gateStepped(wi, p, step)
         }
         w.pos.copy(p)
         // (item 1145: a short first leg off a sharp turn (stepping back out from beside a customer to the aisle) walked turning to the next)
@@ -11836,6 +11835,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // on along the bar to the next place they went sideways, facing it all the way, a walk's steps slid sideways: turned to their way on
         // now (their facing eased round, w.look), and back to the bar over the last SIDE_FACE of it as they slow to it)
         if (w.seat >= 0 && ((w.side && w.len - d < SIDE_FACE) || (w.put && w.offBar && d < OFF_FACE))) faceBar(w, w.seat)
+        else if (atGateYaw !== null) w.yaw = atGateYaw
         else if (pv) w.yaw = Math.atan2(pv.x, pv.z)
         else if (dir.x || dir.z) w.yaw = Math.atan2(dir.x, dir.z)
         if (d >= w.len) { w.t = 0; then() }
@@ -14642,6 +14642,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (narrowWait >= 1) waitingFor(wi, -dir.x, -dir.z)
         // (item 1462: those stepping aside for them see them on round its corners: seen going straight on, a customer by the till stepped aside for them as they turned off)
         onWay(waiterObjs.current[wi], w.path, w.len - d, true)
+        let atGateYaw: number | null = null
         // (item 1133, its seventh batch: stepping aside on it as on any way of theirs (walk()): past the cooks stood at their work, and for the
         // staff coming at them or stood on it (on their way back they stepped aside for no one: the one coming at them stepped half of it, and
         // they went through each other); walked from the way's end, so the way they go is the other way along it)
@@ -14651,12 +14652,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           p.x += po.x; p.z += po.z
           const ho = headOnStep(p, BACK_DIR, d, w.len, wi, step, (gateWait >= 1 && GATE_SWITCH.wait) || narrowWait >= 1)
           p.x += ho.x; p.z += ho.z
-          gateStepped(wi, p, BACK_DIR, d)
+          atGateYaw = gateStepped(wi, p, step)
         }
         w.pos.copy(p)
         // (item 1145: stepping back out from beside the customer to the aisle, turned to the way on as they go: pivotDir)
         const pv = STAFF_PIVOT.on ? pivotDir(w.path, d, true, PIVOT_DIR, w.offBar ? OFF_BAR : STEP_OUT) : null
-        w.yaw = pv ? Math.atan2(pv.x, pv.z) : Math.atan2(-dir.x, -dir.z)
+        w.yaw = atGateYaw ?? (pv ? Math.atan2(pv.x, pv.z) : Math.atan2(-dir.x, -dir.z))
         // (item 1386: the owner, there again: turned to the way his own figure faces before he's let go to it (shown at once turned another
         // way, through his own eyes the view swung round); HOME_TURN_MOST at most, in case it's turning itself)
         const settle = d >= w.len && ownerServes && wi !== H ? bossYaw() : null

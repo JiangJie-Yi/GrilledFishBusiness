@@ -18,7 +18,7 @@ import { BOSS_BED, CAT_FEED, GRILL_SCALE, OWNER_GRILL, OWNER_OUT, SELF_GRILL, bo
 import { FAN_CORD, TUG_D, folkDone, switchFan } from '@/shops/grill/decor/wallFan'
 import { BOSS_DRINK, BOSS_TASTE } from '@/shops/grill/staff/Boss'
 import { COMMUTERS, turnEase } from '@/shops/grill/staff/commuteWalk'
-import { atGate, stepsBack } from '@/shops/grill/staff/gateWay'
+import { atGate, backOnWay, byLine, facesGate, standsAt, type AtGate, type OffWay } from '@/shops/grill/staff/gateWay'
 import { FIRST_LINE, SECOND_LINE, firstLineIn, secondLineIn, waitLag } from '@/shops/grill/staff/ownerHands'
 import { LANTERN_WALKER, STONE_CANDLE } from './candleParts'
 import type { OwnerPose } from './doorStand'
@@ -35,7 +35,7 @@ const HOME_TURN = 1.2
 /** leant in to the cord over the benches' ends (ownerWalker's StoopShape: no squat) */
 const LEAN_IN = { bend: 0.2, squat: 0, back: 0, nod: -0.14 }
 
-type Trip = { phase: 'go' | 'pull' | 'back'; /** (item 2026) stepped on from his way at the second gate, drawing it open */ step?: number; job: FanJob; pts: THREE.Vector3[]; cum: number[]; d: number; t: number; yaw: number; homeYaw: number; wallYaw: number
+type Trip = { phase: 'go' | 'pull' | 'back'; /** (item 2026) how far off his way he's stood at the second gate, drawing it open */ off?: OffWay; job: FanJob; pts: THREE.Vector3[]; cum: number[]; d: number; t: number; yaw: number; homeYaw: number; wallYaw: number
   to: FanSpeed; pulls: number; clicks: number; age: number; turned: number; said: boolean }
 const TRIP = keep(import.meta.hot, 'fanRound', { current: null as Trip | null })
 const CROSS: Crossing = { gate: -1, to: 0, side: 0 }, AT = new THREE.Vector3(), GO = new THREE.Vector3(), HAND = new THREE.Vector3(), W = new THREE.Vector3(), POSE = newTug()
@@ -130,24 +130,25 @@ export function fanRound(o: THREE.Object3D, par: THREE.Object3D, dt: number, now
     folkDone('owner', false)
   }
   const len = r.cum[r.cum.length - 1], k = par.getWorldScale(W).x || 1
-  let pace = 1, hold = Infinity, step: number | null = null
+  let pace = 1, hold = Infinity, atLeaf: AtGate | null = null
   if (firstLineIn(par, k) && crossingAhead(r.pts, r.cum, FIRST_LINE, r.d, k, CROSS)) {
     const to = CROSS.to - waitLag(CROSS.side, CROSS.to)
     if (!gateGo(GATE_TURNS[0], LANTERN_WALKER, to, CROSS.side, now / 1000, dt, BOSS_TURN)) { pace = turnPace(to); hold = r.d + (to - FIRST_GATE.hold) / k }
   } else if (secondLineIn(par, k) && crossingAhead(r.pts, r.cum, SECOND_LINE, r.d, k, CROSS)) {
     if (!gateGo(GATE_TURNS[1], LANTERN_WALKER, CROSS.to, CROSS.side, now / 1000, dt)) hold = r.d
     // (item 2026: from the floor he draws it open, a step up to it and back again)
-    else { const at = atGate(1, o, CROSS.to / GRILL_SCALE, CROSS.side, dt); if (at.hold) { hold = r.d; step = at.step } else pace = 1 - at.ease }
+    else { const at = atGate(1, o, CROSS.to / GRILL_SCALE, CROSS.side, dt, CROSS.side < 0 ? byLine(o.position, r.yaw, SECOND_LINE[0], GRILL_SCALE / k) : undefined); if (at.hold) { hold = r.d; atLeaf = at } else pace = 1 - at.ease }
   } else gatesLeft(GATE_TURNS, LANTERN_WALKER)
   along(r.pts, r.cum, r.d, AT, GO)
   if (GO.lengthSq() > 1e-10) pace *= setOffPace(Math.atan2(GO.x, GO.z) - r.yaw, r.d * k)
   const was = r.d
   r.d = Math.min(len, r.d + SPEED * dt * pace)
   if (was <= hold) r.d = Math.min(r.d, hold)
-  r.step = step ?? stepsBack(r.step ?? 0, dt)
-  along(r.pts, r.cum, r.d + (r.step * GRILL_SCALE) / k, o.position, GO)
+  along(r.pts, r.cum, r.d, o.position, GO)
+  r.off ??= { x: 0, z: 0 }
+  if (atLeaf) standsAt(r.off, o.position, SECOND_LINE[0], GRILL_SCALE / k, atLeaf); else backOnWay(r.off, o.position, GRILL_SCALE / k, dt)
   const there = r.d >= len - 1e-4
-  if (!there && GO.lengthSq() > 1e-10) r.yaw = turnEase(r.yaw, Math.atan2(GO.x, GO.z), dt)
+  if (!there && (atLeaf || GO.lengthSq() > 1e-10)) r.yaw = turnEase(r.yaw, atLeaf ? facesGate(SECOND_LINE[0]) : Math.atan2(GO.x, GO.z), dt)
   o.rotation.set(0, r.yaw, 0)
   const over = Math.max(0, onFloor(par, r, o.position, dt, ud.ownerPose as OwnerPose | undefined))
   if (shade) { shade.position.y = -over / STAFF_SCALE; shade.scale.setScalar(shadeSize(over)) }

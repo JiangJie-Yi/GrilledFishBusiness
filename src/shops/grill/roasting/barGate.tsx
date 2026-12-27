@@ -9,11 +9,12 @@ import { AxisGizmo, focusCamera, useEditBox } from '@/shops/grill/editor/Movable
 import { beginChange, commitOffsets, getEdit, moveTo, offsetOf, positionOf, registerMovable, useEditSel } from '@/shops/grill/edit'
 import { BAR_GATES, BOSS_BED, FIGURES, GATE_PULL, GATE_SHOVE, KITCHEN_FOLK, gateOf, type Gate, BAR_BASE_Z, type Counter } from '@/shops/grill/bar'
 import { GATE_LEAF, LEAF_OUT, capSwing, inLeafWay, leafAt, leafTo, springShut, toLeaf } from '@/game/staff/gateSwing'
-import { DRAW, NEARING, SHOVE, comesUp, drawsOpen, goesOpen, keepsOn, newDrawing, newNearing, newShoving, shovedAt, shoves, type Nearing, type ShovedBy, type Shoving } from '@/game/staff/gateShove'
+import { ARM, DRAW, HANDS_ON, NEARING, OFF_IT, SHOVE, comesUp, drawsOpen, goesOpen, handOnLeaf, howOn, keepsBy, keepsOn, letsGo, newDrawing, newHandOn, newNearing, newShoulder, newShoving, shoves, type HandOn, type Nearing, type ShovedBy, type Shoving } from '@/game/staff/gateShove'
 import { openFor } from '@/game/staff/firstGate'
 import type { Said } from '@/game/staff/crewActs'
 import { motionOf } from '@/scene/people/crewMotionStore'
-import type { Pin } from '@/scene/people/pinnedHand'
+import { pinHand, type Pin } from '@/scene/people/pinnedHand'
+import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 import { drawnCentre } from '@/shops/grill/staff/Boss'
 import { BAR_TOP } from './barPlaces'
 import { TRAY_WOOD } from './common'
@@ -31,11 +32,25 @@ const DRIVEN_AT = new THREE.Vector3(), HINGE_AT = new THREE.Vector3()
 /** (item 1508) one that swings out only: called for this recently (ms), it's held open; and what's before its doorway, this much more to either side of it (the bar's units) */
 const CALL_MS = 250, DRIVEN_SIDE = 0.15
 /** (item 2026) who's going through a gate: how far into shoving it they are (game/staff/gateShove), which face of it they're at, where that has their hand (scene/people/pinnedHand) and their body
- * (crewMotions' pushDoor; openLid, drawing it); `along`, how far from its hinge their hand is on it */
-type Shove = { who: THREE.Object3D | null; at: Shoving; face: 1 | -1; along: number; pin: Pin; said: Said; seen: WeakMap<THREE.Object3D, Nearing> }
-/** how quick a hand's out to it, or off it, at the most (its way a second) */
-const HAND_V = 8
-const DRAWN = newDrawing(), WHO_AT = new THREE.Vector3(), BAR_INV = new THREE.Matrix4()
+ * (crewMotions' pushDoor; openLid, drawing it); `hand`, which of theirs is where on it (`node`), so far `up` it, `out` from its middle and `nudge` along it, and `how` that's picked just then */
+type Shove = { who: THREE.Object3D | null; at: Shoving; face: 1 | -1; hand: HandOn; node: THREE.Object3D | null; up: number; out: number; nudge: number; how: 'pick' | 'reach' | 'on'; pin: Pin; said: Said
+  seen: WeakMap<THREE.Object3D, Nearing> }
+const DRAWN = newDrawing(), BAR_INV = new THREE.Matrix4()
+/** their two shoulders by a leaf as they're stood and turned (game/staff/gateShove's, in its own frame), the one at their +x first */
+const SHOULDERS = [newShoulder(), newShoulder()], LEAF_INV = new THREE.Matrix4(), SHOULDER = new THREE.Vector3()
+function shouldersBy(who: THREE.Object3D, leaf: THREE.Object3D, end: number, bar: THREE.Object3D) {
+  who.updateWorldMatrix(true, false)
+  LEAF_INV.copy(leaf.matrixWorld).invert()
+  SHOULDER.set(0, 0, 1).transformDirection(who.matrixWorld).transformDirection(LEAF_INV)
+  const fl = Math.hypot(SHOULDER.x, SHOULDER.z) || 1, fu = (SHOULDER.x * end) / fl, fv = SHOULDER.z / fl
+  // (a figure's own measure is STAFF_SCALE of the bar's, whatever its frame's is)
+  const own = (STAFF_SCALE * bar.matrixWorld.getMaxScaleOnAxis()) / (who.matrixWorld.getMaxScaleOnAxis() || 1)
+  for (let i = 0; i < 2; i++) {
+    const s = SHOULDERS[i]
+    SHOULDER.set((i ? -1 : 1) * ARM.side * own, ARM.up * own, 0).applyMatrix4(who.matrixWorld).applyMatrix4(LEAF_INV)
+    s.u = SHOULDER.x * end; s.y = SHOULDER.y; s.v = SHOULDER.z; s.fu = fu; s.fv = fv; s.unit = STAFF_SCALE
+  }
+}
 /** (the owner's hands stay before him: his belly's at it first) */
 const HANDED = new WeakMap<THREE.Object3D, boolean>()
 function handed(o: THREE.Object3D) {
@@ -47,11 +62,18 @@ function handed(o: THREE.Object3D) {
 }
 /** what of theirs is at it first: a hand (off the tray, if there's one: it stays in the other), a hip with something in both arms */
 const shovesWith = (o: THREE.Object3D): ShovedBy => (!handed(o) ? 'belly' : o.userData.carry || o.userData.holding || (o.userData.handsAt && !o.userData.rest) ? 'hip' : 'hand')
+/** their hand on it where it goes with them stood as they are just now (`end`, `G` the leaf's; `bar` the bar's frame) */
+function handHere(s: Shove, leaf: THREE.Object3D, end: number, G: number, bar: THREE.Object3D, how: Shove['how']) {
+  if (!s.who) return
+  shouldersBy(s.who, leaf, end, bar)
+  const h = handOnLeaf(s.hand, SHOULDERS, G, s.up, s.out, s.nudge, how)
+  leaf.localToWorld(s.pin.at.set(h.u * end, h.y, h.v))
+}
 /** let go of: their hand and their body their own again */
 function letGoOf(s: Shove) {
   const u = s.who?.userData
   if (u) { if (u.pin === s.pin) u.pin = undefined; if (u.act === s.said) u.act = undefined; if (u.gateAct === s.said) u.gateAct = undefined }
-  s.who = null; s.pin.k = 0; s.at.t = 0; s.at.went = false; s.at.grip = 0; s.at.pushed = -1; s.at.was = Infinity
+  s.who = null; s.pin.k = 0; s.hand.gone = 0; s.at.t = 0; s.at.went = false; s.at.grip = 0; s.at.pushed = -1; s.at.was = Infinity
 }
 /** (item 1609) a leaf turned `ang` as its double-acting hinge turns it: about the barrel on the face it swings toward (gateSwing's leafAt) */
 function turnLeaf(o: THREE.Object3D, ang: number, end: number) {
@@ -76,6 +98,8 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
   // (its swing: the angle, how fast it's turning, which way it was pushed, whether it's tapped shut yet this time)
   const swing = useRef({ ang: 0, vel: 0, side: 0, swinging: false, tapped: false })
   const shove = useRef<Shove>(null)
+  /** (as their own figure puts it there, walked on since the leaf was last turned) */
+  const handNow = () => { const s = shove.current, bar = frame.current?.parent; if (s && bar && leaf.current) handHere(s, leaf.current, end, G, bar, s.how === 'pick' ? 'reach' : s.how) }
   useEffect(() => () => { if (shove.current) letGoOf(shove.current) }, [])
   const frame = useRef<THREE.Group>(null)
   const body = useRef<THREE.Group>(null)
@@ -188,7 +212,7 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     // owner serving) by the way they're on (GuestBar3D says); any other of the staff by where they are, coming on toward it: it had known only of the servers, those on their way out or in and the owner
     // walked by the keys, and the stocker went to and from the bins through it shut. It goes once a hand of theirs is on it, a hip or a belly: it swung open by itself half a body before them, and for
     // anyone only passing by it)
-    const S = (shove.current ??= { who: null, at: newShoving(), face: 1, along: 0, pin: { side: 1, at: new THREE.Vector3(), k: 0, palm: null }, said: { id: 'pushDoor', t: 0, free: 0 }, seen: new WeakMap() })
+    const S = (shove.current ??= { who: null, at: newShoving(), face: 1, hand: newHandOn(), node: null, up: 0, out: 0, nudge: 0, how: 'pick', pin: { side: 1, at: new THREE.Vector3(), k: 0, palm: null, now: handNow }, said: { id: 'pushDoor', t: 0, free: 0 }, seen: new WeakMap() })
     const now = performance.now(), came = GATE_SHOVE.comes[idx], dr = GATE_SHOVE.draws[idx], step = dt * GAME_SPEED.value
     let who: THREE.Object3D | null = null, to = Infinity, from = 0, inIt = false, inSide = 0
     if (par) BAR_INV.copy(par.matrixWorld).invert()
@@ -222,7 +246,11 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     const draws = out !== undefined && from < 0 && now - dr.at < CALL_MS && dr.who === who && dr.t < DRAW.off, toward = out !== undefined && from < 0
     if (draws) drawsOpen(dr.t, dr.from, DRAWN)
     const by = who ? shovesWith(who) : 'hand'
-    if (who && at && !toward) shoves(S.at, motionOf('pushDoor'), to, by, GATE_SHOVE.k[idx], step)
+    // (up to it with their hand not on it yet, come at it on the slant: a little nearer)
+    if (who && at && !toward) {
+      if (S.pin.k > 0 && !S.at.went && to < SHOVE.hand + HANDS_ON.nearer && par && leaf.current) handHere(S, leaf.current, end, G, par, S.how)
+      shoves(S.at, motionOf('pushDoor'), by === 'hand' && !S.at.went ? to + Math.min(HANDS_ON.nearer, S.hand.gone) : to, by, GATE_SHOVE.k[idx], step)
+    }
     // (in the line of it already, however they came there: out of their way; the owner's belly before the rest of him)
     if (driven && inWidth(driven) && Math.abs(across(driven) + LEAF_OUT) < (out !== undefined && across(driven) < 0 ? SHOVE.within : SHOVE.belly)) { inIt = true; inSide = across(driven) + LEAF_OUT }
     const side = S.at.went || !inIt ? from : inSide
@@ -249,30 +277,41 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     GATE_PULL.out[idx] = Math.min(1, Math.max(0, (g.ang * end) / (out ?? GATE_OPEN)))
     open.current = GATE_SHOVE.k[idx] = Math.min(1, Math.abs(g.ang) / GATE_OPEN)
     if (leaf.current) turnLeaf(leaf.current, g.ang, end)
-    if (import.meta.env?.DEV && leaf.current && who) leaf.current.userData.by = { who: who.name || (who.userData.staffId ?? '?'), to, from, by, pull, held, inIt, pushed, went: S.at.went, draws }
+    if (import.meta.env?.DEV && leaf.current && who) leaf.current.userData.by = { who: who.name || (who.userData.staffId ?? '?'), to, from, by, pull, held, inIt, pushed, went: S.at.went, draws, side: S.hand.side, along: S.hand.along, arm: S.hand.arm, gone: S.hand.gone, hand: S.pin.k, u: (SHOULDERS[0].u + SHOULDERS[1].u) / 2, v: (SHOULDERS[0].v + SHOULDERS[1].v) / 2, fu: SHOULDERS[0].fu, fv: SHOULDERS[0].fv }
     // (item 2026: their hand on it, where it is now: shoving, the palm to its face; drawing, or keeping it open as they go in by it, over its top edge at its tip. Their body in it from as they reach for it)
     if (S.who && !at) {
       // (gone from it, or stood there, before their hand was off it)
-      S.pin.k = Math.max(0, S.pin.k - step * HAND_V)
+      S.pin.k = Math.max(0, S.pin.k - step * HANDS_ON.quick)
       if (S.pin.k <= 0) letGoOf(S)
     } else if (who && par && leaf.current && body.current) {
-      const u = who.userData, m = motionOf('pushDoor'), want = draws ? DRAWN.hand : !handed(who) ? 0 : toward ? keepsOn(to, GATE_SHOVE.k[idx]) : S.at.grip
-      const reach = Math.max(S.pin.k - step * HAND_V, Math.min(S.pin.k + step * HAND_V, want))
-      if (reach > 0.001 && (u.pin === undefined || u.pin === S.pin)) {
+      const u = who.userData, m = motionOf('pushDoor'), h = S.hand
+      let want = draws ? DRAWN.hand : !handed(who) ? 0 : toward ? keepsOn(to, GATE_SHOVE.k[idx]) : S.at.grip
+      if (want > 0 || S.pin.k > 0) {
         leaf.current.updateWorldMatrix(true, false)
-        // (which face of it they're at, which of their hands is by it: as they reach for it, and that one all the way through)
-        const fresh = S.pin.k <= 0, me = leaf.current.worldToLocal(who.getWorldPosition(WHO_AT))
-        if (fresh) { S.face = me.z >= 0 ? 1 : -1; S.along = shovedAt(me.x * end, G) }
-        if (toward) S.pin.at.set(end * (G - SHOVE.tip), GATE_LEAF.top + 0.01, 0)
-        else S.pin.at.set(end * (S.along + (m.touch?.[0] ?? 0)), SHOVE.up + (m.touch?.[1] ?? 0), S.face * (GATE_LEAF.thick / 2 + SHOVE.palm - (m.touch?.[2] ?? 0)))
-        leaf.current.localToWorld(S.pin.at)
-        if (fresh) {
-          S.pin.side = who.worldToLocal(WHO_AT.copy(S.pin.at)).x > 0 ? 1 : -1
+        // (which face of it they're at, as they reach for it)
+        if (S.pin.k <= 0) { shouldersBy(who, leaf.current, end, par); S.face = SHOULDERS[0].v + SHOULDERS[1].v >= 0 ? 1 : -1 }
+        S.up = toward ? GATE_LEAF.top + 0.01 : SHOVE.up + (m.touch?.[1] ?? 0); S.nudge = toward ? 0 : m.touch?.[0] ?? 0
+        S.out = toward ? 0 : S.face * (GATE_LEAF.thick / 2 + SHOVE.palm - (m.touch?.[2] ?? 0))
+        // (drawing it, the hand by its far end, whichever way they came up to it: that one's before it once they're square to it)
+        if (draws && S.pin.k <= 0) h.side = end > 0 ? 1 : -1
+        S.how = howOn(S.pin.k, toward ? S.pin.k >= HANDS_ON.reaches : S.at.went, draws)
+        handHere(S, leaf.current, end, G, par, S.how)
+        if (toward && !draws) want *= keepsBy(h.arm)
+      }
+      const reach = Math.max(S.pin.k - step * HANDS_ON.quick, Math.min(S.pin.k + step * HANDS_ON.quick, want))
+      if (reach > 0.001 && (u.pin === undefined || u.pin === S.pin)) {
+        // (it's gone on further than an arm goes: let go of, on by itself)
+        if (!toward && h.gone > OFF_IT) letsGo(S.at, m)
+        if (S.pin.k <= 0 || S.pin.side !== h.side) {
+          S.pin.side = h.side
           const his = who.getObjectByName(S.pin.side > 0 ? 'BossHandR' : 'BossHandL')
           S.pin.palm = his ? drawnCentre(who, his) : null
+          S.node = who.getObjectByName(S.pin.side > 0 ? 'handR' : 'handL') ?? his ?? null
         }
         S.pin.k = reach
         u.pin = S.pin
+        // (the leaf's gone on since their own figure had it there, if that came before this in the frame)
+        pinHand(S.node, S.pin)
       } else { S.pin.k = 0; if (u.pin === S.pin) u.pin = undefined }
       const t = draws ? dr.t / DRAW.off : toward ? 1 : S.at.t
       if (t > 0 && t < 1) {

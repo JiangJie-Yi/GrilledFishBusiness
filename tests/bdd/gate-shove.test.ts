@@ -1,9 +1,10 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { DRAW, NEARING, SHOVE, comesUp, drawsOpen, easesOff, goesOpen, newDrawing, newNearing, newShoving, shoved, shovedAt, shoves, type ShovedBy } from '@/game/staff/gateShove'
+import { DRAW, NEARING, SHOVE, armFor, comesUp, drawsOpen, easesOff, goesOpen, newDrawing, newNearing, newShoving, shoved, shovedAt, shoves, type ShovedBy } from '@/game/staff/gateShove'
 import { GATE_LEAF, GATE_SWING, inLeafWay, leafPoint, toLeaf } from '@/game/staff/gateSwing'
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import type { Motion } from '@/game/staff/acting'
+import { newShove, shouldersAt } from './gateArms'
 
 // (item 2026: the bar's swing doors, the measures the shop has: roasting/barGate's leaves and how far they open; the servers' pace, and the staff's on their way in or out; half of one of them across, drawn
 // in as they go through; and how long an arm that is, shoulder to wrist, a hand `side` of their middle, `up` off the floor and `on` before them (item 2012's measure: the figures' own, 0.82 of the bar's; no more than 0.3, 0.4 straight out, and its 0.012 nobody sees))
@@ -44,6 +45,25 @@ function walks(by: ShovedBy, dt: number, m: Motion = PUSH, pace = PACE, ang = 0)
   return rows
 }
 
+type Reach = { to: number; ang: number; k: number; arm: number; gone: number; held: boolean; side: number }
+/** a server come at it from `slant` to one side of its middle, square to it only from 0.42 off (their way out of the kitchen), turned round to that at eight a second; stood 0.7 s at `stop` off it, someone in
+ * their way (0: no one) */
+function comesThrough(dt: number, pace: number, slant: number, stop: number): Reach[] {
+  const d = newShove(LEAF, OPEN, PUSH), rows: Reach[] = []
+  let to = 1.2, yaw = Math.atan2(-slant, -0.78), stood = 0
+  for (let t = 0; to > -0.6 && t < 8; t += dt) {
+    const at = LEAF / 2 + slant * Math.max(0, Math.min(1, (to - 0.35) / 0.78)), way = to > 0.35 ? Math.atan2(-slant, -0.78) : Math.PI
+    yaw += Math.atan2(Math.sin(way - yaw), Math.cos(way - yaw)) * (1 - Math.exp(-8 * dt))
+    d.frame(to, at, yaw, dt)
+    rows.push({ to, ang: d.g.ang, k: d.pin.k, arm: Math.min(d.h.arm, armOf(d.h, at, to, yaw, d.g.ang)), gone: d.h.gone, held: d.s.pushed >= 0, side: d.h.side })
+    if (stop && to <= stop && stood < 0.7) { stood += dt; continue }
+    to -= pace * (1 - easesOff(to, d.g.ang / OPEN)) * dt
+  }
+  return rows
+}
+/** how long an arm that hand's on, as it's drawn */
+const armOf = (h: { side: 1 | -1; u: number; y: number; v: number }, a: number, to: number, yaw: number, ang: number) => armFor(shouldersAt(a, to, yaw, ang)[h.side > 0 ? 0 : 1], h.u, h.y, h.v)
+
 feature('吧台的擺動門：碰到了才開（第 2026 項）', () => {
   scenario('走過去推開：手先碰到門，門才動', ({ given, then, and }) => {
     given('外場端著盤子從廚房走出來', (w) => { w.p = walks('hand', 1 / 60) })
@@ -55,6 +75,17 @@ feature('吧台的擺動門：碰到了才開（第 2026 項）', () => {
     and('放手以後門自己盪開', (w) => { const p = w.p as Pass[], last = p.filter((r) => r.held).at(-1)!; expect(last.k).toBeLessThan(0.5); expect(Math.max(...p.map((r) => r.k))).toBeGreaterThan(0.95) })
     and('快到門前自己慢下來，門開了又走回原來的速度', (w) => { const p = w.p as Pass[]; expect(Math.min(...p.map((r) => r.speed))).toBeLessThan(PACE * 0.7); expect(p.at(-1)!.speed).toBeCloseTo(PACE, 5) })
     and('為了推門只多花不到半秒', (w) => expect((w.p as Pass[]).at(-1)!.t - 2 / PACE).toBeLessThan(0.5))
+  })
+  scenario('斜著走過來、還沒轉正、半路被人擋住、快轉：手臂都不拉長，搆不到就再近一點', ({ given, then, and }) => {
+    given('從廚房裡斜斜走到門前才轉正的外場，有的在門前被擋了一下', (w) => {
+      const all: Reach[][] = []
+      for (const [h, pace] of [[1 / 60, PACE], [1 / 60, EASY], [1 / 20, PACE], [0.1, PACE], [0.15, PACE]]) for (const slant of [-0.3, 0, 0.3]) for (const stop of [0, 0.36, 0.3, 0.2]) all.push(comesThrough(h, pace, slant, stop))
+      w.all = all
+    })
+    then('手從肩膀到門上從頭到尾一條短手臂', (w) => { for (const p of w.all as Reach[][]) for (const r of p) if (r.k > 0) expect(r.arm).toBeLessThan(ARM + 0.001) })
+    and('門動的那一刻手已經在門板上', (w) => { for (const p of w.all as Reach[][]) { const f = p.find((r) => r.ang > 0)!; expect(f).toBeDefined(); expect(f.k).toBeGreaterThan(0.6); expect(f.gone).toBeLessThan(0.03) } })
+    and('手離開了門板就放手，不會門在前面走、手懸在後面', (w) => { for (const p of w.all as Reach[][]) for (let i = 1; i < p.length; i++) if (p[i].gone > 0.03) expect(p[i].held && p[i - 1].held).toBe(false) })
+    and('都過得去，不會卡在門前', (w) => { for (const p of w.all as Reach[][]) expect(p.at(-1)!.to).toBeLessThan(-0.25) })
   })
   scenario('兩手抱著東西、老闆的肚子：用身體頂開，一格很久也一樣', ({ then, and }) => {
     then('門都是碰到身體才動', () => { for (const by of ['hip', 'belly'] as const) for (const h of [1 / 60, 1 / 30, 0.1]) for (const r of walks(by, h)) if (r.to > SHOVE[by]) expect(r.ang).toBe(0) })

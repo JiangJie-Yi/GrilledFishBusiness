@@ -37,6 +37,58 @@ export const easesOff = (to: number, k: number) => (to <= 0.05 ? 0 : (1 - SHOVE.
 /** which of their hands, and where on it: its place along the leaf from the hinge, one `at` along it (their middle) */
 export const shovedAt = (at: number, leaf: number) => Math.min(leaf - SHOVE.tip, Math.max(SHOVE.from, at + SHOVE.beside))
 
+/** (item 2012's measure of a short arm, a figure's own) its shoulder, so far out to the side of them and up; the wrist this much over the middle of the hand; as long as it goes, a third further straight on */
+export const ARM = { side: 0.21, up: 0.475, wrist: 0.062, most: 0.312, ahead: 0.75 } as const
+/** one of their shoulders by a leaf, in the leaf's own frame: how far along it from its hinge (`u`), how high, how far across it (`v`); which way they face there (level, one long); how many of its units one
+ * of theirs is */
+export type Shoulder = { u: number; y: number; v: number; fu: number; fv: number; unit: number }
+export const newShoulder = (): Shoulder => ({ u: 0, y: 0, v: 0, fu: 0, fv: 1, unit: 1 })
+/** how long an arm has that one's hand at `u`, `y`, `v` */
+export function armFor(s: Readonly<Shoulder>, u: number, y: number, v: number) {
+  const du = (u - s.u) / s.unit, dv = (v - s.v) / s.unit, on = du * s.fu + dv * s.fv
+  return Math.hypot(du * s.fv - dv * s.fu, (y - s.y) / s.unit + ARM.wrist, on > 0 ? ARM.ahead * on : on)
+}
+/** a hand on a leaf: which (1: the one at their +x), how far along it from its hinge; how long an arm that takes, and how far short of it a short one leaves it; and where it is then (`u`, `y`, `v`) */
+export type HandOn = { side: 1 | -1; along: number; arm: number; gone: number; u: number; y: number; v: number }
+export const newHandOn = (): HandOn => ({ side: 1, along: 0, arm: 0, gone: 0, u: 0, y: 0, v: 0 })
+/** (the other hand's only taken for it if it's this much the nearer) */
+const OTHER = 0.04
+/**
+ * Their hand on it, `y` up it and `v` across (`nudge` further along it), as they're stood and turned this frame (`sh`: their shoulders, the one at their +x first): it's the nearer one's, right before its
+ * shoulder ('pick'), that one's as they come up to it still ('reach'); on it ('on') it stays where it is on it as long as an arm goes there, then slides along it toward them. Never further off than a
+ * short arm: someone held up as they'd touched it, or come at it on the slant and still turning, had an arm twice as long out to it for a frame or three.
+ */
+export function handOnLeaf(h: HandOn, sh: readonly Readonly<Shoulder>[], leaf: number, y: number, v: number, nudge: number, how: 'pick' | 'reach' | 'on'): HandOn {
+  const before = (s: Readonly<Shoulder>) => Math.min(leaf - SHOVE.tip, Math.max(SHOVE.from, s.u))
+  if (how === 'pick') {
+    const own = armFor(sh[h.side > 0 ? 0 : 1], before(sh[h.side > 0 ? 0 : 1]) + nudge, y, v), other = armFor(sh[h.side > 0 ? 1 : 0], before(sh[h.side > 0 ? 1 : 0]) + nudge, y, v)
+    if (other < own - OTHER) h.side = h.side > 0 ? -1 : 1
+  }
+  const s = sh[h.side > 0 ? 0 : 1], near = before(s)
+  if (how !== 'on') h.along = near
+  else if (armFor(s, h.along + nudge, y, v) > ARM.most) {
+    let far = h.along, by = near
+    if (armFor(s, near + nudge, y, v) < ARM.most) for (let i = 0; i < 12; i++) { const m = (far + by) / 2; if (armFor(s, m + nudge, y, v) > ARM.most) far = m; else by = m }
+    h.along = by
+  }
+  h.arm = armFor(s, h.along + nudge, y, v)
+  const k = h.arm > ARM.most ? ARM.most / h.arm : 1, low = s.y - ARM.wrist * s.unit
+  h.u = s.u + (h.along + nudge - s.u) * k; h.y = low + (y - low) * k; h.v = s.v + (v - s.v) * k
+  h.gone = Math.hypot(h.along + nudge - h.u, y - h.y, v - h.v)
+  return h
+}
+/** (a hand further short of it than this is off it) */
+export const OFF_IT = 0.02
+/** how quick a hand's out to it, or off it, at the most (its way a second); up to it with it not on it yet, they come this much nearer for it at the most (the bar's units); till it's so far out it's whichever
+ * hand's the nearer, and, drawing it, so far the spot right before that shoulder */
+export const HANDS_ON = { quick: 8, nearer: 0.06, picks: 0.15, reaches: 0.5 } as const
+/** how that's picked, their hand `k` of its way out (0..1), whether it's `on` it (handOnLeaf's); `known`: which hand it is known already */
+export const howOn = (k: number, on: boolean, known = false) => (k < HANDS_ON.picks && !known ? 'pick' : on ? 'on' : 'reach')
+/** let go of for good, as the motion lets go of it: it swings on by itself */
+export function letsGo(s: Shoving, m: Motion) { if (s.went) s.t = Math.max(s.t, gripsOf(m).off) }
+/** how much of a hand's kept on one they go in by, by how long an arm that is: none once it's further than one goes */
+export const keepsBy = (arm: number) => 1 - soft((arm - ARM.most + 0.04) / 0.05)
+
 /** one shoving it: how far into their motion (0..1), whether they're at it yet, how far out on it their hand is (0..1), and how much of its way that has it (-1: not in their hand); how far off it they were
  * the frame before */
 export type Shoving = { t: number; went: boolean; grip: number; pushed: number; was: number }
@@ -90,6 +142,10 @@ export function goesOpen(g: { ang: number; vel: number }, full: number, pushed: 
 /** one drawing it open toward them from the floor's side (s): up to it by `up`, hold of it from `on` to `lets`; how near its line they step for it, how far they're back by the time they let go; how much
  * of its way it's come by then */
 export const DRAW = { up: 0.24, on: 0.28, lets: 0.62, off: 0.81, near: 0.35, back: 0.73, drawn: 0.53 } as const
+/** (up to it from where they stand no quicker than so (the bar's units a second); and turned to it first: this near square to it (rad), and hardly reaching for it at all turned that much further off) */
+const UP_V = 2.2, SQUARE = 0.35, SIDEWAYS = 0.6
+/** how quick they are to have hold of it, by how far they've to go to where it's drawn from (`over`, the bar's units) and how far off square to it they're turned still (rad): 1, in DRAW.on */
+export const readyFor = (over: number, turn: number) => Math.min(1, (DRAW.up * UP_V) / Math.max(1e-6, over)) * (1 - 0.9 * soft((Math.abs(turn) - SQUARE) / SIDEWAYS))
 /** where they are (`short` of its line), how far out to it their hand is (`hand`), and how much of its way it's drawn (`drawn`: -1, not in their hand) */
 export type Drawing = { short: number; hand: number; drawn: number }
 export const newDrawing = (): Drawing => ({ short: 0, hand: 0, drawn: -1 })
