@@ -35,10 +35,11 @@ import { BURNER_REST, SoupBurner } from '@/shops/grill/kitchen/SoupBurner'
 import { EggLid } from '@/shops/grill/kitchen/EggLid'
 import { useStoveFood } from '@/shops/grill/kitchen/stoveFood'
 import { PrepCounter, useColdPlate } from '@/shops/grill/kitchen/PrepCounter'
-import { CARE, CUPBOARDS, swungFor } from '@/shops/grill/kitchen/counterStore'
+import { CARE, CUPBOARDS, potInHand, swungFor } from '@/shops/grill/kitchen/counterStore'
+import { POT_HELD_SAYS, potEnd } from '@/shops/grill/kitchen/potEnd'
 import { rawPile, useRawFood } from '@/shops/grill/kitchen/rawFood'
 import { COOK_S, RICE_FULL, riceGoes, setOn } from '@/game/kitchen/rice'
-import { HEAT_S, setSoup, soupGoes, SOUP_BOWLS, topUpGoes } from '@/game/kitchen/soup'
+import { HEAT_S, setSoup, soupGoes, SOUP_BOWLS, soupTipped, topUpGoes } from '@/game/kitchen/soup'
 import { bowlsSaid } from '@/game/kitchen/soupSelf'
 import { soupSurface } from '@/shops/grill/kitchen/soupSurface'
 import { LOW_SCALE, LowPlateRack, PlateRack, RACK_SCALE } from '@/shops/grill/kitchen/PlateRack'
@@ -998,6 +999,8 @@ const MISO_TOP = COUNTER_TOP + BURNER_REST
 const SOUP_TOP = 0.31, SOUP_LOW = 0.05
 /** the soup's face, how wide from its middle (blender/misopot.py's SOUP_R); the ladle's cup down in it, how wide what floats keeps clear of it */
 const SOUP_R = 0.2885, CUP_ROOM = 0.055
+/** (item 1989) how high its ears are (blender/misopot.py's); the soup's face as it's tipped */
+const EARS_UP = 0.32, SOUP_FACE = { to: 0, up: 0, long: 1, wide: 1 }
 function MisoPot() {
   useStudio()
   const gltf = useGLTF(MISOPOT_URL) as unknown as { scene: THREE.Group }
@@ -1054,19 +1057,24 @@ function MisoPot() {
     const afloat = soupSurface([bits[0].geometry, bits[1].geometry, bits[2].geometry], wet(bits[0], 0.35), SOUP_R)
     soup.add(broth, clouds, afloat.mesh)
     r.add(soup)
-    return { root: r, soup, broth, clouds, afloat, lid, lidY: lid?.position.y ?? 0, lidZ: lid?.position.z ?? 0 }
+    return { root: r, soup, broth, clouds, afloat, lid: lid ?? null }
   }, [gltf])
+  // (item 1989, the owner's 「而且都沒人在，食材就這樣裸露。」: shut for the night with the counter put away, its lid right over it, what was left in it poured out (kitchen/potEnd))
+  const end = useMemo(() => potEnd(pot.root, pot.lid, MISO_SCALE, EARS_UP), [pot])
+  useEffect(() => { CARE.poses.add(end.pose); return () => { CARE.poses.delete(end.pose); end.letGo() } }, [end])
   // (item 260, the owner's, 2026-11-17: 「味僧湯鍋不能互動」: as the rice cooker is: pointed at, how it's getting on, kept up to date; clicked,
   // its lid lifted up and back to see the soup (and on again), or, empty with the makings in stock, a pot of it made)
   // (item 1882: its lid's open or not shared: the player's hand on the ladle has it off (guestbar/soupHand))
   const openK = useRef(0), hov = useRef(false)
   const say = () => {
+    if (potInHand()) return POT_HELD_SAYS
     const st = SOUP.pot.state, lidSays = `點一下${SOUP_LID.open ? '蓋上' : '掀開鍋蓋'}`
     if (st === 'heating') return `加熱中⋯⋯還要 ${Math.ceil(SOUP.pot.left)} 秒｜${lidSays}`
     if (st === 'hot') return `${topUpGoes(SOUP.pot, SOUP.left) ? '快沒了' : '熱騰騰的'}，還有 ${bowlsSaid(SOUP.left)}/${SOUP_BOWLS} 碗｜${lidSays}，拖湯杓自己裝`
     return SOUP_LID.open ? '空的｜點一下蓋上' : anyInStock(['MisoSoup']) ? '空的｜點一下煮一鍋味噌湯' : '空的｜味噌湯的料沒了，到庫存訂貨'
   }
   const click = () => {
+    if (potInHand()) { setTip({ title: '味噌湯鍋', hint: say() }); return }
     if (soupGoes(SOUP.pot) && !SOUP_LID.open) {
       if (anyInStock(['MisoSoup'])) { SOUP.pot = setSoup(); SOUP.batch = batchOf('MisoSoup', SOUP_BOWLS); lightSwitchSound(false) }
     } else SOUP_LID.open = !SOUP_LID.open
@@ -1080,21 +1088,21 @@ function MisoPot() {
   // it heats, fully once hot)
   useFrame((_, dt) => {
     if (hov.current && !SOUP_HAND.busy) setTip({ title: '味噌湯鍋', hint: say() })
-    // (the lid: lifted up off the rim and back over the far side, tipped back, eased; on again as eased)
-    openK.current += ((SOUP_LID.open ? 1 : 0) - openK.current) * Math.min(1, dt * 7)
-    if (pot.lid) {
-      const o = openK.current * openK.current * (3 - 2 * openK.current)
-      pot.lid.position.y = pot.lidY + o * 0.1
-      pot.lid.position.z = pot.lidZ - o * 0.16
-      pot.lid.rotation.x = -o * 0.95
-    }
+    // (the lid: lifted up off the rim and back over the far side, tipped back, eased; on again as eased; item 1989: off the shut pot once the ladle's off it)
+    end.pose()
+    openK.current += ((SOUP_LID.open && end.how === 0 ? 1 : 0) - openK.current) * Math.min(1, dt * 7)
+    end.open = openK.current * openK.current * (3 - 2 * openK.current)
+    end.lids()
     const st = SOUP.pot.state
     const k = st === 'empty' ? 0.0001 : 1
-    pot.soup.scale.set(k, 1, k)
     // (its surface as high as the bowls left in it (item 199: drawn brim-full till the last bowl was ladled): the pot's twelve at the brim,
     // from SOUP_TOP down to SOUP_LOW over the inside's straight walls (blender/misopot.py: the soup at 0.31, the walls straight to 0.03))
     const full = st === 'hot' ? SOUP.left : SOUP.batch
-    pot.soup.position.y = SOUP_TOP - (SOUP_TOP - SOUP_LOW) * (1 - Math.min(1, full / SOUP_BOWLS))
+    // (item 1989: tipped out over the pail, its face level still, up against the side it runs out over)
+    const face = soupTipped(SOUP_TOP - (SOUP_TOP - SOUP_LOW) * (1 - Math.min(1, full / SOUP_BOWLS)), end.tips, SOUP_FACE, end.left)
+    pot.soup.position.set(0, face.up, face.to)
+    pot.soup.rotation.x = -end.tips
+    pot.soup.scale.set(Math.max(0.0001, face.wide * k), 1, Math.max(0.0001, face.long * k))
     // (item 1882: the clouds rolling over the broth, what floats going round, out of the ladle's way while its cup's down in the soup)
     if (st !== 'empty') {
       const d = Math.min(dt, 0.05) * (st === 'hot' ? 1 : 0.4)
@@ -1106,6 +1114,7 @@ function MisoPot() {
     }
     if (steam.current) {
       steam.current.visible = st !== 'empty'
+      steam.current.position.copy(pot.root.position).setY(pot.root.position.y + 0.4)
       const s = st === 'hot' ? 1 : st === 'heating' ? 0.4 + 0.6 * (1 - SOUP.pot.left / HEAT_S) : 0
       steam.current.scale.setScalar(Math.max(0.01, s))
       const lidOff = openK.current * openK.current * (3 - 2 * openK.current)

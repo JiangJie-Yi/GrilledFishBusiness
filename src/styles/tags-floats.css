@@ -204,6 +204,17 @@
   animation: pay-float 1.6s ease-out forwards;
 }
 
+/* (item 1957) what's just been ordered on a phone at their place, a slip of the shop's paper */
+.pay-float.is-paper {
+  padding: 2px 8px 3px;
+  border-radius: 4px;
+  font-size: 13px;
+  color: #3a2417;
+  background: #f6ecd6;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  text-shadow: none;
+}
+
 @keyframes pay-float {
   0% { opacity: 0; transform: translateY(6px) scale(0.9); }
   15% { opacity: 1; transform: translateY(0) scale(1.05); }

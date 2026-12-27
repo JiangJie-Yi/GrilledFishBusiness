@@ -55,8 +55,8 @@ feature('改成大阪的價錢以後的一晚收支', () => {
   })
 
   scenario('冷清的一晚小虧', ({ given, when, then }) => {
-    given('同樣的人手，每個位子只坐兩輪', (w) => {
-      w.plan = { seats: GRILL_SEATS.length, turns: 2, ...head('steady'), crew: crew(12) } satisfies NightPlan
+    given('同樣的人手，每個位子平均只坐一輪半', (w) => {
+      w.plan = { seats: GRILL_SEATS.length, turns: 1.5, ...head('steady'), crew: crew(12) } satisfies NightPlan
     })
     when('算這一晚的帳', (w) => { w.b = nightBooks(w.plan as NightPlan) })
     then('虧，但不到一晚的人事費', (w) => {

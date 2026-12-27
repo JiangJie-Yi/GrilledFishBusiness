@@ -33,9 +33,12 @@ const OIL_UP = 13.6, OIL_BASKET = 5, OIL_LOSS = 0.0135
 export const FRYER_WARM = 20
 export type Oil = { at: number; lit: boolean }
 export const coldOil = (): Oil => ({ at: OIL_ROOM, lit: false })
-/** whether the fryer's on: through business, to last orders; and from a little before the doors open with somebody in to see to it */
-export const fryerOn = (s: { open: boolean; closing: boolean; minute: number; crew: boolean }) =>
-  (s.open ? !s.closing : s.crew && s.minute >= OPEN_AT - FRYER_WARM && s.minute < OPEN_AT)
+/** whether the fryer's on: through business, to last orders; and from a little before the doors open with somebody in to see to it. Never under its cover (item 1989) */
+export const fryerOn = (s: { open: boolean; closing: boolean; minute: number; crew: boolean; covered?: boolean }) =>
+  !s.covered && (s.open ? !s.closing : s.crew && s.minute >= OPEN_AT - FRYER_WARM && s.minute < OPEN_AT)
+/** (item 1989) no hotter than this under its cover (℃: the steam would run back off that into it); and how many of the game's minutes till it's down to that, its burner out */
+export const OIL_COVERS = 110
+export const coversIn = (oil: number) => (oil <= OIL_COVERS ? 0 : Math.log((oil - OIL_ROOM) / (OIL_COVERS - OIL_ROOM)) / OIL_LOSS)
 /** the oil `min` minutes (the game's clock's) on, its switch `on` and a basket `down` in it or not: the thermostat lights the burner under it once it's cooled past the band and puts it out
  * at the mark. And how many of those minutes the burner was lit */
 export function oilStep(o: Oil, min: number, on: boolean, down = false): { oil: Oil; lit: number } {

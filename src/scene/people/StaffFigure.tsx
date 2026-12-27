@@ -33,7 +33,7 @@ import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
 import { crewFaceSheet, crewFrame, faceRange, markFace, ON_STAND, ownShape, setFace, squash as jelly, usesSheet, type CrewFace, type FaceKind } from './faceSheet'
-import { act as actOut, BESIDE, FaceOnly, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, pressed, sight, tinted, upright, washHead, type Actor, type Gloom, type HeadSkin } from './moodPose'
+import { act as actOut, BESIDE, FaceOnly, HELD_DIP, heightsOn, litFrom, layBody, layHand, layHead, newActor, newRoom, newWash, pressed, sight, tinted, upright, washHead, type Actor, type Gloom, type HeadSkin } from './moodPose'
 import { ACT_OF_FACE, crewCue, noCue, sizeOfFace } from '@/game/staff/moodCues'
 import { faceNow, gladShows, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { actSize, mannerBy, natureBy, PLAIN_MANNER, restFace, shortWith } from '@/game/staff/nature'
@@ -59,6 +59,10 @@ import { HeldUmbrella, type Carrier } from './heldUmbrella'
 import { joinFigures } from './figureCarry'
 import { TALK_CURSOR } from '@/scene/interact/pointerArt'
 import { FAN_FLICK, FAN_TILT, UCHIWA_URL, fanStroke, uchiwaInHand } from './uchiwa'
+import { newCrewPhoneAt, phoneAway, phoneHands, phoneHead, phoneStep, PHONE_STEP } from './crewPhone'
+import { phoneFinger, PHONE_IN_HAND } from './phoneHold'
+import { PHONE_CASES, phonePieces } from './phoneLook'
+import { IDLE_NOW } from '@/game/staff/idleActs'
 import { WAIST_BEAT } from '@/game/service/barCloth'
 import { OBON_FIG } from '@/game/service/obon'
 import { CLOTH_SHAPE, FLAT_UNDER, WAIST, makeCloth, setCloth, type ClothMesh, type HeldCloth, type WaistPlace } from '@/scene/props/clothShapes'
@@ -286,6 +290,12 @@ const HUG_HAND_X = OBON_FIG.w / 2 + 0.008
 export const HUG_SIDE = { x: HUG_HAND_X + 0.03, z: HUG_AT.z + 0.03, by: 0.14 }
 /** how quickly it's turned up or down: of what's left, this much a second (eased, as the hold is) */
 const HUG_RATE = 9
+/** (item 1951) under their right arm while they're at their phone, upright along their side with its face out: where its middle is then, how it's turned, how quickly it goes there and back; the
+ * hand on its front edge with nothing else to be at. And the stock keeper's list there the same */
+const UNDER_AT = new THREE.Vector3(-0.295, 0.33, 0.0), UNDER_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2).multiply(HUG_TURN), PHONE_TUCK = 9
+const UNDER_HAND = new THREE.Vector3(-0.315, 0.27, 0.2)
+const CLIP_MID = new THREE.Vector3(TRAY_AT[0], TRAY_AT[1] + 0.04, TRAY_AT[2] - 0.02), UNDER_CLIP_AT = new THREE.Vector3(-0.292, 0.36, 0.06)
+const UNDER_CLIP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2 + 0.6))
 /** (item 1829, scratch) how a cook's knife's tipped; which way the long chopsticks point as they're made, and from the hand to where their tips are */
 const KNIFE_Q = new THREE.Quaternion(), KNIFE_E = new THREE.Euler(0, 0, 0, 'YXZ'), AHEAD = new THREE.Vector3(0, 0, 1), STICKS_TO = new THREE.Vector3()
 /** (item 1829) one of the things on the board: where it is as he stands, how it lies, how large (scratch) */
@@ -445,11 +455,14 @@ type Built = { root: THREE.Group }
 /** the parts that move (the figure's bones), in the order the mesh's vertices name them */
 // (item 1602: the stock keeper's new toilet roll and box of tissues last, carried to the washroom and the bar: parts of his one mesh as his
 // clipboard is; they were meshes of their own beside him in guestbar/stocker, a draw and a material each)
-// (item 1729: their sleeves, on the waist (scene/people/sleeves), as the owner's; item 1827: and their head, on the waist; item 1829: a cook's knife, his long chopsticks)
-const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist', 'roll', 'tissue', 'armL', 'armR', 'head', 'knife', 'sticks', 'armLCuff', 'armRCuff'] as const
+// (item 1729: their sleeves, on the waist (scene/people/sleeves), as the owner's; item 1827: and their head, on the waist; item 1829: a cook's knife, his long chopsticks;
+// item 1951: their own phone, in the +x hand, and the other's finger for its screen)
+const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist', 'roll', 'tissue', 'armL', 'armR', 'head', 'knife', 'sticks', 'armLCuff', 'armRCuff', 'phone', 'point'] as const
 /** (item 1827, the owner's 「表情變化不太明顯，請做得活潑一點」) how far up the figure the head turns about: the lower third of its ball, so thrown back
  * or bowed its round foot stays in the collar (it had no neck: their heads went with the whole of them) */
 const HEAD_PIVOT = 0.64
+/** (item 1951) where their eyes are, from there: up, and ahead (their face sheet's, a little over the ball's middle) */
+const CREW_EYE = { y: 0.175, z: 0.262 }
 /** (item 1868) the head `head` back with a drink, its cheeks out with a mouthful (`puff`), and as it was after */
 function sipOn(head: THREE.Object3D, back: number | undefined, puff = 0) {
   if (back === undefined) { if (head.userData.puffed) { head.userData.puffed = false; head.scale.set(1, 1, 1) } return }
@@ -488,7 +501,8 @@ const lit = (hex: string, k: number) => { const c = new THREE.Color(hex), s = c.
 type Part = (typeof BONES)[number]
 /** where in a part's mesh the skin or the hair is (its vertices from `start`, `count` of them), coloured for each person; `head`: the head's
  * (its skin, face and nose shaded as they're worn out, item 1087) */
-type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'nose'; head?: boolean }
+// (item 1951: and their phone's case, one of a dozen)
+type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'nose' | 'case'; head?: boolean }
 const made = new Map<string, Built>()
 /** (item 1829) what the third cook makes at the board before the fryer (boardFood), a part each of his own mesh: his variant's figure with them put to it, one more in `made` */
 const ON_BOARD = '|board', boardPart = (i: number) => `board${i}`
@@ -640,6 +654,21 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
     if (uv) { for (let i = 0; i < uv.count; i++) uv.setXY(i, wu, wv); uv.needsUpdate = true }
     pieces.push({ geo: h.geo, bone: BONES.indexOf(h.part), inked: h.inked })
   }
+  // (item 1951, the owner's 「客人、老闆、員工，都會有傳訊息、打電話的時候」: their phone, everybody's (./phoneLook), held as everybody holds it (./phoneHold), and the finger for its screen; the
+  // glass itself, lit of itself, is each one's own (./crewPhone))
+  const mine = (geo: THREE.BufferGeometry, colour: string, m: THREE.Matrix4, part: Part, inked?: boolean, tint?: Tint['tint']) => {
+    const out = bakeable(geo, m)
+    geo.dispose()
+    colourVertices(out, new THREE.Color(colour))
+    const uv = out.attributes.uv as THREE.BufferAttribute
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, wu, wv)
+    pieces.push({ geo: out, bone: BONES.indexOf(part), inked, tint })
+  }
+  for (const p of phonePieces()) {
+    if (p.pic === 4) p.geo.dispose()
+    else mine(p.geo, p.colour, new THREE.Matrix4().makeTranslation(REST.R).multiply(PHONE_IN_HAND), 'phone', p.inked, p.pic === 5 ? 'case' : undefined)
+  }
+  mine(phoneFinger(), '#ffffff', new THREE.Matrix4().makeTranslation(REST.L), 'point', true, 'skin')
   // (the parts' groups, each at the place it's moved about: a hand at where it hangs, the eyes at their middle (to close), the rest at the
   // figure's)
   const root = new THREE.Group()
@@ -657,7 +686,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
       for (const p of pieces) if (p.bone === BONES.indexOf('eyes')) { p.geo.computeBoundingBox(); bb.union(p.geo.boundingBox!) }
       if (!bb.isEmpty()) bb.getCenter(g.position)
     }
-    root.add(g)
+    ;(name === 'phone' ? bones[BONES.indexOf('handR')] : name === 'point' ? bones[BONES.indexOf('handL')] : root).add(g)
     bones.push(g)
   }
   // (where the skin and hair fall in the one mesh, by the order its pieces go in)
@@ -701,6 +730,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
     bones[BONES.indexOf('armLCuff')] = arms[0].children[0]
     bones[BONES.indexOf('armRCuff')] = arms[1].children[0]
     for (const p of pieces) for (const [n, s] of [['armL', -1], ['armR', 1]] as const) if (p.bone === BONES.indexOf(n)) {
+      p.arm = s
       p.blend = { bone: wb, w: sleeveShare(s) }
       p.cuff = { bone: BONES.indexOf(`${n}Cuff`), w: sleeveCuff(p.geo.attributes.position, s) }
     }
@@ -907,11 +937,13 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     get('tissue')?.scale.setScalar(0)
     get('knife')?.scale.setScalar(0)
     get('sticks')?.scale.setScalar(0)
+    get('phone')?.scale.setScalar(0)
+    get('point')?.scale.setScalar(0)
     // (what's on the board: each put where it is by its matrix, whatever the body does over it (as the round tray is))
     const bits = board ? Array.from({ length: PREP_PIECES }, (_, i) => get(boardPart(i))!) : null
     bits?.forEach((b) => { b.scale.setScalar(0); b.updateMatrix(); b.matrixAutoUpdate = false })
     return { root, bits, body: root, handL: get('handL'), handR: get('handR'), fan: get('fan'), eyes: get('eyes'), clip: get('clip'), tray: get('tray'), waist: get('waist'), head: get('head'),
-      roll: get('roll'), tissue: get('tissue'), knife: get('knife'), sticks: get('sticks') }
+      roll: get('roll'), tissue: get('tissue'), knife: get('knife'), sticks: get('sticks'), phone: get('phone'), point: get('point') }
   }, [gltf, fan, v, builtAs, work, own.glasses, trays, board])
   // (their skeleton's picture let go as they go)
   useEffect(() => () => releaseFigure(fig.root), [fig])
@@ -925,6 +957,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const hair = new THREE.Color(own.hair), light = lit(own.hair, SHEEN), lock = new THREE.Color()
     // (the nose their skin, a little rosy)
     const nose = skin.clone().multiply(new THREE.Color('#ffd2c4'))
+    // (item 1951: their phone's case)
+    const shell = new THREE.Color(PHONE_CASES[(h >> 4) % PHONE_CASES.length])
     // (their face their own too: its UVs, slid from one expression to the next (scene/faceSheet))
     faceTint.current = []
     wash.current = newWash()
@@ -934,7 +968,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       for (const t of tints) {
         // (their hair's by how much of its light is there: hairSheen's share, what the shape's own colours are)
         if (t.tint === 'hair') for (let i = t.start; i < t.start + t.count; i++) { lock.lerpColors(hair, light, col.getX(i)); col.setXYZ(i, lock.r, lock.g, lock.b) }
-        const c = t.tint === 'skin' ? skin : t.tint === 'nose' ? nose : null
+        const c = t.tint === 'skin' ? skin : t.tint === 'nose' ? nose : t.tint === 'case' ? shell : null
         if (c) for (let i = t.start; i < t.start + t.count; i++) col.setXYZ(i, c.r, c.g, c.b)
       }
       // (the head's skin and nose kept with their colours, to shade as they're worn out (item 1087): all of it, the face patch being the
@@ -944,10 +978,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       const pos = m.geometry.attributes.position as THREE.BufferAttribute
       let lo = Infinity, hi = -Infinity
       for (const t of head) for (let i = t.start; i < t.start + t.count; i++) { const y = pos.getY(i); lo = Math.min(lo, y); hi = Math.max(hi, y) }
-      for (const t of head) faceTint.current.push({ col, start: t.start, count: t.count, base: t.tint === 'nose' ? nose : skin, h: heightsOn(pos, t.start, t.count, lo, hi) })
+      for (const t of head) faceTint.current.push({ col, start: t.start, count: t.count, base: t.tint === 'nose' ? nose : skin, h: heightsOn(pos, t.start, t.count, lo, hi), lit: litFrom(pos, t.start, t.count, lo, hi) })
       return true
     })
-  }, [fig, own.skin, own.hair])
+  }, [fig, own.skin, own.hair, h])
   // (their name tag's words (App keeps who's who); their role alone before it's known)
   const nameTag = useMemo(() => () => SPEAKERS.get(id) ?? ROLE_TAG[role], [id, role])
   /** (what a click on them does, in the page's language (item 348); one of the hired off duty (out of the door, up the stair, or not on
@@ -1023,6 +1057,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     return m
   }, [])
   useEffect(() => { fig.root.add(handheld); return () => { fig.root.remove(handheld) } }, [fig, handheld])
+  /** (item 1951) their phone, away till they've nothing to do (./crewPhone): its glass on it in their hand, in the scene from the first as the game is */
+  const cell = useMemo(newCrewPhoneAt, [])
+  useEffect(() => { fig.phone?.add(cell.glass); return () => { cell.glass.removeFromParent() } }, [fig, cell])
+  useEffect(() => () => { (cell.glass.material as THREE.Material).dispose() }, [cell])
   // (and a broom, put away till they sweep up broken glass (in the scene from the first, hidden, as the game is))
   // (a hand broom and a dustpan (the owner's, 2026-11-12: whoever sweeps stoops over a little broom; the long one put their hands, on its
   // handle near the body, inside the round belly, and they looked to hang still at their sides))
@@ -1325,7 +1363,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (item 1602) the stock keeper's toilet roll or box of tissues in his arms (guestbar/stocker): drawn as part of his figure */
       holds?: 'roll' | 'tissue' | null
       /** both hands where a job wants them, in the world (item 177: on the open sake bottle as it's poured, a tokkuri, a cup) */
-      handsAt?: { left: THREE.Vector3; right: THREE.Vector3 }
+      /** (item 1954: `arm`, how far their sleeves are drawn out to them (0 to 1)) */
+      handsAt?: { left: THREE.Vector3; right: THREE.Vector3; arm?: number }
       /** (item 1654) sat at the till (roasting/crewWalk), and there with nothing to do just now: their hands where they rest on its counter
        * (handsAt), held there as they look about; nothing they're at */
       counter?: boolean
@@ -1405,6 +1444,11 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const home = job?.home ?? null
     if (home && job) job.homeBody = fig.body
     const going = moving || !!job?.walking
+    // (items 1951, 1958, 1959: at their phone with nothing to do, the figure that's drawn; anything come up for them (a job, a customer, the owner by, a click, told off) and it's dropped
+    // this very frame, their hands gone to it (./crewPhone))
+    const phoning = !viewer && phoneStep(cell, id, dt, inRoom, { idle: STAFF_IDLE.has(id), free: DOZE_IN.can && DOZE_IN.still, owner: WATCH.boss, awake: nap === 'awake' && !asleep,
+      wanted: NUDGES.has(id) || SCOLD_NOW.has(id) || DOZE_IN.wake === 'click' || DOZE_IN.wake === 'call' || DOZE_IN.wake === 'noise' })
+    const phoneK = phoning ? cell.k : 0, idleAt = viewer ? undefined : IDLE_NOW.get(id)
     // (how much of them shows: their own copies of the materials while they're fading, the shared ones back after; their ink line thinned
     // with them to nothing (as the customers' is: put away at once, it went in a blink before the rest of them))
     const fade = job?.fade ?? 1
@@ -1458,7 +1502,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (a bow of the head and shoulders at the door)
     const workLean = job?.lean ?? 0
     const satK = sat ? job?.sat ?? 1 : 0
-    fig.body.rotation.x = walk * 0.08 + satK * 0.07 + (job?.nod ?? 0) * 0.28 + workLean + (playing || (!id.startsWith('viewer-') && walk < 0.2 && !job?.walking && activityOf(STAFF_IDLE.get(id)) === 'slack') ? 0.1 : 0)
+    fig.body.rotation.x = walk * 0.08 + satK * 0.07 + (job?.nod ?? 0) * 0.28 + workLean + (playing || (!id.startsWith('viewer-') && walk < 0.2 && !job?.walking && activityOf(STAFF_IDLE.get(id)) === 'slack' && !phoning && idleAt !== 'talk' && idleAt !== 'tv') ? 0.1 : 0)
       // (worn out, their head and shoulders down; pressed, leaning into their stride)
       + 0.13 * B.slump + 0.07 * B.hurry * walk
     // (a lean to their work bent at the waist, about where a counter's top comes on them, not from their feet: what's under it drawn back as
@@ -1481,7 +1525,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 1551: not nodding off: the game put away)
     // (item 1820: nor turning where they stand or stepped aside (`walking`, the stock keeper's), as his clipboard is: out as soon as he'd stopped,
     // it went 7 cm into the water bottles beside him as he turned round, and into whoever he'd stepped aside for)
-    const slack = (playing || (!id.startsWith('viewer-') && walk < 0.2 && !job?.walking && activityOf(STAFF_IDLE.get(id)) === 'slack')) && job?.sweep === undefined && !job?.broom && !job?.mop && job?.mopping === undefined && nap !== 'doze'
+    const slack = (playing || (!id.startsWith('viewer-') && walk < 0.2 && !job?.walking && activityOf(STAFF_IDLE.get(id)) === 'slack' && idleAt !== 'talk' && idleAt !== 'tv')) && !phoning && job?.sweep === undefined && !job?.broom && !job?.mop && job?.mopping === undefined && nap !== 'doze'
     const word = talkOf(id)
     // (item 1551: not asleep over the keys, nor as they start awake)
     // (item 1654, the owner's 「測到這邊明明沒有客人，有點像在瞎忙，不像真人」: nor at the till, sat over its keys with nobody to ring up: tapped
@@ -1513,6 +1557,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const jolted = (now - THUNDER_JOLT.at) / 1000 - (JOLT_REACT[0] + (JOLT_REACT[1] - JOLT_REACT[0]) * ((seed * 37 + THUNDER_JOLT.n * 61) % 100) / 100)
     if (!asked && jolted >= 0 && jolted < JOLT_FACE) face = 'surprised'
     else if (!asked && nap === 'sheepish' && dozeS.current?.by !== 'self') face = 'shy'
+    // (item 1951: at what's on their phone: a laugh, a smile)
+    if (!asked && phoneK > 0.5 && face === 'idle') face = cell.span.beat === 'laugh' && cell.span.k < 0.8 ? 'laugh' : cell.does.smile > 0.5 ? 'happy' : 'idle'
     // (item 1969: with nothing on it, what one of their nature has on theirs now and then: a smile, a knitted brow, a flush, half-shut eyes)
     const rests = !asked && !viewer && face === 'idle' ? restFace(manner, seed, now / 1000) : null
     // (item 1827, the owner's 「3D 人物，表情變化不太明顯，請做得活潑一點」: what's come over them acted out (game/staff/moodCues; data/moodActs), the
@@ -1531,7 +1577,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     {
       const bent = job?.sweep !== undefined || job?.floorWipe !== undefined || job?.mopping !== undefined || !!job?.stoop, mid = satK > 0 && satK < 1
-      const atIt = !!job?.act || (!!job?.handsAt && !job?.rest) || !!job?.reachR || !!job?.prep || !!job?.fanNow || !!job?.broom || !!job?.mop || job?.wipe !== undefined || job?.scrub !== undefined || job?.shape !== undefined || !!job?.stretch || slack || !!home
+      const atIt = !!job?.act || (!!job?.handsAt && !job?.rest) || !!job?.reachR || !!job?.prep || !!job?.fanNow || !!job?.broom || !!job?.mop || job?.wipe !== undefined || job?.scrub !== undefined || job?.shape !== undefined || !!job?.stretch || slack || phoning || !!home
       const held = heldAs.current && holdK.current > 0.05, load = !!job?.carry || !!job?.holds || !!job?.holding || (held && trays && hugK.current < 0.9)
       const free = !held && !load && !atIt && !bent && !mid && (satK <= 0 || !!job?.rest)
       ACT_ROOM.head = bent ? 0.5 : 1
@@ -1576,7 +1622,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const wiping = job?.wipe !== undefined
     // (item 1827: nor while they're acting something out: its own squash and stretch; nor sat for a picture (FaceOnly), taken there and then)
     // (item 1969: nor for the look their nature has them wear between: it's on their face, no more)
-    const restOn = !showing && (!!rests || (fw.rest && face === fw.face))
+    // (item 1951: nor for a smile at their phone)
+    const restOn = !showing && (!!rests || phoning || (fw.rest && face === fw.face))
     if (!showing && !faceOnly && (((restOn ? 'idle' : settled(face)) !== (fw.rest ? 'idle' : settled(fw.face)) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry) || (job?.hopAt !== undefined && job.hopAt !== fw.hop && now - job.hopAt < 250))
       // (item 1829: nor twice in the one breath: their face at it and the thing in their hands a frame after, down, straight up again and down)
       && Math.abs(t - fw.at) > 0.12) fw.at = t
@@ -1594,8 +1641,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const gf = gloomFace.current, gTo = STAFF_TIRED.has(id) ? 1 : 0
     gf.now += (gTo - gf.now) * Math.min(1, dt * 1.6)
     if (Math.abs(gf.now - gTo) < 0.01) gf.now = gTo
-    // (item 1827: and over that, red with rage, blue with fright or crying, as they act it out)
-    washHead(faceTint.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0, gf.now, GLOOM)
+    // (item 1827: and over that, red with rage, blue with fright or crying, as they act it out; item 1951: their phone's light on it)
+    washHead(faceTint.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0, gf.now, GLOOM, phoneK > 0 ? cell.glow : null)
     // (a little nod of the head and shoulders as they start to say something, as one does greeting or serving (item 183))
     // (item 1409: saying what she'd been given as the till's drawer came out before her, a cashier's belly went 4 cm through its front)
     giveK.current += ((job?.tight ? TIGHT_GIVE : 1) - giveK.current) * Math.min(1, dt * 14)
@@ -1628,10 +1675,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     fig.body.rotation.x += fig.waist ? sorry * (1 - hang) : Math.max(sorry, HANG_BOW * hang)
     // (and, standing free (not at a task that holds them: the till, a wipe, a sweep, a reach, the handheld), looking about now and then)
-    const free = satK < 1 && !slack && !home && !job?.handsAt && !job?.reachR && job?.wipe === undefined && job?.sweep === undefined && job?.floorWipe === undefined && job?.mopping === undefined && !job?.broom && !job?.mop && !id.startsWith('viewer-')
+    const free = satK < 1 && !slack && !phoning && !home && !job?.handsAt && !job?.reachR && job?.wipe === undefined && job?.sweep === undefined && job?.floorWipe === undefined && job?.mopping === undefined && !job?.broom && !job?.mop && !id.startsWith('viewer-')
     // (item 1654: and sat at the till with nothing to do, their hands resting where they are on its counter: round in the seat to the door, the
     // clock, the room (roasting/crewWalk's look about, game/staff/quietTill), or whoever's come in, not as far as stood (LOOK_SAT); not dozing)
-    const sitLook = satK >= 1 && !!job?.counter && !!job?.rest && !slack && nap === 'awake'
+    const sitLook = satK >= 1 && !!job?.counter && !!job?.rest && !slack && !phoning && nap === 'awake'
     // (item 1133: and turned round to whoever they're looking at (STAFF_GAZE: the one come in at the door, as they call the welcome), free and
     // stood, as far as LOOK_MOST either way, eased there and back; they called it to the wall)
     const gz = STAFF_GAZE.get(id), gzNow = performance.now()
@@ -1687,6 +1734,19 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const droopTo = !dz ? 0 : dz.phase === 'doze' ? nodDroop(t - dz.at, seed) : dz.phase === 'startle' && t - dz.at < 0.35 ? STARTLE_BACK / DOZE_BEND : 0
     droopK.current += (droopTo - droopK.current) * Math.min(1, dt * (dz?.phase === 'doze' ? 9 : 14))
     if (fig.waist) fig.waist.rotation.x = bend.current + tip * down + DOZE_BEND * droopK.current + HANG_BOW * hang - lookBack.current
+    // (item 1951: over their phone a little; their shoulders going as it makes them laugh; round to one side and the other, their weight with it, as they talk into it)
+    if (phoneK > 0) {
+      const d = cell.does
+      if (fig.waist) fig.waist.rotation.x += cell.pose.lean * phoneK
+      fig.body.position.y += 0.006 * (1 + d.shake) * Math.min(1, Math.abs(d.shake) * 4) * phoneK
+      // (on their feet: a step or two of it)
+      if (satK <= 0 && !cell.laid) {
+        fig.body.position.x = PHONE_STEP * d.pace * phoneK
+        fig.body.position.y += 0.022 * d.step * phoneK
+        fig.body.rotation.y += 0.22 * d.pace * phoneK
+        fig.body.rotation.z += 0.02 * d.pace * phoneK
+      }
+    } else if (fig.body.position.x !== 0) fig.body.position.x = 0
     // (item 1613: a colleague's hand shaking their shoulder rocks them with it; starting awake, a little hop, the whole of them jolted)
     const shaken = NUDGES.size ? NUDGES.get(id) : undefined
     if (shaken?.phase === 'shake' && dz?.phase === 'doze') fig.body.rotation.z += SHAKE_ROCK * shakeAt(NUDGE_CLOCK.t - shaken.at).push
@@ -1706,7 +1766,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     N.walk = walk; N.step = ph / (Math.PI * 2)
     N.prep = !!job?.prep; N.shape = job?.shape; N.scrub = job?.scrub
     N.hands = (!!job?.handsAt && !job.rest) || !!job?.reachR; N.holds = !!job?.carry || (heldAs.current && holdK.current > 0.05)
-    N.taken = !!showing || !!word || !!greet || hang > 0.01 || !!gz; N.greet = greet && !greet.hand && K.greets ? greetS : -1; N.waves = !!greet && (greet.wave || !!greet.pat); N.cook = cook; N.hurry = B.hurry
+    N.taken = !!showing || !!word || !!greet || hang > 0.01 || !!gz || phoning; N.greet = greet && !greet.hand && K.greets ? greetS : -1; N.waves = !!greet && (greet.wave || !!greet.pat); N.cook = cook; N.hurry = B.hurry
     N.room = (1 - Math.min(1, Math.max(0, job?.squeeze ?? 0))) * (1 - (job?.narrow ?? 0))
     if (!dead && !acting) {
       // (their body with their hands and their feet (game/staff/bodyFollow): the floor's staff's hands, a cook's have motions of their own; at the broom and the mop where they are on it)
@@ -1737,6 +1797,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       if (fig.head) layHeadActing(act, fig.head, null, HEAD_PIVOT)
     }
     if (home) { layTrunkActing(home.a, fig.body); if (fig.head) layHeadActing(home.a, fig.head, null, HEAD_PIVOT) }
+    if (fig.head && phoneK > 0) phoneHead(cell, fig.head, HEAD_PIVOT, CREW_EYE)
     if (fig.head) sipOn(fig.head, job?.sipHead, job?.sipPuff)
     // (item 675: a server's tray put by for an errand, their hands down at their sides, swinging as they walk (held out before them still,
     // at the tray's height, holding nothing, they went into the sink's cabinet as they stood at it); out to hold it and back eased, a
@@ -1754,7 +1815,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (Math.abs(holdK.current - holdWant) < 0.003) holdK.current = holdWant
     const hold = holdK.current
     // (item 1211: their tray empty, turned up against them, eased there and back; with the hold, so put by it's nothing)
-    const hugWant = trays && holder && !job?.trayDown && job?.trayEmpty ? 1 : 0
+    // (item 1951: and at their phone: from there under their arm)
+    const hugWant = trays && holder && !job?.trayDown && (job?.trayEmpty || phoning) ? 1 : 0
     const hugTo = trays && holder && !job?.trayDown ? job?.trayHug : undefined
     if (hugTo !== undefined) hugK.current = hugTo
     else hugK.current += (hugWant - hugK.current) * Math.min(1, dt * HUG_RATE)
@@ -1888,6 +1950,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // hold under it with it; less so as an empty one's hugged to them)
     const steady = trays && holder
     if (steady) { fig.body.updateMatrix(); STEADY_M.copy(fig.body.matrix).invert() }
+    // (item 1951: turned whole as they held their phone last frame: set again from here)
+    if (cell.turned) { fig.handL?.rotation.set(0, 0, 0); fig.handR?.rotation.set(0, 0, 0) }
     // (the left hand and then the right, by index: a list of the two made every frame for each of them before (item 804))
     for (let hi = 0; hi < 2; hi++) {
       const hand = hi === 0 ? fig.handL : fig.handR, rest = hi === 0 ? REST.L : REST.R, sd = hi === 0 ? -1 : 1
@@ -2081,8 +2145,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 1829: their head as it's nodded now, its middle, for their hands to go round)
     if (fig.head && fig.waist) { fig.head.updateMatrix(); fig.waist.updateMatrix(); HEAD_AT.set(0, HEAD_MID.up, HEAD_MID.on).applyMatrix4(fig.head.matrix).applyMatrix4(fig.waist.matrix) }
     // (item 1931: at a drinks fridge, their sleeves drawn out to their hands as far as those are out, as a customer's)
-    reachArm(fig.handL, home ? home.l.arm * home.l.k : (job?.armL ?? 0) * reachK.current)
-    reachArm(fig.handR, home ? home.r.arm * home.r.k : (job?.armR ?? 0) * reachK.current)
+    // (item 1954: and at the till's phone, on its marble)
+    reachArm(fig.handL, home ? home.l.arm * home.l.k : Math.max(job?.armL ?? 0, job?.handsAt?.arm ?? 0) * reachK.current)
+    reachArm(fig.handR, home ? home.r.arm * home.r.k : Math.max(job?.armR ?? 0, job?.handsAt?.arm ?? 0) * reachK.current)
     // (item 1960: upstairs, their hands at what they're doing there: with their body, or (`on`) where it is on the table however they lean)
     if (home) {
       fig.body.updateMatrix(); UNDO.copy(fig.body.matrix).invert()
@@ -2126,6 +2191,13 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // limitHand has it there a moment late: it stays till the cloth's gone over, and goes on from there)
     const tucked = who.female ? WAIST.f : WAIST.m, toCloth = !job?.cloth ? 0 : clothAt.current.late > 0 ? 1 : Math.min(1, job.cloth.at)
     if (fig.handR && toCloth > 0.001) { toWaist(fig.handR, tucked, toCloth); offHead(fig.handR.position, tucked, toCloth, handWas.current.R.y) }
+    // (item 1951: at their phone: both hands to it from wherever they are otherwise (at their sides, on the till's counter, on their tray's rim), and back; the tray under their arm meanwhile)
+    cell.tuck += ((phoning && cell.stow < 0 ? 1 : 0) - cell.tuck) * Math.min(1, dt * PHONE_TUCK)
+    if (cell.tuck < 0.002) cell.tuck = 0
+    if (fig.handR && fig.handL && fig.phone && fig.point) {
+      if (phoning) phoneHands(cell, cell.e?.stance ?? (satK < 1 ? 'stand' : job?.counter ? 'counter' : 'sit'), fig.handR, fig.handL, fig.phone, fig.point, fig.head, t, (trays && holder && !job?.trayDown) || role === 'stock' ? UNDER_HAND : null)
+      else phoneAway(cell, fig.phone, fig.point)
+    }
     // (item 689: no hand across more than HAND_SPEED of their own frame a second (the game's): a pose put on at once (the scrub at the sink,
     // a stretch, the board's), a reach eased in a frame or two at double speed in a slow frame, and a hand went a metre in one frame (a
     // reach to a plate 1.07, the plater's 0.97, the scrub 0.72); a hand moving as it should (the scrub's own round 2.2, the knife 0.6) is
@@ -2133,7 +2205,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (reaching too: a job's places changed while the hand was out at them (from the plate on the bar to the cloth for the wipe) moved it a
     // metre in a frame; kept to it the way up first or out first, it keeps clear of a counter's edge as the reach itself does)
     // (item 1829: a cook's eased off and in as well: at that and no more they were off at it and stopped dead; everyone's round their own head and body)
-    const atIt = reachK.current > 0.002 || slack || job?.sweep !== undefined || job?.mopping !== undefined || job?.floorWipe !== undefined || !!job?.broom || !!job?.mop || job?.shape !== undefined || !!home
+    const atIt = reachK.current > 0.002 || slack || phoning || job?.sweep !== undefined || job?.mopping !== undefined || job?.floorWipe !== undefined || !!job?.broom || !!job?.mop || job?.shape !== undefined || !!home
     if (fig.handL) { if (cook) handOn(handWays.current.L, fig.handL.position, dt, HEAD_AT); else limitRound(fig.handL, handWas.current.L, handWas.current.set, dt, atIt) }
     if (fig.handR) { if (cook) handOn(handWays.current.R, fig.handR.position, dt, HEAD_AT); else limitRound(fig.handR, handWas.current.R, handWas.current.set, dt, atIt || oneK.current > 0.002 || toCloth > 0.001) }
     if (fig.handR && toCloth > 0.001) { offHead(fig.handR.position, tucked, toCloth, fig.handR.position.y); handWas.current.R.copy(fig.handR.position) }
@@ -2144,8 +2216,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (act) {
       const told = !!acting || job?.act?.free !== undefined
       // (nor of one drawn in to their side as they go by something: swung with their steps, it went into their belly)
-      K.r = toShare(K.r, told ? 1 : 1 - Math.max(reachK.current, oneK.current, tuckK.current[1]), dt)
-      K.l = toShare(K.l, told ? 1 : 1 - Math.max(reachK.current, tuckK.current[0]), dt)
+      // (item 1951: nor of one at their phone: the finger's on the glass)
+      K.r = toShare(K.r, told ? 1 : 1 - Math.max(reachK.current, oneK.current, tuckK.current[1], phoneK), dt)
+      K.l = toShare(K.l, told ? 1 : 1 - Math.max(reachK.current, tuckK.current[0], phoneK), dt)
       // (done at it and still bent over it, as they were till they're up again: their hands went down with the lean into what they were let go over)
       const at = !!job?.prep || job?.shape !== undefined || job?.scrub !== undefined, held = holder && !trays && (role !== 'stock' || job?.carry) ? hold : 0, up = workLean < 0.03
       K.kept = toShare(K.kept, acting || steady ? 0 : at ? 1 : up ? held : Math.max(held, K.kept), dt)
@@ -2206,6 +2279,14 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (the stock keeper's clipboard, held up while they stand; item 1820: not with something else in their hands, or their hands at it: stood still at
     // the water bottles' rack, it came out before him, in the bottle he'd just taken in his arms)
     fig.clip?.scale.setScalar(role === 'stock' && !offDuty && !going && !slack && !reach && !job?.carry ? 1 : 0)
+    // (item 1951: tucked under his arm while he's at his phone)
+    if (fig.clip && (cell.tuck > 0 || fig.clip.userData.under)) {
+      const k = smooth01(cell.tuck)
+      fig.clip.userData.under = k > 0
+      fig.clip.quaternion.slerpQuaternions(FLAT_TURN, UNDER_CLIP, k)
+      fig.clip.position.copy(CLIP_MID).lerp(UNDER_CLIP_AT, k).sub(HUG_P.copy(CLIP_MID).applyQuaternion(fig.clip.quaternion))
+      fig.clip.position.x -= 0.1 * Math.sin(Math.PI * k)
+    }
     // (item 1602: his toilet roll or his box of tissues, while guestbar/stocker has him carry one (his group's `holds`))
     const holds = role === 'stock' && !offDuty ? job?.holds : undefined
     fig.roll?.scale.setScalar(holds === 'roll' ? 1 : 0)
@@ -2267,6 +2348,13 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         // (item 1211: its middle eased from where it's held out flat to against them, turned up about it; with them as they go, from steady)
         HUG_Q.slerpQuaternions(FLAT_TURN, HUG_TURN, hug)
         HUG_C.set(OBON_AT[0] + offX, OBON_AT[1] + lift, OBON_AT[2] + offZ).lerp(HUG_P.copy(HUG_AT).setY(hugY).setX(asideK.current), hug)
+        // (item 1951: and under their arm while they're at their phone, round the front of them to it)
+        if (cell.tuck > 0) {
+          const k = smooth01(cell.tuck)
+          HUG_Q.slerp(UNDER_TURN, k)
+          HUG_C.lerp(UNDER_AT, k)
+          HUG_C.x -= 0.12 * Math.sin(Math.PI * k); HUG_C.z += 0.1 * Math.sin(Math.PI * k)
+        }
         fig.tray.position.lerp(HUG_C.sub(HUG_P.set(OBON_AT[0], OBON_AT[1], OBON_AT[2]).applyQuaternion(HUG_Q)), hug)
         fig.tray.quaternion.slerp(HUG_Q, hug)
         fig.tray.matrix.compose(fig.tray.position, fig.tray.quaternion, STEADY_S.lerp(HUG_ONE, hug).multiplyScalar(shown))

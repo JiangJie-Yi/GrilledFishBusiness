@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { eatenAfter, heldSince } from '@/game/guests/stay'
+import { eatenAfter, sideTill, SIDE_MOST, theirsToEat } from '@/game/guests/stay'
+import { beginPiece, newMeal, pieceEaten, serve, sidesLeft, stepMeal, type Table } from '@/game/guests/meal'
 
 // (a piece's whole time at the bar, the shop's seconds, as Roasting's GUEST_EAT_SECONDS might be; the frame's step)
 const SECS = 40, STEP = 1 / 60
@@ -10,6 +11,7 @@ const eatFor = (eat: number, s: number, away: boolean) => {
   for (let t = 0; t < s; t += STEP) eat = eatenAfter(eat, STEP, SECS, away)
   return eat
 }
+const SAT: Table = { ready: true, wait: false, hurry: false }, AWAY: Table = { ready: false, wait: false, hurry: false }
 
 feature('客人離座時，桌上的菜等他回來（第 1530 項，店主：「剛剛客人去拿飲料，食物卻正在被吃」）', () => {
   scenario('坐在位子上，串燒照自己的速度吃完', ({ given, when, then }) => {
@@ -25,25 +27,37 @@ feature('客人離座時，桌上的菜等他回來（第 1530 項，店主：�
     then('串燒還是離座時那樣', () => expect(eat).toBe(left))
     and('回座之後接著吃，吃完', () => { eat = eatFor(eat, SECS, false); expect(eat).toBe(1) })
   })
-  scenario('飯和味噌湯在離座時不會少', ({ given, when, then, and }) => {
-    let at = 0, before = 0
-    const left = (now: number) => Math.max(0, 1 - (now - at) / 12000)
-    given('飯在 10 秒前放到位子上', () => { at = 0; before = left(10000) })
-    when('離座 20 秒，每一格把放下的時間往後挪那一格', () => { for (let i = 0; i < 1200; i++) at = heldSince(at, 1 / 60, 1) })
-    then('回來時剩的跟離座時一樣（照放下後經過的時間算）', () => expect(left(30000)).toBeCloseTo(before, 6))
-    and('坐著的時候照樣少下去', () => expect(left(35000)).toBeLessThan(before))
+  scenario('飯、小菜和串燒在離座時不會少，回來接著吃（第 1947 項：照一口一口算，不照放下後過了多久）', ({ given, when, then, and }) => {
+    const m = newMeal(), had = { rice: 0, side: 0, piece: 0 }
+    given('飯、毛豆和一串五塊的都在面前，吃了 6 秒', () => {
+      serve(m, 1, undefined, ['Edamame'])
+      beginPiece(m, 'a', 5, 0)
+      for (let t = 0; t < 6; t += STEP) stepMeal(m, STEP, SAT)
+      had.rice = m.rice; had.side = m.sides[0]; had.piece = pieceEaten(m)
+      expect(had.piece).toBeGreaterThan(0)
+    })
+    when('離座 30 秒', () => { for (let t = 0; t < 30; t += STEP) stepMeal(m, STEP, AWAY) })
+    then('飯和毛豆跟離座時一樣多', () => { expect(m.rice).toBe(had.rice); expect(m.sides[0]).toBe(had.side) })
+    and('串燒最多把已經咬下的那一口算完', () => { expect(pieceEaten(m)).toBeGreaterThanOrEqual(had.piece); expect(pieceEaten(m) - had.piece).toBeLessThanOrEqual(0.2 + 1e-6) })
+    and('回來之後接著少下去', () => { for (let t = 0; t < 12; t += STEP) stepMeal(m, STEP, SAT); expect(m.rice + m.sides[0] + 1 - pieceEaten(m)).toBeLessThan(had.rice + had.side + 1 - had.piece) })
   })
-  scenario('兩倍速時離座，回來時飯湯也不會變多', ({ given, when, then }) => {
-    let at = 0, before = 0
-    // (at x2 the bowls go down twice as fast by the page's time: leftOf)
-    const left = (now: number) => Math.max(0, 1 - ((now - at) * 2) / 12000)
-    given('兩倍速，飯在 3 秒前放到位子上', () => { at = 0; before = left(3000) })
-    when('離座 5 秒：每一格是遊戲的 2/60 秒', () => { for (let i = 0; i < 300; i++) at = heldSince(at, 2 / 60, 2) })
-    then('回來時剩的跟離座時一樣，沒有變多', () => expect(left(8000)).toBeCloseTo(before, 6))
+})
+
+feature('桌上的飯、湯、小菜吃完才算吃完（第 1947 項：以前放下 12 秒就當作吃完）', () => {
+  scenario('還有東西沒吃完，就還在吃', ({ given, then, and, but }) => {
+    const m = newMeal()
+    given('飯剛放到面前', () => serve(m, 1, undefined))
+    then('過了 20 秒還沒吃完，還在吃', () => expect(sideTill(sidesLeft(m), 0, 20, 12)).toBeGreaterThan(20))
+    and('飯吃完了，就不再等', () => { m.rice = 0; expect(sidesLeft(m)).toBe(false); expect(sideTill(sidesLeft(m), 0, 20, 12)).toBe(20) })
+    but('一直沒吃完的，最多等一分鐘', () => { m.rice = 1; expect(sideTill(true, 0, SIDE_MOST, 12)).toBe(SIDE_MOST) })
   })
-  scenario('遊戲暫停時，放下的時間不動', ({ when, then }) => {
-    let at = 5000
-    when('暫停的一格', () => { at = heldSince(at, 0, 0) })
-    then('還是原來的時間', () => expect(at).toBe(5000))
+  scenario('一份烤物從放下到吃完，都算面前有菜（以前吃第一口就記成吃過了，客人手放在腿上，魚自己變少）', ({ then, and, but }) => {
+    then('剛放下、還沒動', () => expect(theirsToEat(false, 1, 0)).toBe(true))
+    and('開始吃了，記成吃過的那一份，還是面前有菜', () => expect(theirsToEat(true, 1, 1)).toBe(true))
+    and('點了兩份，第一份吃完了、第二份剛放下', () => expect(theirsToEat(false, 2, 1)).toBe(true))
+    but('多端來一份沒點的，不算', () => expect(theirsToEat(false, 1, 1)).toBe(false))
+  })
+  scenario('不知道客人吃到哪（畫面沒畫出來），照以前的 12 秒', ({ then }) => {
+    then('放下後 12 秒算吃完', () => expect(sideTill(undefined, 5, 9, 12)).toBe(17))
   })
 })

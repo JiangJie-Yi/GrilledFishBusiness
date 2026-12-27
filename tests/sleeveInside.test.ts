@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { sleeveInside } from '@/scene/people/rigidSkin'
+import * as THREE from 'three'
+import { drawnOf, sleeveInside } from '@/scene/people/rigidSkin'
+import { armOf } from '@/scene/people/sleeves'
 
 // (item 1750, the owner's 「所有人物袖口黑色部份都得復原，無須黑色那塊」, asked twice) the sleeves' insides found by where they take their
 // picture, read from the models the game loads: the first go tested Blender's v (the band above 0.972), but a glTF's v is Blender's turned
@@ -26,9 +28,9 @@ function armUVs(file: string, node: string) {
     }
     return out
   }
-  const uv = read(prim.attributes.TEXCOORD_0)
+  const uv = read(prim.attributes.TEXCOORD_0), pos = read(prim.attributes.POSITION)
   const index = prim.indices !== undefined ? read(prim.indices) : [...Array(uv.length / 2).keys()]
-  return { uv, index }
+  return { uv, pos, index }
 }
 
 const ARMS = [['public/models/folk.glb', 'FolkArmL'], ['public/models/folk.glb', 'FolkArmR'], ['public/models/boss.glb', 'BossArmL'], ['public/models/boss.glb', 'BossArmR']]
@@ -47,4 +49,39 @@ describe('the sleeves\' insides, left out of the ink (item 1750)', () => {
       expect(inside).toBeLessThan(tris / 2)
     })
   }
+})
+
+// (item 1951) a sleeve drawn out to a hand at a phone, its cloth's pattern its own size on it: which of its points are its outside's, and how much of the picture a metre down it takes
+const DRAWN: [file: string, node: string, side: number][] = [['folk', 'FolkArmL', -1], ['folk', 'FolkArmR', 1], ['folk', 'Folk_acc_yukataArmL', -1], ['folk', 'Folk_acc_yukataArmR', 1], ...['crewServer', 'crewServerF', 'crewYukata', 'crewYukataF', 'crewManager', 'crewChef', 'crewStock']
+  .flatMap((f): [string, string, number][] => [[f, 'BossArmL', -1], [f, 'BossArmR', 1]])]
+describe('a sleeve\'s cloth, not drawn out with it (item 1951)', () => {
+  for (const [file, node, side] of DRAWN) {
+    it(`${file}'s ${node}: its outside's points and theirs alone, at one rate down it`, () => {
+      const { uv, pos, index } = armUVs(`public/models/${file}.glb`, node), geo = new THREE.BufferGeometry()
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(index.flatMap((i) => pos.slice(i * 3, i * 3 + 3)), 3))
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(index.flatMap((i) => uv.slice(i * 2, i * 2 + 2)), 2))
+      const drawn = drawnOf({ geo, arm: side }), its = armOf(side), rates = new Set<number>()
+      let mine = 0, inside = 0
+      for (let i = 0; i < index.length; i++) {
+        if (!drawn[i * 2 + 1]) continue
+        mine++; rates.add(drawn[i * 2 + 1])
+        if (sleeveInside(geo.attributes.uv.getX(i), geo.attributes.uv.getY(i))) inside++
+        const down = [0, 1, 2].reduce((n, k) => n + (geo.attributes.position.getComponent(i, k) - its.T[k]) * its.a[k], 0)
+        expect(drawn[i * 2]).toBeCloseTo(down, 5)
+        expect(down).toBeGreaterThan(-0.002)
+      }
+      // (two bands of eight faces each side of the ring at its puff: 32 triangles)
+      expect(mine).toBe(96)
+      expect(inside).toBe(0)
+      expect(rates.size).toBe(1)
+      // (down the figure is down its picture; as many pixels to the metre as up the body, which is 0.6 m of it; a yukata's wide one flares: more)
+      const [rate] = rates
+      expect(rate).toBeGreaterThan(1.3)
+      expect(rate).toBeLessThan(2.3)
+    })
+  }
+  it('nothing of what\'s no sleeve', () => {
+    const geo = new THREE.BoxGeometry(0.1, 0.1, 0.1).toNonIndexed()
+    expect(drawnOf({ geo }).every((v) => v === 0)).toBe(true)
+  })
 })

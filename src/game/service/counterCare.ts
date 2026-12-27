@@ -4,6 +4,8 @@
 // away: never into the fridge (item 1896: cold rice goes hard), and what they were made of comes off the stock then, as the shop's own use. How each is done is
 // game/staff/counterRound's; what state it's in and who's at it, shops/grill/kitchen/counterStore's. Pure rules.
 import { OPEN_AT } from '@/game/world/hours'
+import { coversIn } from '@/game/kitchen/gas'
+import type { Ends } from '@/game/staff/counterRound'
 
 export type CounterState = 'out' | 'away'
 export type CounterSeen = {
@@ -31,6 +33,21 @@ export function careWho(to: CounterState, cooks: readonly CareCook[]): string {
   const free = cooks.filter((c) => c.free)
   return (free.find((c) => c.third === (to === 'away')) ?? free[0])?.id ?? ''
 }
+
+// ---- (item 1989, 「而且都沒人在，食材就這樣裸露。」 again: the fryer's oil stood open all night, and the pot with last night's soup in it) the fryer and the soup's pot, shut and opened with the counter
+/** whether the oil's covered: with the counter put away; never with anything frying, nor for so long after the player's taken the cover off with a click in the shut shop */
+export const LIFTED_S = 60
+export const oilCovered = (s: { out: boolean; frying: boolean; lifted: boolean }) => !s.out && !s.frying && !s.lifted
+/** whether the pot's lid is right over it, its ladle laid on that: with the counter put away and nothing in the pot; its lid not lifted off by the player */
+export const potShut = (s: { out: boolean; soup: number; lidOff: boolean }) => !s.out && s.soup <= 0 && !s.lidOff
+/** what the round has to see to at them as the counter's put away (`away`) or set out: put away, what's left of the soup poured out and the pot shut, but for a pot the owner's put on for the
+ * evening to come (`over`: it's not that), and the oil covered, not before it's cooled enough; set out, whichever's shut opened */
+export const endsFor = (away: boolean, s: { soup: number; over: boolean; oil: number; covered: boolean; shut: boolean }): Ends =>
+  away ? { soup: s.over ? s.soup : 0, pot: s.over || s.soup <= 0, fryer: true, rests: coversIn(s.oil) } : { soup: 0, pot: s.shut, fryer: s.covered, rests: 0 }
+/** whether the only cook in puts it away before they lend the floor a hand with the closing up: still out, nobody else at it (`taken`), nobody waiting for a bowl of the soup; the shop left, for as
+ * long as they're kept in for it (`kept`). (The floor could have them in the very frame they'd said the kitchen was done, and then on from one thing there to the next till the shop was left: some
+ * nights nobody was seen putting it away, it was only found so) */
+export const careFirst = (s: { out: boolean; taken: boolean; soupAsked: boolean; leaving: boolean; kept: boolean }) => s.out && !s.taken && !s.soupAsked && (!s.leaving || s.kept)
 
 /** how long it may lie as it isn't meant to be with nobody coming to it, before it's seen to have been seen to (s of the game): shut, the owner on his own a while, he's his fire to leave
  * first; open, before anyone's to make something at it */

@@ -13,7 +13,9 @@ import { type BossPhoneFace, type Catch, bossPhoneFace, phoneDrawn, phonePainted
 import { type Clock, dateAt, hhmm } from '@/game/world/clock'
 import type { Sky } from '@/game/world/weather'
 import { outDamp } from '@/game/world/roomGauge'
+import type { PhoneDoes } from '@/game/people/phoneActs'
 import { PHONE, phonePieces } from '@/scene/people/phoneLook'
+import { phoneGlass, showScreen } from '@/scene/people/phoneScreen'
 import {
   type C, beerPhoto, bell, bookmark, box, chevronLeft, clipText, dot, dots, downArrow, fillPoly, fishPhoto, fishShape, fontOf, heart, homeBar, house,
   inLang, menuLines, pageLang, person, pill, pin, plusBox, ring, rule, search, seq, shareArrow, star, stars, statusBar, stroke, text, thumbUp,
@@ -71,7 +73,8 @@ const SCREEN = (() => {
   t.userData.capScale = 2
   return { c: cv.getContext('2d')!, t }
 })()
-const SCREEN_MAT = new THREE.MeshBasicMaterial({ map: SCREEN?.t ?? null, toneMapped: false })
+/** (item 1951) the glass everybody's phone has (scene/people/phoneScreen), with this page of his on it, or the apps they all have (a message opened, a call) */
+const HIS = phoneGlass(SCREEN?.t ?? null)
 
 /** his phone's body: phoneLook's pieces but its screen, each coloured on its points (its case his red), one shape */
 const BODY_GEO = (() => {
@@ -84,7 +87,7 @@ const BODY_GEO = (() => {
 /** his phone, its middle at its origin (phoneLook's frame: along it +y, its screen on its -z side, its right edge seen from in front at -x) */
 export function makeBossPhone() {
   const g = new THREE.Group()
-  const body = new THREE.Mesh(BODY_GEO, BODY_MAT), screen = new THREE.Mesh(SCREEN_GEO, SCREEN_MAT)
+  const body = new THREE.Mesh(BODY_GEO, BODY_MAT), screen = new THREE.Mesh(SCREEN_GEO, HIS.material)
   g.add(body, screen)
   inkModel(body, () => false, { width: 0.0022, weld: true })
   g.traverse((o) => { o.raycast = NO_RAY })
@@ -100,7 +103,7 @@ let SHOWN_AT = -1e9
 let FACE: BossPhoneFace | null = null
 /** the minute it was last painted whole at (its sky's tones: by day or by night) */
 const TONE_AT = { minute: 12 * 60 }
-const SCROLL = { at: 0, to: 0, max: 0, dir: 1 }
+const SCROLL = { at: 0, max: 0 }
 /** its picture made what's to be shown now (all of it, or its clock): nothing done if it's that already */
 export function paintBossPhone(app: BossPhoneApp, ck: Clock, lang: Lang) {
   SHOWN_AT = performance.now()
@@ -127,8 +130,7 @@ function paint(app: BossPhoneApp, ck: Clock, lang: Lang) {
     strip(2, SH - l.foot, SH, l.head + GAP, l.head + GAP + l.foot)
     SCREEN_GEO.attributes.position.needsUpdate = true
     SCROLL.max = Math.max(0, Math.min(bodyH, long + 14) - (SH - l.head - l.foot))
-    SCROLL.at = SCROLL.to = 0
-    SCROLL.dir = 1
+    SCROLL.at = 0
     scrollTo(0)
   } else if (FACE) {
     part(c, 0, l.head, () => APPS[app].head(c, FACE!, words, ck))
@@ -186,26 +188,18 @@ function scrollTo(px: number) {
   strip(1, l.head, SH - l.foot, top, top + SH - l.head - l.foot)
   SCREEN_GEO.attributes.uv.needsUpdate = true
 }
-/** taken out again: its page back at its top (what he reads out is up there) */
-export function openBossPhone() {
-  SCROLL.at = SCROLL.to = 0
-  SCROLL.dir = 1
-  scrollTo(0)
-}
-/** a flick of his thumb: on down it by a little under half a screen; at its end, back up it the same way, and down again from its top */
-export function flickBossPhone() {
-  if (!DRAWN.app || SCROLL.max <= 0) return
-  const l = LAYOUT[DRAWN.app], step = Math.round((SH - l.head - l.foot) * 0.42)
-  if (SCROLL.dir > 0 && SCROLL.to >= SCROLL.max) SCROLL.dir = -1
-  else if (SCROLL.dir < 0 && SCROLL.to <= 0) SCROLL.dir = 1
-  SCROLL.to = Math.min(SCROLL.max, Math.max(0, SCROLL.to + SCROLL.dir * step))
-}
-/** the scroll eased toward where it's flicked to (its strip's place along the picture rewritten only while it moves) */
-export function easeBossPhone(dt: number) {
-  const d = SCROLL.to - SCROLL.at
-  if (Math.abs(d) < 0.3) { if (d) { SCROLL.at = SCROLL.to; scrollTo(SCROLL.at) } return }
-  SCROLL.at += d * Math.min(1, dt * 9)
-  scrollTo(SCROLL.at)
+/**
+ * (item 1951, the owner's 「每個人在使用手機的時候要有點回饋感」) What's on it by what he's doing with it (`d`, game/people/phoneActs), at `clock` (s): his own page as far down as his finger's
+ * taken it (it went down by itself, a flick of nothing), as far as it goes; or the app opened over it
+ */
+export function showBossPhone(d: PhoneDoes, clock: number) {
+  const his = d.app === 'feed'
+  HIS.turnTo(his)
+  if (his) {
+    const at = Math.min(SCROLL.max, Math.max(0, d.gone * SH))
+    if (Math.abs(at - SCROLL.at) > 0.2) { SCROLL.at = at; scrollTo(at) }
+  }
+  showScreen(HIS.u, d, clock)
 }
 
 // ---- the words, in each language

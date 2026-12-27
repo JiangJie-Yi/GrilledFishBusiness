@@ -12,11 +12,9 @@ import { inkModel } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { pileBatch } from '@/scene/render/StaticBatch'
-import { GAME_SPEED } from '@/scene/kit/speed'
 import { beatAt, fillAt, RICE_BEATS, SOUP_BEATS } from '@/game/kitchen/sides'
 import { BOWL_LIFT } from '@/scene/people/bowlLift'
-import { BOWLS } from '@/shops/grill/bar'
-import { heldSince } from '@/game/guests/stay'
+import { LEFT } from '@/game/guests/meal'
 import { useStoveFood } from '@/shops/grill/kitchen/stoveFood'
 
 export const SIDEBOWLS_URL = import.meta.env.BASE_URL + 'models/sideBowls.glb'
@@ -47,10 +45,6 @@ const PADDLE_OUT = 0.55 * PADDLE_LEN
 /** (item 660) a scoop's sweep up out of the pot and over to the bowl, from and to (of the scoop, 0..1): the cut under the rice before it,
  * the tipping into the bowl after */
 const SWEEP_FROM = 0.32, SWEEP_TO = 0.74
-/** how long a bowl lasts a customer eating it (ms at the shop's own pace, as fast again at x2: Roasting's SIDE_EAT_S, they get up after),
- * and how much is left when they're done */
-const EAT_MS = 12000
-const LEFT_AT_END = 0.12
 
 /** the props' own copies of their materials, once: the room's toon light, the steel too; the ladle's cup open, drawn both sides */
 const dressed = new Map<THREE.Material, THREE.Material>()
@@ -543,23 +537,9 @@ export function soupFillPose(W: FillAt, t: number): FillPose {
   return { beat, left, right, bowl, fill: fillAt(SOUP_BEATS, 'pour', t), tool, load, lid: 0, stream }
 }
 
-/** how much is left of a bowl set at a place (0..1): full as it's set down, eaten down over EAT_MS at the shop's pace, a little left */
-export function leftOf(key: string, now = performance.now()) {
-  const at = BOWLS.setAt.get(key)
-  if (at === undefined) return 1
-  const k = Math.min(1, ((now - at) * GAME_SPEED.value) / EAT_MS)
-  return 1 - (1 - LEFT_AT_END) * k
-}
-/** (item 1530) a place's (`seat`) rice and soup left as they are for `ms`, its customer off their stool (at the fridge, the toilet): each
- * eaten down by the time since it was set down, that time held (game/guests/stay's heldSince); its keys made once a place */
-const HELD_KEYS: string[][] = []
-export function holdBowls(seat: number, dt: number, speed: number) {
-  const keys = (HELD_KEYS[seat] ??= [`rice:${seat}`, `soup:${seat}`])
-  for (let i = 0; i < keys.length; i++) {
-    const at = BOWLS.setAt.get(keys[i])
-    if (at !== undefined) BOWLS.setAt.set(keys[i], heldSince(at, dt, speed))
-  }
-}
+/** how much is left of a bowl set at a place (0..1): full as it's set down, less by a mouthful as its customer has one (item 1947, the owner's
+ * 「明明是在喝飲品，但食物卻在減少」: it went down by the clock from the moment it was set there): guestbar/eating */
+export const leftOf = (key: string) => LEFT.get(key) ?? 1
 
 /** the rice's heap in its bowl, `fill` full (0..1): how high its base stands (returned), `scale` set to its size there */
 export function riceFace(fill: number, scale: THREE.Vector3) {
@@ -633,7 +613,6 @@ function SeatBowlsImpl({ rice, soup, renge }: { rice: WareAt[]; soup: WareAt[]; 
   // (item 1420: drawn as soon as GuestBar3D has laid them out, the same frame as the trays they're on (guestbar/carried): in their own turn,
   // first, those on a tray were drawn where it was a frame before, behind it as its server walked)
   useCarriedFrame(() => {
-    const now = performance.now()
     for (const k of ['rice', 'soup', 'renge'] as const) {
       const list = k === 'rice' ? rice : k === 'soup' ? soup : renge ?? []
       parts[k].forEach((pt, i) => {
@@ -641,7 +620,7 @@ function SeatBowlsImpl({ rice, soup, renge }: { rice: WareAt[]; soup: WareAt[]; 
         if (!m) return
         const n = Math.min(SEAT_MAX, list.length)
         for (let j = 0; j < n; j++) {
-          const b = list[j], left = b.fill ?? leftOf(b.key, now)
+          const b = list[j], left = b.fill ?? leftOf(b.key)
           // (a bowl up in someone's hands for a mouthful (item 345, scene/bowlLift): where they hold it, tipped as they hold it)
           const lift = pt.kind !== 'renge' ? BOWL_LIFT.get(b.key) : undefined
           if (lift) {
@@ -658,7 +637,7 @@ function SeatBowlsImpl({ rice, soup, renge }: { rice: WareAt[]; soup: WareAt[]; 
           if (b.q) M.q.copy(b.q)
           else M.q.setFromAxisAngle(UP, b.yaw)
           if (pt.kind === 'body' || pt.kind === 'renge') M.m.compose(b.at, M.q, M.s.set(1, 1, 1))
-          // (what's in it: none in one emptied (washed, or stood upside down))
+          // (what's in it: none in one emptied (eaten up, washed, or stood upside down))
           else if (left <= 0.001) M.m.copy(GONE)
           else if (pt.kind === 'rice') M.m.compose(M.p.set(0, riceFace(left, M.s), 0).applyQuaternion(M.q).add(b.at), M.q, M.s)
           else M.m.compose(M.p.set(0, soupFace(left, M.s), 0).applyQuaternion(M.q).add(b.at), M.q, M.s)

@@ -9,7 +9,7 @@
 // again, as every other portion is. No new material, so no new shader program (the copy has the very attributes the model's has).
 import * as THREE from 'three'
 import { chunkLabels, layOff, scaleRoom, type Chunk, type LayRoom } from '@/game/service/offSkewer'
-import type { Bites } from './foodLook'
+import { TEETH, type Bites } from './foodLook'
 import type { Piece } from './piece'
 
 /** how long its chunks take to settle into their places as it's set on its plate (s): the tongs' lift onto it, about */
@@ -35,6 +35,8 @@ type Lay = {
   /** which chunk each part's points are on (chunkLabels), and each chunk as it was made (its box, its first part's frame) and moved */
   labels: Uint8Array[]
   chunks: { box: THREE.Box3; move: THREE.Matrix4 }[]
+  /** (item 1947) how many of them are still on the plate, from the first */
+  left: number
 }
 const LAYS = new WeakMap<Piece, Lay>()
 /** each kind's chunks (offSkewer's chunkLabels), by its first food mesh's geometry (every portion of it shares the model's): null, one piece */
@@ -154,7 +156,7 @@ export function planLay(p: Piece, q: THREE.Quaternion, s: THREE.Vector3 | undefi
   let lay = was
   if (!lay || lay.parts.length !== p.food.length || lay.parts.some((pt, i) => pt.mesh !== p.food[i])) {
     lay = {
-      t: 0, shown: false, planned: false, ink: null, labels: lab.labels, chunks: [],
+      t: 0, shown: false, planned: false, ink: null, labels: lab.labels, chunks: [], left: lab.n,
       parts: p.food.map((mesh) => {
         const orig = (mesh.geometry.userData.layOrig as THREE.BufferGeometry | undefined) ?? mesh.geometry
         const geo = laidCopy(orig)
@@ -168,6 +170,7 @@ export function planLay(p: Piece, q: THREE.Quaternion, s: THREE.Vector3 | undefi
   }
   // (whole again, if it was eaten the last time)
   for (const pt of lay.parts) allThere(pt.geo, pt.orig)
+  lay.left = lab.n
   // (each chunk's move, in each mesh's own frame: from the mesh's frame to the plate's, moved there, and back)
   const m = laid.m
   lay.parts.forEach((pt, mi) => {
@@ -249,6 +252,23 @@ function without(geo: THREE.BufferGeometry, labels: Uint8Array, from: number) {
   ix.needsUpdate = true
 }
 
+/** (item 1947) a piece as it's laid out on its plate now (roasting/morsel: what's picked up off it): null, all in one piece, or not laid out yet */
+export function laidOut(p: Piece): Readonly<Pick<Lay, 'parts' | 'labels' | 'chunks' | 'ink'>> | null {
+  const lay = LAYS.get(p)
+  return lay?.shown && lay.chunks.length ? lay : null
+}
+/** whether it's still settling into its places there (planned, and not there yet) */
+export const laySettles = (p: Piece) => { const l = LAYS.get(p); return !!l?.planned && (!l.shown || l.t < 1) }
+/** only the first `left` of its chunks on the plate: the others eaten, or up in the tips (those laid last, on top, are taken first) */
+export function leaveLaid(p: Piece, left: number) {
+  const lay = LAYS.get(p)
+  if (!lay?.shown || lay.left === left) return
+  const back = left > lay.left
+  lay.parts.forEach((pt, i) => { if (back) allThere(pt.geo, pt.orig); without(pt.geo, lay.labels[i], left) })
+  if (lay.ink) { if (back) allThere(lay.ink.geo, lay.ink.orig); without(lay.ink.geo, lay.ink.labels, left) }
+  lay.left = left
+}
+
 const END = new THREE.Vector3(), MID = new THREE.Vector3(), HALF = new THREE.Vector3(), OFF = new THREE.Vector3(), OUT = new THREE.Vector3()
 /**
  * (takeBite's) A piece laid out on its plate eaten as anyone eats a heap: a chunk at a time, those on top first (they came off the stick last:
@@ -265,6 +285,7 @@ export function eatLaid(p: Piece, share: number, bites: Bites): boolean {
     if (lay.ink) without(lay.ink.geo, lay.ink.labels, n - gone)
   }
   for (const b of bites.uBites.value) b.set(0, 0, 0, 0)
+  bites.uBiteTo.value[0].w = 0
   const next = lay.chunks[n - 1 - gone]
   if (!next || part < 0.12) return true
   // (its ends: along each way it's near its longest, the one farthest off the chunks still there)
@@ -289,8 +310,15 @@ export function eatLaid(p: Piece, share: number, bites: Bites): boolean {
   // (as broad as takes all of its end, the teeth's dips too, and so far in that `part` of it is gone)
   const r = Math.max(wide * 1.9, reach * 0.72)
   ball.x += OUT.x * (r - reach); ball.y += OUT.y * (r - reach); ball.z += OUT.z * (r - reach); ball.w = r
+  // (item 1947: the way the teeth went in, in from its end, and the upper row's side of it)
+  bites.uBiteTo.value[0].set(-OUT.x, -OUT.y, -OUT.z, TEETH)
+  thinnest(HALF, OFF).addScaledVector(OUT, -OFF.dot(OUT)).normalize()
+  bites.uBiteUp.value[0].set(OFF.x, OFF.y, OFF.z, 0)
   return true
 }
+
+/** the way something's thinnest (its half-sizes `half`), into `out` */
+const thinnest = (half: THREE.Vector3, out: THREE.Vector3) => half.x <= half.y && half.x <= half.z ? out.set(1, 0, 0) : half.y <= half.z ? out.set(0, 1, 0) : out.set(0, 0, 1)
 
 /** where a laid-out mesh's vertices are once it's settled (its moved copy's own frame, the mesh's): for how it lies on its plate (servedLie) */
 export function laidPositions(p: Piece, m: THREE.Mesh): Float32Array | null {

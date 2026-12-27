@@ -32,5 +32,19 @@ export function refillBoxes(boxes: number[], spares: number) {
   }
   return { boxes: out, spares: left }
 }
+/** (item 1965) the places' boxes as a game kept them, one to a place, laid out as the places are now (`seatsPer`, each counter's): kept from before there were five to each counter
+ * (four and four), each with the place it was nearest, the new middle one of each counter's a full box. Kept as the places are now, as they are */
+export function keptBoxes(kept: readonly number[], seatsPer: readonly number[]): number[] {
+  const all = seatsPer.reduce((a, n) => a + n, 0)
+  if (kept.length === all) return [...kept]
+  if (kept.length > 8) return kept.slice(0, all)
+  const out: number[] = Array.from({ length: all }, () => BOX_SHEETS)
+  let base = 0
+  seatsPer.forEach((n, c) => {
+    for (let k = 0; k < 4; k++) { const was = kept[c * 4 + k]; if (was !== undefined) out[base + (k < 2 ? k : n - 4 + k)] = was }
+    base += n
+  })
+  return out
+}
 /** packs of spare boxes bought: how many boxes, and what they cost */
 export const tissueOrder = (packs: number) => ({ boxes: packs * TISSUE_PACK.boxes, cost: packs * TISSUE_PACK.cost })

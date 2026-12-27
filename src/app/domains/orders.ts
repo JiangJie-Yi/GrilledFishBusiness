@@ -6,6 +6,7 @@ import { SAVE_KEY, RESUME_KEY, GAME_KEY, SAVING } from '@/app/saved'
 import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, SELF_DRINK, SUPPLIES, type DrinkId, DRINKS } from '@/shops/grill/bar'
 import { CARE } from '@/shops/grill/kitchen/counterStore'
 import { RICE_BIN } from '@/shops/grill/kitchen/riceStore'
+import { SOUP_DAYS } from '@/shops/grill/kitchen/soupStore'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { personName } from '@/data/people'
 import { METER_KEY, VISITS_KEY, DAYS_KEY, BOSS_FATIGUE_KEY } from '@/app/keys'
@@ -118,7 +119,19 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       talk('stock', tl(lang, `昨晚飯鍋裡剩的 ${n} 份飯倒掉了，今天的重新煮（${money(cost)} 記成食材損耗）`, `昨夜の残りごはん${n}人前を処分、今日の分は炊き直す（${money(cost)}を食材の損失に）`,
         `Last night's leftover rice thrown out, ${n} portion${n === 1 ? '' : 's'}; today's is cooked fresh (${money(cost)} as a food loss)`))
     }
-    return () => { CARE.onTake = null; RICE_BIN.onTip = null }
+    // (item 1989: and what was left of the soup, poured away as the kitchen's put away for the night (kitchen/soupStore's tipsSoup))
+    SOUP_DAYS.onToss = (left) => {
+      const n = Math.min(Math.ceil(left), stockRef.current.MisoSoup ?? 0), lang = langRef.current
+      if (n <= 0) return
+      const cost = costOf(ALL_ITEMS.get('MisoSoup') ?? { price: 0 }) * n
+      shiftStockRef.current({ MisoSoup: -n })
+      book('food', cost, 'tossed')
+      book('tossed', cost)
+      book('tossedNight', cost)
+      talk('stock', tl(lang, `收店把鍋裡剩的 ${n} 碗味噌湯倒掉了（${money(cost)} 記成食材損耗）`, `店じまいで鍋に残った味噌汁${n}杯を捨てた（${money(cost)}を食材の損失に）`,
+        `The ${n} bowl${n === 1 ? '' : 's'} of miso soup left in the pot poured away for the night (${money(cost)} as a food loss)`))
+    }
+    return () => { CARE.onTake = null; RICE_BIN.onTip = null; SOUP_DAYS.onToss = null }
   }, [langRef, book, stockRef, shiftStockRef, talk])
   useEffect(() => {
     TILL_CASH.onTake = (amount) => {
@@ -181,8 +194,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
         ? tl(langRef.current, `老闆收店：從收銀機收起 ${money(n)}，留下找零 ${left}`, `店主が閉店後にレジを締めました：${money(n)} を回収、釣り銭 ${left} を残す`, `Closing up, the owner took ${money(n)} from the till, leaving ${left} in change`)
         : tl(langRef.current, `老闆收店：收銀機的找零補到 ${left}（從現金放進 ${money(n)}）`, `店主が閉店後にレジの釣り銭を ${left} に補充（現金から ${money(n)}）`, `Closing up, the owner topped the till's change up to ${left} (${money(n)} from the cash)`))
     }
-    TILL_CASH.onPaid = (guest, amount, card) => {
-      for (const tabs of Object.values(bills.current)) { const t = tabs[guest]; if (t) { t.settled = true; owing.current.delete(t) } }
+    TILL_CASH.onPaid = (guest, amount, card, phone) => {
+      for (const tabs of Object.values(bills.current)) { const t = tabs[guest]; if (t) { t.settled = true; if (phone) t.byPhone = true; owing.current.delete(t) } }
       // (a card's money in the bank at once, less what the card company keeps of it (game/costs, item 210))
       if (card) { setPaidTick((n) => n + 1); book('cardFee', cardFee(amount)) }
       else book('tillIn', amount)

@@ -128,7 +128,7 @@ feature('收桌：墊紙最後收（第 1608 項）', () => {
       expect(dishDown).toBeLessThan(CRUMPLE_AT); expect(STRIP.ballsUp).toBeLessThan(STRIP.ballsDown); expect(STRIP.ballsDown).toBeLessThanOrEqual(CRUMPLE_AT)
     })
     and('一個位子兩秒多，紙團放上托盤就走，不擦、不鋪、不擺', (w) => {
-      expect(BALL_UP_AT + BALL_UP_S).toBeCloseTo(2.15, 9); expect(clearSkip(BALL_UP_AT + BALL_UP_S, true, true, 'strip')).toBe(CLEAR_LEN); expect(w.c.lens[1]).toBeCloseTo(CLEAR_LEN, 9)
+      expect(BALL_UP_AT + BALL_UP_S).toBeCloseTo(2.37, 9); expect(clearSkip(BALL_UP_AT + BALL_UP_S, true, true, 'strip')).toBe(CLEAR_LEN); expect(w.c.lens[1]).toBeCloseTo(CLEAR_LEN, 9)
       for (let t = 0; t < BALL_UP_AT + BALL_UP_S - 0.001; t += 0.01) expect(clearSkip(t, true, true, 'strip')).toBe(t)
     })
     and('碟子、紙都已經不在的，拿了盤子就走', () => { expect(clearSkip(clearStart('dish'), false, false, 'strip')).toBe(CLEAR_LEN); expect(clearSkip(CRUMPLE_AT, true, false, 'strip')).toBe(CLEAR_LEN) })

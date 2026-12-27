@@ -10,7 +10,7 @@ import { CLEAN_AT, STACK_CAP } from '@/game/service/plates'
 import { PLATE_KINDS } from '@/game/service/plateKinds'
 import { plateGoes } from '@/game/service/tray'
 import { PLATING, WHOLE_FISH, type DrinkId } from '@/shops/grill/bar'
-import { BONES_GEO, HEAD_GEO } from '@/shops/grill/kitchen/fishBones'
+import { BONES_GEO, BONE_MAT, headOn } from '@/shops/grill/kitchen/fishBones'
 import { inkModel } from '@/scene/render/inkHull'
 import { HeldCup } from '@/shops/grill/decor/cupTube'
 import { PlateGarnish, useGarnish } from './garnish'
@@ -21,6 +21,12 @@ import { PASS_YAW, SMEAR_GEO, SMEAR_ON, FLOOR_LONG, FLOOR_ROUND, KIND_SCALE, cor
 export const Plate = memo(PlateImpl)
 /** (item 1670, the owner's 「衛生紙球要有黑邊」) the crumpled tissue's ink line: given once as it's put down (its hull shares its shape) */
 const inkTissue = (m: THREE.Mesh | null) => { if (m) inkModel(m, undefined, { width: CRUMPLE_INK }) }
+
+/** (item 1947) the head left on a fish's bones: its own kind's */
+function FishHead({ id }: { id?: string }) {
+  const head = useMemo(() => headOn(id), [id])
+  return <primitive object={head} />
+}
 
 function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks = 1, bones = 0, glass, glassCup, tissue, drink, level = 0, dishes, garnish, scraps = 0, water, wet = 0, cast = true }: { cast?: boolean; dirty?: boolean; dirt?: number; design?: number; sticks?: number; bones?: number
   /** (item 1717) a cup of water from the dispenser riding on it to the sink, from its middle; (item 1792) as much left in it (0..1) */
@@ -50,6 +56,7 @@ function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks
   // (what's left on it lies on its floor, not over it: the smear, the sticks and the bones were set for the plates before item 251's)
   const floor = corners ? FLOOR_LONG : FLOOR_ROUND, smear = SMEAR_ON[kind], most = Math.min(1.1, 0.7 + 0.4 * dirt)
   const little = !!dishes?.some((d) => SMALL_BONES.of.has(d)) && dishes.every((d) => SMALL_BONES.of.has(d) || !WHOLE_FISH.has(d))
+  const fish = bones > 0 && !little ? dishes?.filter((d) => WHOLE_FISH.has(d) && !SMALL_BONES.of.has(d)) : undefined
   return (
     <group>
       <group scale={KIND_SCALE[kind]}>
@@ -74,8 +81,8 @@ function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks
           {/* (the bones of each fish eaten off it, picked clean, the head browned) */}
           {BONES_ON[kind].slice(0, Math.min(2, little ? bones * 2 : bones)).map(([x, z, yaw, size], i) => (
             <group key={`b${i}`} name="plate-bones" position={[x, floor + 0.005 + i * 0.005, z]} rotation-y={yaw} scale={little ? SMALL_BONES.size : size}>
-              <mesh geometry={BONES_GEO}><meshToonMaterial color="#efe6cf" /></mesh>
-              <mesh geometry={HEAD_GEO}><meshToonMaterial color="#8a5a30" /></mesh>
+              <mesh geometry={BONES_GEO} material={BONE_MAT} />
+              <FishHead id={fish?.[i]} />
             </group>
           ))}
         </>

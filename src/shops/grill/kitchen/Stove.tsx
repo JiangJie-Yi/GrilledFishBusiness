@@ -1,11 +1,15 @@
 import { memo, useEffect, useMemo, useRef, type RefObject } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useCarriedFrame } from '@/shops/grill/guestbar/carried'
 import { AT_PAN, DISH_OUT, eggSpread, IN_PAN, landedBy, LIT, potFill, rollAlong, rolledUp } from '@/game/staff/platerActs'
 import { TIPPED } from '@/game/staff/prepWork'
+import { careThing, COUNTER, FRY, restOf } from '@/game/staff/counterRound'
+import { oilCovered } from '@/game/service/counterCare'
 import { BASKET, basketHung, basketLeft, basketNow, basketPlace, foodIn, friedAt, PAN_TURN, panPlace, panSize, PANS, pansLeft, pansNow, PLACES } from './stoveMoves'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
+import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
+import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { inkModel, inkTogether } from '@/scene/render/inkHull'
 import { homeCopy, mergeByMaterial, plainColours } from '@/scene/render/StaticBatch'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
@@ -14,12 +18,16 @@ import { keep } from '@/game/system/hotKeep'
 import { getClock } from '@/ui/kit/clockStore'
 import { OIL_READY } from '@/game/kitchen/gas'
 import { finishS, stepOf } from '@/game/kitchen/station'
-import { ALONG, cookingAt, GRILL_OFFSET, KITCHEN_DROP, LAY, nameOver, WORK_TOP } from '@/shops/grill/bar'
+import { ALONG, cookingAt, GRILL_OFFSET, handOver, KITCHEN_DROP, LAY, nameOver, PREP_TRAY, WORK_TOP } from '@/shops/grill/bar'
+import { getEdit } from '@/shops/grill/edit'
 import { sizzleSound } from '@/shops/grill/sounds/chewSound'
 import { asPainted } from '@/shops/grill/roasting/foodLook'
+import { CARE, counterOut, coverLifted, endNow, newEnd } from './counterStore'
 import { oilWork } from './fryerOil'
 import { GAS } from './gasState'
 import { useStoveFood, type Stacked } from './stoveFood'
+import { DISH_SCALE, SERVED_FOOD, courseNow, gonOf } from './dishEaten'
+import { LEFT } from '@/game/guests/meal'
 
 /**
  * The work counter's gas stove (item 461, the owner's, 2026-11-21: 「這邊要細修，電鍋往左移，右邊加一個瓦斯爐灶，用平底鍋來煎料。」;
@@ -264,6 +272,8 @@ export const GasStove = memo(function GasStove() {
  * burner, its lamps, the drain cock), its flue behind with two baskets hung on the bar across it, a draining tray with its rack at its right. While the third cook fries (bar.ts's
  * KITCHEN.cooking): a basket off the bar and down into the oil, the oil boiling round it, a sizzle as it goes in and the bubbling heard after; lifted out at the end, shaken, hung up
  * to drip, and what's fried turned out onto the rack.
+ * Item 1989 (the owner's 「而且都沒人在，食材就這樣裸露。」): a folded steel cover for its oil, stood up behind the rack by day; put on it as the counter's put away for the night, the two baskets
+ * stood on the rack (game/staff/counterRound), off it before the doors open. A click in the shut shop has it off a while, by itself.
  */
 const FRYER_URL = import.meta.env.BASE_URL + 'models/fryer.glb'
 useGLTF.preload(FRYER_URL)
@@ -280,7 +290,18 @@ const RAW: Record<'Fries' | 'Tempura', THREE.Color> = { Fries: new THREE.Color(1
 /** the thermometer's needle: straight up at so many degrees, a degree a degree (blender/fryer.py's p_dial) */
 const NEEDLE_UP = 120
 
-const FRYER_SAYS = nameOver('【廚具】瓦斯油炸機', '左籃薯條、右籃天婦羅，炸好掛起來滴油')
+/** what of it goes for the night (item 1989): the baskets, the cover; put where a row of the rice-ball counter's has it, in the fryer's own measure */
+const SHUTS = ['basketL', 'basketR', 'cover'] as const, ROW = [0, 0, 0, 0, 0, 0, 0, 1]
+function fromCounter(o: THREE.Object3D, r: readonly number[]) {
+  o.position.set((r[1] - FRY.x) / FRY.by, (r[2] - COUNTER.top) / FRY.by, (r[3] - FRY.z) / FRY.by)
+  o.rotation.set(r[4], r[5], r[6], 'YXZ')
+}
+/** which of them lie as they do by day: all, the cover alone (a basket in the third cook's hand), none (somebody at it) */
+const ALL = () => true, COVER_ONLY = (i: number) => i === 2, NONE = () => false
+/** a click takes the cover off just now, or puts it on again: the counter put away, nobody at it */
+const coverTurns = () => CARE.out === false && !CARE.plan && !cookingAt('fryer')
+const FRYER_NAME = '【廚具】瓦斯油炸機', FRYER_DAY = '左籃薯條、右籃天婦羅，炸好掛起來滴油'
+const fryerSays = () => (!coverTurns() ? FRYER_DAY : coverLifted() ? `${FRYER_DAY}｜點一下：蓋上` : '收店後油鍋蓋起來了｜點一下：打開')
 
 export const Fryer = memo(function Fryer() {
   useStudio()
@@ -301,19 +322,24 @@ export const Fryer = memo(function Fryer() {
     })
     const of = (name: string) => r.getObjectByName(name)!, meshes = (names: RegExp) => { const l: THREE.Mesh[] = []; r.traverse((o) => { if ((o as THREE.Mesh).isMesh && names.test(o.name)) l.push(o as THREE.Mesh) }); return l }
     r.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = !/FryOil|FryGlow|FryMesh/.test((m.material as THREE.Material).name) })
-    const oil = of('FryerOil') as THREE.Mesh, glow = of('FryerGlow') as THREE.Mesh, ready = of('FryerReady') as THREE.Mesh, needle = of('FryerNeedle'), baskets = [of('FryerBasketL'), of('FryerBasketR')]
+    const oil = of('FryerOil') as THREE.Mesh, glow = of('FryerGlow') as THREE.Mesh, ready = of('FryerReady') as THREE.Mesh, needle = of('FryerNeedle'), baskets = [of('FryerBasketL'), of('FryerBasketR')], cover = of('FryerLid') as THREE.Mesh
     oil.renderOrder = 1
     ready.material = (ready.material as THREE.MeshBasicMaterial).clone()
     baskets.forEach((b, i) => PLACES.baskets[i].copy(b.position))
     // (a line round what's solid of it: none round a net's wires, the oil's face, the tank's inside)
     const line = inkTogether(meshes(/^(FryDeck|FryFlue|FryPanel|FryKnob|FryBezel|FryDrain|FryLever|FryHang|FryTap|FryHose|FryRose|FryUnion|FryerRack)/), { width: 0.0011, weld: true })
-    const lines = ['L', 'R'].map((k) => inkTogether(meshes(new RegExp(`^FryBasket${k}`)), { width: 0.0009, weld: true }))
-    // (what stands still one mesh a material; a basket one, its net and its line; the two of them one while they hang there)
-    mergeByMaterial(r, (o) => o === oil || o === glow || o === ready || o === needle || baskets.includes(o))
+    const lines = ['L', 'R'].map((k) => inkTogether(meshes(new RegExp(`^FryBasket${k}`)), { width: 0.0009, weld: true })), coverLine = inkTogether([cover], { width: 0.0009, weld: true })
+    // (what stands still one mesh a material; a basket one, its net and its line; the two of them and the cover one while they lie as they do by day, and another shut for the night)
+    mergeByMaterial(r, (o) => o === oil || o === glow || o === ready || o === needle || o === cover || baskets.includes(o))
     baskets.forEach((b, i) => { mergeByMaterial(b); if (lines[i]) b.add(lines[i]) })
+    if (coverLine) cover.add(coverLine)
     if (line) r.add(line)
     r.traverse((o) => { if ((o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.Material).name === 'FryMesh') { o.renderOrder = 4; o.castShadow = false } })
-    const hung = homeCopy(r, baskets)
+    const goes = [...baskets, cover], coverAt = { p: cover.position.clone(), q: cover.quaternion.clone() }, hung = homeCopy(r, goes)
+    goes.forEach((o, i) => fromCounter(o, restOf(SHUTS[i], true, PREP_TRAY)))
+    const shut = homeCopy(r, goes)
+    baskets.forEach((b, i) => { b.position.copy(PLACES.baskets[i]); b.quaternion.identity() })
+    cover.position.copy(coverAt.p); cover.quaternion.copy(coverAt.q)
     hung.home(true)
     // (what's fried: the chips, the tempura, without their plate's paper; a look of its own, paler till it's done)
     const own = asPainted(food.mat.clone())
@@ -323,7 +349,7 @@ export const Fryer = memo(function Fryer() {
     r.add(work.group)
     // (the marks the third cook goes by: the oil's middle, where he stands in the aisle)
     r.add(marker('fryer-top', 0, oil.position.y, 0), marker('fryer-front', 0, (FLOOR - TOP) / FRYER_SCALE, (FRYER_AT.along - STAND_ALONG) / FRYER_SCALE))
-    return { r, baskets, hung, oil, oilMat: oil.material as THREE.MeshStandardMaterial, oilY: oil.position.y, glow: glow.material as THREE.MeshBasicMaterial, ready: ready.material as THREE.MeshBasicMaterial,
+    return { r, baskets, goes, hung, shut, end: newEnd(), how: 0 as 0 | 0.5 | 1, oil, oilMat: oil.material as THREE.MeshStandardMaterial, oilY: oil.position.y, glow: glow.material as THREE.MeshBasicMaterial, ready: ready.material as THREE.MeshBasicMaterial,
       needle, needleAt: needle.quaternion.clone(), own, fries, tempura, work }
   }, [gltf, food])
   useEffect(() => () => { parts.work.letGo(); parts.own.dispose() }, [parts])
@@ -331,14 +357,28 @@ export const Fryer = memo(function Fryer() {
   // (item 1829: the basket in the third cook's hand (kitchen/stoveMoves), drawn as the pans are: let down into the oil by him before he goes off to
   // something else, up out of it as he's back, shaken, hung up to drip, tipped out onto the rack; it went down once he'd gone and was up again before he
   // was there)
+  // (item 1989: the three of them shut for the night, or in the hands of whoever's shutting it or opening it: put there as well as those hands are (counterWork: CARE.poses))
+  const shutting = useMemo(() => () => {
+    const how = parts.how = endNow(parts.end, 'fryer', oilCovered({ out: counterOut(), frying: !!cookingAt('fryer') || BASKET.down > 0.05, lifted: coverLifted() }))
+    CARE.covered = how > 0
+    if (how === 1) { parts.hung.home(false); parts.shut.home(true); return true }
+    parts.shut.home(false)
+    if (how === 0) return false
+    parts.hung.homeEach(NONE)
+    for (let i = 0; i < SHUTS.length; i++) fromCounter(parts.goes[i], careThing(parts.end.plan!, parts.end.t, SHUTS[i], ROW))
+    return true
+  }, [parts])
+  useEffect(() => { CARE.poses.add(shutting); return () => { CARE.poses.delete(shutting); CARE.covered = false } }, [shutting])
   useCarriedFrame(() => {
     const ck = cookingAt('fryer'), b = basketNow(ck)
     if (!ck) basketLeft()
     const hung = basketHung(b)
-    parts.hung.home(hung)
-    for (let i = 0; i < 2; i++) {
-      const g = parts.baskets[i]
-      if (hung || (b.side > 0) !== (i > 0)) { g.position.copy(PLACES.baskets[i]); g.quaternion.identity() } else basketPlace(b, g.position, g.quaternion, HAND)
+    if (!shutting()) {
+      parts.hung.homeEach(hung ? ALL : COVER_ONLY)
+      for (let i = 0; i < 2; i++) {
+        const g = parts.baskets[i]
+        if (hung || (b.side > 0) !== (i > 0)) { g.position.copy(PLACES.baskets[i]); g.quaternion.identity() } else basketPlace(b, g.position, g.quaternion, HAND)
+      }
     }
     // (in the oil from when it's all in: till then it's still what he tipped in (platerActing); taken up off the rack onto its plates)
     const on = !!ck && ck.t >= TIPPED.done && ck.t < ck.of - DISH_OUT.basket, f = ck?.id === 'Tempura' ? parts.tempura : parts.fries
@@ -379,13 +419,35 @@ export const Fryer = memo(function Fryer() {
     else if (FRYER.on && t - h.at > 1.8) { sizzleSound(2.6, 0.5, true); h.at = t }
     if (h.was && !FRYER.on) FRYER.fried++
     h.was = FRYER.on
+    if (over.current && fryerSays() !== over.current) setTip({ title: FRYER_NAME, hint: (over.current = fryerSays()) })
   })
+  /** what its tag says while it's pointed at (none: it's not); whether it was lit then as what's clicked is */
+  const over = useRef(''), lit = useRef(false)
+  const hands = useMemo(() => ({
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+      e.stopPropagation()
+      if (HOVER.paused) return
+      over.current = fryerSays()
+      if (coverTurns()) { lit.current = true; handOver.onPointerOver(e); glowOnly(parts.r) } else aimTip(e)
+      setTip({ title: FRYER_NAME, hint: over.current })
+    },
+    onPointerOut: (e: ThreeEvent<PointerEvent>) => {
+      if (lit.current) { lit.current = false; handOver.onPointerOut(e); glowLeave(parts.r) }
+      over.current = ''
+      if (!HOVER.paused) setTip(null)
+    },
+    onClick: (e: ThreeEvent<MouseEvent>) => {
+      if (getEdit().on || !coverTurns()) return
+      e.stopPropagation()
+      if (parts.how !== 0.5) CARE.liftedAt = coverLifted() ? -1e9 : CARE.clock
+    },
+  }), [parts])
   return (
     <group position={[at.x, TOP, at.z]} rotation-y={Math.atan2(-ALONG.x, -ALONG.z)} scale={FRYER_SCALE}>
       <primitive object={parts.r} />
       <group ref={steamOn} visible={false} position={[0, 0.02, -0.02]}><Steam width={0.17} height={0.34} opacity={0.3} layers={2} level={steam} face /></group>
       {/* (what shows of it over the counter since it's let in (item 513): its deck and panel, the baskets and their handles, the flue, the rack) */}
-      <mesh visible={false} position={[0.13, 0.06, 0.03]} {...FRYER_SAYS}><boxGeometry args={[0.6, 0.16, 0.48]} /></mesh>
+      <mesh visible={false} position={[0.13, 0.06, 0.03]} {...hands}><boxGeometry args={[0.6, 0.16, 0.48]} /></mesh>
     </group>
   )
 })
@@ -403,8 +465,6 @@ export const DISH_LOOK: Record<string, Stacked> = {
 export const dishOnTray = (id: string): 'plate' | 'omurice' | 'bowl' => { const on = DISH_LOOK[id]?.[0][0]; return on === 'SoupBowl' ? 'bowl' : on === 'OmuPlate' ? 'omurice' : 'plate' }
 /** how many can be drawn at once (at the places, at the counter, on the trays) */
 const SLOTS = 16
-/** their size in the bar's units (their model's metres) */
-const DISH_SCALE = 0.75
 
 type DishAt = { key: string; id: string; at: THREE.Vector3; yaw: number }
 const NO_DISHES: DishAt[] = []
@@ -419,6 +479,7 @@ export const KitchenDishes = memo(function KitchenDishes({ seat, moving }: { sea
   const { shapes, slots } = useMemo(() => {
     const shapes: Record<string, THREE.BufferGeometry> = {}
     for (const id in DISH_LOOK) shapes[id] = food.shape(DISH_LOOK[id])
+    SERVED_FOOD.food = food; SERVED_FOOD.look = DISH_LOOK
     const slots = Array.from({ length: SLOTS }, () => {
       const m = new THREE.Mesh(shapes.Tamagoyaki, food.mat)
       m.name = 'kitchen-dish'
@@ -438,7 +499,9 @@ export const KitchenDishes = memo(function KitchenDishes({ seat, moving }: { sea
       const s = slots[i], d = i < seat.length ? seat[i] : way[i - seat.length], shape = d && shapes[d.id]
       s.visible = !!shape
       if (!d || !shape) continue
-      s.geometry = shape
+      // (item 1947: at a place, with what's been eaten of it gone)
+      const left = i < seat.length ? LEFT.get(d.key) ?? 1 : 1
+      s.geometry = left < 1 ? courseNow(d.id)?.left[gonOf(d.id, left)] ?? shape : shape
       s.position.copy(d.at)
       // (made with its front, the near side of its plate, at +z: `yaw` has -z that way (GuestBar3D's dishYawOf; till item 1831 they were all set
       // down back to front, the ketchup and the row's cut faces toward the cook))

@@ -30,6 +30,7 @@ import { keepShoeWay, legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, s
 import { SHOE_BOW, shoeCabEnds, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
 import { backFace, stepBack } from '@/game/guests/shoeHands'
 import type { Dash } from '@/game/guests/condiments'
+import type { QrAct } from '@/game/guests/qrOrder'
 import type { StoolRest } from '@/game/staff/stoolTidy'
 import type { Stuck } from '@/game/service/closing'
 import type { GuestCatRun } from './guestCat'
@@ -79,9 +80,11 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   wipeAt?: number
   /** (item 1979) their mouth wiped, something for the owner held out to him over the bar (guestbar/parcelGift) */
   gave?: boolean
+  /** (item 1957) their phone out, or about to be, at their place (guestbar/qrScan): for what they'd like, off the card there; for what they've had, paid on it */
+  qr?: QrAct
   /** (item 1565) minded to get up (for the fridge, the toilet, or away in a huff) and waiting for their chopsticks to be laid down on the rest
    * first: up with them in hand, the pair had gone back onto the rest at once as they stood */
-  upFor?: 'fridge' | 'wc' | 'leave' | 'water'
+  upFor?: 'fridge' | 'wc' | 'leave' | 'water' | 'call'
   /** (item 1717) been for their cup of water at the dispenser (once a visit) */
   watered?: boolean
   /** (item 1777) found the dispenser dry when its bottle had been changed so many times (WATER_JUG.swaps): not up for water again till it's
@@ -96,6 +99,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** their drink, sipped now and then as they sit (the bar's clock): when this sip began (none under way: undefined), when the next is
    * due; how much of it's gone (0 to 1) */
   sipAt?: number; sipNext?: number; drunk?: number
+  /** (item 1947) this sip's gone down: what's left of their drink's told already */
+  sipHad?: boolean
   /** (item 1529) this sip a toast with the one they came with (paused for it as the drink's up: game/guests/motionCues), toasted already this
    * visit, its word said; when they began a stretch before getting up, done eating (-1: they don't) */
   toast?: boolean; toasted?: boolean; toastSaid?: boolean; stretchAt?: number
@@ -165,7 +170,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   // (item 1717: for a cup of water, the tap it's filled at; item 1792: what's known of it beat by beat (game/guests/waterErrand: whether a
   // cup came out of the tube, whether the taps were dry, whether it's taken back to their seat), where they stand to the tube, the taps and
   // the bin and what they face at each (the bar's frame, worked out as they come to it), and the beat they're at, told to their figure)
-  wc?: { who: 'm' | 'f' | 'drink' | 'water'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap
+  // (item 1951: or their phone gone in their pocket, taken over by the wall (./callTrip))
+  wc?: { who: 'm' | 'f' | 'drink' | 'water' | 'call'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap
     run?: WaterRun; spots?: WaterSpots; beat?: string
     /** (item 1931) at the drinks fridge: the leaf of its doors what they're after is behind (game/guests/fridgeHands), the very one their hand goes in to (its shelf, its
      * place along it, that from the middle; null: nothing left there for them), and whether they've had it; where they were as they got there and how they faced; and,
@@ -253,7 +259,8 @@ export const DOOR_STEP_IN_S = 0.35
 /** (their shoes go into the cupboard now: none left out on the genkan's stones) */
 export const NO_SHOES: { at: THREE.Vector3; turn: number; colour: string }[] = []
 /** the money a customer's just paid, over their head: rising a hand's width and fading in 1.6 s, following them */
-export function PayFloat({ text, follow, done }: { text: string; follow: () => THREE.Object3D | undefined; done: () => void }) {
+// (item 1957: and what's just been ordered by phone (`paper`), said by nobody)
+export function PayFloat({ text, paper = false, follow, done }: { text: string; paper?: boolean; follow: () => THREE.Object3D | undefined; done: () => void }) {
   const g = useRef<THREE.Group>(null)
   const t = useRef(0)
   const at = useMemo(() => new THREE.Vector3(), [])
@@ -266,7 +273,7 @@ export function PayFloat({ text, follow, done }: { text: string; follow: () => T
   })
   return (
     <group ref={g}>
-      <Html center zIndexRange={LABEL_Z} style={LABEL_STYLE}><span className="pay-float">{text}</span></Html>
+      <Html center zIndexRange={LABEL_Z} style={LABEL_STYLE}><span className={paper ? 'pay-float is-paper' : 'pay-float'}>{text}</span></Html>
     </group>
   )
 }

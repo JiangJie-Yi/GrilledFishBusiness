@@ -1,0 +1,119 @@
+import { expect } from 'vitest'
+import { feature, scenario } from './bdd'
+import { NATURE_IDS, type NatureId } from '@/data/natures'
+import { BOSS_SEES, IDLE_TALK, IDLE_TOPICS, PHONE_CAUGHT, PHONE_MUTTER, TALK_ENDS, type Say3 } from '@/data/idleTalk'
+import { CALL_MORE, CALL_NODS, PHONE_CALLS } from '@/data/phoneCalls'
+import { phoneHabit } from '@/game/people/phoneActs'
+import { deal, drops, IDLE_S, idleFor, idlePick, idleTopic, newPack, nextTalk, OWNER_BY, settles, type IdleAct, type IdleWho, type Pack } from '@/game/staff/idleActs'
+
+/** a die that goes the same way each time */
+const dice = (seed: number) => { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296 } }
+/** a night's worth of standing by for one of them: how much of the time they're at each */
+function night(who: IdleWho, can = { talk: true, tv: true, phone: true }, seed = 7, n = 4000) {
+  const r = dice(seed), at: Record<IdleAct, number> = { stand: 0, phone: 0, talk: 0, tv: 0 }
+  let last: IdleAct | null = null, all = 0
+  for (let i = 0; i < n; i++) {
+    const act = idlePick(who, can, last, r()), s = act === 'talk' ? 9 : idleFor(act, who.nature, r()), gap = idleFor('gap', who.nature, r())
+    at[act] += s; at.stand += act === 'stand' ? 0 : gap; all += s + (act === 'stand' ? 0 : gap)
+    last = act
+  }
+  for (const k of Object.keys(at) as IdleAct[]) at[k] /= all
+  return at
+}
+
+feature('員工沒事做的時候（第 1958、1959 項）', () => {
+  scenario('女店員閒下來多半在用手機，看最多的是短影音', ({ given, when, then, and }) => {
+    const w: { share?: number[]; like?: Record<string, number> } = {}
+    given('八種性格的女店員，旁邊有人、電視也開著', () => { w.share = NATURE_IDS.map((nature) => night({ nature, female: true }).phone) })
+    when('看她們拿手機時在做什麼', () => {
+      const like: Record<string, number> = {}
+      for (let i = 0; i < 4000; i++) { const h = phoneHabit(i * 37 + 5, { female: true, nature: NATURE_IDS[i % 8] }); like[h] = (like[h] ?? 0) + 1 / 4000 }
+      w.like = like
+    })
+    then('每一種性格都有一半以上的閒暇在手機上', () => { for (const s of w.share!) expect(s).toBeGreaterThan(0.5) })
+    and('平均超過六成', () => { expect(w.share!.reduce((a, b) => a + b, 0) / 8).toBeGreaterThan(0.6) })
+    and('短影音是最常看的，占四成以上', () => { expect(w.like!.shorts).toBeGreaterThan(0.4); for (const [k, v] of Object.entries(w.like!)) if (k !== 'shorts') expect(v).toBeLessThan(w.like!.shorts) })
+  })
+  scenario('男店員滑手機、閒聊、看電視、站著都有，沒有一樣占滿', ({ given, then, and }) => {
+    const w: { at?: Record<IdleAct, number>[] } = {}
+    given('八種性格的男店員', () => { w.at = NATURE_IDS.map((nature) => night({ nature, female: false })) })
+    then('每個人四樣都做過', () => { for (const a of w.at!) for (const k of ['phone', 'talk', 'tv', 'stand'] as const) expect(a[k]).toBeGreaterThan(0.03) })
+    and('手機都不到四分之三', () => { for (const a of w.at!) expect(a.phone).toBeLessThan(0.75) })
+  })
+  scenario('同樣沒事做，性格不同做的事也不同', ({ given, then, and }) => {
+    const at = {} as Record<NatureId, Record<IdleAct, number>>
+    given('八種性格各站一晚', () => { for (const n of NATURE_IDS) at[n] = night({ nature: n }) })
+    then('活潑的比害羞的愛聊天', () => { expect(at.sunny.talk).toBeGreaterThan(at.shy.talk * 2) })
+    and('害羞的比陽剛的常看手機', () => { expect(at.shy.phone).toBeGreaterThan(at.bold.phone * 1.3) })
+    and('愛作夢的看電視比急性子的久', () => { expect(at.dreamy.tv).toBeGreaterThan(at.hasty.tv * 1.5) })
+    and('急性子的最快拿出手機，冷靜的最慢', () => { for (const n of NATURE_IDS) { expect(settles('hasty')).toBeLessThanOrEqual(settles(n)); expect(settles('cool')).toBeGreaterThanOrEqual(settles(n)) } })
+  })
+  scenario('有事做就馬上收起來', ({ given, then, and }) => {
+    const calm = { idle: true, free: true, owner: 9, wanted: false }, w: { act?: IdleAct } = {}
+    given('正在滑手機的店員', () => { w.act = 'phone' })
+    then('沒事的時候繼續滑', () => { expect(drops(w.act!, calm)).toBe(false) })
+    and('有工作來、手上要拿東西、客人叫、老闆走到身邊，任何一樣都當下就收', () => {
+      expect(drops('phone', { ...calm, idle: false })).toBe(true)
+      expect(drops('phone', { ...calm, free: false })).toBe(true)
+      expect(drops('phone', { ...calm, wanted: true })).toBe(true)
+      expect(drops('phone', { ...calm, owner: OWNER_BY.away - 0.1 })).toBe(true)
+    })
+    and('閒聊、看電視遇到工作也一樣停下，老闆在旁邊倒是可以聊', () => {
+      expect(drops('talk', { ...calm, idle: false })).toBe(true); expect(drops('tv', { ...calm, wanted: true })).toBe(true)
+      expect(drops('talk', { ...calm, owner: 1 })).toBe(false)
+    })
+    and('老闆還在附近時不會又拿出來', () => { expect(OWNER_BY.out).toBeGreaterThan(OWNER_BY.away); const r = dice(3); for (let i = 0; i < 500; i++) expect(idlePick({ female: true, nature: 'shy' }, { talk: true, tv: true, phone: false }, null, r())).not.toBe('phone') })
+  })
+  scenario('旁邊沒人就不會自言自語地聊天，電視沒開就不會盯著電視', ({ given, then }) => {
+    const got = new Set<IdleAct>()
+    given('只有自己一個人、電視關著', () => { const r = dice(11); for (let i = 0; i < 2000; i++) got.add(idlePick({ nature: 'sunny' }, { talk: false, tv: false, phone: true }, null, r())) })
+    then('只會滑手機或站著', () => { expect([...got].sort()).toEqual(['phone', 'stand']) })
+  })
+  scenario('聊天的話題：電視在演什麼就聊什麼，不然聊時事或閒話', ({ given, then, and }) => {
+    const w: { on?: string[]; off?: string[] } = {}
+    given('電視正在播球賽，兩個人都看得到', () => { const r = dice(5); w.on = Array.from({ length: 2000 }, () => idleTopic('baseball', r())) })
+    and('另一次電視是關的', () => { const r = dice(6); w.off = Array.from({ length: 2000 }, () => idleTopic(null, r())) })
+    then('有球賽時大約一半在聊球賽，其餘是時事與閒話', () => { const n = w.on!.filter((t) => t === 'ball').length / 2000; expect(n).toBeGreaterThan(0.4); expect(n).toBeLessThan(0.6); expect(w.on).toContain('affairs'); expect(w.on).toContain('small') })
+    and('關著時不會聊電視', () => { expect(new Set(w.off)).toEqual(new Set(['small', 'affairs'])) })
+    and('鎖碼台不拿來聊', () => { const r = dice(9); for (let i = 0; i < 300; i++) expect(['small', 'affairs']).toContain(idleTopic('coded', r())) })
+  })
+  scenario('同一個話題，全部講過一輪以前不會重複', ({ given, then, and }) => {
+    const packs = new Map<string, Pack>()
+    given('每個話題都至少十二段', () => { for (const t of IDLE_TOPICS) expect(IDLE_TALK[t].length).toBeGreaterThanOrEqual(12) })
+    then('一輪裡每一段剛好一次，換下一輪時也不會連兩次同一段', () => {
+      const r = dice(21)
+      for (const t of IDLE_TOPICS) {
+        const n = IDLE_TALK[t].length
+        let last: unknown = null
+        for (let round = 0; round < 5; round++) {
+          const seen = new Set<unknown>()
+          for (let i = 0; i < n; i++) { const x = nextTalk(packs, t, r); expect(x).not.toBe(last); seen.add(x); last = x }
+          expect(seen.size).toBe(n)
+        }
+      }
+    })
+    and('只有一張牌也發得出來', () => { const p = newPack(); expect(deal(p, 1, Math.random)).toBe(0); expect(deal(p, 1, Math.random)).toBe(0) })
+  })
+  scenario('每一句三種語言都有，短得放得進一行', ({ given, then, and }) => {
+    const all: Say3[] = []
+    given('閒聊、時事、電視、結尾、對手機的嘀咕、被老闆看到、講電話的每一句', () => {
+      for (const t of IDLE_TOPICS) for (const k of IDLE_TALK[t]) { expect(k.length).toBeGreaterThanOrEqual(2); expect(k.length).toBeLessThanOrEqual(4); all.push(...k) }
+      for (const n of NATURE_IDS) all.push(...TALK_ENDS[n])
+      for (const l of Object.values(PHONE_MUTTER)) all.push(...l)
+      all.push(...PHONE_CAUGHT, ...BOSS_SEES, ...CALL_NODS, ...CALL_MORE)
+      for (const l of Object.values(PHONE_CALLS)) for (const s of l) { expect(s.says.length).toBeGreaterThanOrEqual(1); all.push(s.hello, ...s.says, s.bye) }
+    })
+    then('沒有空的，中文 18 字、日文 26 字、英文 60 字以內', () => {
+      for (const [zh, ja, en] of all) {
+        expect(zh.trim().length, zh).toBeGreaterThan(0); expect(ja.trim().length, zh).toBeGreaterThan(0); expect(en.trim().length, zh).toBeGreaterThan(0)
+        expect(zh.length, zh).toBeLessThanOrEqual(18); expect(ja.length, ja).toBeLessThanOrEqual(26); expect(en.length, en).toBeLessThanOrEqual(60)
+        expect(en, en).not.toMatch(/[　-鿿]/)
+      }
+    })
+    and('一個話題裡沒有兩段一樣的開頭', () => { for (const t of IDLE_TOPICS) expect(new Set(IDLE_TALK[t].map((k) => k[0][0])).size).toBe(IDLE_TALK[t].length) })
+    and('講電話的四種場合各至少十二段', () => { for (const l of Object.values(PHONE_CALLS)) expect(l.length).toBeGreaterThanOrEqual(12) })
+  })
+  scenario('每一段閒暇的長度像人：手機十幾秒到四十幾秒，急性子的短一點', ({ then }) => {
+    then('手機最短 16 秒、最長 44 秒；急性子的六成', () => { expect(idleFor('phone', 'cool', 0)).toBe(IDLE_S.phone[0]); expect(idleFor('phone', 'cool', 1)).toBe(IDLE_S.phone[1]); expect(idleFor('phone', 'hasty', 1)).toBeCloseTo(IDLE_S.phone[1] * 0.6) })
+  })
+})

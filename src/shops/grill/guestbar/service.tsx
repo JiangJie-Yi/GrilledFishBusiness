@@ -16,7 +16,7 @@ import { DOOR_STOPS } from '@/game/world/doorGround'
 import { TISSUE_REACH_MS, SINK_BIN, emptyOf, type DrinkId, platingOf } from '@/shops/grill/bar'
 import { SEAT } from '@/scene/people/FolkFigure'
 import { PEOPLE_SCALE, STAFF_SCALE } from './fixedSizes'
-import { BONES_GEO } from '@/shops/grill/kitchen/fishBones'
+import { BONES_GEO, BONE_MAT } from '@/shops/grill/kitchen/fishBones'
 
 /** the women's kinds, who use the women's toilet */
 export const HER = WOMEN
@@ -210,7 +210,7 @@ export const WIPE_IN = 0.39
  * place, it read as going in and out) */
 export const PAPER_LEAN = 0.2, LEAN_FROM = 0.75, LEAN_FULL = 1.5
 /** a folded paper's thickness in the stack, and how high one's lifted off its place taken up (or carried over it to be laid); in from its
- * near edge where it's held (the paper's own units, barTableware's SHIKI_W and SHIKI_D) */
+ * near edge where it's held (the paper's own units, placemats' SHIKI_W and SHIKI_D) */
 export const STACK_EACH = 0.0025, PAPER_LIFT = 0.05, PAPER_GRIP_IN = 0.03
 /** the cloth's middle under the middle of the hand that holds it (the bar's units): under the palm, the hand pressed most of a centimetre into it as it
  * wipes (item 1406: 1.8 cm, and it was inside the hand, the hand through it into the bar's top) */
@@ -514,7 +514,7 @@ export const SIPS = 4
 // (a done-with plate's bones, and the plater's rice bowl, first shown mid-shift: their shaders made with the rest at load (scene/Prewarm))
 {
   const g = new THREE.Group()
-  g.add(new THREE.Mesh(BONES_GEO, new THREE.MeshToonMaterial({ color: '#efe6cf' })))
+  g.add(new THREE.Mesh(BONES_GEO, BONE_MAT))
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0255, 0.0255, 0.006, 14), new THREE.MeshToonMaterial({ color: '#b98b56', side: THREE.DoubleSide })))
   warmLater(g)
 }
