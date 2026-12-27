@@ -17,7 +17,7 @@ import { BOSS_DRINK, BOSS_TASTE } from '@/shops/grill/staff/Boss'
 import { COMMUTERS, turnEase } from '@/shops/grill/staff/commuteWalk'
 import { FIRST_LINE, firstLineIn, SECOND_LINE, secondLineIn, waitLag } from '@/shops/grill/staff/ownerHands'
 import { LANTERN_WALKER, STONE_CANDLE } from './candleParts'
-import { DOOR, IN_BY } from './doorBoxes'
+import { DOOR, IN_BY, leftOut } from './doorBoxes'
 import { standAt, staffStand, type OwnerPose } from './doorStand'
 import { STAFF_SCALE } from './fixedSizes'
 import { along, facing, onFloor, runOf } from './ownerTrip'
@@ -27,6 +27,8 @@ import { SPEED } from './walking'
 /** how often he looks whether he's wanted (ms); open, not till the first moments are over; out on it no longer than this (s of the game: a morning's three vans); home, the longest he's
  * turned for before his own figure's there again (s) */
 const TRY_MS = 300, OPEN_SETTLE_MS = 9000, LONGEST = 400, HOME_TURN = 1.2
+/** (ms) how long one's left out there, the doors open, before what's on his board waits for it */
+const LEFT_MS = 15000
 /** a little quicker on his feet than at his unhurried rounds: somebody's stood waiting for him */
 const BRISK = 1.35
 /** bent to a stack, and to the board (ownerWalker's StoopShape) */
@@ -36,7 +38,7 @@ type Leg = { pts: THREE.Vector3[]; cum: number[]; d: number; yaw: number }
 type Round = { leg: Leg | null; back: boolean; trip: PortTrip | null; age: number; homeYaw: number; turned: number }
 const ROUND = keep(import.meta.hot, 'boxRound', { current: null as Round | null })
 const CROSS: Crossing = { gate: -1, to: 0, side: 0 }, AT = new THREE.Vector3(), GO = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Vector3()
-let tried = 0, waits = false
+let tried = 0, waits = false, leftFrom = 0
 
 const clear = (o: THREE.Object3D) => { const ud = o.userData; ud.holdR = ud.holdL = undefined; ud.stoop = false; ud.armOut = false; delete ud.staffId }
 /** let go of (his figure's gone, or he's been out too long): his own back at his place, what he had in his arms back by the door */
@@ -56,8 +58,8 @@ function mayLeave(now: number) {
   if (bossAway() || BOSS_TASTE.at || BOSS_DRINK.at || now - OWNER_AT.hereAt > 600 || HOOD_DUTY.wait || CAT_FEED.coming || SELF_GRILL.on || SHOP.leaving) return false
   return SHOP.open ? now - SHOP.openedAt > OPEN_SETTLE_MS && !busy() : OWNER_GRILL.over === 0 && !(OWNER_GRILL.lit && VIEW_NOW.id === 'grill')
 }
-/** his fire wants him, the doors open: something on it, or on his board to go on */
-const busy = () => SHOP.open && (OWNER_GRILL.over > 0 || OWNER_GRILL.onBoard > 0)
+/** his fire wants him, the doors open: something on it, or on his board to go on (that can wait a minute once a stack's been left out by the door a while, nobody else in to carry it) */
+const busy = () => SHOP.open && (OWNER_GRILL.over > 0 || (OWNER_GRILL.onBoard > 0 && performance.now() - leftFrom < LEFT_MS))
 /** out on it and wanted at his fire, or at something else of his that's waited: home after this one */
 const calledHome = () => busy() || isDue(OWNER_DUE, performance.now())
 
@@ -75,8 +77,9 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THRE
   if (now - tried < TRY_MS) { if (waits) ownerWaited('boxes'); return false }
   tried = now
   waits = false
+  if (DOOR.stock.in || !leftOut()) leftFrom = now
   const boss = scene.getObjectByName('BossFollow'), fl = DOOR.scene?.frame, may = OWNER_OUT.by === null && mayLeave(now)
-  DOOR.owner = { in: !bossAway() && now - OWNER_AT.hereAt <= 600, free: may }
+  DOOR.ownerFree = may
   DOOR.ownerAt = now
   if (!may || !boss || !fl || !portWanted('owner')) return false
   par.updateWorldMatrix(true, false); boss.updateWorldMatrix(true, false); fl.updateWorldMatrix(true, false)
@@ -128,7 +131,7 @@ export function boxRound(o: THREE.Object3D, par: THREE.Object3D, dt: number, now
   const sc = DOOR.scene
   if (r.age > LONGEST || OWNER_OUT.by !== 'boxes' || !sc) { dropBoxRound(o); return false }
   STONE_CANDLE.holdFire = SHOP.open
-  DOOR.owner = { in: true, free: !(r.trip && calledHome()) }
+  DOOR.ownerFree = !(r.trip && calledHome())
   DOOR.ownerAt = now
   const ud = o.userData
   o.visible = true

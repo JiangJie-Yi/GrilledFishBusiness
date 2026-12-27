@@ -3,10 +3,12 @@
 // orders themselves (stock/onOrder), so they're there with the van long gone, and after the page is loaded again. And what those of the shop's have to do with one another over them:
 // who has which stack, who's in past the counter's end. Drawn by guestbar/delivery each frame, carried by guestbar/porter. No React.
 import * as THREE from 'three'
+import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { DOOR_COLUMNS, type BoxKind, type Order } from '@/game/stock/deliveries'
 import { columnOf, levelOf, stacksOf, type Hand, type Hands, type Stack } from '@/game/stock/doorStack'
 import { LOTS_MOST, smooth } from '@/game/stock/vanRun'
 import { keep } from '@/game/system/hotKeep'
+import { OWNER_VIEW } from '@/scene/kit/viewNow'
 import { TILL_STATE, type Counter } from '@/shops/grill/bar'
 import { ON_ORDER } from '@/shops/grill/stock/onOrder'
 import { managerSat } from '@/shops/grill/till/paying'
@@ -18,16 +20,19 @@ import { VAN_NOW } from './vanNow'
 export type Way = { pts: THREE.Vector3[]; front: number; far: number; door: number; cut: number; sign: THREE.Vector3; lane: number; gate: THREE.Vector3; back: number; spots: THREE.Vector3[]; stands: THREE.Vector3[] }
 
 /** the three columns by the front door (the room floor's frame, measured in the shop): on the gravel at the foot of its steps, before the stone lantern: clear of the menu board to the left
- * and of those going up the steps and those waiting out the rain on them to the right; their boxes end on to the shop, so three stand there; and where one stands to them, out on the
+ * (5 cm between) and of those going up the steps and those waiting out the rain on them to the right; their boxes end on to the shop, so three stand there; and where one stands to them, out on the
  * earth between the gravel and the road */
-const COLS = [-0.05, 0.175, 0.4] as const, COL_Z = 4.57, STAND_Z = 4.925
+const COLS = [0, 0.225, 0.45] as const, COL_Z = 4.57, STAND_Z = 4.925
 export const COL_YAW = Math.PI / 2
 /** which way whoever's at them faces */
 export const TO_SHOP = Math.PI
 export const colX = (place: number) => COLS[columnOf(place)], COL = { z: COL_Z, stand: STAND_Z } as const
-/** signed for before them, the driver to the left, by his truck's side, whoever signs to the right, by the door's: face to face, an arm's length each (`i`: how far along the way in); and at
- * the till, up on the small step where those paying stand */
-export const MEET = { driver: { x: 0.08, z: 4.98 }, signer: { x: 0.78, z: 4.95, i: 2.5 }, till: { x: 0.42, z: 2.85 } } as const
+/** signed for a step out from them, the driver to the left, by his truck's side, whoever signs to the right, by the door's: face to face, an arm's length each (`i`: how far along the way in),
+ * with room between them and the stacks for another to take one up meanwhile; and at the till, up on the small step where those paying stand */
+export const MEET = { driver: { x: 0.08, z: 5.38 }, signer: { x: 0.78, z: 5.36, i: 2.5 }, till: { x: 0.42, z: 2.85 } } as const
+/** the ground right before the stacks (the floor's x and z, from and to): one at a time on it, the driver putting his down or one of the shop's own taking one up (from the counter's end on it's
+ * his); and where the driver waits for it, a step off to his own side */
+export const BEFORE = { x: [-0.46, 0.88], z: [4.62, 5.2], driver: { x: -0.52, z: 4.98 } } as const
 /** in the shop, a few steps in from the genkan: where the owner comes to it from his fire, and goes home from */
 export const IN_BY = { x: 1.03, z: 2.3, i: 7.5 } as const
 
@@ -48,23 +53,36 @@ export const DOOR = keep(import.meta.hot, 'DOOR_BOXES', {
   /** the stacks somebody's on their way to, or has (doorStack's stackKey): whose, and whether it's off its pile, in their arms */
   held: new Map<string, { by: string; up: boolean }>(),
   floor: [] as Pile[],
-  /** the stock keeper as his own frame last had him; the owner likewise (guestbar/boxRound) */
+  /** the stock keeper as his own frame last had him; whether the owner could leave what he's at for it, as guestbar/boxRound last had it */
   stock: { in: false, rest: false, free: false } as Hand, stockAt: -1e9,
-  owner: { in: false, free: false } as Hand, ownerAt: -1e9,
+  ownerFree: false, ownerAt: -1e9,
   /** (ms) who's in past the counter's end with a stack just now, or on their way out again: one at a time there */
   inside: '', insideAt: -1e9,
+  /** (ms) and who's on the ground before the stacks (BEFORE) */
+  stand: '', standAt: -1e9,
 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __door: DOOR })
 const FRESH = 500
+/** the owner up, and down in the shop: at his place, or out on whichever of his rounds */
+const ABOVE = new Set(['up', 'upstairs', 'bathUp', 'bathing', 'visitUp', 'visiting', 'safeUp', 'safing'])
+const ownerIn = () => BOSS_BODY.bed === 'off' && !ABOVE.has(OWNER_VIEW.phase)
 /** the three who may see to it, as things stand */
 export function handsNow(): Hands {
   const now = performance.now(), gone: Hand = { in: false, free: false }
   return {
     manager: managerSat() ? { in: true, free: TILL_STATE.k < 0 } : gone,
-    owner: now - DOOR.ownerAt < FRESH ? DOOR.owner : gone,
+    owner: { in: ownerIn(), free: now - DOOR.ownerAt < FRESH && DOOR.ownerFree },
     stock: now - DOOR.stockAt < FRESH ? DOOR.stock : gone,
   }
 }
+/** whether the ground before the stacks is `by`'s just now, or nobody's and so his from now on: asked again each frame he's on his way on to it, and while he's there */
+export function standMine(by: string): boolean {
+  const now = performance.now()
+  if (DOOR.stand !== by && now - DOOR.standAt < 300) return false
+  DOOR.stand = by; DOOR.standAt = now
+  return true
+}
+export const onStand = (x: number, z: number) => x > BEFORE.x[0] && x < BEFORE.x[1] && z > BEFORE.z[0] && z < BEFORE.z[1]
 /** the keys of the stacks spoken for; of those, the ones off their pile */
 export const heldKeys = () => new Set(DOOR.held.keys())
 export const upKeys = () => new Set([...DOOR.held].filter(([, h]) => h.up).map(([k]) => k))

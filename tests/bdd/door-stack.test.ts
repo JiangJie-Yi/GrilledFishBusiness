@@ -1,9 +1,11 @@
 // (item 1999, the owner's 「貨物運送改成送到門口即可，會由掌櫃簽收，如掌櫃不在由老闆，若老闆不在再由倉儲，然後最後是倉儲搬進儲藏室。」)
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { boxesLeft, carryIn, DOOR_COLUMNS as COLUMNS, DOOR_PLACES as PLACES, goodsOfOrder, ordersText, packed, readOrders, skippedTo, stageOf, type Order, type Orders, type Van } from '@/game/stock/deliveries'
+import { APART, boxesLeft, carryIn, DOOR_COLUMNS as COLUMNS, DOOR_PLACES as PLACES, goodsOfOrder, ordersText, packed, readOrders, skippedTo, stageOf, type Order, type Orders, type Van } from '@/game/stock/deliveries'
 import { allDown, allInBy, calledFor, columnOf, freePlaces, levelOf, nextStack, placesFor, setDown, SIGN_WAIT, signFor, stacksOf, TOGETHER, toTheDoor, whoCarries, whoSigns, type Hands } from '@/game/stock/doorStack'
+import { WANTED_AT } from '@/game/stock/usePace'
 import { lotsOf } from '@/game/stock/vanRun'
+import { OPEN_AT } from '@/game/world/hours'
 
 const order = (id: number, van: Van, due: number, goods: Record<string, number>): Order => ({ id, van, boxes: packed(goods), paid: 100, at: due - 60, due })
 const FISH = { Salmon: 40, Aji: 40, Saury: 40, Rice: 40 }, BEER = { 'drink:beer': 48, 'drink:cola': 24 }
@@ -96,7 +98,13 @@ feature('貨送到門口（第 1999 項）', () => {
       expect(whoCarries(about({ free: false }, { free: false }, null), 2, true)).toEqual([])
       expect(whoCarries(about({}, {}, {}), 0, true)).toEqual([])
     })
-    and('車到的時候沒有人能搬，送貨員照舊的路搬進倉庫', () => { expect(toTheDoor(about(null, { free: false }, null))).toBe(false); expect(toTheDoor(about({}, { free: false }, null))).toBe(false); expect(toTheDoor(about(null, {}, null))).toBe(true); expect(toTheDoor(about(null, { free: false }, {}))).toBe(true) })
+    and('還沒開店，老闆在店裡忙別的（煮自己的飯、點石燈籠）：照樣放門口，他忙完就來', () => { expect(toTheDoor(about(null, { free: false }, null), false)).toBe(true) })
+    and('營業中爐上走不開、也沒有倉儲，或老闆還沒起床：送貨員照舊的路搬進倉庫', () => {
+      expect(toTheDoor(about(null, { free: false }, null), true)).toBe(false)
+      expect(toTheDoor(about({}, { free: false }, null), true)).toBe(false)
+      expect(toTheDoor(about(null, null, null), false)).toBe(false)
+    })
+    and('營業中老闆有空、或倉儲在，就放門口', () => { expect(toTheDoor(about(null, {}, null), true)).toBe(true); expect(toTheDoor(about(null, { free: false }, {}), true)).toBe(true) })
   })
 
   scenario('先搬食材，冰的最先；別人手上的不搶', ({ given, then, and }) => {
@@ -148,9 +156,11 @@ feature('貨送到門口（第 1999 項）', () => {
     })
   })
 
-  scenario('三家一起在 15:00 到，也趕得上 16:30 開店', ({ then, and }) => {
-    const vans = (...lots: number[]) => lots.map((n, i) => ({ due: DUE + 18 * i, lots: n }))
-    then('平常的量（食材三趟、飲料兩趟、耗材兩趟），倉儲 15:45 到以前老闆先搬', () => { expect(allInBy(vans(3, 2, 2), [DUE, DUE + 45])).toBeLessThanOrEqual(16 * 60 + 30) })
-    and('食材那一台，老闆一個人搬也早早就進冰箱', () => { expect(allInBy(vans(3), [DUE])).toBeLessThanOrEqual(DUE + 75) })
+  scenario('隔天的貨 14:45 起一台接一台到，趕得上 16:30 開店', ({ then, and }) => {
+    const vans = (...lots: number[]) => lots.map((n, i) => ({ due: WANTED_AT + APART * i, lots: n })), crewIn = 15 * 60 + 50
+    then('平常的量（食材三趟、飲料兩趟、耗材兩趟），倉儲到以前老闆先搬：開店前全部進倉庫', () => { expect(allInBy(vans(3, 2, 2), [WANTED_AT, crewIn])).toBeLessThanOrEqual(OPEN_AT) })
+    and('15:00 才到就來不及，所以提早一刻鐘', () => { expect(allInBy(vans(3, 2, 2).map((v) => ({ ...v, due: v.due + 15 })), [WANTED_AT, crewIn])).toBeGreaterThan(OPEN_AT) })
+    and('食材那一台最先到，老闆一個人搬也在開店前半小時就進冰箱', () => { expect(allInBy(vans(3), [WANTED_AT])).toBeLessThanOrEqual(OPEN_AT - 30) })
+    and('三台都裝得滿滿的，最後幾疊開店後倉儲接著搬，17:00 前搬完', () => { expect(allInBy(vans(3, 3, 3), [WANTED_AT, crewIn])).toBeLessThanOrEqual(17 * 60) })
   })
 })

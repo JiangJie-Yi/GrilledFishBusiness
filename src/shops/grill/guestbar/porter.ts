@@ -15,7 +15,7 @@ import { boxDown } from '@/shops/grill/sounds/vanSound'
 import { COMMUTERS, turnToward } from '@/shops/grill/staff/commuteWalk'
 import { boxIn, goodsSaid, ON_ORDER } from '@/shops/grill/stock/onOrder'
 import { holdAt, newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Hold, type Walk } from './courierWalk'
-import { carryPose, COL, COL_YAW, colX, DOOR, dropFloor, footOf, gripAt, handsNow, heightOf, heldKeys, IN_BY, keepFloor, layStack, leftOut, MEET, slotsFor, TO_SHOP, upKeys, type Pose, type Way } from './doorBoxes'
+import { BEFORE, carryPose, COL, COL_YAW, colX, DOOR, dropFloor, footOf, gripAt, handsNow, heightOf, heldKeys, IN_BY, keepFloor, layStack, leftOut, MEET, onStand, slotsFor, standMine, TO_SHOP, upKeys, type Pose, type Way } from './doorBoxes'
 import { DOOR_BOUND } from './shopFront'
 import { DOOR_ASK, laneOthers, SIGNING, VAN_NOW } from './vanNow'
 import { LANE_TAKEN, ownerInLane } from './walking'
@@ -29,8 +29,9 @@ const TAKES = { down: 0.3, hold: 0.16, up: 0.5, set: 0.62, rise: 0.22 } as const
  * further out */
 const ARM: Readonly<Record<Porter, { out: number; up: number; tall: number }>> = { stock: { out: 0.296, up: 0.17, tall: 0.1 }, owner: { out: 0.37, up: 0.2, tall: 0.13 } }
 const OVER = 0.035
-/** the longest he waits (s): at the front door for those coming the other way, by the counter's end for whoever's carrying in before him, before the stock room for its lane */
-const WAITS = { door: 5, by: 9, lane: 9 } as const
+/** the longest he waits (s): at the front door for those coming the other way, by the counter's end for whoever's carrying in before him, before the stock room for its lane; at the aisle's end
+ * till there's room out there for him, or out there for the other of them to be by */
+const WAITS = { door: 5, by: 9, lane: 9, out: 14 } as const
 /** in by the counter's end (the floor's x and z), out of the way of those coming out along the first aisle; past there one of them at a time */
 const LET_BY = { x: 0.66, z: 2.2 } as const, INSIDE_Z = 1.76
 /** the last of his way faced square to where he's going */
@@ -63,7 +64,7 @@ export function portWanted(who: Porter): boolean {
   if (asked(who)) return true
   if (!leftOut()) return false
   // (the stock keeper doesn't set out along the aisle against one coming in along it with their arms full)
-  return whoCarries(handsNow(), leftOut(), SHOP.open).includes(who) && (who !== 'stock' || performance.now() - DOOR.insideAt > 300) && !!nextStack(ON_ORDER.orders.list, heldKeys(), upKeys())
+  return whoCarries(handsNow(), leftOut(), SHOP.open) === who && (who !== 'stock' || performance.now() - DOOR.insideAt > 300) && !!nextStack(ON_ORDER.orders.list, heldKeys(), upKeys())
 }
 /** he sets out from `at` (the floor's frame), `i` along the way in */
 export function newPort(who: Porter, id: string, at: THREE.Vector3, yaw: number, i: number, home: PortTrip['home']): PortTrip {
@@ -92,9 +93,16 @@ function along(w: Way, a: number, b: number) {
   return { out, ks }
 }
 function go(T: PortTrip, w: Way, aim: PortTrip['aim'], to: THREE.Vector3, i: number) {
-  const { out, ks } = along(w, T.i, i), inward = T.i < i, n = (k: number) => ks.indexOf(k) + 1, holds: Hold[] = [], door = ks.includes(w.door) && ks.includes(w.far)
-  if (inward && door) holds.push(holdAt(n(w.far - 1), WAITS.door, (t) => DOOR_ASK.waits(false, t)))
-  if (!inward && door && ks.includes(w.cut)) holds.push(holdAt(n(w.cut), WAITS.door, (t) => DOOR_ASK.waits(true, t)))
+  const { out, ks } = along(w, T.i, i), inward = T.i < i, holds: Hold[] = [], door = ks.includes(w.door) && ks.includes(w.far)
+  // (the owner, setting out from in there: by the counter's end first, while there's no room out there for him)
+  const aside = !inward && door && !ks.includes(w.cut) && staysIn(T, aim), n = (k: number) => ks.indexOf(k) + (aside ? 2 : 1)
+  if (aside) { out.unshift(new THREE.Vector3(LET_BY.x, 0, LET_BY.z)); holds.push(holdAt(1, WAITS.out, (t) => staysIn(T, aim) || DOOR_ASK.waits(true, t))) }
+  // (signed for, from where he stood for that: once the other of them's by with his, out or in, and the ground before the stacks is his or the door's clear)
+  const edge = T.at.z > BEFORE.z[1]
+  if (edge) holds.push(holdAt(0, WAITS.out, (t) => otherBy(T) || (aim === 'stack' ? !standMine(T.id) : door && DOOR_ASK.waits(false, t))))
+  if (inward && door && !edge) holds.push(holdAt(n(w.far - 1), WAITS.door, (t) => DOOR_ASK.waits(false, t)))
+  // (out: at the aisle's end till there's room for him out there)
+  if (!inward && door && ks.includes(w.cut)) holds.push(holdAt(n(w.cut + 1), WAITS.out, () => staysIn(T, aim)), holdAt(n(w.cut), WAITS.door, (t) => DOOR_ASK.waits(true, t) || (aim === 'stack' && !standMine(T.id))))
   if (inward && ks.includes(w.lane)) holds.push(holdAt(n(w.lane), WAITS.lane, () => !laneFree(T)))
   T.walk = newWalk([T.at.clone(), ...out, to.clone()], T.load?.up ? PACE.loaded : PACE.empty, holds, door ? (inward ? [n(w.far), n(w.door)] : [n(w.door), n(w.far)]) : null)
   T.i = i; T.aim = aim
@@ -107,7 +115,7 @@ function aimNext(T: PortTrip) {
   const w = DOOR.scene?.way()
   if (!w) { T.aim = 'home'; phase(T, 'home'); return }
   if (asked(T.who)) { go(T, w, 'meet', P.set(MEET.signer.x, 0, MEET.signer.z), MEET.signer.i); return }
-  const s = whoCarries(handsNow(), leftOut(), SHOP.open).includes(T.who) ? nextStack(ON_ORDER.orders.list, heldKeys(), upKeys()) : null
+  const s = whoCarries(handsNow(), leftOut(), SHOP.open) === T.who ? nextStack(ON_ORDER.orders.list, heldKeys(), upKeys()) : null
   if (s) {
     const o = ON_ORDER.orders.list.find((x) => x.id === s.id)!, kinds = s.boxes.map((k) => o.boxes[k].kind)
     DOOR.held.set(s.key, { by: T.id, up: false })
@@ -128,6 +136,19 @@ function laneFree(T: PortTrip) {
 }
 /** another of them in past the counter's end just now */
 const othersIn = (T: PortTrip) => DOOR.inside !== T.id && performance.now() - DOOR.insideAt < 300
+const otherOf = (T: PortTrip) => TRIPS.get(T.who === 'stock' ? 'owner' : 'stock')
+/** no room out there for him: the other of them there for a stack, or before him on his way to it, or on his way in with it and not stood aside yet for those coming out; and for a stack
+ * himself, the driver at them, his arms full */
+function staysIn(T: PortTrip, aim: PortTrip['aim']) {
+  const o = otherOf(T)
+  if (o && ((o.aim === 'stack' && o.at.z > T.at.z) || (o.aim === 'store' && o.load?.up && o.at.z > LET_BY.z - 0.3 && !(o.did.has('by') && o.walk!.d > o.walk!.at[1] - 0.1)))) return true
+  return aim === 'stack' && !standMine(T.id)
+}
+/** the other of them between the aisle and the stacks, on his way out for one or in with it (stood waiting in there for him to be by: not) */
+function otherBy(T: PortTrip) {
+  const o = otherOf(T)
+  return !!o && ((o.aim === 'stack' && o.at.z > 1.6 && !(o.phase === 'walk' && o.at.z < 2.6 && (o.walk?.v ?? 0) < 0.05)) || (o.aim === 'store' && o.at.z > 3.3))
+}
 
 /** by the front door and the stock room's doorway: known to those who'd go through them */
 function atDoors(T: PortTrip, w: Way, o: THREE.Object3D, now: number) {
@@ -229,6 +250,7 @@ export function portStep(T: PortTrip, o: THREE.Object3D, dt: number, now: number
     case 'home': endPort(T, o); return false
   }
   T.walking = T.phase === 'walk' && !!T.walk && T.walk.v > 0.12
+  if (T.aim === 'stack' ? T.at.z > LET_BY.z + 0.1 || (T.at.z > INSIDE_Z && T.walking) : T.aim === 'store' && onStand(T.at.x, T.at.z)) standMine(T.id)
   atDoors(T, w, o, now)
   arms(T, w, dt, bob)
   return true
