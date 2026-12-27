@@ -12,6 +12,8 @@ import { stepOf } from '@/game/kitchen/station'
 import { ALONG, cookingAt, GRILL_OFFSET, KITCHEN_DROP, LAY, nameOver, WORK_TOP } from '@/shops/grill/bar'
 import { sizzleSound } from '@/shops/grill/sounds/chewSound'
 import { useStoveFood, type Stacked } from './stoveFood'
+import { DISH_SCALE, SERVED_FOOD, courseNow, gonOf } from './dishEaten'
+import { LEFT } from '@/game/guests/meal'
 
 /**
  * The work counter's gas stove (item 461, the owner's, 2026-11-21: 「這邊要細修，電鍋往左移，右邊加一個瓦斯爐灶，用平底鍋來煎料。」;
@@ -324,8 +326,6 @@ export const DISH_LOOK: Record<string, Stacked> = {
 export const dishOnTray = (id: string): 'plate' | 'omurice' | 'bowl' => { const on = DISH_LOOK[id]?.[0][0]; return on === 'SoupBowl' ? 'bowl' : on === 'OmuPlate' ? 'omurice' : 'plate' }
 /** how many can be drawn at once (at the places, at the counter, on the trays) */
 const SLOTS = 16
-/** their size in the bar's units (their model's metres) */
-const DISH_SCALE = 0.75
 
 type DishAt = { key: string; id: string; at: THREE.Vector3; yaw: number }
 const NO_DISHES: DishAt[] = []
@@ -340,6 +340,7 @@ export const KitchenDishes = memo(function KitchenDishes({ seat, moving }: { sea
   const { shapes, slots } = useMemo(() => {
     const shapes: Record<string, THREE.BufferGeometry> = {}
     for (const id in DISH_LOOK) shapes[id] = food.shape(DISH_LOOK[id])
+    SERVED_FOOD.food = food; SERVED_FOOD.look = DISH_LOOK
     const slots = Array.from({ length: SLOTS }, () => {
       const m = new THREE.Mesh(shapes.Tamagoyaki, food.mat)
       m.name = 'kitchen-dish'
@@ -359,7 +360,9 @@ export const KitchenDishes = memo(function KitchenDishes({ seat, moving }: { sea
       const s = slots[i], d = i < seat.length ? seat[i] : way[i - seat.length], shape = d && shapes[d.id]
       s.visible = !!shape
       if (!d || !shape) continue
-      s.geometry = shape
+      // (item 1947: at a place, with what's been eaten of it gone)
+      const left = i < seat.length ? LEFT.get(d.key) ?? 1 : 1
+      s.geometry = left < 1 ? courseNow(d.id)?.left[gonOf(d.id, left)] ?? shape : shape
       s.position.copy(d.at)
       // (made with its front, the near side of its plate, at +z: `yaw` has -z that way (GuestBar3D's dishYawOf; till item 1831 they were all set
       // down back to front, the ketchup and the row's cut faces toward the cook))

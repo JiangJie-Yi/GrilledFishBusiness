@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { GRASP_K, LAY_K, PUT_S, TAKE_S, chopStep, chopsMoving, chopsOut, chopsReady, chopsUp, newChopHold, wantsChops, type ChopHold, type ChopWant } from '@/game/guests/chopHold'
+import { ACT_FIRST_S, ACT_FIRST_SHOP_S, GRASP_K, LAY_K, PUT_S, TAKE_S, actFirst, chopStep, chopsMoving, chopsOut, chopsReady, chopsUp, newChopHold, wantsChops, type ChopHold, type ChopWant } from '@/game/guests/chopHold'
 
 /** `s` seconds on at 60 frames a second, `want` the whole while: each frame's hold, copied */
 function run(h: ChopHold, want: boolean | ((t: number) => boolean), s: number) {
@@ -98,6 +98,13 @@ feature('客人吃東西先從筷架拿筷子，吃完或喝飲料前放回去�
       expect(wantsChops({ ...SAT, sat: false })).toBe(false)
       expect(wantsChops({ ...SAT, eating: false })).toBe(false)
     })
+  })
+
+  scenario('菜上桌高興（或不滿）的那一下，手先舉起來，但馬上就去拿筷子（第 1947 項）', ({ then, and }) => {
+    then('剛開始的那一刻手在歡呼，還不拿筷子', () => { expect(actFirst(0, 0)).toBe(true); expect(actFirst(0.4, 0.4)).toBe(true) })
+    and('不到一秒就換手去拿，表情還留在臉上', () => { expect(actFirst(ACT_FIRST_S, 0.9)).toBe(false) })
+    and('五倍速時照店裡的時間算，不會讓菜在面前等', () => { expect(actFirst(0.4, 0.4 * 5)).toBe(false); expect(ACT_FIRST_SHOP_S).toBeLessThanOrEqual(2) })
+    and('一直不高興的客人也一樣吃飯，不會整頓飯手都放在腿上', () => { for (let s = 1; s < 60; s++) expect(actFirst(s, s)).toBe(false) })
   })
 
   scenario('拿起或放下筷子的那一下，盤子上的菜不會少一口', ({ given, when, then, and }) => {

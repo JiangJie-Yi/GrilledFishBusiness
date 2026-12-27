@@ -47,7 +47,7 @@ export const FAN_RISE = 0.06
 export const FAN_BURN = 0.02
 export const FIRE_FANNED_MAX = 1.2
 export const FAN_OVER_BURN = 0.03
-/** how long a bowl of rice or of soup takes a customer to eat (the shop's clock; SideBowls' EAT_MS draws it eaten down over as long) */
+/** how long a bowl of rice or of soup takes a customer to eat (the shop's clock), with nothing known of their meal (item 1947: game/guests/meal) */
 export const SIDE_EAT_S = 12
 
 export const FLIGHT_SECONDS = 0.7
