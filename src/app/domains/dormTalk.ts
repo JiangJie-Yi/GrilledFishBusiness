@@ -2,30 +2,35 @@
 // word in private: over their heads in the room (crewTalk's sayOver) and in the day's log under 二樓. What about, game/staff/dormChat's
 // dormTopic (how it stands between them, what the day held); the lines, data/dormTalk's.
 // (item 1960: said when the two of them are sat down to a chat, a word soon after the last, the first CHAT_MOST of the day in the log; and over what they're doing together (game/staff/homeWords:
-// a late bite, the television, the game, the housework), over their heads only)
+// a late bite, the television, the game, the housework), over their heads only; and at what they're seen at by how it stands between them (game/staff/heartScenes), that scene's own words, each line
+// as its moment in it comes)
 import { useEffect, useRef } from 'react'
 import { personName } from '@/data/people'
 import { DORM_TALK } from '@/data/dormTalk'
 import type { GameId } from '@/data/dormGames'
+import { HEART_LANG, type HeartLine } from '@/data/heartTalk'
 import { DORM_LATE, HOME_ALONE, HOME_BOSS, HOME_LAUGH, HOME_TALK, type BossTopic, type HomeLine } from '@/data/homeTalk'
 import type { Lang } from '@/data/i18n'
 import { pairKey, pairNow, WORN_AT } from '@/game/staff/affinity'
 import { natureOf } from '@/game/staff/nature'
 import { callName } from '@/game/staff/closedTalk'
 import { CHAT_MOST, chatGap, dormTopic, opener, type DormTopic } from '@/game/staff/dormChat'
-import { OWNER_AT_HOME } from '@/game/staff/dormHome'
+import { isScene } from '@/game/staff/dormActs'
+import { OWNER_AT_HOME, type HomePair } from '@/game/staff/dormHome'
 import { FIRST_S, SAY_GAP, homeWords, partOf, type HomeSay } from '@/game/staff/homeWords'
-import { mixed, roll, type Ties } from '@/game/staff/romance'
+import { roll, type Ties } from '@/game/staff/romance'
+import { closingOf, heardBy, scriptsFor, sideOf } from '@/game/staff/sceneWords'
 import { CANDIDATES } from '@/game/staff/hiring'
 import type { Rota } from '@/game/staff/shifts'
-import { DORM_SAT } from '@/game/world/dormNow'
+import { DORM_SAT, TIES_NOW } from '@/game/world/dormNow'
 import { SMALL } from '@/game/staff/moodCues'
 import { moodFor, SHOP } from '@/game/world/shopState'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import type { Visit } from '@/game/guests/reputation'
+import { GAME_SPEED } from '@/scene/kit/speed'
 import { sayOver } from '@/shops/grill/staff/crewTalk'
 import { HOME_VISIT } from '@/shops/grill/bar'
-import { AT_HOME } from '@/shops/grill/rooms/dorm/homeNow'
+import { AT_HOME, mayBe } from '@/shops/grill/rooms/dorm/homeNow'
 import { getClock } from '@/ui/kit/clockStore'
 import type { Worker } from '@/data/staff'
 import type { ChatCore } from '@/app/core/chat'
@@ -36,6 +41,8 @@ const BUSY_VISITS = 25
 const RAINY = 0.3
 /** one word between two of them at a time in the room: the next waits this long after the last is said (ms) */
 const ROOM_GAP = 2600
+/** a line at a scene's set going this long before its moment (ms: a tick of the clock below, and a little) */
+const AHEAD = 560
 /** the room not looked at for this long, nothing's said in it (ms) */
 const LOOKED = 1500
 /** (in development, `__dormTalk()`: the words said upstairs, who to whom, of what, when; `__dormTalkNow()` has the next pair's word at once) */
@@ -46,7 +53,9 @@ export function useDormTalk(chatCore: ChatCore, hiredNow: { current: Record<stri
   const { langRef, talk } = chatCore
   const st = useRef({ pairs: new Map<string, { day: number; k: number; next: number; last: number }>(), roomAt: -1e9, said: new Map<string, number>(), used: new Map<string, number[]>(),
     /** the owner's up there with them; and they've said their goodbyes */
-    boss: false, bye: false })
+    boss: false, bye: false,
+    /** the scene going on, its lines, how many of them are said; and how the owner's talking to them has gone, said */
+    scene: { pair: null as HomePair | null, lines: [] as HeartLine[], n: 0, closed: false } })
   useEffect(() => {
     const timers = new Set<number>()
     const later = (ms: number, f: () => void) => { const t = window.setTimeout(() => { timers.delete(t); f() }, ms); timers.add(t) }
@@ -80,7 +89,7 @@ export function useDormTalk(chatCore: ChatCore, hiredNow: { current: Record<stri
       const rain = rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) >= RAINY
       // (item 1960: of the day at work only after it: the whole of it's still to come at noon)
       const worn = (r: Rota) => late && r.fatigue >= WORN_AT, praised = (r: Rota) => late && r.praised === day
-      const topic = dormTopic(tiesNow.current[key], pairNow(pairsNow.current, a, b, natureOf(A.w), natureOf(B.w)), mixed(A.w.look, B.w.look), day,
+      const topic = dormTopic(tiesNow.current[key], pairNow(pairsNow.current, a, b, natureOf(A.w), natureOf(B.w)), mayBe(a, b), day,
         { worn: worn(A.r) || worn(B.r), praised: praised(A.r) || praised(B.r), busy, rain }, p.k, key)
       // (who begins: the one worn out, or praised, of their own day; else either)
       const two = A.w.id < B.w.id ? [A, B] : [B, A]
@@ -126,6 +135,34 @@ export function useDormTalk(chatCore: ChatCore, hiredNow: { current: Record<stri
       exchange(a, b, w.topic, said.replaceAll('{n}', nameOf(b)), answer.replaceAll('{n}', nameOf(a)), w.topic === 'won' || w.topic === 'both' ? 'happy' : null)
       return true
     }
+    /** at one of heartScenes', its words: whether there's one going on (nothing else said in the room meanwhile) */
+    const atScene = (now: number): boolean => {
+      const s = st.current, speed = Math.max(0.1, GAME_SPEED.value), lang = langRef.current
+      let on = false
+      for (const p of AT_HOME.h.who.values()) {
+        const pair = p.pair
+        if (!pair?.on || p.side !== 0 || !isScene(pair.act)) continue
+        on = true
+        const act = pair.act, over = TIES_NOW.ties[pairKey(pair.ids[0], pair.ids[1])]?.over
+        if (s.scene.pair !== pair) {
+          const him = pair.ids.indexOf(OWNER_AT_HOME), all = scriptsFor({ act, way: pair.way, seed: pair.seed, over, part: partOf(getClock().minute), owner: him < 0 ? null : (him as 0 | 1 | 2) })
+          const lines = all.length ? [...all[fresh(`scene-${act}-${pair.way ?? over ?? ''}`, all.map((_, i) => i))].lines] : []
+          // (the room gone up to in the middle of it: what was said before that isn't said now)
+          s.scene = { pair, lines, n: lines.filter((l) => l[0] < pair.t - 0.7).length, closed: false }
+        }
+        const c = s.scene
+        if (act === 'mediate' && pair.end && !c.closed) { c.closed = true; c.lines.push(...closingOf(pair.end)) }
+        for (; c.n < c.lines.length; c.n++) {
+          const l = c.lines[c.n], after = ((l[0] - pair.t) * 1000) / speed
+          if (after > AHEAD) break
+          const side = sideOf(act, pair.way, pair.seed, l[1]), text = l[HEART_LANG[lang]].replaceAll('{n}', AT_HOME.nameOf!(pair.ids[heardBy(act, side)]))
+          sayOver(pair.ids[side], text, Math.max(0, after), 2000)
+          if (import.meta.env.DEV) { LOG.push({ a: pair.ids[side], b: pair.ids[heardBy(act, side)], topic: act, at: now, text: [text, ''] }); if (LOG.length > 60) LOG.splice(0, 30) }
+        }
+        s.roomAt = Math.max(s.roomAt, now + 900)
+      }
+      return on
+    }
     const tick = (force = false) => {
       const now = performance.now(), s = st.current
       if (now - AT_HOME.seen > LOOKED && !force) return
@@ -136,6 +173,7 @@ export function useDormTalk(chatCore: ChatCore, hiredNow: { current: Record<stri
         if (!s.boss) { s.boss = true; if (HOME_VISIT.t < 30) { withBoss('comes', near, null); return } }
         if (HOME_VISIT.leave && !s.bye) { s.bye = true; withBoss('goes', near, null); return }
       }
+      if (GAME_SPEED.value > 0 && atScene(now)) return
       if (!force && now < s.roomAt + ROOM_GAP) return
       for (const w of homeWords(AT_HOME.h)) {
         const key = `${w.topic}|${pairKey(w.a, w.b)}`

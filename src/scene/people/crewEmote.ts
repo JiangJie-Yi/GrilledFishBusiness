@@ -113,6 +113,12 @@ const TEX: Record<Kind, THREE.Texture | null> = {
   // (dozing, item 1551: a sleepy blue; item 1612 (the owner's 「這Zz看起來有重疊」, the big Z's corner on the little z's): three, small to big,
   // rising to the right, each clear of the next (their white edges' boxes 2 px apart), as they rise over the head (game/staff/zzChain).
   // Only the game's guide shows this one: over a head they're three stickers of their own (ZZ_MAT))
+  // (item 1960: sweet on somebody, a heart)
+  heart: done((() => {
+    const g = sticker((q) => { q.moveTo(64, 112); q.bezierCurveTo(26, 84, 12, 62, 14, 42); q.bezierCurveTo(17, 14, 52, 10, 64, 38); q.bezierCurveTo(76, 10, 111, 14, 114, 42); q.bezierCurveTo(116, 62, 102, 84, 64, 112); q.closePath() }, '#f2618e')
+    if (g) { g.beginPath(); g.ellipse(38, 41, 8, 11, 0.6, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill() }
+    return g
+  })()),
   doze: done(sticker((g) => { zAt(g, 10, 94.6, 0.26); zAt(g, 49, 73, 0.36); zAt(g, 78, 10, 0.5) }, DOZE_BLUE)),
 }
 const MAT = Object.fromEntries((Object.keys(TEX) as Kind[]).map((k) => [k, new THREE.SpriteMaterial({ map: TEX[k], transparent: true, depthWrite: false, depthTest: false })])) as Record<Kind, THREE.SpriteMaterial>
@@ -260,6 +266,20 @@ export function makeEmote(top: number, side: number, size = top * 0.24): Emote {
           b.scale.setScalar(size * 0.55 * Math.sin(Math.PI * q))
         })
         break
+      case 'heart': {
+        // (item 1960: one off the top of the head, rising, swaying a little as it goes, and another after it, smaller; each born small and gone at the top)
+        const beat = 1 + 0.07 * Math.max(0, Math.sin(t * 7))
+        main.position.set(side * 0.25 + 0.02 * Math.sin(t * 2.2), top + size * 0.55, 0)
+        main.scale.setScalar(s * 0.95 * beat)
+        bits.slice(0, 2).forEach((b, i) => {
+          const q = ((t - since) * 0.62 + i * 0.5) % 1
+          b.material = MAT.heart
+          b.visible = k >= 1 && t - since > i * 0.8
+          b.position.set((i ? -1 : 1) * side * (0.55 + 0.2 * q) + 0.03 * Math.sin(q * 9 + i * 2), top + size * (0.1 + 1.5 * q), 0)
+          b.scale.setScalar(size * 0.5 * Math.min(1, q * 5) * Math.min(1, (1 - q) * 4))
+        })
+        break
+      }
       case 'gloom':
         // (hanging over the head, swaying slowly, drooping; its lines' waves running down them, a drawing at a time (item 1081))
         main.material = GLOOM_MAT[Math.floor(t * GLOOM_FPS) % GLOOM_FRAMES]

@@ -7,7 +7,7 @@ import { personName } from '@/data/people'
 import { canDismiss } from '@/game/staff/hiring'
 import { createPortal } from 'react-dom'
 import { useEffect, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
-import { OFFICE_FOCUS, officeFocusAt, onOfficeFocus } from '@/ui/kit/officeFocus'
+import { askTab, OFFICE_FOCUS, officeFocusAt, onOfficeFocus } from '@/ui/kit/officeFocus'
 import { useDrag } from '@/ui/kit/useDrag'
 import { tl, type Lang } from '@/data/i18n'
 import { peopleIn } from '@/data/peopleText'
@@ -32,6 +32,7 @@ import { Relations } from './Relations'
 import { FitLine } from '@/ui/kit/FitLine'
 import { WeekRota } from './WeekRota'
 import { WeekStrip } from './WeekStrip'
+import type { Three } from '@/game/staff/courtship'
 import type { Ties } from '@/game/staff/romance'
 import { BOND_DELTA, bondOf, CUT_BOND, CUT_MAX, moodWord, PRAISE_AFTER_H, RAISE_MAX, RAISE_STEP, raiseBond, stageOf } from '@/game/staff/affinity'
 import { DORM_CAP, lodgeWhy, NO_BOND, wantsLodging } from '@/game/staff/lodging'
@@ -67,6 +68,10 @@ type Props = {
   pairs: Record<string, number>
   /** (item 1684) what's between each pair beyond their bond: going out, at odds (game/staff/romance) */
   ties?: Ties
+  /** (item 1960) three of them in it at once; two at odds sat down for a word; the owner's answer to the two after him: the relations tab's */
+  three?: Three | null
+  onTalkTo?: (a: string, b: string) => void
+  onChoose?: (pick: string) => void
   atmos: number
   mealWait: number
   mealCost: number
@@ -157,7 +162,7 @@ const spiritCls = (fatigue: number) => (isTired(fatigue) ? ' is-worn' : spiritOf
  */
 export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, ledger, rota: { night, ...rota }, shopOpen = false, rollsLeft, onRoll, today, onSwap,
   pairs, ties, atmos, mealWait, mealCost, tripWait, tripCost, onPraise, onMeal, onTrip, praiseOk, hoursOf, payOf, marketOf, onPay, lodgers = 0,
-  onLodge, onGift, onStay, bossFatigue = 0, onCard }: Props) {
+  onLodge, onGift, onStay, three, onTalkTo, onChoose, bossFatigue = 0, onCard }: Props) {
   const roles = ROLES[dish.id] ?? []
   const people = CANDIDATES[dish.id] ?? []
   const ja = lang === 'ja'
@@ -210,7 +215,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
   // turned back to)
   const focusAt = useSyncExternalStore(onOfficeFocus, officeFocusAt)
   useEffect(() => {
-    if (!focusAt || tab !== 'staff' || OFFICE_FOCUS.ask === 'stay' || !OFFICE_FOCUS.staff || performance.now() - focusAt > ASK_FRESH_MS) return
+    if (!focusAt || tab !== 'staff' || (OFFICE_FOCUS.ask && askTab(OFFICE_FOCUS.ask) === 'bonds') || !OFFICE_FOCUS.staff || performance.now() - focusAt > ASK_FRESH_MS) return
     const el = document.getElementById(`ofc-${OFFICE_FOCUS.staff}`)
     if (!el) return
     el.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -247,7 +252,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
       </header>
       {tab === 'book' ? book : tab === 'rota' ? <div className="ofc-staff"><WeekRota people={people} roles={roles} hired={hired} lang={lang} today={night} shopOpen={shopOpen} payOf={(w) => (payOf ? payOf(w) : w.wage)} {...rota} /></div> : tab === 'ledger' ? <div className="ofc-ledger ledger">{ledger}</div>
         : tab === 'bonds' ? <div className="ofc-bonds"><Relations people={people} hired={hired} pairs={pairs} ties={ties} atmos={atmos} today={today} night={night} lang={lang}
-          cash={cash} lodgers={lodgers} roleName={roleName} onGift={onGift} onStay={onStay} /></div> : (
+          cash={cash} lodgers={lodgers} roleName={roleName} onGift={onGift} onStay={onStay} three={three} onTalkTo={onTalkTo} onChoose={onChoose} /></div> : (
         <div className="ofc-staff" onScroll={(e) => { e.currentTarget.querySelector('.ofc-roster-bar')?.classList.toggle('is-scrolled', e.currentTarget.scrollTop > 2) }}>
           {/* the team as it stands, a strip of seats by job (the owner's: the big cards took over half the panel): the owner, then each job's
               places, a small round face with its shift on it, or a dashed ring where one's open; a face opens their card by it (item 1860: their pay and

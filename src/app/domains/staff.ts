@@ -17,7 +17,10 @@ import { bondWith, natureBy, natureOf, PRAISED } from '@/game/staff/nature'
 import { bondOf, pairKey, pairNow, atmosphere, bondPace, moodPace, canPraise, bondAfter, bondLogged, CUT_MAX, RAISE_MAX, RAISE_STEP, raiseBond, CUT_BOND, MEAL_COST, MEAL_EVERY, TRIP_COST, TRIP_EVERY, outingPairs, outingWait } from '@/game/staff/affinity'
 import { getClock } from '@/ui/kit/clockStore'
 import { tiePace, type Tie, type Ties } from '@/game/staff/romance'
+import { OWNER, READY, type Three } from '@/game/staff/courtship'
+import { heartsPart } from './hearts'
 import { TIES_NOW } from '@/game/world/dormNow'
+import { AT_HOME, sitDown } from '@/shops/grill/rooms/dorm/homeNow'
 import { useDormTalk } from './dormTalk'
 import { useNerveTell } from '@/app/domains/nerveTell'
 import { useBossTell } from './bossTell'
@@ -72,7 +75,7 @@ const TRIP_TO: readonly (readonly [string, string, string])[] = [
 ]
 
 export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, shopDayPart: ShopDayPart) {
-  const { lang, talk } = chatCore
+  const { lang, langRef, talk } = chatCore
   const { book, cash } = moneyCore
   const { ai, hired, hiredOf, hoursToday, newDay, setHired, staffOf } = shopCore
   const { sayStaff } = shopDayPart
@@ -95,15 +98,26 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   const [ties, setTies] = useState<Ties>(() => SAVED?.ties ?? {})
   const tiesNow = useRef(ties)
   tiesNow.current = ties
+  // (item 1960: three of them in it at once, how far it's come (game/staff/courtship); an older game's had none)
+  const [three, setThree] = useState<Three | null>(() => SAVED?.three ?? null)
+  const threeNow = useRef(three)
+  threeNow.current = three
   // (in development, `__pairs()`: the staff's feeling for each other as it stands)
   const pairsNow = useRef(pairs)
   pairsNow.current = pairs
   if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __pairs: () => pairsNow.current })
   // (item 1684, in development: `__ties()` as they stand; `__setPair(a, b, 85)` a pair's bond, `__setTie(a, b, { n: 9, s: 'dating', at: 3 })` their
   // tie, set by hand to try what follows)
+  const aiNow = useRef(ai)
+  aiNow.current = ai
+  // (item 1960: what the player does about it from the relations chart: two at odds sat down for a word, the owner's answer to the two after him)
+  const hearts = useMemo(() => heartsPart({ today: () => dutyDay(aiNow.current), langRef, talk, hiredNow, setHired, pairsNow, setPairs, tiesNow, setTies, threeNow, setThree }), [langRef, talk, setHired])
   if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __ties: () => tiesNow.current,
     __setPair: (a: string, b: string, v: number) => setPairs((p) => ({ ...p, [pairKey(a, b)]: v })),
-    __setTie: (a: string, b: string, t: Tie) => setTies((x) => ({ ...x, [pairKey(a, b)]: t })) })
+    __setTie: (a: string, b: string, t: Tie) => setTies((x) => ({ ...x, [pairKey(a, b)]: t })),
+    // (item 1960: three of them in it, set by hand: __setThree('owner', a, b, 3), or none: __setThree(); __three() as it stands; __talkTo(a, b) and __choose(id | 'none' | 'bow') as the relations chart's buttons)
+    __three: () => threeNow.current, __setThree: (x?: string, a = '', b = '', k: Three['k'] = 0) => setThree(x ? { x, a, b, k, day: dutyDay(aiNow.current) } : null),
+    __talkTo: (a: string, b: string) => hearts.talkTo(a, b), __choose: (pick: string) => hearts.chooseThree(pick) })
   // (item 1684: and two living upstairs, sat there awake together, have a word now and then)
   useDormTalk(chatCore, hiredNow, pairsNow, tiesNow, shopCore.visitsNow)
   // (item 1694: the owner tells one off as he sees them let the shop down, and thanks them after a rush got through)
@@ -141,7 +155,8 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     // (and the pairs and their ties as they stand, for the shop floor's greetings (shops/grill/staff/CrewGreet))
     TIES_NOW.ties = ties
     TIES_NOW.pairs = pairs
-  }, [hired, atmosNow, ties, pairs, ai])
+    TIES_NOW.three = three
+  }, [hired, atmosNow, ties, pairs, three, ai])
   // (in development, `__rota()`: each one hired's fatigue, shift, run of days and the floor a night's rest won't go below)
   if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __rota: () => hiredNow.current })
   // the applicants: a new lot each day (the game's clock turning a day: game/hiring's refreshApplicants, those taken on staying), and the
@@ -225,10 +240,12 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   const [staffPop, setStaffPop] = useState<StaffPopAt | null>(null)
   const closeStaffPop = useCallback(() => setStaffPop(null), [])
   useEffect(() => {
-    const on = (e: Event) => setStaffPop((e as CustomEvent<StaffPopAt>).detail)
+    // (item 1960: one of two at odds upstairs: the owner up to sit them down, once a day)
+    const on = (e: Event) => { const at = (e as CustomEvent<StaffPopAt>).detail; if (!sitDown(at.id, dutyDay(aiNow.current))) setStaffPop(at) }
     window.addEventListener('jgs-staff', on)
-    return () => window.removeEventListener('jgs-staff', on)
-  }, [])
+    AT_HOME.talkTo = hearts.talkTo
+    return () => { window.removeEventListener('jgs-staff', on); if (AT_HOME.talkTo === hearts.talkTo) AT_HOME.talkTo = null }
+  }, [hearts])
   /** (item 370) what they're paid an hour: what they were hired at, and their raise (or cut) */
   const payOf = (dishId: string, w: { id: string; wage: number }) => w.wage + (hired[dishId]?.[w.id]?.raise ?? 0)
   /** a raise (dir 1) or a cut (dir -1) of RAISE_STEP an hour (game/affinity): their bond up as the raise is their first or more, or down at
@@ -338,6 +355,8 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     if (!r) return
     const name = personName(w, lang), was = bondOf(r.bond)
     const set = (patch: Partial<typeof r>) => setHired((h) => ({ ...h, [dishId]: { ...h[dishId], [w.id]: { ...h[dishId][w.id], ...patch } } }))
+    // (item 1960: and how far along it they are, with her answer: all the way, or, just colleagues again, back near its start and nothing more for a while)
+    if (act !== 'no') setTies((x) => { const k = pairKey(OWNER, w.id), t = x[k] ?? { n: 0 }; return { ...x, [k]: act === 'yes' ? { ...t, h: READY, r: 3 } : { n: t.n, h: 10, no: today } } })
     if (act === 'end') {
       const bond = Math.max(0, was - 6)
       set({ companion: false, bond, bondLog: bondLogged(r.bondLog, { d: today, k: 'stayEnd', v: bond - was }) })
@@ -434,6 +453,6 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
       pullAt: pullAtOf(best.e), seasonChance: Math.min(1, 0.25 + best.e * 0.8),
       wagePerHour: staffOf(dishId).reduce((n, w) => n + payOf(dishId, w), 0), skill: best.e, cooks: all.length + 1 }
   }
-  return { afterWith, atmosNow, bossFatigue, changePay, chefOf, closeStaffPop, gift, giveMeal, giveTrip, hire, hiredNow, lodge, lodgerCount, mealDay, tripDay, pairs, pairsNow, ties, tiesNow, setTies, payOf, praise, rollApplicants, rolls, setBossFatigue, setPairs, setStaffPop, staffPop, stay, urge }
+  return { afterWith, atmosNow, bossFatigue, changePay, chefOf, closeStaffPop, gift, giveMeal, giveTrip, hire, hiredNow, lodge, lodgerCount, mealDay, tripDay, pairs, pairsNow, ties, tiesNow, setTies, three, threeNow, setThree, hearts, payOf, praise, rollApplicants, rolls, setBossFatigue, setPairs, setStaffPop, staffPop, stay, urge }
 }
 export type StaffPart = ReturnType<typeof useStaff>

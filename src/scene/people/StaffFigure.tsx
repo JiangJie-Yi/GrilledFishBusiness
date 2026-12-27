@@ -2,7 +2,8 @@ import { memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, us
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { CREW_NOD } from '@/game/world/dormNow'
+import { CREW_NOD, TIES_NOW } from '@/game/world/dormNow'
+import { mayTalkOver } from '@/game/staff/friction'
 import { nodDip, waveOf, WAVE_S } from '@/game/staff/romance'
 import { HAND_UP, handFor, handUpOf, patOf, patOrWave, patSide, patTarget } from '@/game/staff/greetMoves'
 import { onBreak } from '@/game/staff/mealBreak'
@@ -827,6 +828,16 @@ const HOME_HINT: Record<DormDoing, readonly [string, string, string]> = {
   supper: ['在吃宵夜', '夜食中', 'Having a late bite'],
   game: ['在打電動', 'ゲーム中', 'At the game console'],
   practice: ['一個人在練電動', '一人でゲームの特訓中', 'Practising at the console'],
+  // (item 1960: what they're seen at by how it stands between them)
+  flirt: ['在打情罵俏', 'じゃれ合い中', 'Teasing each other'],
+  near: ['兩個人坐得好近', 'いい雰囲気', 'Sitting rather close'],
+  sweet: ['正甜蜜', 'いちゃいちゃ中', 'Sweet on each other'],
+  row: ['在吵架', '口げんか中', 'Having words'],
+  huff: ['在冷戰', '口をきいていない', 'Not speaking'],
+  amends: ['在和好', '仲直り中', 'Making it up'],
+  vie: ['在搶著獻殷勤', '取り合い中', 'Vying for attention'],
+  showdown: ['在攤牌', '修羅場', 'Having it out'],
+  mediate: ['老闆在勸架', '店長が仲裁中', 'Being talked round by the boss'],
   idle: ['在休息', 'ひと休み中', 'Taking it easy'],
   up: ['上樓休息', '二階で休む', 'Going up to rest'],
   down: ['下樓準備上班', '出勤の支度', 'Going down to work'],
@@ -960,6 +971,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 1975: out on their break in the middle of the shift, not done for the day)
     if (off && onBreak(id)) return l.startsWith('ja') ? '休憩中' : l.startsWith('en') ? 'On their break' : '休息中'
     // (item 1960: upstairs, what they're at said in place of just off duty)
+    // (item 1960: at odds with somebody up there: the owner's to sit them down)
+    if ((upstairs === 'row' || upstairs === 'huff') && mayTalkOver(TIES_NOW.ties, id, SHOP.day)) { const w = HOME_HINT[upstairs][k]; return k === 1 ? `${w}・クリック：仲裁する` : k === 2 ? `${w} · Click: talk them round` : `${w}・點一下：勸架` }
     if (off) { const w = upstairs ? HOME_HINT[upstairs][k] : OFF_WORD[k]; return k === 1 ? `${w}・クリック：ねぎらう・付き合う` : k === 2 ? `${w} · Click: thank them or keep them company` : `${w}・點一下：慰勞或陪伴` }
     return l.startsWith('ja') ? 'クリック：褒める・急かす' : l.startsWith('en') ? 'Click: praise or hurry them' : '點一下：稱讚或催促'
   }, [id, offDuty, asleep, upstairs])
@@ -1124,7 +1137,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     // (on the character viewer's turntable off its own floor (item 1963), in its own little canvas: the room's puffs are the room's)
     // (item 1391: not up the stair behind the staff's door or down it, those who live upstairs: the room's floor's dust, not the stair's)
-    const job0 = o.parent?.userData as { onStair?: boolean; stairDeep?: boolean; fade?: number } | undefined
+    const job0 = o.parent?.userData as { onStair?: boolean; stairDeep?: boolean; fade?: number; home?: { mark: CrewEmote; level: number } | null } | undefined
     if (tall.current && o.visible && (tread || !id.startsWith('viewer-')) && !job0?.onStair) footDust(steps.current, at, walk, tall.current, dt, 'staff', Math.floor(stepPh.current / Math.PI), job0?.fade ?? 1, tread?.dust)
     // (how they feel (item 381): not the character viewer's turntable, nor while they come and go through the door (faded))
     const nowMs = performance.now()
@@ -1255,13 +1268,15 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       OVERHEAD_MARKS.add(emoteRef.current.main)
     }
     // (item 1391: nor wholly through the staff's door on the stair behind it: up behind the wall over the door, mostly)
-    const shows: CrewEmote = feeling && ((o.parent?.userData as { fade?: number } | undefined)?.fade ?? 1) > 0.5 && o.visible && !job0?.stairDeep ? feeling.emote : 'none'
+    // (item 1960: upstairs, what's over their head is what they're at there (game/staff/heartPoses))
+    const theirs = job0?.home && job0.home.mark !== 'none' ? job0.home : null
+    const shows: CrewEmote = (feeling || theirs) && ((o.parent?.userData as { fade?: number } | undefined)?.fade ?? 1) > 0.5 && o.visible && !job0?.stairDeep ? theirs?.mark ?? feeling!.emote : 'none'
     if (inRoom) {
       const c = CREW_SPOTS.get(id)
       if (c) { c.x = at.x; c.z = at.z; c.sweat = shows === 'sweat'; c.seen = nowMs } else CREW_SPOTS.set(id, { x: at.x, z: at.z, sweat: shows === 'sweat', seen: nowMs })
     }
     if (import.meta.env.DEV && feeling && inRoom) CREW_FEEL.set(id, { ...feeling, shows, state: moodS.current })
-    emoteRef.current?.update(t, shows, feeling?.level ?? 0)
+    emoteRef.current?.update(t, shows, theirs ? theirs.level : feeling?.level ?? 0)
     // (and now and then a word of it: swamped as the shop gets on top of them, worn out as it comes over them; one of the staff at a time, each
     // not again for a good while)
     if (feeling && moodS.current) {

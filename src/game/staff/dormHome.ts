@@ -5,13 +5,19 @@
 import { BODY_R, CUSHIONS, STAIR_TOP, VACUUM_WAY, alongWay, clearAt, clearOfAll, facing, lengthOfWay, spotAt, stepAlong, wayBetween, TV_AT, type Pt, type SpotId } from './dormPlaces'
 import { OPENING, RESULT, gameOf } from './dormGame'
 import type { GameId } from '@/data/dormGames'
-import { CHORES, FOLD_S, HANG_S, LEAVES, ON_TABLE, PAIR_ACTS, PUT, SOLO_ACTS, TOO_LOUD, TOSS, beatsOf, needsOf, pairBeats, pairLong, pick, together, weightOf, type Beat, type HoldId, type HomeAct, type HomeNow, type HomeWho,
+import { CHORES, FOLD_S, HANG_S, LEAVES, ON_TABLE, PAIR_ACTS, PUT, SOLO_ACTS, TOO_LOUD, TOSS, beatsOf, isScene, needsOf, pairBeats, pairLong, pick, together, weightOf, type Beat, type HoldId, type HomeAct, type HomeNow, type HomeWho,
   type PairAct, type SoloAct, type Stance } from './dormActs'
+import { THREE_SCENES, UNSEEN, placesOf, wayOf, type SceneAct, type SweetId } from './heartScenes'
 
-/** the two at something together: who, whether both are there yet, how long they've been at it and are to be */
-export type HomePair = { act: PairAct; ids: [string, string]; here: [boolean, boolean]; on: boolean; t: number; len: number; waited: number; over: boolean; seed: number
+type Side = 0 | 1 | 2
+/** the two at something together (three, in some of game/staff/heartScenes'): who, whether they're all there yet, how long they've been at it and are to be */
+export type HomePair = { act: PairAct; ids: readonly string[]; here: boolean[]; on: boolean; t: number; len: number; waited: number; over: boolean; seed: number
   /** the cushion each has for the game; which game it is, once they're at it */
-  seats: [number, number]; game?: GameId }
+  seats: readonly number[]; game?: GameId
+  /** where each of them stands for one of heartScenes', which way of it it is; the owner's talking them round (`mediate`): how it's going (1 well, -1 not; 0 not to be told yet) */
+  places: readonly (Pt & { yaw: number })[] | null; way: SweetId | null; end: -1 | 0 | 1 }
+/** whom the one on that side of it's with: the other of two; of three, the one in the middle, and his the first of them */
+export const otherOf = (pair: HomePair, side: number): string => (pair.ids.length > 2 ? pair.ids[side === 2 ? 0 : 2] : pair.ids[1 - side])
 export type HomePerson = {
   id: string
   /** their own cushion */
@@ -26,14 +32,14 @@ export type HomePerson = {
   n: number; t: number
   way: Pt[] | null; len: number; s: number
   /** the place they're at or on their way to (nobody else goes to it meanwhile) */
-  goal: SpotId | null
+  goal: SpotId | 'scene' | null
   moving: boolean
   hold: HoldId | null
   /** the cushion they're using (-1 none) */
   seat: number
-  pair: HomePair | null; side: 0 | 1
+  pair: HomePair | null; side: Side
   /** asked to something by someone: next, once they've put down what they have */
-  next: { pair: HomePair; side: 0 | 1 } | null
+  next: { pair: HomePair; side: Side } | null
   /** what they've done, the latest first */
   last: HomeAct[]
   seed: number
@@ -60,7 +66,11 @@ export type Home = { who: Map<string, HomePerson>; rnd: () => number; t: number
   /** the game the player's picked on the console for their next (null: whatever they fancy) */
   picked: GameId | null
   /** what's been done together to its end, and by whom (the room takes them as it steps: it counts between them, game/staff/courtship) */
-  shared: (readonly [string, string])[] }
+  shared: { act: PairAct; ids: readonly string[] }[]
+  /** which of heartScenes' has been seen today, and between whom */
+  seen: Set<string>
+  /** the clock's minute of the day, as last told */
+  minute: number }
 /** the owner's id in the room */
 export const OWNER_AT_HOME = 'owner'
 
@@ -74,6 +84,9 @@ export type HomeCtx = {
   tvOff: boolean
   /** the table's out (no futon down in its place); someone's asleep in the room */
   table: boolean; asleep: boolean
+  /** (game/staff/heartScenes) what two of them would be seen at by how it stands between them, and whether they'd not sit down together to anything else; and three of them, the one in the middle last */
+  scene?: (a: string, b: string) => { act: SceneAct | null; apart: boolean }
+  trio?: () => { act: SceneAct; ids: readonly string[] } | null
 }
 
 export function mulberry(seed: number) {
@@ -82,13 +95,14 @@ export function mulberry(seed: number) {
 }
 /** a basketful: five to fold, four towels */
 const BASKET_FULL: Readonly<Wash> = { clothes: 5, towels: 4, piled: 0, hung: 0 }
-export const newHome = (seed = 1): Home => ({ who: new Map(), rnd: mulberry(seed), t: 0, day: -1, done: {}, wash: { ...BASKET_FULL }, guests: [], kept: new Set(), picked: null, shared: [] })
+export const newHome = (seed = 1): Home => ({ who: new Map(), rnd: mulberry(seed), t: 0, day: -1, done: {}, wash: { ...BASKET_FULL }, guests: [], kept: new Set(), picked: null, shared: [], seen: new Set(), minute: 0 })
 /** another day up there: a new basket of washing, the housework to be done again (for when nobody's there to see it change). `minute`: the room first looked at
  * part of the way through one, what's likely done of it by then */
 export function newDay(h: Home, day: number, minute = 0) {
   if (h.day === day) return
   h.day = day
   h.done = {}
+  h.seen.clear()
   h.wash = { ...BASKET_FULL }
   const late = minute >= 14 * 60 || minute < 10 * 60
   if (late && h.rnd() < 0.8) { h.done.towels = 1; h.wash.towels = 0; h.wash.hung = 4 }
@@ -108,15 +122,20 @@ export const TAKEN_AT = 0.75, PUT_AT = 0.62
 /** the longest one waits for the other, and for someone to be out of the way (s) */
 const WAIT_MOST = 24, HELD_MOST = 7, QUEUE_MOST = 14, LOOK_MOST = 25
 
-const nameOf = (p: HomePerson, b: Beat): SpotId | null => (b.at === undefined ? null : b.at === 'seat' ? (`seat${Math.max(0, p.seat)}` as SpotId) : b.at === 'shelf' && p.goal === 'shelfL' ? 'shelfL' : b.at)
-const spotOf = (p: HomePerson, b: Beat): (Pt & { yaw: number }) | null => { const n = nameOf(p, b); return n ? spotAt(n) : null }
+const nameOf = (p: HomePerson, b: Beat): SpotId | 'scene' | null => (b.at === undefined ? null : b.at === 'seat' ? (`seat${Math.max(0, p.seat)}` as SpotId) : b.at === 'shelf' && p.goal === 'shelfL' ? 'shelfL' : b.at)
+const spotOf = (p: HomePerson, b: Beat): (Pt & { yaw: number }) | null => { const n = nameOf(p, b); return n === 'scene' ? p.pair?.places?.[p.side] ?? null : n ? spotAt(n) : null }
 /** what's only at the shelf's right end: the pads on their dock, the phones on the charger; only at its left: the fish, lying on the safe */
 const RIGHT_END: ReadonlySet<HoldId> = new Set<HoldId>(['pad', 'phone']), LEFT_END: ReadonlySet<HoldId> = new Set<HoldId>(['fish'])
 /** the place they'd go to for this: the shelf's nearer end that's free, for what's to be had at either; null, someone's at it (or going to it) */
-function goalFor(h: Home, p: HomePerson, b: Beat): SpotId | null {
+function goalFor(h: Home, p: HomePerson, b: Beat): SpotId | 'scene' | null {
+  if (b.at === 'scene') {
+    // (nobody else on it: the open mat's theirs for it)
+    const at = spotOf(p, b)
+    return at && ![...h.guests, ...[...h.who.values()].filter((q) => q !== p && !q.moving && q.pair !== p.pair)].some((g) => Math.hypot(g.x - at.x, g.z - at.z) < 0.34) ? 'scene' : null
+  }
   // (nor still stood there about to go)
   const free = (s: SpotId) => { const at = spotAt(s); if (h.kept.has(s) || h.guests.some((g) => Math.hypot(g.x - at.x, g.z - at.z) < 0.42)) return false; for (const q of h.who.values()) if (q !== p && (q.goal === s || (!q.moving && Math.hypot(q.x - at.x, q.z - at.z) < 0.3))) return false; return true }
-  if (b.at !== 'shelf') { const n = nameOf(p, b)!; return free(n) ? n : null }
+  if (b.at !== 'shelf') { const n = nameOf(p, b) as SpotId; return free(n) ? n : null }
   const thing = b.hold ?? p.hold, right = spotAt('shelf'), left = spotAt('shelfL')
   const ends: SpotId[] = thing && RIGHT_END.has(thing) ? ['shelf'] : thing && LEFT_END.has(thing) ? ['shelfL'] : Math.hypot(right.x - p.x, right.z - p.z) <= Math.hypot(left.x - p.x, left.z - p.z) ? ['shelf', 'shelfL'] : ['shelfL', 'shelf']
   return ends.find(free) ?? null
@@ -134,19 +153,19 @@ function seatFor(h: Home, p: HomePerson): number {
   for (let k = 0; k < CUSHIONS.length; k++) if (!taken.has(k)) return k
   return p.k
 }
-const placesTaken = (h: Home, but: HomePerson, and?: HomePerson) => {
+const placesTaken = (h: Home, but: HomePerson, and: readonly HomePerson[]) => {
   const out = new Set<string>()
   for (const q of h.who.values()) {
-    if (q === but || q === and) continue
+    if (q === but || and.includes(q)) continue
     if (q.act) for (const n of needsOf(q.act)) out.add(n)
     if (q.seat === 3) out.add('corner')
   }
   return out
 }
-/** the room as `p` finds it (`q`: with this one, who'd be at it with them, not counted) */
-function nowOf(h: Home, p: HomePerson, ctx: HomeCtx, but?: HomePerson): HomeNow {
+/** the room as `p` finds it (`but`: whoever'd be at it with them, not counted) */
+function nowOf(h: Home, p: HomePerson, ctx: HomeCtx, but: readonly HomePerson[] = []): HomeNow {
   let watching = 0, chores = 0
-  for (const q of h.who.values()) if (q !== p && q !== but) { if (q.act === 'tv') watching++; if (q.act && CHORES.has(q.act)) chores++ }
+  for (const q of h.who.values()) if (q !== p && !but.includes(q)) { if (q.act === 'tv') watching++; if (q.act && CHORES.has(q.act)) chores++ }
   return { minute: ctx.minute, watching, chores, tvOff: ctx.tvOff, taken: placesTaken(h, p, but), last: p.last, table: ctx.table, done: h.done, asleep: ctx.asleep }
 }
 
@@ -169,7 +188,7 @@ function beginSolo(h: Home, p: HomePerson, act: SoloAct) {
   begin(h, p, act, beatsOf(act, r)); p.r = r
   if (act === 'practice') { p.game = gameOf(r, h.picked); h.picked = null }
 }
-function beginPair(h: Home, p: HomePerson, pair: HomePair, side: 0 | 1) { p.pair = pair; p.side = side; begin(h, p, pair.act, pairBeats(pair.act, side, pair.seats[side])) }
+function beginPair(h: Home, p: HomePerson, pair: HomePair, side: Side) { p.pair = pair; p.side = side; begin(h, p, pair.act, pairBeats(pair.act, side, pair.seats[side], pair.way)) }
 /** left off what they're at: on to putting it away, if there's any of it to put away */
 function closeUp(p: HomePerson) {
   const main = p.beats.findIndex((b) => b.main)
@@ -183,30 +202,53 @@ function closeUp(p: HomePerson) {
 /** whether they can be asked away to something with another: at a thing one can leave, a while at it already, not on their way */
 const askable = (q: HomePerson) => !q.due && !q.next && !q.pair && !q.way && !!q.act && LEAVES.has(q.act) && !!q.beats[q.n]?.main && q.t > 5
 
-type Choice = { act: SoloAct } | { act: PairAct; with: HomePerson }
+type Choice = { act: SoloAct } | { act: PairAct; ids: readonly string[] }
 /** what they'd do next */
 function choose(h: Home, p: HomePerson, ctx: HomeCtx, any = false, no?: ReadonlySet<HomeAct>): Choice | null {
-  const now = nowOf(h, p, ctx), me = ctx.of(p.id), owner = p.id === OWNER_AT_HOME
+  const now = nowOf(h, p, ctx), me = { ...ctx.of(p.id) }, owner = p.id === OWNER_AT_HOME, can = (q: HomePerson) => (any ? !q.pair && !q.next && !q.due : askable(q))
   const list: [Choice, number][] = [], seat = p.seat >= 0 ? p.seat : seatFor(h, p)
   for (const act of SOLO_ACTS) if ((!owner || act === 'tea' || act === 'tv') && !(seat === 3 && ON_TABLE.has(act))) list.push([{ act }, weightOf(act, me, now) * (owner ? 0.6 : 1)])
   for (const q of h.who.values()) {
-    if (q === p || !(any ? !q.pair && !q.next && !q.due : askable(q))) continue
-    const their = nowOf(h, q, ctx, p), ours = nowOf(h, p, ctx, q), k = together(ctx.bond(p.id, q.id)) * (owner || q.id === OWNER_AT_HOME ? 1.6 : 1)
-    for (const act of PAIR_ACTS) list.push([{ act, with: q }, Math.sqrt(weightOf(act, me, ours) * weightOf(act, ctx.of(q.id), their)) * k])
+    if (q === p || !can(q)) continue
+    const their = nowOf(h, q, ctx, [p]), ours = nowOf(h, p, ctx, [q]), k = together(ctx.bond(p.id, q.id)) * (owner || q.id === OWNER_AT_HOME ? 1.6 : 1), you = { ...ctx.of(q.id) }, ids = [p.id, q.id]
+    const both = (act: PairAct) => Math.sqrt(weightOf(act, me, ours) * weightOf(act, you, their)), stands = ctx.scene?.(p.id, q.id)
+    if (!stands?.apart) for (const act of PAIR_ACTS) list.push([{ act, ids }, both(act) * k])
+    // (what there is to see of how it stands between them: not seen yet today, soon; two who've made it up, the once)
+    if (stands?.act) { const seen = h.seen.has(sceneKey(stands.act, ids)); list.push([{ act: stands.act, ids }, both(stands.act) * (seen ? (stands.act === 'amends' ? 0 : 1) : UNSEEN)]) }
   }
+  const three = ctx.trio?.(), others = three?.ids.includes(p.id) ? three.ids.filter((id) => id !== p.id).map((id) => h.who.get(id)) : []
+  if (three && others.length === 2 && others.every((q) => q && can(q))) list.push([{ act: three.act, ids: three.ids }, weightOf(three.act, me, nowOf(h, p, ctx, others as HomePerson[])) * (h.seen.has(sceneKey(three.act, three.ids)) ? 1 : UNSEEN * 2)])
   // (their two cushions before the television for the game: nobody else on them)
-  const held = (c: Choice) => (c.act === 'game' && 'with' in c ? gameSeatsHeld(h, p, c.with) : c.act === 'practice' && seatsTaken(h, p).has(1))
+  const held = (c: Choice) => (c.act === 'game' && 'ids' in c ? gameSeatsHeld(h, c.ids) : c.act === 'practice' && seatsTaken(h, p).has(1))
   return pick(list.map(([c, w]) => [c, no?.has(c.act) || held(c) ? 0 : w] as [Choice, number]), h.rnd())
 }
-const gameSeatsHeld = (h: Home, a: HomePerson, b: HomePerson) => [...h.who.values()].some((q) => q !== a && q !== b && (q.seat === 1 || q.seat === 2))
+const gameSeatsHeld = (h: Home, but: readonly string[]) => [...h.who.values()].some((q) => !but.includes(q.id) && (q.seat === 1 || q.seat === 2))
+const sceneKey = (act: PairAct, ids: readonly string[]) => `${act}|${[...ids].sort().join('|')}`
 
-function newPair(h: Home, act: PairAct, a: string, b: string): HomePair {
+/** late: somebody's just had their bath */
+const lateNow = (m: number) => m >= 21 * 60 + 30 || m < 6 * 60
+function newPair(h: Home, act: PairAct, who: readonly string[]): HomePair {
+  if (isScene(act)) {
+    const seed = h.rnd(), way = wayOf(act, h.rnd(), lateNow(h.minute))
+    return scenePair(h, act, who, seed, way)
+  }
+  const [a, b] = who
   // (for the game whoever's on one of its two cushions already stays on it)
   const sa = h.who.get(a)?.seat, sb = h.who.get(b)?.seat, first = sa === 1 || sa === 2 ? sa : sb === 1 ? 2 : sb === 2 ? 1 : 2
-  const pair: HomePair = { act, ids: [a, b], here: [false, false], on: false, t: 0, len: pairLong(act, h.rnd()), waited: 0, over: false, seed: h.rnd(), seats: [first, 3 - first] }
+  const pair: HomePair = { act, ids: [a, b], here: [false, false], on: false, t: 0, len: pairLong(act, h.rnd()), waited: 0, over: false, seed: h.rnd(), seats: [first, 3 - first], places: null, way: null, end: 0 }
   // (which game it's to be: the one the player picked, else as it falls)
   if (act === 'game') { pair.game = gameOf(pair.seed, h.picked); h.picked = null }
   return pair
+}
+/** the two (or three: the one in the middle last) of one of heartScenes': each to the place nearer them, so nobody crosses in front of anybody */
+function scenePair(h: Home, act: SceneAct, who: readonly string[], seed: number, way: SweetId | null): HomePair {
+  const places = placesOf(act, way), at = (id: string) => h.who.get(id) ?? { x: 0, z: 0 }, mid = THREE_SCENES.has(act) ? who.slice(2) : []
+  let two = who.slice(0, 2)
+  const far = (l: readonly string[]) => l.reduce((s, id, i) => s + Math.hypot(at(id).x - places[i].x, at(id).z - places[i].z), 0)
+  if (far([two[1], two[0]]) < far(two)) two = [two[1], two[0]]
+  const ids = [...two, ...mid]
+  h.seen.add(sceneKey(act, ids))
+  return { act, ids, here: ids.map(() => false), on: false, t: 0, len: pairLong(act, 0, way), waited: 0, over: false, seed, seats: ids.map(() => -1), places, way, end: 0 }
 }
 /** whether there's a way through to where that's done, past those sat and lying about (nobody climbs over anyone) */
 function wayTo(h: Home, p: HomePerson, b: Beat): boolean {
@@ -231,17 +273,33 @@ function goOn(h: Home, p: HomePerson, ctx: HomeCtx) {
   for (let k = 0; k < 6; k++) {
     c = choose(h, p, ctx, false, no)
     if (!c || c.act === 'chat' || c.act === 'tea' || c.act === 'handheld' || p.seat < 0) break
-    const first = 'with' in c ? pairBeats(c.act, 0)[0] : beatsOf(c.act, 0.5)[0]
+    if ('ids' in c && isScene(c.act)) { if (roomFor(h, c.act, c.ids)) break; no.add(c.act); c = null; continue }
+    const first = 'ids' in c ? pairBeats(c.act, 0)[0] : beatsOf(c.act, 0.5)[0]
     if ((first.round || goalFor(h, p, first)) && wayTo(h, p, first)) break
     no.add(c.act); c = null
   }
   if (!c) { idle(h, p, ctx, ctx.table ? 6 : 1.5); return }
-  if ('with' in c) {
-    const pair = newPair(h, c.act, p.id, c.with.id)
-    beginPair(h, p, pair, 0)
-    c.with.next = { pair, side: 1 }
-    closeUp(c.with)
+  if ('ids' in c) {
+    const pair = newPair(h, c.act, c.ids)
+    for (const [i, id] of pair.ids.entries()) {
+      const q = h.who.get(id)!
+      if (q === p) beginPair(h, p, pair, i as Side)
+      else { q.next = { pair, side: i as Side }; closeUp(q) }
+    }
   } else beginSolo(h, p, c.act)
+}
+/** whether everyone of it can get to one of its places, past whoever else is about */
+function roomFor(h: Home, act: SceneAct, ids: readonly string[]) {
+  const places = placesOf(act, null), others = [...h.who.values()].filter((q) => !ids.includes(q.id)).flatMap((q) => along(q)).concat(h.guests)
+  return ids.every((id, i) => { const q = h.who.get(id); return q && clearOfAll(wayBetween(q, places[i], others), others) && !others.some((o) => Math.hypot(o.x - places[i].x, o.z - places[i].z) < BODY_R * 2 - 0.02) })
+}
+/** (asked for by the player: the owner's to sit the two down) the two, or three, of them to it at once, whatever they're at put away first; whether there's anybody to */
+export function askScene(h: Home, act: SceneAct, who: readonly string[], way: SweetId | null = null): HomePair | null {
+  if (who.some((id) => !h.who.has(id) || h.who.get(id)!.due)) return null
+  for (const id of who) endPair(h.who.get(id)!)
+  const pair = scenePair(h, act, who, h.rnd(), way)
+  for (const [i, id] of pair.ids.entries()) { const q = h.who.get(id)!; q.next = { pair, side: i as Side }; closeUp(q) }
+  return pair
 }
 
 /** someone in the room from now on: up the stair, stood at its head (`from`), or, the room only now looked at, in the middle of something (null) */
@@ -254,14 +312,16 @@ export function enterHome(h: Home, id: string, k: number, from: Pt | null, ctx: 
   if (!ctx.table) { idle(h, p, ctx, 1); return p }
   const c = choose(h, p, ctx, true)
   if (!c) { goOn(h, p, ctx); return p }
-  if ('with' in c) {
-    const pair = newPair(h, c.act, p.id, c.with.id)
-    endPair(c.with)
-    beginPair(h, p, pair, 0); beginPair(h, c.with, pair, 1)
-    midway(h, p); midway(h, c.with)
-    pair.on = true; pair.here = [true, true]; pair.t = pair.len * 0.4 * h.rnd()
-  } else { beginSolo(h, p, c.act); midway(h, p) }
+  if ('ids' in c) atOnce(h, newPair(h, c.act, c.ids))
+  else { beginSolo(h, p, c.act); midway(h, p) }
   return p
+}
+/** all of them there already, at it a little while (one of heartScenes': from its start, to be seen whole) */
+function atOnce(h: Home, pair: HomePair) {
+  for (const id of pair.ids) endPair(h.who.get(id)!)
+  pair.over = false
+  for (const [i, id] of pair.ids.entries()) { const q = h.who.get(id)!; beginPair(h, q, pair, i as Side); midway(h, q); pair.here[i] = true }
+  pair.on = true; pair.t = pair.places ? 0 : pair.len * 0.4 * h.rnd()
 }
 /** already there, in the middle of it */
 export function midway(h: Home, p: HomePerson, k = 0.1 + 0.5 * h.rnd()) {
@@ -311,19 +371,27 @@ export function leaveHome(h: Home, id: string) {
   endPair(p)
   h.who.delete(id)
 }
+/** whoever's there who isn't one of `ids` (they've moved out of the room, or been let go) gone from it: anyone they were at something with free for something else, nobody left waiting for them.
+ * Those gone from it */
+export function onlyThose(h: Home, ids: ReadonlySet<string>): string[] {
+  const gone = [...h.who.keys()].filter((id) => !ids.has(id))
+  for (const id of gone) leaveHome(h, id)
+  return gone
+}
 /** at once at `act` (to be looked at, in development; asked for by the player), with someone if it takes two; already in the middle of it (`there`) */
-export function setAct(h: Home, id: string, act: HomeAct, other: string | null, ctx: HomeCtx, there = true): boolean {
-  const p = h.who.get(id), q = other ? h.who.get(other) : undefined
-  if (!p) return false
-  endPair(p)
-  if ((PAIR_ACTS as readonly string[]).includes(act)) {
-    if (!q) return false
-    endPair(q)
-    const pair = newPair(h, act as PairAct, p.id, q.id)
-    beginPair(h, p, pair, 0); beginPair(h, q, pair, 1)
-    if (there) { midway(h, p); midway(h, q); pair.on = true; pair.here = [true, true] }
+export function setAct(h: Home, id: string, act: HomeAct, other: string | readonly string[] | null, ctx: HomeCtx, there = true, way: SweetId | null = null): boolean {
+  const p = h.who.get(id), others = other === null ? [] : typeof other === 'string' ? [other] : other
+  if (!p || others.some((o) => !h.who.has(o))) return false
+  const pairs = (PAIR_ACTS as readonly string[]).includes(act)
+  if (pairs || isScene(act)) {
+    if (!others.length) return false
+    const ids = [id, ...others]
+    for (const o of ids) endPair(h.who.get(o)!)
+    const pair = isScene(act) ? scenePair(h, act, ids, h.rnd(), way ?? wayOf(act, h.rnd(), lateNow(h.minute))) : newPair(h, act as PairAct, ids)
+    if (there) { atOnce(h, pair); if (!pair.places) pair.t = 0 } else for (const [i, o] of pair.ids.entries()) beginPair(h, h.who.get(o)!, pair, i as Side)
     return true
   }
+  endPair(p)
   beginSolo(h, p, act as SoloAct)
   if (there) midway(h, p, 0.05)
   void ctx
@@ -342,14 +410,14 @@ export function gameAlone(h: Home): HomePerson | null {
 }
 /** two of those up here asked to a game (the player's click on the console): whoever's on its two cushions already, whoever's free, a nap the last broken into; they put away what
  * they have and come. Who they are; null with fewer than two about */
-export function askToGame(h: Home): [string, string] | null {
+export function askToGame(h: Home): readonly string[] | null {
   const on = gamePair(h)
   if (on) return on.ids
   const rank = (p: HomePerson) => (p.seat === 1 || p.seat === 2 ? 0 : p.id === OWNER_AT_HOME ? 1 : p.act === 'nap' ? 9 : p.pair ? 4 : 3)
   const [a, b] = [...h.who.values()].filter((p) => !p.due).sort((x, y) => rank(x) - rank(y))
   if (!a || !b) return null
   endPair(a); endPair(b)
-  const pair = newPair(h, 'game', a.id, b.id)
+  const pair = newPair(h, 'game', [a.id, b.id])
   a.next = { pair, side: 0 }; b.next = { pair, side: 1 }
   closeUp(a); closeUp(b)
   return pair.ids
@@ -387,13 +455,15 @@ function inTheWay(h: Home, but: HomePerson): Pt[] {
     if (q === but) continue
     // (one on their way somewhere: where they're going, they'll be there by then)
     if (q.way && q.moving) { const e = q.way.at(-1)!; out.push({ x: e.x, z: e.z }); continue }
-    if (q.stance !== 'belly' && q.stance !== 'back') out.push({ x: q.x, z: q.z })
-    else {
-      const s = q.stance === 'belly' ? 1 : -1
-      for (const d of LYING) out.push({ x: q.x + Math.sin(q.yaw) * d * s, z: q.z + Math.cos(q.yaw) * d * s })
-    }
+    out.push(...along(q))
   }
   return out
+}
+/** where one is, lying all along them */
+function along(q: HomePerson): Pt[] {
+  if (q.stance !== 'belly' && q.stance !== 'back') return [{ x: q.x, z: q.z }]
+  const s = q.stance === 'belly' ? 1 : -1
+  return LYING.map((d) => ({ x: q.x + Math.sin(q.yaw) * d * s, z: q.z + Math.cos(q.yaw) * d * s }))
 }
 const A: Pt = { x: 0, z: 0 }, B: Pt = { x: 0, z: 0 }
 /** whether, setting off now, they'd walk into someone who's already on their way (a little sooner or later than they'd be: nobody walks to the second) */
@@ -458,7 +528,7 @@ function walk(h: Home, p: HomePerson, dt: number) {
 
 /** on by `dt` seconds of the game's */
 export function stepHome(h: Home, dt: number, ctx: HomeCtx) {
-  h.t += dt
+  h.t += dt; h.minute = ctx.minute
   for (const p of [...h.who.values()]) stepOne(h, p, Math.min(dt, 0.12), ctx)
 }
 function stepOne(h: Home, p: HomePerson, dt: number, ctx: HomeCtx) {
@@ -495,7 +565,7 @@ function stepOne(h: Home, p: HomePerson, dt: number, ctx: HomeCtx) {
     return
   }
   // (there: round to the way it's done, down onto it)
-  const q = p.pair ? h.who.get(p.pair.ids[1 - p.side]) : undefined
+  const q = p.pair ? h.who.get(otherOf(p.pair, p.side)) : undefined
   const aim = b.turn === 'front' ? 0 : b.turn === 'tv' ? facing(p, TV_AT) : b.turn === 'them' && q ? facing(p, q) : at ? at.yaw : p.yaw
   p.yaw += wrap(aim - p.yaw) * Math.min(1, dt * (p.stance === 'belly' || p.stance === 'back' ? 9 : 5))
   if (p.low < 1) {
@@ -516,13 +586,16 @@ function stepOne(h: Home, p: HomePerson, dt: number, ctx: HomeCtx) {
   if (b.gate && p.pair) {
     const pair = p.pair
     pair.here[p.side] = true
-    if (!pair.on) {
-      if (pair.here[0] && pair.here[1]) { pair.on = true; pair.t = 0 }
-      else if (p.side === 0 || !q || q.pair !== pair) { pair.waited += dt; if (pair.waited > WAIT_MOST) pair.over = true }
-    } else if (p.side === 0 || !q || q.pair !== pair) {
-      pair.t += dt
-      if (pair.t >= pair.len) h.shared.push(pair.ids)
-      if (pair.t >= pair.len || !q || q.pair !== pair) pair.over = true
+    // (the first of those there keeps the time of it; anybody gone, it's over)
+    if (pair.ids.findIndex((id, i) => pair.here[i] && h.who.get(id)?.pair === pair) === p.side) {
+      if (pair.ids.some((id) => { const o = h.who.get(id); return !o || (o.pair !== pair && o.next?.pair !== pair) })) pair.over = true
+      else if (!pair.on) {
+        if (pair.here.every(Boolean)) { pair.on = true; pair.t = 0 }
+        else { pair.waited += dt; if (pair.waited > WAIT_MOST) pair.over = true }
+      } else {
+        pair.t += dt
+        if (pair.t >= pair.len) { h.shared.push({ act: pair.act, ids: pair.ids }); pair.over = true }
+      }
     }
     if (pair.over) { p.pair = null; p.n++; p.t = 0 }
     return

@@ -5,12 +5,14 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CLIMB_S, WALK_MPS, stepped } from '@/game/staff/dormLife'
-import { OWNER_AT_HOME, UP_S, askToGame, callAway, canTalk, enterHome, leaveHome, wayOut, type HomePerson } from '@/game/staff/dormHome'
+import { OWNER_AT_HOME, UP_S, askScene, askToGame, callAway, canTalk, enterHome, leaveHome, wayOut, type HomePerson } from '@/game/staff/dormHome'
 import { STAIR_TOP, footOver, lengthOfWay, stepAlong, type Pt } from '@/game/staff/dormPlaces'
 import type { HandLie } from '@/game/staff/dormPoses'
 import { visitSeat } from '@/game/staff/ownerVisit'
 import { DORM_SAT } from '@/game/world/dormNow'
 import type { CrewFace } from '@/scene/people/faceSheet'
+import { makeEmote, type Emote } from '@/scene/people/crewEmote'
+import { toDorm } from '@/scene/props/floors'
 import { BossModel, HAND_HANG_L, HAND_HANG_R } from '@/shops/grill/staff/Boss'
 import { HOME_VISIT } from '@/shops/grill/bar'
 import { makeHeld } from './held'
@@ -18,6 +20,8 @@ import { AT_HOME, HOME_CTX, type HomeJob } from './homeNow'
 import type { Life } from './life'
 
 const ID = OWNER_AT_HOME
+/** the top of his head in his own frame */
+const HEAD_TOP = 1.09
 /** the longest he's waited for to put by what he has (s); how quick his steps are, how far they lift him and rock him */
 const PUT_BY_S = 11, STEPS_S = 0.8 / 0.28, BOB = 0.035, ROCK = 0.09
 const AT = new THREE.Vector3(), DIR = new THREE.Vector3(), UNDO = new THREE.Matrix4(), P = new THREE.Vector3(), P2 = new THREE.Vector3(), HANG = new THREE.Vector3()
@@ -40,8 +44,8 @@ export const OwnerVisit = memo(function OwnerVisit({ top, foot, living, fig, lif
   const g = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null)
   const job = useMemo<HomeJob>(() => ({ home: null }), []), held = useMemo(() => makeHeld(life, lifeMat), [life, lifeMat])
   const acting = useMemo(() => () => job.home?.a ?? null, [job]), faceOf = useMemo(() => () => job.face as CrewFace | undefined, [job])
-  const st = useRef({ mode: 'gone' as 'gone' | 'climb' | 'home' | 'down', t: 0, wait: 0, ph: 0, yaw: 0, way: [] as Pt[], len: 0, stance: 'stand' as HomePerson['stance'], low: 0,
-    hands: null as { r?: THREE.Object3D; l?: THREE.Object3D } | null })
+  const st = useRef({ mode: 'gone' as 'gone' | 'climb' | 'home' | 'down', t: 0, clock: 0, wait: 0, ph: 0, yaw: 0, way: [] as Pt[], len: 0, stance: 'stand' as HomePerson['stance'], low: 0,
+    hands: null as { r?: THREE.Object3D; l?: THREE.Object3D } | null, mark: null as Emote | null })
   useEffect(() => {
     AT_HOME.jobs.set(ID, job)
     return () => { if (AT_HOME.jobs.get(ID) === job) AT_HOME.jobs.delete(ID); leaveHome(AT_HOME.h, ID); DORM_SAT.delete(ID) }
@@ -82,6 +86,8 @@ export const OwnerVisit = memo(function OwnerVisit({ top, foot, living, fig, lif
       const p = person = H.who.get(ID) ?? enterHome(H, ID, visitSeat(living), STAIR_TOP, HOME_CTX)
       // (asked up for a game (the player's click on the console): to it)
       if (V.game && !V.leave && H.who.size > 1) { V.game = false; askToGame(H) }
+      // (asked up to two at odds: the three of them sat down to it, if they're both about still)
+      if (V.talk && !V.leave && AT_HOME.table) { if (V.talk.every((id) => H.who.has(id))) askScene(H, 'mediate', [...V.talk, ID]); V.talk = null }
       callAway(H, ID, V.leave)
       if (V.leave) s.wait += dt
       place(p.x, p.z, p.stance === 'sit' ? p.low : 0)
@@ -121,6 +127,9 @@ export const OwnerVisit = memo(function OwnerVisit({ top, foot, living, fig, lif
       handTo(hs.r, pose.r, HAND_HANG_R, UNDO)
       handTo(hs.l, pose.l, HAND_HANG_L, UNDO)
     }
+    // (what's over his head, as theirs: game/staff/heartPoses)
+    if (pose && pose.mark !== 'none' && !s.mark) { s.mark = makeEmote(HEAD_TOP, HEAD_TOP * 0.36); m.add(s.mark.g); toDorm(s.mark.g) }
+    s.mark?.update((s.clock += dt), pose?.mark ?? 'none', pose?.level ?? 0)
     held.draw(person, pose, m, living)
     if (person && canTalk(person)) { if (!DORM_SAT.has(ID)) DORM_SAT.set(ID, performance.now()) } else DORM_SAT.delete(ID)
   })

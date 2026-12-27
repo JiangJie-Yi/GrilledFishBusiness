@@ -107,8 +107,29 @@ html[lang='en'] .menu-title-en { display: none; }
 .rel-dorm-key path { fill: #d9a441; stroke: #6b4a30; stroke-width: 1; }
 /* (his companion's heart (item 696), by her face and in the key; one asking him something, a bubble by hers) */
 .rel-heart { fill: #d9546e; stroke: #7a2a3a; stroke-width: 0.8; }
-/* (item 1684) a couple at odds: their heart cracked and greyed */
-.rel-heart.is-spat { fill: #a8908a; stroke: #5a4440; }
+/* (item 1960) how two of them stand: their stage's mark on their line (ui/panels/relStand), the pointer let through to the line under it; that line felt a finger's breadth each side */
+.rel-stand-at { pointer-events: none; }
+.rel-stand-shell { fill: var(--rel-paper); stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.rel-stand-disc { stroke: var(--rel-paper); stroke-width: 1.4; }
+.rel-stand-fill { fill: var(--rel-paper); }
+.rel-stand-line { fill: none; stroke: var(--rel-paper); stroke-linecap: round; stroke-linejoin: round; }
+.rel-feel { stroke: transparent; stroke-width: 14; cursor: pointer; }
+/* (and in a line under the chart, how they stand and why) */
+.rel-says { display: flex; align-items: center; justify-content: center; gap: 8px; width: min(100%, 520px); height: 20px; margin: 0; color: var(--rel-soft); font-size: 12px; }
+.rel-says b { flex: none; font-size: 13px; }
+.rel-says .fit-line { min-width: 0; }
+/* (those the one picked has something with: the mark, who, how far along the road, how things stand, and a talk for two at odds) */
+.rel-hearts { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rel-hearts > li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; min-width: 0; font-size: 13px; white-space: nowrap; }
+.rel-hearts svg { flex: none; }
+.rel-hearts em { font-size: 12px; font-style: normal; font-weight: 800; }
+.rel-hearts small { flex: 1 0 100%; min-width: 0; color: var(--rel-soft); font-size: 11px; }
+.rel-hearts button { margin-left: auto; padding: 3px 10px; border: 1px solid rgb(107 74 48 / 0.35); border-radius: 7px; background: var(--rel-paper); color: inherit; font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.rel-hearts button:disabled { opacity: 0.45; cursor: default; }
+.rel-road { display: flex; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.rel-road li { padding: 0 6px; border-radius: 7px; background: rgb(140 118 96 / 0.16); color: var(--rel-soft); font-size: 11px; opacity: 0.6; }
+.rel-road li.is-past { background: rgb(204 74 109 / 0.2); opacity: 1; }
+.rel-road li[aria-current] { background: #cc4a6d; color: #fff; }
 /* (item 1694) told off by the owner this past week: a cross little face on the line to them, red told off often */
 .rel-scold { fill: none; stroke: #6a5446; stroke-linecap: round; }
 .rel-scold .rel-scold-disc { fill: #f4e6d4; stroke: none; }
@@ -154,7 +175,10 @@ html[lang='en'] .menu-title-en { display: none; }
 .rel-ask button, .rel-mate button, .rel-gift { border: 1px solid rgb(107 74 48 / 0.35); border-radius: 7px; background: #fffaf0; color: #3b2a20;
   font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .rel-ask button, .rel-mate button { padding: 3px 10px; }
-.rel-ask button:first-child { background: #d9546e; border-color: #a3324a; color: #fff; }
+.rel-ask button.is-yes { background: #d9546e; border-color: #a3324a; color: #fff; }
+/* (item 1960: his answer to two of them: neither's button put before the other's) */
+.rel-ask.is-three { width: min(100%, 520px); }
+.rel-ask p { min-width: 0; }
 .rel-ask button:disabled, .rel-gift:disabled { opacity: 0.45; cursor: default; }
 .rel-gifts p { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; white-space: nowrap; }
 .rel-gifts p b { font-size: 13px; }

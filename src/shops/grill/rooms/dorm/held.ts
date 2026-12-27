@@ -78,6 +78,9 @@ export function makeHeld(life: Life, mat: THREE.Material): Held {
         case 'chips': show('HeldChips', at); break
         case 'fish': show('HeldFish', at); break
         case 'pad': show('HeldPad', at); break
+        case 'dango': show(`HeldDango${Math.min(3, Math.floor(pose.v * 3 + 0.02))}`, at); break
+        case 'towel': show('HeldTowel', at); break
+        case 'dryer': show('HeldDryer', at); break
         case 'onigiri': show(`HeldOnigiri${Math.min(3, Math.floor(pose.v * 3.99))}`, at); break
         case 'noodle':
           show('HeldNoodle', at)

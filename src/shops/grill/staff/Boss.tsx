@@ -4075,9 +4075,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       const { pts, len, door: upDoor } = upTheStair(w.up.map((p) => par.worldToLocal(frame.localToWorld(p.clone()))))
       Object.assign(bd, { pts, len, d: 0, t: 0, lie: 0, door: upDoor, phase: 'visitUp', safeBack: false, home: false })
       Object.assign(HOME_VISIT, { done: asked ? HOME_VISIT.done : key, asked: -1e9, at: performance.now(), last: ckNow.day * 1440 + ckNow.minute, len: asked ? VISIT_ASKED_S : visitLen(ckNow.day, ckNow.minute + walkMinutes(len), key) })
-      if (!asked) HOME_VISIT.game = false
+      if (!asked) { HOME_VISIT.game = false; HOME_VISIT.talk = null }
       BOSS_BED.wayW = pts.map((p) => par.localToWorld(p.clone()))
-      setSay({ text: asked ? pick3('好，上去陪他們玩一下。', 'よし、上でちょっと遊んでくるか。', "All right, up for a game with them.")
+      setSay({ text: asked && HOME_VISIT.talk ? pick3('又吵起來了？我上去看看。', 'またけんかか？ちょっと見てくる。', "At it again? I'll go up and see.")
+        : asked ? pick3('好，上去陪他們玩一下。', 'よし、上でちょっと遊んでくるか。', "All right, up for a game with them.")
         : pick3('上去看看他們在做什麼。', '上の様子でも見てくるか。', "Let's see what they're up to upstairs."), key: Date.now() })
       return true
     }

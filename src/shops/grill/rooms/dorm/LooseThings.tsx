@@ -1,5 +1,6 @@
 // (item 1960) What those living upstairs take up and put back, where it lies while nobody has it: the pads on the console's dock, their phones on the charger, their mugs on the table, the stick
-// vacuum in its dock, the stuffed fish on the safe, the towels as they're hung out and the clothes as they're folded, what's left of the washing in its basket. All of
+// vacuum in its dock, the stuffed fish on the safe, the towels as they're hung out and the clothes as they're folded, what's left of the washing in its basket; a box
+// half packed by the stair's head while two of them get on so badly that one's about to move out. All of
 // it one draw, and its lines another, however much of it there is just now: the shapes put together once, the list of which are drawn written again as it changes.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -7,6 +8,9 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { SPOTS, seatOf } from '@/game/staff/dormPlaces'
 import { MUG_AT, VAC, hungAt } from '@/game/staff/dormPoses'
+import { pairKey } from '@/game/staff/affinity'
+import { TIES_NOW } from '@/game/world/dormNow'
+import { nameOver } from '@/shops/grill/bar'
 import { AT_HOME } from './homeNow'
 import type { Life } from './life'
 
@@ -31,9 +35,11 @@ function lying(): { name: string; at: THREE.Matrix4 | null }[] {
   for (let n = 0; n < 4; n++) out.push({ name: `LifeTowel${n}`, at: from(SPOTS.rack, FLOOR, hungAt(n), 0.662, 0.46) })
   for (let n = 0; n < 5; n++) out.push({ name: `LifePile${n}`, at: null })
   for (let n = 0; n < 4; n++) out.push({ name: `LifeWash${n}`, at: null })
-  out.push({ name: 'LifeWashSleeve', at: null })
+  out.push({ name: 'LifeWashSleeve', at: null }, { name: 'LifeBox', at: null })
   return out
 }
+/** the box half packed, named when it's pointed at: what it means, and that there's something to be done about it yet */
+const BOX_TIP = nameOver('收到一半的私物箱', '住這裡的兩個人處不來，有人在找房子了。點他們其中一個，找兩人談談還來得及')
 /** the washing's basket this full (of nine) shows each of its lumps, the lowest first, and the sleeve over its rim */
 const LUMPS = [1, 3, 5, 8, 6]
 /** one of the lists drawn (the shapes or their lines): all of it, and where each thing's part of it is */
@@ -72,6 +78,8 @@ export function LooseThings({ life, mat, living }: { life: Life; mat: THREE.Mate
       shapes.push(put(p.geo, ['position', 'normal', 'uv'])); lines.push(put(p.ink.geometry, ['position', 'normal']))
       ink = p.ink.material as THREE.Material
     }
+    const bx = shapes.at(-1)!, box = { mid: new THREE.Vector3(), size: new THREE.Vector3() }
+    bx.computeBoundingBox(); bx.boundingBox!.getCenter(box.mid); bx.boundingBox!.getSize(box.size)
     const body = lotOf(shapes), line = lotOf(lines)
     for (const g of [...shapes, ...lines]) g.dispose()
     const a = new THREE.Mesh(body.geo, mat), b = new THREE.Mesh(line.geo, ink!)
@@ -82,10 +90,12 @@ export function LooseThings({ life, mat, living }: { life: Life; mat: THREE.Mate
     body.geo.computeBoundingSphere(); line.geo.computeBoundingSphere()
     const g = new THREE.Group()
     g.add(a, b)
-    return { g, body, line, at: new Map(things.map((t, i) => [t.name, i])) }
+    return { g, body, line, box, at: new Map(things.map((t, i) => [t.name, i])) }
   }, [life, mat])
   useEffect(() => () => { made.body.geo.dispose(); made.line.geo.dispose() }, [made])
-  const was = useRef(-1)
+  const was = useRef(-1), packing = useRef(false)
+  // (nothing there to point at while nobody's packing)
+  const felt = useMemo(() => function (this: THREE.Mesh, r: THREE.Raycaster, hits: THREE.Intersection[]) { if (packing.current) THREE.Mesh.prototype.raycast.call(this, r, hits) }, [])
   // (another's shapes put in its place: the list written again for them)
   useEffect(() => { was.current = -1 }, [made])
   useFrame(() => {
@@ -106,10 +116,18 @@ export function LooseThings({ life, mat, living }: { life: Life; mat: THREE.Mate
     const w = h.wash, left = w.clothes + w.towels
     for (let n = 0; n < w.hung; n++) on(`LifeTowel${n}`)
     for (let n = 0; n < w.piled; n++) on(`LifePile${n}`)
+    packing.current = false
+    for (let i = 1; i < living.length; i++) for (let j = 0; j < i; j++) if (TIES_NOW.ties[pairKey(living[j].id, living[i].id)]?.omen) packing.current = true
+    if (packing.current) on('LifeBox')
     LUMPS.forEach((least, n) => { if (left >= least) on(n < 4 ? `LifeWash${n}` : 'LifeWashSleeve') })
     if (mask === was.current) return
     was.current = mask
     show(made.body, mask); show(made.line, mask)
   })
-  return <primitive object={made.g} />
+  return (
+    <group>
+      <primitive object={made.g} />
+      <mesh position={made.box.mid} visible={false} raycast={felt} {...BOX_TIP}><boxGeometry args={[made.box.size.x, made.box.size.y, made.box.size.z]} /></mesh>
+    </group>
+  )
 }

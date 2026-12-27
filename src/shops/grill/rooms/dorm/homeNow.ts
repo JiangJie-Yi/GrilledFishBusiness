@@ -4,17 +4,24 @@
 // they're where they were; else found in the middle of something.
 import type * as THREE from 'three'
 import { natureBy } from '@/game/staff/nature'
-import { pairNow } from '@/game/staff/affinity'
+import { pairKey, pairNow } from '@/game/staff/affinity'
+import { OWNER_SOUL, soulOf, type Soul } from '@/game/staff/charm'
+import { mayCourt } from '@/game/staff/courtship'
+import { SHOWS_AT, mayTalk } from '@/game/staff/friction'
+import { sceneFor, threeScene } from '@/game/staff/heartScenes'
+import { MEDIATE_AT, crossLook } from '@/game/staff/heartPoses'
+import { CANDIDATES } from '@/game/staff/hiring'
 import { lightsOut, type SitsUp } from '@/game/staff/dormLife'
 import type { GameId } from '@/data/dormGames'
 import { matchAt, newMatch, type Match } from '@/game/staff/dormGame'
 import { OWNER_AT_HOME, endGame, gameAlone, gamePair, newDay, newHome, setAct, stepHome, type Home, type HomeCtx, type HomePerson } from '@/game/staff/dormHome'
-import type { HomeAct } from '@/game/staff/dormActs'
+import { PAIR_ACTS, type HomeAct } from '@/game/staff/dormActs'
 import { blendPose, copyPose, homePose, newPose, type HomeFace, type HomePose, type PoseIn } from '@/game/staff/dormPoses'
-import type { Pt } from '@/game/staff/dormPlaces'
+import { facing, type Pt } from '@/game/staff/dormPlaces'
 import { keep } from '@/game/system/hotKeep'
 import { TIES_NOW } from '@/game/world/dormNow'
-import { CREW_BONDS, STAFF_TALK, STAFF_TIRED } from '@/game/world/shopState'
+import { COMPANION, CREW_BONDS, SHOP, STAFF_TALK, STAFF_TIRED } from '@/game/world/shopState'
+import { HOME_VISIT } from '@/shops/grill/bar'
 import { getClock } from '@/ui/kit/clockStore'
 
 /** what a figure up here is told (its group's userData, StaffFigure's job): how they hold themselves, their face; and their body, told back, for what's in their hands */
@@ -49,9 +56,11 @@ export const AT_HOME = keep(import.meta.hot, 'AT_HOME_1960', {
   demo: { at: -1e9, game: 'race' as GameId, seed: 0 },
   /** how many things two of them have done together up here since the last day's end, by their pair's key (app/domains/hearts takes them then) */
   did: {} as Record<string, number>,
+  /** the owner's sat two of them down over it: how it goes (1 well, -1 not), and what comes of it in the books (app/domains/hearts) */
+  talkTo: null as ((a: string, b: string) => 1 | -1 | 0) | null,
 })
 // (in development: what's going on up there to look at, and one of them set to something at once, __homeAct('staff-id', 'manga'))
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __atHome: AT_HOME, __homeAct: (id: string, act: HomeAct, other: string | null = null, there = true) => setAct(AT_HOME.h, id, act, other, HOME_CTX, there) })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __atHome: AT_HOME, __homeAct: (id: string, act: HomeAct, other: string | string[] | null = null, there = true, way: Parameters<typeof setAct>[6] = null) => setAct(AT_HOME.h, id, act, other, HOME_CTX, there, way) })
 
 /** the console showing itself off, this long (ms) */
 export const DEMO_MS = 30000
@@ -73,15 +82,31 @@ function matchNow(h: Home, now: number): Match | null {
   return null
 }
 
+const SOULS = new Map<string, Soul>()
+const soulAt = (id: string): Soul | null => {
+  if (id === OWNER_AT_HOME) return OWNER_SOUL
+  const had = SOULS.get(id), w = had ? null : Object.values(CANDIDATES).flat().find((x) => x.id === id)
+  if (w) SOULS.set(id, soulOf(w))
+  return had ?? SOULS.get(id) ?? null
+}
+/** whether there could be anything of the kind between two of them: both of age, whatever the books have (game/staff/courtship's mayCourt) */
+export const mayBe = (a: string, b: string) => { const p = soulAt(a), q = soulAt(b); return !!p && !!q && mayCourt(p, q) }
 export const HOME_CTX: HomeCtx = {
   minute: 0, tvOff: false, table: true, asleep: false,
   of: (id) => ({ nature: id === OWNER_AT_HOME ? 'sunny' : natureBy(id), worn: STAFF_TIRED.has(id) }),
+  // (how it stands between two of them, out of the books: what there is of it to be seen)
+  scene: (a, b) => {
+    const k = pairKey(a, b), t = TIES_NOW.ties[k], three = TIES_NOW.three, day = SHOP.day
+    return sceneFor({ step: t?.r ?? 0, going: !!t?.s || (COMPANION.id !== null && k === pairKey(OWNER_AT_HOME, COMPANION.id)), spat: t?.s === 'spat', sore: t?.q ?? 0,
+      rowed: t?.row !== undefined && (day - t.row < 1 || (t.q ?? 0) >= 1.5), amended: t?.made !== undefined && day - t.made < 1, may: mayBe(a, b), rivals: three?.k === 2 && k === pairKey(three.a, three.b) }, SHOWS_AT)
+  },
+  trio: () => { const t = TIES_NOW.three, act = t ? threeScene(t.k) : null; return t && act && mayBe(t.x, t.a) && mayBe(t.x, t.b) ? { act, ids: [t.a, t.b, t.x] } : null },
   bond: (a, b) => (a === OWNER_AT_HOME ? CREW_BONDS.get(b) ?? 50 : b === OWNER_AT_HOME ? CREW_BONDS.get(a) ?? 50 : pairNow(TIES_NOW.pairs, a, b, natureBy(a), natureBy(b))),
 }
 /** whether a word of theirs is being said over their head just now */
 const saying = (id: string, now: number) => { for (const w of STAFF_TALK) if (w.id === id && now >= w.at && now < w.out + 250) return true; return false }
 
-const IN: PoseIn = { pose: 'idle', t: 0, s: 0, hold: null, seed: 0, r: 0, seat: 0, pt: -1, side: 0, says: false, hears: false, steer: 0, tense: 0, end: 0, ended: 0 }
+const IN: PoseIn = { pose: 'idle', t: 0, s: 0, hold: null, seed: 0, r: 0, seat: 0, pt: -1, side: 0, places: null, way: null, says: false, hears: false, steer: 0, tense: 0, end: 0, ended: 0 }
 /** what they look like at it, eased from what they were at */
 function poseOf(h: Home, p: HomePerson, dt: number, now: number): Drawn {
   let d = AT_HOME.drawn.get(p.id)
@@ -90,20 +115,32 @@ function poseOf(h: Home, p: HomePerson, dt: number, now: number): Drawn {
   IN.pose = walking ? 'walk' : down ? 'down' : b?.gate && p.pair && !p.pair.on ? (b.pose === 'chat' ? 'wait' : b.pose) : b?.pose ?? 'idle'
   IN.t = walking ? h.t + p.seed * 9 : p.t; IN.s = b?.s ?? 1
   IN.after = !!p.beats[p.n - 1]?.main; IN.hold = p.hold; IN.seed = p.seed; IN.r = p.pair ? p.pair.seed : p.r; IN.seat = p.seat < 0 ? 3 : p.seat
-  IN.pt = p.pair?.on ? p.pair.t : -1; IN.side = p.side
-  IN.says = saying(p.id, now); IN.hears = !!p.pair && saying(p.pair.ids[1 - p.side], now)
+  IN.pt = p.pair?.on ? p.pair.t : -1; IN.side = p.side; IN.places = p.pair?.places ?? null; IN.way = p.pair?.way ?? null
+  IN.says = saying(p.id, now); IN.hears = !!p.pair && p.pair.ids.some((id) => id !== p.id && saying(id, now))
   // (at the game: how the match has them)
   const m = b?.pose === 'game' ? AT_HOME.match : null, i = m && AT_HOME.players[1] === p.id ? 1 : 0
   IN.steer = m ? m.steer[i] : 0; IN.tense = m ? m.tense[i] : 0; IN.end = m ? m.end[i] : 0; IN.ended = m && m.phase === 'result' ? m.t : 0
+  if (p.pair?.act === 'mediate') IN.end = p.pair.end
   const key = `${IN.pose}:${walking || down ? '' : p.act}:${p.n}`
   if (key !== d.key) { if (d.key) copyPose(d.pose, d.from); d.at = d.key ? 0 : 9; d.key = key }
   d.at += dt
   homePose(IN, d.to)
+  crossed(h, p, d.to)
   const k = Math.min(1, d.at / BLEND_S)
   if (k >= 1) copyPose(d.to, d.pose)
   else blendPose(d.from, d.to, k * k * (3 - 2 * k), d.pose)
   return d
 }
+/** (item 1960, three of them in it) one of two after the same one, that one at something with the other: a look across at the two of them now and then, cross */
+function crossed(h: Home, p: HomePerson, to: HomePose) {
+  const t = TIES_NOW.three
+  if (!t || (p.id !== t.a && p.id !== t.b) || p.way || p.low < 1 || p.act === 'nap' || p.act === 'vacuum') return
+  const x = h.who.get(t.x), other = h.who.get(p.id === t.a ? t.b : t.a)
+  if (!x?.pair?.on || x.pair !== other?.pair || p.pair === x.pair || !mayBe(p.id, t.x)) return
+  crossLook(to, h.t + p.seed * 8, facing(p, x) - p.yaw)
+}
+/** what counts between two of them for having done it together (the rest of heartScenes' are what's come of it) */
+const COUNTS: ReadonlySet<HomeAct> = new Set<HomeAct>([...PAIR_ACTS, 'flirt', 'near', 'sweet'])
 /** everything of theirs on by `dt` (the scene's step, at the game's speed): `day` the clock's day, `all` those living in, whether each is up here and their turn in the bath
  * (for the light going out: game/staff/dormLife); `sit` how long they sit up after the last of those */
 export function stepAtHome(dt: number, nowS: number, all: readonly SitsUp[], sit?: number) {
@@ -124,6 +161,10 @@ export function stepAtHome(dt: number, nowS: number, all: readonly SitsUp[], sit
   // (the set switched off on them at it: the pads down)
   if (A.tvOff && (gamePair(h)?.on || gameAlone(h))) endGame(h, true)
   stepHome(h, dt, c)
+  for (const s of h.shared) if (COUNTS.has(s.act)) { const k = pairKey(s.ids[0], s.ids[1]); A.did[k] = (A.did[k] ?? 0) + 1 }
+  h.shared.length = 0
+  // (the owner between two of them: how it goes, settled as he's heard them both)
+  for (const p of h.who.values()) if (p.side === 2 && p.pair?.act === 'mediate' && p.pair.on && !p.pair.end && p.pair.t >= MEDIATE_AT.call) p.pair.end = A.talkTo?.(p.pair.ids[0], p.pair.ids[1]) || 1
   const was = A.match?.phase, m0 = (A.match = matchNow(h, now)), alone = m0 && was === 'play' && m0.phase === 'result' && !A.players[0] ? A.players[1] : null
   if (alone) A.ended?.(alone, m0!.end[1] > 0)
   for (const p of h.who.values()) {
@@ -134,6 +175,18 @@ export function stepAtHome(dt: number, nowS: number, all: readonly SitsUp[], sit
     if (d.pose.face === 'laugh' && job.face !== 'laugh' && p.act === 'manga') A.laughed?.(p.id)
     job.face = d.pose.face ?? undefined
   }
+}
+/** (the player's click on one of two at odds up there) the owner to sit the two of them down (`day`: the business day): up to them if he can come, at it as soon as he's there; not free to,
+ * a word up the stair is all they get of him. Whether there was anything to sit them down over */
+export function sitDown(id: string, day: number): boolean {
+  const pair = AT_HOME.h.who.get(id)?.pair, V = HOME_VISIT
+  if (!pair || (pair.act !== 'row' && pair.act !== 'huff')) return false
+  const [a, b] = pair.ids
+  if (!mayTalk(TIES_NOW.ties[pairKey(a, b)], day)) return false
+  if (V.on ? !V.leave && !V.gone : V.can) { V.talk = [a, b]; if (!V.on) V.asked = performance.now(); return true }
+  AT_HOME.talkTo?.(a, b)
+  pair.len = Math.min(pair.len, pair.t + 0.6)
+  return true
 }
 /** someone of the room's others, where they are this frame */
 export function walkerAt(id: string, x: number, z: number) {

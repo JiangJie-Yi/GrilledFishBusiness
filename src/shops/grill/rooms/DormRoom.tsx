@@ -1,4 +1,4 @@
-import { Suspense, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PatternMat } from '@/scene/props/PatternMat'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -7,7 +7,7 @@ import type { Look, Role } from '@/data/staff'
 import { commuteOf, unit } from '@/game/staff/commute'
 import { CLIMB_S, SLEEP_TO, WAKE_SPREAD, WALK_MPS, dormDoing, stepped, upstairs, type SitsUp } from '@/game/staff/dormLife'
 import { BACK, BELLY, homePose, newPose, type PoseIn } from '@/game/staff/dormPoses'
-import { OWNER_AT_HOME, UP_S, callAway, canTalk, enterHome, leaveHome, wakeHome, wantsTv, wayOut, type HomePerson } from '@/game/staff/dormHome'
+import { OWNER_AT_HOME, UP_S, callAway, canTalk, enterHome, leaveHome, onlyThose, wakeHome, wantsTv, wayOut, type HomePerson } from '@/game/staff/dormHome'
 import { STAIR_TOP, footOver, lengthOfWay, stepAlong, wayBetween, type Pt } from '@/game/staff/dormPlaces'
 import { UP_FUTONS } from '@/game/staff/bossBedUp'
 import { bedFit } from '@/game/staff/nightTogether'
@@ -345,6 +345,7 @@ type Bather = { on: boolean; b: BathNow; was: string; who: string; at: THREE.Vec
 const BATHERS: Bather[] = [0, 1, 2, 3].map(() => ({ on: false, b: newBathNow(), was: '', who: '', at: new THREE.Vector3() }))
 /** (item 1960) as many live in as the lodging has room for (game/staff/lodging's DORM_CAP), the owner's place in BATHERS after theirs */
 const LIVE_IN = 3, OWNER_K = LIVE_IN
+const NOBODY: readonly Living[] = []
 /** where one is at a beat of their turn (the room's frame, `at`), which way they face, walking or not, drawn or not (gone into the steam
  * on the mat as they get into the tub, out of it as they come out), in the tub; `there` their way to the bathroom's door, `side` which way
  * they face side on in the changing room (SIDE_ON's either way), the stair's `foot` and `top` for the owner's climb (and his way `back`
@@ -505,19 +506,19 @@ function poseOf(was: Pose, moving: boolean, asleep: boolean, playing: boolean, d
   return { moving, asleep, playing, doing, yukata, soak }
 }
 /** (item 1960) those living in, at whatever they do with their time up here (rooms/dorm/homeNow, game/staff/dormHome): on by a frame before any of them's drawn. `offs`
- * a figure each, 1 those off today */
-const HomeDriver = memo(function HomeDriver({ living, open, offs }: { living: readonly Living[]; open: boolean; offs: string }) {
+ * a figure each, 1 those off today; `going`, those on their way out who live in no more */
+const HomeDriver = memo(function HomeDriver({ living, open, offs, going }: { living: readonly Living[]; open: boolean; offs: string; going: readonly Living[] }) {
   const all = useMemo<SitsUp[]>(() => living.map(() => ({ here: false, bath: null })), [living]), off = useMemo(() => living.map(() => ({ from: 0, to: 0 })), [living])
   // (the room looked at anew: the table out till a futon's found laid)
   useLayoutEffect(() => { AT_HOME.table = !DORM_FUTONS.on; AT_HOME.asleep = false }, [])
-  const ids = useMemo(() => new Set<string>([OWNER_AT_HOME, ...living.map((m) => m.id)]), [living])
+  const ids = useMemo(() => new Set<string>([OWNER_AT_HOME, ...living.map((m) => m.id), ...going.map((m) => m.id)]), [living, going])
   useFrame((_, dt) => {
     const nowS = smoothMinutes(), ck = getClock(), now = performance.now(), V = HOME_VISIT
     // (how long the player's been looking in on them: the owner's up to them too, by and by (game/staff/ownerVisit))
     if (now - V.eyes > 1200) V.since = now
     V.eyes = now
     // (somebody who doesn't live in any more: whoever they were at something with left to something else, not waiting for them)
-    for (const id of AT_HOME.h.who.keys()) if (!ids.has(id)) { leaveHome(AT_HOME.h, id); DORM_SAT.delete(id) }
+    for (const id of onlyThose(AT_HOME.h, ids)) DORM_SAT.delete(id)
     for (let k = 0; k < living.length; k++) {
       const id = living[k].id, isOff = offs[k] === '1', a = all[k]
       a.here = upNow(id, open, isOff).here
@@ -552,8 +553,10 @@ function placeAs(o: THREE.Object3D, x: number, z: number, yaw: number, stance: H
  * where, how they hold themselves; drawn here with what's in their hands); their turn in the bath; to bed all at once as the light goes out, asleep in their futon
  * under a quilt drawn up to the shoulders, up again in the morning; off down the stair as they're wanted at work.
  */
-const Resident = memo(function Resident({ m, k, marks, open, quilt, off, life, lifeMat }: { m: Living; k: number; marks: Marks; open: boolean; quilt: THREE.Material[] | null; off: boolean
-  life: Life; lifeMat: THREE.Material }) {
+const Resident = memo(function Resident({ m, k, marks, open, quilt, off, life, lifeMat, out }: { m: Living; k: number; marks: Marks; open: boolean; quilt: THREE.Material[] | null; off: boolean
+  life: Life; lifeMat: THREE.Material
+  /** (item 1960) living in no more, on their way out: told as they're down the stair */
+  out?: (id: string) => void }) {
   const g = useRef<THREE.Group>(null), inner = useRef<THREE.Group>(null), bedG = useRef<THREE.Group>(null)
   /** (item 1769, the owner's 「睡覺得ZZZ不建了」) where their Zz rise as they lie asleep, and whether they're up: as the owner's (OwnerAlone's),
   * the same three letters rising over their head on the pillow; none while they're up, walking, in the bath or not up here */
@@ -582,7 +585,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, life, l
     const ck = getClock(), nowS = smoothMinutes()
     const turn = off ? offBath(ck.day, ck.minute, k, offTurn.current) : bathOf(BATH_NIGHT, m.id, nowS)
     const { here, downFor, upFor } = upNow(m.id, open, off)
-    const leaving = !here || downFor !== null, bathing = !!turn && nowS >= turn.from && nowS < turn.to && !leaving
+    const leaving = !!out || !here || downFor !== null, bathing = !!turn && nowS >= turn.from && nowS < turn.to && !leaving
     // (item 1741: whether they could see the owner at the safe (staff/Boss asks rooms/safeWatch): up here and not lying asleep)
     const eye = SAFE_EYES.get(m.id) ?? SAFE_EYES.set(m.id, { sees: false, at: 0 }).get(m.id)!
     eye.at = performance.now(); eye.sees = here && s.mode !== 'bed'
@@ -661,7 +664,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, life, l
           if (s.t < lead) { doing = 'down'; break }
           if (s.t < lead + walk) { walkOn((s.t - lead) * WALK_MPS); moving = true; doing = 'down'; break }
           c = 1 - (s.t - lead - walk) / CLIMB_S
-          if (c <= 0) { go('gone'); shown = false; break }
+          if (c <= 0) { go('gone'); shown = false; out?.(m.id); break }
           if (c < 0.55) yukata = false
         } else if (c >= 1) {
           if (A.out) setOff({ x: spot.x, z: spot.z + TWO_STAND }, 'toBed')
@@ -1755,6 +1758,14 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     return (r.length ? r : fallback ? [fallback] : []).slice(0, LIVE_IN)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, fallback])
+  // (item 1960: one who lives in no more while the room's looked at isn't gone from it on the spot: drawn on, across and down the stair)
+  const [were, setWere] = useState(living), [going, setGoing] = useState<readonly Living[]>(NOBODY)
+  if (were !== living) {
+    const still = (m: Living) => !living.some((q) => q.id === m.id)
+    setWere(living)
+    setGoing([...were.filter((m) => still(m) && AT_HOME.h.who.has(m.id)), ...going.filter(still)])
+  }
+  const goneDown = useCallback((id: string) => setGoing((l) => l.filter((m) => m.id !== id)), [])
   // (off today: not on today's shift; the shop's own second cook, when none's hired, works every day it's open)
   const offToday = (id: string) => !!working && !working.includes(id) && id !== fallback?.id
   // (the shop shut with one of them still not up the stair (cut short on their way out, or the shop shut by hand): up it now, from its foot)
@@ -1963,10 +1974,10 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     <group ref={outer} position={DORM_AT} scale={DORM_SCALE}>
       <primitive object={root} />
       {/* (item 1960: what each of those living in is at, worked out before any of them's drawn) */}
-      <HomeDriver living={living} open={open} offs={living.map((m) => (offToday(m.id) ? 1 : 0)).join('')} />
+      <HomeDriver living={living} open={open} offs={living.map((m) => (offToday(m.id) ? 1 : 0)).join('')} going={going} />
       {/* (and the owner, up to see them: his frame after the director's, before what lies about the room is drawn as it is now) */}
       <OwnerVisit top={marks.top} foot={marks.foot} living={living.length} fig={BOSS_FIG} life={life} lifeMat={lifeMat} />
-      {living.map((m, k) => <Resident key={m.id} m={m} k={k} marks={marks} open={open} quilt={quilts[k % 2]} off={offToday(m.id)} life={life} lifeMat={lifeMat} />)}
+      {[...living, ...going].slice(0, LIVE_IN).map((m, k) => <Resident key={m.id} m={m} k={k} marks={marks} open={open} quilt={quilts[k % 2]} off={offToday(m.id)} life={life} lifeMat={lifeMat} out={k >= living.length ? goneDown : undefined} />)}
       <LooseThings life={life} mat={lifeMat} living={living} />
       {/* (the owner's turn in the bath up here, and across to her after it (item 1244): before OwnerBeside, which takes him from there) */}
       <OwnerBath living={living} marks={marks} wallX={leftX} />

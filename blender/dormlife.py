@@ -3,7 +3,8 @@
 the pads on their stand on it; a games console (烤站 YakiStation, the shop's own name; a tall white one with two flared sides) by the television; a
 towels' rack and a basket of washing in the front corner; a stick vacuum in its dock; the cleaning rota on the wall; and the things they take
 in their hands: a comic, a book, a phone, a notebook and its pen, a mug each, a cloth, crisps, cup noodles and chopsticks, a rice ball in four stages
-of being eaten, a fish to hug, a pad, the washing being folded and a towel being hung.
+of being eaten, a fish to hug, a pad, the washing being folded and a towel being hung; for what they're seen at by how it stands between them, a stick of
+dango in three stages, a hair dryer, a towel held out to somebody; and a box half packed by the stair, one of them about to move out.
 
 Built in the room's own frame (blender/dorm.py's: metres, y up, the back wall's face at z = -1.35, the mats' top at 0.055) where they stand; what's
 held, about its own middle (what faces its reader to +z, its top to +y). All of it in the one material, off the one sheet scripts/dorm-life-art.mjs
@@ -45,7 +46,7 @@ C = {
     "fish": (512, 432, 208, 208), "tee": (720, 432, 88, 104), "apron": (808, 432, 88, 104), "stripe": (720, 536, 88, 104), "dots": (808, 536, 88, 104),
     "wicker": (896, 432, 128, 104), "wood": (896, 536, 128, 104), "fin": (0, 640, 192, 192), "pad": (192, 640, 256, 192),
     "vacCup": (448, 640, 128, 96), "vacBody": (448, 736, 128, 96), "soup": (576, 640, 96, 96), "rice": (576, 736, 96, 96), "nori": (672, 640, 64, 96),
-    "salmon": (672, 736, 64, 96), "mag": (736, 640, 144, 192), "rota": (880, 640, 144, 96), "photo": (880, 736, 144, 96),
+    "box": (0, 896, 192, 128), "card": (192, 896, 128, 128), "salmon": (672, 736, 64, 96), "mag": (736, 640, 144, 192), "rota": (880, 640, 144, 96), "photo": (880, 736, 144, 96),
 }
 PLAIN = ["white", "black", "grey", "pale", "red", "orange", "yellow", "green", "teal", "blue", "indigo", "pink", "paper", "brown", "dark", "bamboo",
          "cream", "umber", "noodle", "slate", "light", "led", "wood1", "wood2", "linen", "stone", "plum", "page", "silver", "ink", "rust", "tea"]
@@ -797,6 +798,52 @@ for k in range(4):
             else:
                 put([(-x0, y0), (x0, y0), (x1, y1), (-x1, y1)], c_)
     made.append(q.make())
+
+# ---------------------------------------------------------------- held out to somebody: a stick of dango (three, two, one left on it, pushed up to its end; the bare stick), a folded towel, a hair dryer
+for k in range(4):
+    q = Shape(f"HeldDango{k}")
+    q.tube([(0, 0.206, 0), (0, -0.055, 0)], 0.0036, "bamboo", n=4)
+    for i, col in enumerate(("tea", "white", "pink")[:3 - k]):
+        # (the lowest first: green, white, pink)
+        y_, r_ = 0.178 - 0.0515 * (2 - k - i), 0.0275
+        lv = [(r_ * math.cos(a), r_ * math.sin(a)) for a in (-1.13, -0.4, 0.4, 1.13)]
+        q.turned([(r, y_ + h) for r, h in lv], 8, [col] * 3, close=(False, False))
+        for (r, h), up in ((lv[0], False), (lv[-1], True)):
+            q.cap([(r * math.cos(2 * math.pi * j / 8), y_ + h, -r * math.sin(2 * math.pi * j / 8)) for j in range(8)], col, up, True)
+    made.append(q.make())
+q = Shape("HeldTowel")
+q.box((-0.1, -0.012, -0.066), (0.1, 0.02, 0.066), "white", ch=0.007, top=("towel0", (0, 0.1, 1, 0.55)), front=("towel0", (0, 0.02, 1, 0.12)))
+made.append(q.make())
+# (its barrel along to its mouth at +z, its grip down through the hand; the grille behind)
+q = Shape("HeldDryer")
+q.m = turn(rx=math.pi / 2)
+q.turned([(0.031, -0.08), (0.044, -0.058), (0.044, 0.014), (0.033, 0.05), (0.034, 0.1), (0.0265, 0.084)], 10, ["slate", "pink", "pink", "white", "black"], close=("slate", "black"))
+q.m = turn(z=-0.03, rx=0.14)
+q.box((-0.017, -0.148, -0.021), (0.017, -0.03, 0.021), "pink", ch=0.006, top="none")
+q.box((-0.009, -0.078, 0.0195), (0.009, -0.052, 0.0245), "white", ch=0.002, back="none")
+q.m = Matrix.Identity(4)
+made.append(q.make())
+# ---------------------------------------------------------------- the box half packed, by the wall at the stair's head (out of everybody's way, and of the futons at night): open, a shirt and an
+# apron over what's in it, a frame stuck in at the side
+BX, BZ = 1.68, -0.7
+q = Shape("LifeBox", (BX, FLOOR, BZ))
+W2, HB, D2, TH = 0.095, 0.24, 0.14, 0.006
+q.m = turn(BX, FLOOR, BZ, ry=-0.06)
+q.box((-W2, 0, D2 - TH), (W2, HB, D2), "card", front=("box", (0.2, 0, 0.8, 1)), top="bamboo")
+q.box((-W2, 0, -D2), (W2, HB, -D2 + TH), "card", top="bamboo")
+q.box((-W2, 0, -D2 + TH), (-W2 + TH, HB, D2 - TH), "card", top="bamboo", front="none", back="none")
+q.box((W2 - TH, 0, -D2 + TH), (W2, HB, D2 - TH), "card", top="bamboo", front="none", back="none")
+base = q.m.copy()
+# (its flaps: the wall's side and the back stood up, the other two tucked in)
+q.m = base @ turn(W2 - 0.005, HB + 0.001, 0, rz=1.44)
+q.box((0, 0, -D2 + 0.004), (0.092, 0.005, D2 - 0.004), "card")
+q.m = base @ turn(0, HB + 0.001, -D2 + 0.005, rx=0.95)
+q.box((-W2 + 0.004, 0, -0.092), (W2 - 0.004, 0.005, 0), "card")
+heap(q, base, [("tee", -0.02, HB - 0.05, 0.055, 0.07, 0.06, 0.4, 0.05, 0.1), ("apron", 0.022, HB - 0.045, -0.04, 0.068, 0.062, -0.6, 0.0, -0.1), ("dots", -0.034, HB - 0.05, -0.075, 0.055, 0.055, 1.9, 0.0, 0.1)], under=False, first=40)
+q.m = base @ turn(0.03, HB - 0.05, 0.1, rx=-0.16, rz=0.1)
+q.box((-0.045, 0, -0.006), (0.045, 0.12, 0.006), "wood", ch=0.002, front=("photo",))
+q.m = Matrix.Identity(4)
+made.append(q.make())
 
 # ---------------------------------------------------------------- out
 root = bpy.data.objects.new("LifeRoot", None)

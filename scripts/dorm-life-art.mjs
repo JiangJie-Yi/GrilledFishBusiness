@@ -169,6 +169,10 @@ cell(736, 640, 144, 192, (w, h) => rect(0, 0, w, h, '#f6d64a') + rect(0, 0, w, 4
 cell(880, 640, 144, 96, (w, h) => rect(0, 0, w, h, '#eef4f2') + rect(0, 0, w, 20, TEAL) + text('掃除当番', 72, 15, 13, '#fff') + [0, 1, 2, 3, 4, 5, 6].map((i) => text('月火水木金土日'[i], 12 + i * 20, 38, 11, i > 4 ? RED : INK)).join('') + [0, 1, 2].map((j) => [0, 1, 2, 3, 4, 5, 6].map((i) => ((i + j * 2) % 3 === 0 ? circ(12 + i * 20, 54 + j * 16, 5, [RED, BLUE, GREEN][j]) : circ(12 + i * 20, 54 + j * 16, 2, '#b9c6c2'))).join('')).join(''))
 cell(880, 736, 144, 96, (w, h) => rect(0, 0, w, h, '#fff') + rect(5, 5, w - 10, 74, '#8fc3dd') + path('M5,79V58Q36,40 60,58T139,50V79Z', '#5f9a5b') + circ(50, 48, 13, '#f4c9a0') + circ(80, 46, 13, '#f1bf94') + circ(107, 50, 12, '#f4c9a0') + path('M37,46q0,-16 13,-16t13,16zM67,44q0,-16 13,-16t13,16zM95,48q0,-15 12,-15t12,15z', '#3a2a22') + line('M46,50q4,4 8,0M76,48q4,4 8,0M103,52q4,4 8,0', INK, 2) + path('M34,79q2,-18 16,-18t16,18zM64,79q2,-20 16,-20t16,20zM92,79q2,-17 15,-17t15,17z', INDIGO))
 
+// (a box half packed: its near side with a strip of tape and what's in it written on; the board itself)
+cell(0, 896, 192, 128, (w, h) => `${rect(0, 0, w, h, '#c89a63')}${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => rect(i * 25 + 6, 0, 9, h, '#bd8d56', 'opacity="0.45"')).join('')}${rect(w / 2 - 14, 0, 28, 34, '#dcc08e')}${rect(w / 2 - 14, h - 22, 28, 22, '#dcc08e')}${text('私物', w / 2, 84, 40, '#2b2320', { font: BRUSH, weight: 400 })}${line(`M${w / 2 - 42},94q42,7 84,-2`, '#2b2320', 3)}`)
+cell(192, 896, 128, 128, (w, h) => `${rect(0, 0, w, h, '#cfa26c')}${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => rect(i * 13 + 2, 0, 4, h, '#bf9058', 'opacity="0.5"')).join('')}`)
+
 // ---------------------------------------------------------------- plain colours, 32 a side, sixteen a row (blender/dormlife.py names them in this order)
 const PLAIN = ['#f4f4f1', '#25262b', '#6f7580', '#c9cdd0', RED, ORANGE, YEL, GREEN, TEAL, BLUE, INDIGO, PINK, PAPER, '#8a5a30', '#5f3a1f', '#d8a368',
   '#e8d9b8', '#3a2a22', '#f6dc8f', '#4a5058', '#58b6ff', '#58d48a', '#b9804a', '#a56d3a', '#f1efe8', '#cfc6b2', '#7d5a86', '#efe7d2', '#d8d9d6', '#141519', '#c8553d', '#a9ae5c']

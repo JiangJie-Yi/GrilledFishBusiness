@@ -5,7 +5,7 @@
  */
 import type { GameId } from '@/data/dormGames'
 import type { HomeTopic } from '@/data/homeTalk'
-import { CHORES } from './dormActs'
+import { CHORES, isScene } from './dormActs'
 import { OPENING, RESULT, gameOf, winnerOf } from './dormGame'
 import type { Home, HomePerson } from './dormHome'
 
@@ -35,7 +35,8 @@ export function homeWords(h: Home): HomeSay[] {
         const [left, right] = p.pair.seats[0] === 1 ? [b, a] : [a, b]
         if (end >= 0) out.push({ topic: won === 2 ? 'both' : won < 0 ? 'lost' : 'won', a: won === 1 ? right : left, b: won === 1 ? left : right, t: end + FIRST_S, game })
         else if (t > OPENING) out.push({ topic: 'game', a, b, t: t - OPENING, game })
-      } else out.push({ topic: act, a, b, t })
+        // (what they're seen at by how it stands between them has words of its own: sceneWords)
+      } else if (!isScene(act)) out.push({ topic: act, a, b, t })
     }
     if (p.act === 'tv' && atIt(p)) watching.push(p)
   }
