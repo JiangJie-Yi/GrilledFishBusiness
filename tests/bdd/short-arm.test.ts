@@ -274,21 +274,25 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
 
   scenario('從飲料櫃拿瓶子：瓶子先從架上出來，再到拿它的那隻手裡，不會從櫃子旁邊穿出去', ({ given, when, then, and }) => {
     given('右手拉著門，左手伸進去拿架子上的瓶子，瓶子比手臂遠一點', (w) => {
-      const body = new THREE.Group(), stand = new THREE.Group().add(body), hands = [new THREE.Group(), new THREE.Group()], arms = [new THREE.Group(), new THREE.Group()], bottle = new THREE.Group()
+      const body = new THREE.Group(), stand = new THREE.Group().add(body), hands = [new THREE.Group(), new THREE.Group()], arms = [new THREE.Group(), new THREE.Group()], bottle = new THREE.Group(), head = new THREE.Group()
+      head.position.set(0, 0.63, 0); body.add(head)
       arms.forEach((a, i) => { const hang = [i ? 0.23 : -0.23, 0.29, 0.06]; a.userData.arm = { T: [i ? 0.21 : -0.21, 0.475, 0], Wh: hang, rest: hang }; body.add(a, hands[i]) })
       hands[0].position.set(-0.5, 0.62, 0.2); hands[1].position.set(-0.1, 0.72, 0.72); hands[0].add(bottle)
-      Object.assign(w, { body, stand, hands, bottle, reach: newFigureReach(body, hands, arms), rest: new THREE.Vector3(0, 0.02, 0.03), shelf: new THREE.Vector3(-0.1, 0.72, 0.72) })
+      Object.assign(w, { body, stand, hands, bottle, head, reach: newFigureReach(body, hands, arms, [], [head]), rest: new THREE.Vector3(0, 0.02, 0.03), shelf: new THREE.Vector3(-0.1, 0.72, 0.72) })
     })
     when('手搆到一條手臂長，抓住瓶子，再把它拿出來', (w) => {
       const at = (o: THREE.Object3D) => { w.stand.updateWorldMatrix(false, true); return o.getWorldPosition(new THREE.Vector3()) }
       for (let i = 0; i < 90; i++) { undoReach(w.reach); applyReach(w.reach, 1 / 60, FETCHING) }
       w.body.updateMatrix()
+      const facing = (o: THREE.Object3D) => { w.stand.updateWorldMatrix(false, true); const f = o.getWorldDirection(new THREE.Vector3()); return Math.abs(Math.atan2(f.x, f.z)) }
+      w.turned = facing(w.body); w.looks = facing(w.head)
       const lag = w.shelf.clone().applyMatrix4(w.body.matrix.clone().invert()).sub(w.hands[1].position)
       holdTaken(w.bottle, w.hands[0], w.hands[1], 0, w.rest, lag); w.first = at(w.bottle)
       holdTaken(w.bottle, w.hands[0], w.hands[1], 0, w.rest, lag.clone().setScalar(0)); w.then = at(w.bottle); w.hand = at(w.hands[1]); w.other = at(w.hands[0])
       holdTaken(w.bottle, w.hands[0], w.hands[1], 1, w.rest, lag.setScalar(0)); w.last = at(w.bottle)
     })
     then('一開始瓶子還在架上原來的位置，手離它不到兩成身高', (w) => { expect(w.first.distanceTo(w.shelf)).toBeLessThan(0.06); expect(w.hand.distanceTo(w.shelf)).toBeGreaterThan(0.05); expect(w.hand.distanceTo(w.shelf)).toBeLessThan(0.21) })
+    and('肩膀側著伸進去，臉還是朝著瓶子：帽簷不會跟著轉到櫃子外面', (w) => { expect(w.turned).toBeGreaterThan(0.3); expect(w.looks).toBeLessThan(0.02) })
     and('接著在左手裡，換手以後在右手裡', (w) => { expect(w.then.distanceTo(w.hand)).toBeLessThan(0.06); expect(w.last.distanceTo(w.other)).toBeLessThan(0.06) })
   })
 

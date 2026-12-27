@@ -17,7 +17,7 @@ export function hopFor(y: number, z: number, child = false): number {
   let best = 0, least = left(0)
   // (no higher than it's worth: what's too far in for them, not too high, is no nearer for a jump)
   for (let up = 0.02; least > NEAR && up <= HOP_MOST; up += 0.02) { const l = left(up); if (l < least - (up - best) * 0.3) { least = l; best = up } }
-  return best < 0.06 ? 0 : Math.min(HOP_MOST, best)
+  return best < 0.1 ? 0 : Math.min(HOP_MOST, best)
 }
 /** how things fall here (the world's, a metre near enough): quicker than they do, as everybody here moves */
 const FALL = 16

@@ -31,6 +31,7 @@ export type Room = { slow?: number; top: number; lean: number; tall: number; squ
   over?: number; slide?: number; bend?: number
   /** (the pose's own: a glass at their mouth, a hand up on their hat) how much further than an arm one at their own head may be, their body not going after it; none: what's by their head, bent over it, is a
    * thing as any other */ own?: number
+  /** how much of the lean and the turn their head keeps out of (none given: most of it) */ look?: number
   /** what they have in hand they never let go of, however far off it's put (his tongs, out over the fire) */ keeps?: boolean }
 const AT_HEAD = 0.1
 /** stood, after something (a hook on the wall, a shelf): a step to it, and all the rest */
@@ -38,8 +39,8 @@ export const REACHING: Room = { top: 0, lean: 0.75, tall: 0.3, squat: 0.2, toes:
 /** in the air already (game/guests/fridgeHop) */
 export const HOPPING: Room = { ...REACHING, toes: 0, hop: 0, step: 0 }
 /** in at an open fridge: sideways, that arm's shoulder first, and drawn out long: their head's wider than its opening (a child's isn't: they lean in); in the air already if they jump
- * (game/guests/fridgeHop) */
-export const FETCHING: Room = { ...REACHING, lean: 0.08, tall: 0.42, hop: 0, turn: 0.95, step: 0 }, CHILD_FETCHING: Room = { ...FETCHING, lean: 0.4 }
+ * (game/guests/fridgeHop); nothing under them to lie over (`top`); their eyes on the drink (a cap's peak round with their shoulder went out through the fridge's side) */
+export const FETCHING: Room = { ...REACHING, top: 0.01, lean: 0.2, tall: 0.42, hop: 0, turn: 0.95, step: 0, look: 1 }, CHILD_FETCHING: Room = { ...FETCHING, lean: 0.4 }
 /** sat: from the waist up, off their seat a little; and the pose's own (a stretch, a wave, a cheer: nothing they're after): their arms are as long as they are */
 export const SAT: Room = { top: 0, lean: 0.6, tall: 0.28, squat: 0.1, toes: 0.05, hop: 0, turn: 0.6, own: AT_HEAD }
 /** sat at the bar (or stood at the till), its top `top` over what they're on and its edge `edge` before their middle: pulled up to it, up off their seat and over it */
@@ -49,8 +50,6 @@ export const atTill = (top: number, edge: number): Room => ({ ...overEdge(top, e
 export const POSED: Room = { top: 0, lean: 0.06, tall: 0.05, squat: 0, toes: 0, hop: 0, turn: 0, own: AT_HEAD }
 /** bent right over a counter it's nearer its edge they go over, this far before their middle (at `whole` of a lean and more: a little one's from the waist) */
 const EDGE = { at: 0.1, whole: 0.5, high: [0.45, 0.51] } as const
-/** and further over, their belly on it and their feet in the air, for what's on the far side of it (radians; no higher than `up` for it) */
-const OVER = { most: 1.05, up: 0.3 } as const
 /** someone of the shop's after something: on a counter for the most part, its edge this far off their middle and its top just under their hands; with both their hands at it (a board, a sink, a broom),
  * not off the floor; drawn out more than bent (bent right over the bar for the far end of a place they cleared, a server lay out flat over it, their feet as high as its top, all the while
  * they were at it); at home upstairs or on their phone (`AT_HOME`), it's as much at their own head; by the bar, in between two of its customers (the way in to it straight before them, as far as that: GuestBar3D's besideSeat); and on their way with something held out before them */
@@ -69,7 +68,7 @@ export const CARRYING: Room = { top: 0, lean: 0.15, tall: 0.05, squat: 0, toes: 
 /** and held up over something (the sink's top) on the way: drawn up tall under it */
 export const LIFTING: Room = { ...CARRYING, tall: 0.3, toes: 0.07 }
 /** drawing open or shutting a drinks fridge's door: after its handle as it comes round, a step with it */
-export const AT_THE_LEAF: Room = { ...REACHING, lean: 0.4, hop: 0, step: 0.35 }
+export const AT_THE_LEAF: Room = { ...REACHING, top: 0.01, lean: 0.4, hop: 0, step: 0.35 }
 /** a hand put further off than this is at something where they aren't (gone home from their board, their hands left at it): it hangs at their side */
 export const LOST = 1.9
 /** and one at something they've walked away from, or that's off past all they can lean and step: let go of (0 not at all .. 1 it hangs at their side), by how far off its shoulder it is along the
@@ -271,13 +270,6 @@ export function reachFor(s: readonly P3[], w: readonly (P3 | null)[], b: Placed,
     }
     Object.assign(out, BEST)
     return Math.max(0, left)
-  }
-  // ---- over the counter, up on their belly
-  if (room.top > 0.4 && AT.rise < 0.5 && room.toes > 0) for (let n = 1; n <= 6; n++) {
-    const k = n / 6, a = room.lean + (OVER.most - room.lean) * k
-    out.turn = AT.turn * room.turn; out.lx = AT.x * a; out.lz = AT.z * a; out.tall = room.tall; out.up = out.held = room.toes + (Math.max(room.toes, Math.min(OVER.up, room.hop)) - room.toes) * k; out.piv = edgeOf(room.top, a)
-    const l = past(s, w, b, unit, room.top, out)
-    if (l < left - 0.004) { left = l; Object.assign(BEST, out); if (l <= ENOUGH) return 0 }
   }
   // ---- off the floor: when it's worth it
   if (AT.rise > 0.25) for (let up = room.toes + 0.05; up <= room.hop + 1e-6; up += 0.05) {
