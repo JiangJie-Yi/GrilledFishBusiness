@@ -123,7 +123,8 @@ feature('店裡的門真的照手走', () => {
         const r = rnd(seed), id = IDS[Math.floor(r() * IDS.length)], w = world(id), h = [1 / 60, 1 / 30, 1 / 20, 0.1][Math.floor(r() * 4)], spread = 1 + r() * 12
         const gone: { m: Man; at: number }[] = [], clicks = Array.from({ length: r() < 0.2 ? 1 + Math.floor(r() * 3) : 0 }, () => r() * 14), n = clicks.length
         for (let i = 2 + Math.floor(r() * 5); i > 0; i--) {
-          const how: How | undefined = r() < 0.6 ? undefined : r() < 0.5 ? { hands: 'one', free: r() < 0.5 ? 1 : -1 } : { hands: 'full', load: r() < 0.5 ? 0.42 : 0 }
+          // (every fourth of them a child, the same as the rest at it)
+          const how: How | undefined = r() < 0.6 ? (i % 4 ? undefined : { hands: 'free', size: 0.78 }) : r() < 0.5 ? { hands: 'one', free: r() < 0.5 ? 1 : -1 } : { hands: 'full', load: r() < 0.5 ? 0.42 : 0 }
           const m = comes(w, r() < 0.5, r() * spread, how)
           if (r() < 0.1) gone.push({ m, at: m.from + 1 + r() * 5 })
         }
