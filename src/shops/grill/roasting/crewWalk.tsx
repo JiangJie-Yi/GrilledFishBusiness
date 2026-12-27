@@ -92,7 +92,7 @@ const readying = (id: string) => (performance.now() / 1000 + (READY_ON + READY_O
 /** (item 1409) the counter's hands from one of its jobs to the next (the tablet, a payment, a bag), over SWAP_S from where they were: each job's places are
  * the hands' own once they're at it, and the second, called from the tablet to a bag, threw her working hand 30 cm in a frame */
 const SWAP_S = 0.3
-type Hands = { left: THREE.Vector3; right: THREE.Vector3 }
+type Hands = { left: THREE.Vector3; right: THREE.Vector3; arm?: number }
 const newHands = (): Hands => ({ left: new THREE.Vector3(), right: new THREE.Vector3() })
 const SWAPS = new WeakMap<THREE.Object3D, { at?: Hands; t: number; was: Hands; from: Hands; now: Hands }>()
 function swapTo(o: THREE.Object3D, at: Hands | undefined, dt: number) {
@@ -106,7 +106,7 @@ function swapTo(o: THREE.Object3D, at: Hands | undefined, dt: number) {
   } else if (s.t < SWAP_S) s.t += dt
   if (!at) return undefined
   const k = THREE.MathUtils.smoothstep(s.t, 0, SWAP_S), to = k < 1 ? s.now : at
-  if (k < 1) { s.now.left.lerpVectors(s.from.left, at.left, k); s.now.right.lerpVectors(s.from.right, at.right, k) }
+  if (k < 1) { s.now.left.lerpVectors(s.from.left, at.left, k); s.now.right.lerpVectors(s.from.right, at.right, k); s.now.arm = at.arm }
   s.was.left.copy(to.left)
   s.was.right.copy(to.right)
   return to

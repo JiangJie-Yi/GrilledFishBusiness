@@ -45,6 +45,33 @@ export const topUpGoes = (p: SoupPot, left: number) => p.state === 'hot' && left
 /** made, over its ring: heating up */
 export const setSoup = (): SoupPot => ({ state: 'heating', left: HEAT_S })
 
+// ---- over a night (item 1989, the owner's 「而且都沒人在，食材就這樣裸露。」: ten bowls of it stood in the open pot till the next evening's opening). What's left as the kitchen's put away is
+// poured out; a pot the owner puts on himself with the shop shut is for the evening to come, and stays
+/** how many bowls are in the pot: hot, those left; heating up yet, all it's made with */
+export const soupIn = (p: SoupPot, left: number, batch: number) => (p.state === 'hot' ? Math.max(0, left) : p.state === 'heating' ? batch : 0)
+/** which day's evening a pot put on now is for: with the shop open, the one it's open for (`evening`: past midnight, still the day before's); shut, the next to come (`last`: the last it was open
+ * for) */
+export const soupDay = (s: { open: boolean; day: number; evening: number; last: number }) => (s.open ? s.evening : Math.max(s.day, s.last + 1))
+/** whether the soup of `pot`'s evening is over with: that evening done, or gone by without the shop opening */
+export const soupOver = (pot: number, s: { evening: number; last: number }) => pot <= s.last || pot < s.evening
+
+/** the pot's inside (blender/misopot.py's, its own measure): its floor, its rim, how far the soup is to its sides from its middle */
+const INSIDE = { floor: 0.012, rim: 0.4, r: 0.2885 } as const
+/** the soup's face in it tipped over by `tips` (rad; it stood `h` high with the pot upright, `left` of it's in it yet): level still, up against the side it's tipped to and, little of it, off the
+ * floor behind; no higher there than the rim, that's where it runs out. Into `out`: how far that way its middle is and how high, how long and how wide it is to its size upright (what the tipping
+ * stretches it with) */
+export function soupTipped(h: number, tips: number, out: { to: number; up: number; long: number; wide: number }, left = 1) {
+  const { floor, rim, r } = INSIDE, T = Math.tan(tips), d = Math.max(0, h - floor) * left
+  if (T < 1e-3 || d <= 0) { out.to = 0; out.up = floor + d; out.long = out.wide = 1; return out }
+  let w = T * r <= d ? 2 * r : Math.min(2 * r, 2 * Math.sqrt((r * d) / T)), top = floor + (T * r <= d ? d + r * T : w * T)
+  if (top > rim) { top = rim; w = Math.min(2 * r, (rim - floor) / T) }
+  out.to = r - w / 2
+  out.up = top - (w / 2) * T
+  out.long = w / 2 / Math.cos(tips) / r
+  out.wide = Math.sqrt(r * r - out.to * out.to) / r
+  return out
+}
+
 /** time passing for the pot: heating up to hot (the moment it's hot, said) */
 export function potTick(p: SoupPot, dt: number): { pot: SoupPot; hot: boolean } {
   if (p.state !== 'heating') return { pot: p, hot: false }

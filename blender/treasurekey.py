@@ -355,8 +355,8 @@ for s in (1, -1):
             gift.face([top[m][k], top[m][k + 1], top[m + 1][k + 1], top[m + 1][k]], [at(m, k), at(m, k + 1), at(m + 1, k + 1), at(m + 1, k)], smooth=True)
 parts.append(gift.done(root, sharp=50))
 # (its knot undone: the knot's own top, over from one side of the cloth to the other, left out; cut along the two lines across it that come over the rail's edges, `BEND`
-# from its middle on it spread flat (28 mm on the bar), so that it bends there and doesn't go through them)
-BEND = 53.6
+# from its middle on it spread flat (46 mm on the bar: 2 short of the rail's half, roasting/lipPlan's RAIL; item 1957 made it wider), so that it bends there and doesn't go through them)
+BEND = 88.0
 loose = Piece("GiftParcelOpen", CLOTH)
 loose.bm.free()
 loose.bm = gift.bm.copy()

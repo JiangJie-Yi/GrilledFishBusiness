@@ -39,7 +39,8 @@ const ALL: readonly SupplyRow[] = [
   { id: FRYOIL, group: 'serve', unit: ['份', '人前', ''], n: 10, cost: 10 * FRYOIL_COST, low: Math.floor(FRYOIL_PAR / 3) + 1, night: 4 },
   ours(FRY_PAPER, 'serve', SHEETS, 4),
   ours(FOIL, 'serve', SHEETS, 3),
-  ours(PLACEMAT, 'serve', SHEETS, 30),
+  // (ten laid in the getting ready, and a new one as each customer's place is cleared)
+  ours(PLACEMAT, 'serve', SHEETS, 45),
   { id: TISSUE, group: 'serve', unit: BOXES, n: TISSUE_PACK.boxes, cost: TISSUE_PACK.cost, low: TISSUE_LOW, night: 0.8 },
   // (the till's receipts, and the kitchen's tickets, one an order, off the same rolls)
   { id: RECEIPT, group: 'serve', unit: ['捲', '巻', ''], n: RECEIPT_PACK.rolls, cost: RECEIPT_PACK.cost, low: RECEIPT_LOW, night: 0.9 },

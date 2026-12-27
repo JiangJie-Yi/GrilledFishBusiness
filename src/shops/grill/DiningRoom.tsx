@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { RegionAtlas } from '@/scene/render/RegionAtlas'
-import { ALONG, GENKAN, roomEnd, doorOf, fridgesOf, farOf, storeOf, STORE, FRIDGE, WC_W, WC_ROOM, WALL_OUT, lampsAlong, RICE_MAT, type Counter } from './bar'
+import { ALONG, GENKAN, roomEnd, doorOf, fridgesOf, farOf, storeOf, STORE, FRIDGE, WC_W, WC_ROOM, WALL_OUT, lampsAlong, lampLightsAlong, RICE_MAT, type Counter } from './bar'
 import { EditBlock, Movable } from '@/shops/grill/editor/Movable'
 import { CatClock } from '@/shops/grill/decor/CatClock'
 import { DigiClock } from '@/shops/grill/decor/DigiClock'
@@ -462,7 +462,7 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
       {/* pendant lamps over the bar's customer side, low: one between each two places, midway (the owner's: a lamp between one customer and
           the next; bar's lampsAlong), their bands 鱗 and 立涌 in turn */}
       {lampsAlong(c).map((z, i) => (
-        <Movable key={i} id={`${lampId}${i}`} label={`吊燈（${lampName} ${i + 1}）`} blocks><group position-x={0.05} userData={{ fadeOccluder: 0.5 }}><Pendant z={z} drop={LAMP_DROP} pool={top} band={i % 2} /></group></Movable>
+        <Movable key={i} id={`${lampId}${i}`} label={`吊燈（${lampName} ${i + 1}）`} blocks><group position-x={0.05} userData={{ fadeOccluder: 0.5 }}><Pendant z={z} drop={LAMP_DROP} pool={top} band={i % 2} light={lampLightsAlong(c)[i]} /></group></Movable>
       ))}
     </group>
   )

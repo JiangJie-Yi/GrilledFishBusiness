@@ -2,9 +2,8 @@
 // down, all from game/staff/counterRound's plan as far as it's gone. A cook's walked there from their own place by roasting/careTrip, the owner by guestbar/ownerCare; the counter itself is
 // put where the plan has it from here (kitchen/PrepCounter's pose), once they stand where they are this frame, so what's in a hand is in it.
 import * as THREE from 'three'
-import { careHand, careMan, carePlan } from '@/game/staff/counterRound'
-import { ONIGIRI_TRAY, PREP_TRAY } from '@/shops/grill/bar'
-import { CARE, careGoes } from './counterStore'
+import { careHand, careMan } from '@/game/staff/counterRound'
+import { CARE, careGoes, careNext } from './counterStore'
 
 /** their two hands (the world), and how far off they were from where the plan has them as they came to it, let go of over a moment */
 export type CareHands = { left: THREE.Vector3; right: THREE.Vector3; off: THREE.Vector3; turn: number; t: number }
@@ -25,7 +24,7 @@ export function standsBy(par: THREE.Object3D, along: number, out: number, turn: 
 /** where whoever's to do what there is to stands as they start on it (`par`'s frame), into `at`, and which way they're turned; null while the counter's not there */
 export function careStart(par: THREE.Object3D, at: THREE.Vector3): number | null {
   if (!CARE.group) return null
-  careMan(carePlan(CARE.to !== 'out', ONIGIRI_TRAY.n, PREP_TRAY), 0, MAN)
+  careMan(careNext(), 0, MAN)
   return standsBy(par, MAN[1], MAN[2], MAN[3], at)
 }
 /** they're there, stood as they came (`o`, their walker) */
@@ -67,6 +66,8 @@ export function careWorks(who: string, o: THREE.Object3D, par: THREE.Object3D, h
   }
   ud.armL = ud.armR = 1
   CARE.pose?.(o)
+  // (item 1989: and the fryer's and the soup's pot, each its own to draw)
+  for (const pose of CARE.poses) pose()
   return true
 }
 /** it's done, or they've been taken off it: their hands their own again */

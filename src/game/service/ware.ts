@@ -46,7 +46,7 @@ export const shortOf = (cab: Readonly<Wares>): WareKind[] => WARE_KINDS.filter((
 /** how few clean ones of a kind left in the cabinets count as running low: its washing comes first, before it runs out (a rackful of bowls
  * and their renge, a pair for every place). Waiting for none: all the rice bowls dumped in the sink came back in 67 s, the floor kept busy
  * and the washing put after it, the cabinets at 0 to 4 meanwhile (the Tester's, item 600) */
-export const WARE_LOW: Readonly<Wares> = { rice: 4, soup: 4, renge: 4, chops: 8 }
+export const WARE_LOW: Readonly<Wares> = { rice: 4, soup: 4, renge: 4, chops: 10 }
 export const lowOf = (cab: Readonly<Wares>): WareKind[] => WARE_KINDS.filter((k) => cab[k] <= WARE_LOW[k])
 /** whether any of `where`'s is of a kind none of which is clean (what needs it waits on it: the dishes' server sees to it before carrying food) */
 export const wareOut = (where: Partial<Wares>, cab: Readonly<Wares>) => shortOf(cab).some((k) => (where[k] ?? 0) > 0)

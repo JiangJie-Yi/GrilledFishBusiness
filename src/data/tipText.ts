@@ -22,6 +22,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '蠟燭燒完了': ['ろうそくは燃え尽きた', 'The candle has burnt down'],
   '點一下：打開': ['クリック：開ける', 'Click: open it'],
   '點一下：關上': ['クリック：閉める', 'Click: shut it'],
+  '點一下：蓋上': ['クリック：ふたをする', 'Click: cover it'],
   '【石燈籠】蠟燭': ['【石灯籠】ろうそく', '[Stone lantern] Candle'],
   '點一下：捏熄': ['クリック：指でつまんで消す', 'Click: pinch it out'],
   '拖火柴盒過來：點燃': ['マッチ箱をここへドラッグ：灯す', 'Drag the matchbox here: light it'],
@@ -656,8 +657,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   盤子: ['皿', 'Plate'],
   // (each place's printed paper (item 310))
   敷紙: ['敷紙', 'Place paper'],
-  '和紙的餐墊，印著本店的木版畫': ['店の木版画を刷った和紙の敷紙', 'A washi place mat printed with the shop’s own woodblock picture'],
-  每個座位一張: ['一席に一枚', 'One at every place'],
+  // (item 1957: four prints of them)
+  '印著本店版畫的和紙餐墊，四款輪著換': ['店の版画を刷った和紙の敷紙、四柄を順に', 'Washi mats with the shop’s own prints, four in turn'],
   長角皿: ['長角皿', 'Long plate'],
   丸皿: ['丸皿', 'Round plate'],
   豆皿: ['豆皿', 'Little plate'],
@@ -846,6 +847,9 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '煎玉子燒與蛋包飯的蛋皮、煮蛋花湯': ['玉子焼き、オムライスの卵、かき玉汁', 'For rolled omelette, omurice and egg-drop soup'],
   '【廚具】瓦斯油炸機': ['【調理器具】ガスフライヤー', '[Kitchen] Gas fryer'],
   '左籃薯條、右籃天婦羅，炸好掛起來滴油': ['左がポテト、右が天ぷら。揚げたら掛けて油切り', 'Fries left, tempura right; hung up to drip'],
+  // (item 1989: its oil covered for the night, the soup's pot being emptied and shut)
+  收店後油鍋蓋起來了: ['閉店後は油にふたをする', 'Shop shut: the oil’s under its cover'],
+  '正在整理湯鍋，等一下': ['汁鍋の片付け中、少し待って', 'Seeing to the soup pot, just a moment'],
   砧板: ['まな板', 'Chopping board'],
   點一下洗米煮飯: ['クリックで米を研いで炊く', 'Click to wash the rice and cook it'],
   方形鐵盤: ['角型の鉄皿', 'Square iron tray'],
@@ -883,7 +887,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   倉儲: ['倉庫係', 'Stock keeper'],
   掌櫃: ['番頭', 'Manager'],
   // ---- the bar's places
-  '每個座位一張，客人走後換新的': ['一席に一枚、帰ったら新しいものに', 'One to each place, changed when they leave'],
+  '每位客人一張，走後換新的': ['一人に一枚、帰ったら新しいものに', 'One to each customer, changed when they leave'],
   筷架: ['箸置き', 'Chopstick rest'],
   '靛藍釉的筷架，黑漆塗箸擱在上面': ['藍の釉薬の箸置き、黒塗りの箸をのせる', 'Indigo glaze, for the black lacquered chopsticks'],
   筷子: ['箸', 'Chopsticks'],

@@ -5,7 +5,7 @@
 //
 // What's gone without when one's out: no torch's gas, the charcoal's lit with a match and a twist of newspaper (game/kitchen/torchGas); no foil, no potatoes from
 // the ash (supplies' GARNISH: a dish can't be had without what it takes); no boxes of a kind, none of what goes in them to take away, and no bags, no
-// takeaways at all (boxMissing); the rest (the paper, the chopsticks, the napkins, the sponge, the bags) is only said to have run out.
+// takeaways at all (boxMissing); the rest (the papers, the chopsticks, the napkins, the sponge, the bags) is only said to have run out.
 //
 // (竹籤 aren't here: the shop's skewers are iron, washed and used again (game/kitchen/skewers); nor is a plate's garnish, its leaf, its daikon and its
 // lemon: that's food, in what the dish costs; nor light bulbs: none of the shop's ever burns out.)
@@ -37,8 +37,8 @@ export const PACKS: Readonly<Record<string, Pack>> = {
   [FOIL]: { n: 100, cost: yen(600), start: 60, low: 20 },
   // (greaseproof sheets, two hundred ¥400)
   [FRY_PAPER]: { n: 200, cost: yen(400), start: 100, low: 30 },
-  // (a paper place mat, a hundred ¥600: laid by the bar's own round, item 1957)
-  [PLACEMAT]: { n: 100, cost: yen(600), start: 100, low: 30 },
+  // (a paper place mat, a hundred ¥600: one laid at each place for each customer, some forty-five a night (item 1957))
+  [PLACEMAT]: { n: 100, cost: yen(600), start: 100, low: 50 },
   // (a cedar 折箱 with its lid and cord, ten ¥1,100; a compartment bento with its clear lid, twenty ¥800; a pulp clamshell, twenty ¥500; a lidded cup, twenty ¥440)
   [CEDAR_BOX]: { n: 10, cost: yen(1100), start: 10, low: 4 },
   [BENTO_BOX]: { n: 20, cost: yen(800), start: 20, low: 6 },
@@ -53,8 +53,8 @@ export const PACKS: Readonly<Record<string, Pack>> = {
   [BIN_BAG]: { n: 50, cost: yen(600), start: 50, low: 10 },
 }
 export const isConsumable = (id: string) => id in PACKS
-/** not used by anything yet, so not listed nor ordered (the bar's paper, till its round lays one a customer: set `true` where that's done) */
-export const IN_PLAY: Record<string, boolean> = { [PLACEMAT]: false }
+/** one not used by anything yet, so not listed nor ordered, `false` here (item 1957: the bar's papers were, till each laid was counted: roasting/placemats' takeMat) */
+export const IN_PLAY: Record<string, boolean> = {}
 export const inPlay = (id: string) => IN_PLAY[id] !== false
 
 /** what a new shop has of them (a game kept from before is read over these: game/stock/supplies' startingSupplies) */

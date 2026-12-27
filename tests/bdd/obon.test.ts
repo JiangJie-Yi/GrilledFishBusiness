@@ -6,6 +6,7 @@ import {
 } from '@/game/service/obon'
 import { PLATE_DIMS, PLATE_FOOT, offPlate, plateReach, type PlateKind } from '@/game/service/plateSize'
 import { readFileSync } from 'node:fs'
+import { SEAT_PITCH } from '@/shops/grill/bar'
 import * as THREE from 'three'
 import { rimmedOblong, rimmedTray } from '@/scene/people/trayGeometry'
 import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
@@ -218,10 +219,10 @@ feature('外場的托盤（お盆）', () => {
   })
 
   scenario('收盤時托盤放在吧台上：兩張墊紙中間，不蓋到墊紙，放得進空檔就整個在吧台上', ({ given, then, and }) => {
-    // (the two counters as they're drawn (tests/e2e/_edge1420.mjs): the long one's places 0.9833 apart, its top from 0.298 before a place's
-    // middle; the side one's 0.8317 apart, from 0.338; the papers 0.6 across, 1.25 cm off the place's middle, their near edge 0.107 before it)
-    const PAPER = [-0.3125, 0.2875] as const, NEAR = -0.107
-    const COUNTERS = [{ pitch: 0.9833, edge: -0.298 }, { pitch: 0.8317, edge: -0.338 }]
+    // (both counters as they're drawn (tests/e2e/_edge1420.mjs): their tops from 0.338 before a place's middle, the places SEAT_PITCH apart (item 1965); a counter laid out wider,
+    // 0.98, for where the tray goes whole in the gap; the papers 0.57 across, 1.25 cm off the place's middle, their near edge 0.107 before it)
+    const PAPER = [-0.2975, 0.2725] as const, NEAR = -0.107
+    const COUNTERS = [{ pitch: 0.9833, edge: -0.298 }, { pitch: SEAT_PITCH, edge: -0.338 }]
     const downs: { c: (typeof COUNTERS)[number]; side: 1 | -1; at: ReturnType<typeof obonDown> }[] = []
     given('兩條吧台，往左、往右兩邊', () => {
       for (const c of COUNTERS) for (const side of [1, -1] as const) downs.push({ c, side, at: obonDown(side, c.pitch, c.edge, PAPER, NEAR) })
@@ -234,7 +235,7 @@ feature('外場的托盤（お盆）', () => {
         if (overPapers) expect(far, `side ${side} pitch ${c.pitch}`).toBeLessThanOrEqual(NEAR - PUT_CLEAR + 1e-9)
       }
     })
-    and('長吧台放得進空檔：整個在吧台上；側吧台放不下：伸出吧台邊不到它深度的五分之一', () => {
+    and('空檔夠寬就整個在吧台上；現在的十個座位放不下：伸出吧台邊不到它深度的五分之一', () => {
       for (const { c, at } of downs) {
         if (c.pitch > 0.9) expect(at.over).toBe(0)
         expect(at.over).toBeLessThan(OBON_OUT.d / 5)

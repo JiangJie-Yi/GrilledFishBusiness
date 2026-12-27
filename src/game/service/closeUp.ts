@@ -19,13 +19,18 @@
 import { cabinetAtStart, type Wares } from './ware'
 import type { BinKind, Bins } from './bins'
 
-/** the basket a place shares with the next (barTableware's, one at each two places along a counter, the last alone where a counter's are odd):
- * known by the first of its two places; `seatsPer`, each counter's places in turn (the places numbered on from one counter to the next); -1
- * none */
+/** (item 1965) the gap between two places next to each other that a place's shared things stand in (the soy and the seven spice, the waste basket), of a counter's `seats`: the one
+ * on its customer's left, the last place's the one before it. One in each gap since each counter's places are five: at every second gap (the shop's first way, four to a counter)
+ * the fifth had one of its own, two gaps side by side with one and the one before them with none, where the owner asks for them spread evenly (「座位要平均」) */
+export const shareOf = (seats: number, n: number) => Math.max(0, Math.min(n, seats - 2))
+/** how many there are along a counter of `seats` places: one in each gap (a place all alone has its own) */
+export const sharesOf = (seats: number) => Math.max(1, seats - 1)
+/** the basket a place shares with the next (barTableware's, one in each gap between two places: shareOf): known by the first of its two places;
+ * `seatsPer`, each counter's places in turn (the places numbered on from one counter to the next); -1 none */
 export function basketOf(seatsPer: readonly number[], seat: number) {
   let base = 0
   for (const n of seatsPer) {
-    if (seat >= base && seat < base + n) return base + 2 * Math.floor((seat - base) / 2)
+    if (seat >= base && seat < base + n) return base + shareOf(n, seat - base)
     base += n
   }
   return -1

@@ -393,12 +393,19 @@ export function layHand(p: ActPose, hand: THREE.Object3D, side: 1 | -1, rest?: T
 
 /** a stretch of a figure's points that's its head's skin: their colours (`col`, their own), the colour they have (`base`, linear) and how high
  * up the face each is (0 the chin, 1 the brow and up) */
-export type HeadSkin = { col: THREE.BufferAttribute; start: number; count: number; base: THREE.Color; h: Float32Array }
+/** (item 1951: `lit`: how much each takes of a light held before the chest: litFrom) */
+export type HeadSkin = { col: THREE.BufferAttribute; start: number; count: number; base: THREE.Color; h: Float32Array; lit?: Float32Array }
 /** how high each of the points `start` to `start + count` is on the head, `lo` to `hi` its foot and its top */
 export function heightsOn(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, start: number, count: number, lo: number, hi: number): Float32Array {
   const h = new Float32Array(count)
   for (let i = 0; i < count; i++) h[i] = THREE.MathUtils.smoothstep(pos.getY(start + i), lo + (hi - lo) * 0.3, lo + (hi - lo) * 0.75)
   return h
+}
+/** (item 1951, the owner's 「使用手機的時候要有點回饋感」) how much each of them takes of what a phone held up before the chest gives off: the front of the face, the chin and the cheeks more than the brow */
+export function litFrom(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, start: number, count: number, lo: number, hi: number): Float32Array {
+  const w = new Float32Array(count), mid = (lo + hi) / 2, r = (hi - lo) / 2
+  for (let i = 0; i < count; i++) w[i] = THREE.MathUtils.smoothstep((pos.getZ(start + i) * 0.8 - (pos.getY(start + i) - mid) * 0.6) / r, 0.1, 0.85)
+  return w
 }
 /** one's head as it was made, whatever's on it (a copy of a figure's, taken while it was red with rage) */
 export function plainHead(skins: readonly HeadSkin[]) {
@@ -409,22 +416,27 @@ export function plainHead(skins: readonly HeadSkin[]) {
   }
 }
 /** what's on a head now, so it's written only as it moves */
-export type HeadWash = { mood: ActMood | null; k: number; gloom: number }
-export const newWash = (): HeadWash => ({ mood: null, k: 0, gloom: 0 })
+export type HeadWash = { mood: ActMood | null; k: number; gloom: number; r: number; g: number; b: number }
+export const newWash = (): HeadWash => ({ mood: null, k: 0, gloom: 0, r: 0, g: 0, b: 0 })
+/** (item 1951) how much a phone's screen lit up brightens the face over it, at its most; in how many steps (written again only at a step) */
+const GLOW = 0.42, GLOW_STEPS = 12
+const step = (x: number) => Math.round(x * GLOW_STEPS) / GLOW_STEPS
 const SRGB = new THREE.Color(), DONE = new THREE.Color()
 /** worn out (item 1087, StaffFigure): what the head's shaded toward, linear, and how far at the most over the brow, a third of it at the chin */
 export type Gloom = { c: THREE.Color; most: number; low: number }
 /**
  * The wash of the feeling they're at over the head (`k` of it, 0..1), over the shade they've on worn out (`gloom` of it): their own colours
  * written, the program as ever; nothing written while nothing's changed. The feeling's mixed as it's painted (sRGB: linear, a little red went
- * pink over the whole head)
+ * pink over the whole head). (item 1951: `glow`: their phone's light on it)
  */
-export function washHead(skins: readonly HeadSkin[], w: HeadWash, mood: ActMood | null, k: number, gloom = 0, g: Gloom | null = null) {
-  const to = mood ? ACT_TINTS[mood] : undefined, on = to ? k : 0
-  if (!skins.length || (Math.abs(on - w.k) < 0.02 && !((on === 0) !== (w.k === 0)) && (on === 0 || mood === w.mood) && (gloom === w.gloom || (Math.abs(gloom - w.gloom) < 0.02 && gloom !== 0 && gloom !== 1)))) return
+export function washHead(skins: readonly HeadSkin[], w: HeadWash, mood: ActMood | null, k: number, gloom = 0, g: Gloom | null = null, glow: THREE.Vector3 | null = null) {
+  const to = mood ? ACT_TINTS[mood] : undefined, on = to ? k : 0, lr = glow ? step(glow.x) : 0, lg = glow ? step(glow.y) : 0, lb = glow ? step(glow.z) : 0
+  if (!skins.length || (lr === w.r && lg === w.g && lb === w.b && Math.abs(on - w.k) < 0.02 && !((on === 0) !== (w.k === 0)) && (on === 0 || mood === w.mood) && (gloom === w.gloom || (Math.abs(gloom - w.gloom) < 0.02 && gloom !== 0 && gloom !== 1)))) return
   w.k = on
   w.mood = mood
   w.gloom = gloom
+  w.r = lr; w.g = lg; w.b = lb
+  const shone = lr + lg + lb > 0
   for (const s of skins) {
     const { col, start, count, base, h } = s
     for (let i = 0; i < count; i++) {
@@ -435,6 +447,7 @@ export function washHead(skins: readonly HeadSkin[], w: HeadWash, mood: ActMood 
         DONE.getRGB(SRGB, THREE.SRGBColorSpace)
         DONE.setRGB(SRGB.r + (to.c[0] - SRGB.r) * m, SRGB.g + (to.c[1] - SRGB.g) * m, SRGB.b + (to.c[2] - SRGB.b) * m, THREE.SRGBColorSpace)
       }
+      if (shone && s.lit) { const l = GLOW * s.lit[i]; DONE.r *= 1 + lr * l; DONE.g *= 1 + lg * l; DONE.b *= 1 + lb * l }
       col.setXYZ(start + i, DONE.r, DONE.g, DONE.b)
     }
     col.addUpdateRange(start * col.itemSize, count * col.itemSize)

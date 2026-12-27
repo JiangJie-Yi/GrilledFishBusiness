@@ -102,6 +102,8 @@ export function measureWall(scene: THREE.Object3D, frame: THREE.Object3D, c: { a
 export const SERVER_HALF = 0.22
 /** how far along the counter from a customer's middle a server stands beside them, at the least and the most (item 591: besideAlong) */
 export const BESIDE_LEAST = 0.24, BESIDE_MOST = 0.45
+/** ... and how far in from the aisle's line toward the stools' (0..1) */
+export const BESIDE_IN = 0.25
 /** how far along the aisle one comes in toward the counter before what stands out from its wall, and goes back out after it */
 const SQUEEZE_RAMP = 0.35
 type Squeeze = { a0: number; a1: number; lay: number }

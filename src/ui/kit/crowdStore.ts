@@ -23,3 +23,4 @@ const subscribe = (f: () => void) => {
 const snapshot = () => CROWD.now
 /** what it comes to now, drawn again as it changes */
 export const useCrowdNow = () => useSyncExternalStore(subscribe, snapshot)
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __crowdNow: snapshot })
