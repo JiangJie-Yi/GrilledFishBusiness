@@ -15,9 +15,11 @@ import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { STAIR_GAIT } from '@/game/staff/stairWay'
 import { afterPhase, CHEF_PACE, prepDone, PUSH_S, TAKE_S } from '@/game/kitchen/chefFlow'
 import { freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE, FZ_TAKE_UP } from '@/game/kitchen/freezerTake'
+import { AT_THE_FREEZER } from '@/game/staff/shortArm'
 import { CUBBY_TAKE, cubbyDoorAt, cubbyDoorHandAt, cubbyLeanAt, cubbyReachAt } from '@/game/kitchen/cubbyTake'
 import { minutesNow } from '@/ui/kit/clockStore'
-import { SHAPE_S, takeRice } from '@/game/kitchen/rice'
+import { SHAPE_S } from '@/game/kitchen/rice'
+import { dishUp } from '@/shops/grill/kitchen/riceServed'
 import { BOARD_TOP, boardHands, comeOver, heldUp } from './boardHands'
 import type { Role } from '@/data/staff'
 import { TAKEN, timedTo, type Said } from '@/game/staff/crewActs'
@@ -42,7 +44,7 @@ const SEAT_BEND = 0.15, WAIST_BEND = 0.55, SAT_TIP = 0.07, SEAT_ROUND = 0.57, SE
 /** (item 1382) the cashier's figure's body (StaffFigure's, its tip and its squash as it's drawn this frame), found once */
 const FIG_BODY = new WeakMap<THREE.Object3D, THREE.Object3D>()
 import { LATE_IN, SHOP, STAFF_GAZE, clockIn, comeInNow, goneHome, idleTick, paceOfStaff } from '@/game/world/shopState'
-import { aisleCornerOf, aisleOf, CREW_OWN, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
+import { aisleCornerOf, aisleOf, CREW_OWN, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
 import { CHEF_AT, CHEF_SCALE, DAIS_LEVELS, NOTCH_STEP, fromBar, toBar, floorAt } from './kitchen'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { careTrip, dropCare, newCareTrip } from './careTrip'
@@ -62,7 +64,7 @@ const TORCH_TO = new THREE.Vector3(), TORCH_FACE = new THREE.Vector3()
 const CREW_STAIR_NEAR = 1, CREW_STAIR_DEEP = 0.45
 /** (item 1212) the second cook's hands taking something out of the freezer (the world): the one on the lid's edge, the one reaching in; and
  * the two as his figure's job has them (StaffFigure's handsAt), each to the hand on its side as he got there (handsKeep) */
-const FZ_LID_HAND = new THREE.Vector3(), FZ_REACH_HAND = new THREE.Vector3(), FZ_HANDS = { left: FZ_LID_HAND, right: FZ_REACH_HAND }
+const FZ_LID_HAND = new THREE.Vector3(), FZ_REACH_HAND = new THREE.Vector3(), FZ_HANDS = { left: FZ_LID_HAND, right: FZ_REACH_HAND, room: AT_THE_FREEZER }
 const FZ_A = new THREE.Vector3(), FZ_B = new THREE.Vector3()
 /** how far the lid hand's come in beside the other (game/freezerTake's freezerLidHandAt): what he's taken out goes from the hand that took
  * it to between the two as it does */
@@ -612,7 +614,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       T.t += dt * paceOfStaff(id)
       if (T.t >= takeOf(T.store, T.shape, T.lidUp)) {
         // (a rice ball's rice out of the cooker, for each one he's making (game/rice))
-        if (T.store === 'ricetub') for (let i = 0; i < Math.max(0, T.shape); i++) { const r = takeRice(RICE.rice, RICE.kama); RICE.rice = r.rice; RICE.kama = r.kama }
+        if (T.store === 'ricetub') dishUp('Onigiri', T.keys.slice(0, Math.max(0, T.shape)))
         T.shape = -1
         T.phase = afterPhase(T.phase); T.t = 0
       }

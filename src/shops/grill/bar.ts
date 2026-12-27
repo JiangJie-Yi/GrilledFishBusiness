@@ -10,6 +10,7 @@ import { stillSeen } from '@/game/kitchen/chefFlow'
 import { RUSH, goneHome } from '@/game/world/shopState'
 import { keep } from '@/game/system/hotKeep'
 import { emptyKama, type Kama } from '@/game/kitchen/rice'
+import type { RiceMix } from '@/game/kitchen/riceKinds'
 import type { PrepJob } from '@/game/staff/closedTalk'
 import { emptyPot, type Heat, type SoupPot } from '@/game/kitchen/soup'
 import { fullStand } from '@/game/kitchen/sakeStand'
@@ -2150,7 +2151,8 @@ export const GUEST_DRANK = keep(import.meta.hot, 'GUEST_DRANK', new Map<number, 
  */
 // (empty when the day starts, the third cook to cook it (the owner's, 2026-11-11): it opened with a pot's worth cooked)
 /** (`batch`: how many portions the pot on the stove was set on with, what it's full of once cooked (item 199)) */
-export const RICE: { rice: number; kama: Kama; washing: boolean; batch: number
+/** (item 2021) `mix`: which rices it's of, and how much of each (none said: the plain one); a portion of it's 83⅓ g of raw rice (riceKinds) */
+export const RICE: { rice: number; kama: Kama; washing: boolean; batch: number; mix?: RiceMix
   /** how far its lid's lifted off by the one scooping a bowl of rice from it (0..1, item 206: GuestBar3D's scoop; Decor draws it) */
   lid: number } = keep(import.meta.hot, 'RICE', { rice: 0, kama: emptyKama(), washing: false, batch: 20, lid: 0 })
 /**
@@ -2243,7 +2245,9 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 /** the finished rice balls in their case at the rice-ball counter's end (game/rice, item 129; under its glass since item 1972, on a bamboo tray till then): the third cook shapes them ahead
  * (GuestBar3D's plater), the head chef's fetcher takes an order's out of it first (Roasting; with none in it, he shapes them); kitchen/PrepCounter shows as
  * many. Empty as the shop's first set out (item 229: three stood on it with no rice in stock or cooked; they're shaped from the cooker's) */
-export const ONIGIRI_TRAY = keep(import.meta.hot, 'ONIGIRI_TRAY', { n: 0 })
+export const ONIGIRI_TRAY: { n: number
+  /** (item 2021) what the rice of those in it is */
+  mix?: RiceMix } = keep(import.meta.hot, 'ONIGIRI_TRAY', { n: 0 })
 /** where they stand in it, in the counter's own frame (blender/prepcare.py's case: its middle, ONI_Z): each one's middle, 9.9 over the leaf it's on, and its turn */
 export const PREP_TRAY = { x: 0.865, up: WORK_TOP + 0.017 + 0.099, z: [0.01, 0.16, 0.31], turn: [-0.07, 0.05, -0.03] }
 /** (item 392) the third cook grating daikon at the rice-ball counter's grater (GuestBar3D): whether now, and in the world, where the hand holds

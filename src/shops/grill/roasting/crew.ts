@@ -182,12 +182,15 @@ function clearOfTable(spot: THREE.Vector3, frame: THREE.Object3D, scene: THREE.O
  * that end (the white fish box); and what he faces there, between the two. He stands where he did, before the housing a little out from
  * the front's end (storeSpot): the lid's corner before him, the way in past it. His mitts reach 0.084 of the freezer's out round where
  * they're put (corner to corner 0.13 across, tests/e2e/_fzmitt1212.mjs): the lid hand 0.08 before the lid's front, touching it (0.03 out
- * of it went 6.6 cm into its slab, sinkin); the hand in down on the fish box's lid, the top of what's in it there (0.692) (at 0.58 it was
- * 12 cm in the box); what it takes seen in it only half way back up out (game/freezerTake's FZ_SHOW: a skewer's stick, laid along the
+ * of it went 6.6 cm into its slab, sinkin); the hand in just over the rim (item 2012: as far as a short arm goes from before it; it was down
+ * on the fish box's lid, 0.27 in); what it takes seen in it only half way back up out (game/freezerTake's FZ_SHOW: a skewer's stick, laid along the
  * board's way, toward the housing here, was in its wall a moment taken up from down there).
  */
 const FZ_GRIP = { x: 0.35, y: 0.02, z: 0.82 }
-const FZ_WAY = [new THREE.Vector3(0.3, 0.86, 0.5), new THREE.Vector3(0.28, 0.98, 0.3), new THREE.Vector3(0.24, 0.77, 0.1)]
+const FZ_WAY = [new THREE.Vector3(0.3, 0.86, 0.5), new THREE.Vector3(0.28, 0.9, 0.33), new THREE.Vector3(0.25, 0.81, 0.22)]
+/** (item 2012) where whoever takes something out of it stands, before the lid's corner, half his height off its front (the freezer's own frame); off its side toward wherever he came from, the owner was
+ * 1.3 m off it, and his arm made up the rest */
+const FZ_STAND = new THREE.Vector3(0.35, 0, 0.9)
 /** (the lid up already as he came: both hands in) the other hand's way in, beside it a little further along */
 const FZ_WAY2 = FZ_WAY.map((v) => v.clone().add(new THREE.Vector3(-0.17, 0, 0)))
 const FZ_FACE = new THREE.Vector3(0.3, 0.6, 0.22)
@@ -259,6 +262,10 @@ export function storeSpot(store: Store, scene: THREE.Object3D, frame: THREE.Obje
   }
   const piece = byEdit(scene, STORE_PIECE[store])
   if (!piece) return null
+  if (store === 'freezer') {
+    const lid = freezerLid(scene), face = freezerFace(scene, frame)
+    if (lid?.parent && face) { const at = clearOfTable(frame.worldToLocal(lid.parent.localToWorld(FZ_STAND.clone())), frame, scene); return { spot: at.setY(floorAt(at)), face } }
+  }
   // (its box in the chef's frame, from the corners of its box in the world)
   const wb = new THREE.Box3().setFromObject(piece)
   if (wb.isEmpty()) return null
@@ -274,8 +281,7 @@ export function storeSpot(store: Store, scene: THREE.Object3D, frame: THREE.Obje
   d.normalize()
   const out = Math.min(Math.abs(d.x) > 1e-4 ? half.x / Math.abs(d.x) : 1e9, Math.abs(d.z) > 1e-4 ? half.z / Math.abs(d.z) : 1e9)
   const spot = clearOfTable(face.clone().addScaledVector(d, out + 0.45), frame, scene)
-  // (item 1212: at the freezer, facing the lid's corner and the way in past it, not its middle)
-  return { spot: spot.setY(floorAt(spot)), face: (store === 'freezer' ? freezerFace(scene, frame) : null) ?? face }
+  return { spot: spot.setY(floorAt(spot)), face }
 }
 /** how far (Roasting's frame, the world's metres) the second cook's middle stands off the widest round of what he takes out of (a sack, the
  * vegetables' basket), and off anything else on the floor round it (item 1036, the Tester window's 889 and 894): his round body 0.43 out

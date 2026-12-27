@@ -78,7 +78,10 @@ import { CALLED_IN_MS, WALK_SEND_MS, type TicketKind, type TicketLine } from '@/
 import { addWares, leftBehind, noWares, wareCount } from '@/game/service/ware'
 import { coalCharge, fairPrice } from '@/game/money/economy'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
-import { crewAnswer, crewCharmed, crewEcho, crewPraised } from '@/shops/grill/staff/crewTalk'
+import { crewAnswer, crewCharmed, crewEcho, crewPraised, crewRice } from '@/shops/grill/staff/crewTalk'
+import { riceDoes, riceGone, riceWord } from '@/shops/grill/kitchen/riceServed'
+import { riceNow } from '@/shops/grill/kitchen/riceStore'
+import { RICE_STOCK, riceIn } from '@/game/kitchen/riceKinds'
 import { charmOrders } from '@/data/charmLines'
 import { charmMore, charmSold, dishesWith, hasMore, passesBy, PULL } from '@/game/staff/charm'
 import { hasDish, isDish, sideChance } from '@/game/kitchen/sides'
@@ -141,7 +144,7 @@ import { loadOf } from '@/game/staff/crewMood'
 import { atHisFire, fireLeft, KITCHEN_SLID, DASHING, FED, SIDE_EATING, OWNER_DUE, CARRIED_NODES, OWNER_OUT, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, EAT_FEEL, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel, LOW_RACK, PLATE_RACK } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
-import { GAZE_AT, baseName, SIDE_LEAD, SIDE_MOST, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH, BALL_OVER, IN_FRONT } from './roasting/tuning'
+import { GAZE_AT, baseName, SIDE_LEAD, SIDE_MOST, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, RICE_WORD_MS, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH, BALL_OVER, IN_FRONT } from './roasting/tuning'
 import { type Guest, MAX_SEATED, COUPLE_HIM, COUPLE_HER, PATIENCE } from './roasting/guests'
 import { tvEased, tvRound } from './roasting/tvRound'
 import { blessEasedOf, blessRound, wasBlessed } from './roasting/blessRound'
@@ -742,7 +745,19 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (first) t -= timingLoss(k, first.at)
     }
     t -= p.dabs.water * 6
+    // (item 2021: and the rice a ball's shaped from)
+    if (p.id === RICE_STOCK) t += riceDoes(p.id, p.key)
     return Math.round(THREE.MathUtils.clamp(t, 0, 100))
+  }
+  /** (item 2021) what a customer has to say of the rice in what they've just begun on, a few mouthfuls into it, if anything; asked which it is, one of those on the floor tells them */
+  const wordOnRice = (dish: string, guest: number) => {
+    const word = riceWord(dish, guest, lang)
+    riceGone(dish, guest)
+    if (word) window.setTimeout(() => {
+      if (SAY_SEATED.away(guest) || SAY_SEATED.lines.has(guest) || !guests.current.some((g) => g.id === guest)) return
+      onSay?.('guest', word.text, guest)
+      if (word.asked) crewRice(lang, word.asked, echoAfter(word.text, guestPace(guest), guestBreath(guest)))
+    }, RICE_WORD_MS)
   }
 
   /** how a piece lies on a plate, the board or the tray, along `dir`: loose ones on their bottom, skewers with their food's face up, just as their
@@ -3326,7 +3341,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // through tonight: taken at 02:15, one was packed at 04:19)), each part's time on the fire as it burns now; the soup's ladled)
         if (by && !takesOrder([...mins, ...cookMin(e.parts)], toClosing(), fire || onTheFire(e.parts) ? ahead : 0, each)) { late++; return false }
         // (a probe's never passed over for its price)
-        if (!devNext && Math.random() > takesAt(e.price, worthTo(id, fairPrice(e)))) { dear++; return tooDear(orders.length, Math.random()) }
+        if (!devNext && Math.random() > takesAt(e.price, worthTo(id, fairPrice(e, riceNow())))) { dear++; return tooDear(orders.length, Math.random()) }
         wants.current.push(...e.parts)
         // (its parts: one kept warm in the bowl, where there is; else made from portions already used and cleared, where there are any)
         const again: Piece[] = [], warm: Piece[] = []
@@ -3406,7 +3421,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           orders.push(RICE_SIDE.id)
           said.push(riceName(lang))
           lines.push({ zh: riceName('zh'), ja: riceName('ja'), en: riceName('en'), ids: [RICE_SIDE.id] })
-        } else if (SUPPLIES.has(RICE_SIDE.stock) === 0) missedSide('rice')
+        } else if (SUPPLIES.has(RICE_SIDE.stock) >= 0 && SUPPLIES.has(RICE_SIDE.stock) < riceIn(RICE_SIDE.id)) missedSide('rice')
       }
       // (and some a tokkuri of sake, sat at the bar (item 89, the owner's: "it's on the menu, the customers order it"; they never did): charged
       // and taken from the stock as any order is, poured from the stand)
@@ -4032,7 +4047,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             // (item 836: whatever they ate, kitchen dish, rice, soup or sake, not only what's grilled: had their first bite been one of those,
             // they never gave up waiting on the next (gaveUpOnNext of undefined) and sat on till STAY_MAX)
             g.lastAte = now
-            g.eaten.push(Math.max(0, DISH_TASTE - (WC_GRUMBLE.get(g.id) ?? 0)))
+            // (item 2021: and by its rice, those with any in them)
+            g.eaten.push(Math.max(0, DISH_TASTE + riceDoes(got, g.id) - (WC_GRUMBLE.get(g.id) ?? 0)))
+            wordOnRice(got, g.id)
             g.ate.push(got)
             g.sideAt = now
             g.sideUntil = Math.max(g.sideUntil ?? 0, now + SIDE_EAT_S)
@@ -4045,7 +4062,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           // (item 836: whatever they ate, kitchen dish, rice, soup or sake, not only what's grilled: had their first bite been one of those,
           // they never gave up waiting on the next (gaveUpOnNext of undefined) and sat on till STAY_MAX)
           g.lastAte = now
-          g.eaten.push(Math.max(0, DISH_TASTE - (WC_GRUMBLE.get(g.id) ?? 0)))
+          g.eaten.push(Math.max(0, DISH_TASTE + riceDoes(dishOwed[0], g.id) - (WC_GRUMBLE.get(g.id) ?? 0)))
           g.ate.push(dishOwed[0])
           g.state = g.eaten.length >= g.orders.length ? 'done' : 'eating'
           report()
@@ -4101,7 +4118,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           // (item 836: whatever they ate, kitchen dish, rice, soup or sake, not only what's grilled: had their first bite been one of those,
           // they never gave up waiting on the next (gaveUpOnNext of undefined) and sat on till STAY_MAX)
           g.lastAte = now
-          g.eaten.push(Math.max(0, SOUP_TASTE - (WC_GRUMBLE.get(g.id) ?? 0)))
+          // (item 2021: the bowl of rice by which rice it is)
+          g.eaten.push(Math.max(0, SOUP_TASTE + riceDoes(got, g.id) - (WC_GRUMBLE.get(g.id) ?? 0)))
+          wordOnRice(got, g.id)
           g.ate.push(got)
           g.sideAt = now
           g.sideUntil = Math.max(g.sideUntil ?? 0, now + SIDE_EAT_S)
@@ -4193,11 +4212,17 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (sick) SICK.add(g.id)
         // (item 1526: off their stool just now (at the fridge, the toilet), what they think of it said as they're sat again, not from the toilet;
         // and answered from the fire)
-        const line = sick ? L().sick(g.id, nameOfP(dish)) : sayNow(soberly(g.id, VERDICT[stars as 1 | 2 | 3 | 4 | 5][lang]), dish.id)
-        if (bar && !sick && SAY_SEATED.away(g.id) && !SAY_SEATED.lines.has(g.id)) { SAY_SEATED.lines.set(g.id, line); SAY_SEATED.praise.set(g.id, stars) }
+        const away = bar && !sick && SAY_SEATED.away(g.id) && !SAY_SEATED.lines.has(g.id)
+        // (item 2021: a rice ball that's come off: now and then it's the rice they speak of)
+        const word = sick || away || stars < 4 ? null : riceWord(dish.id, dish.key, lang)
+        riceGone(dish.id, dish.key)
+        const line = sick ? L().sick(g.id, nameOfP(dish)) : word?.text ?? sayNow(soberly(g.id, VERDICT[stars as 1 | 2 | 3 | 4 | 5][lang]), dish.id)
+        if (away) { SAY_SEATED.lines.set(g.id, line); SAY_SEATED.praise.set(g.id, stars) }
         else {
           onSay?.('guest', line, g.id)
-          if (!sick) crewPraised(lang, stars, echoAfter(line, guestPace(g.id), guestBreath(g.id)))
+          const after = echoAfter(line, guestPace(g.id), guestBreath(g.id))
+          if (word?.asked) crewRice(lang, word.asked, after)
+          else if (!sick) crewPraised(lang, stars, after)
         }
         report()
       }, EAT_SECONDS * 1000)

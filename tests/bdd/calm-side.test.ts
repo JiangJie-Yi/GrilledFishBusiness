@@ -44,7 +44,7 @@ feature('送小菜照今晚菜單上的菜算（第 1582 項，店主：「送�
       w.stock = { Onigiri: 60, [NORI]: 10, [SOY]: 10 }
     })
     when('送小菜', (w) => { w.side = calmSideOf(w.menu, w.stock) })
-    then('白飯、海苔、醬油各少一份', (w) => { expect(w.side.take).toEqual({ Onigiri: -1, [NORI]: -1, [SOY]: -1 }) })
+    then('生米少 50 g（第 2021 項：照重量扣，0.6 份）、海苔與醬油各少一份', (w) => { expect(w.side.take).toEqual({ Onigiri: -0.6, [NORI]: -1, [SOY]: -1 }) })
     and('跟客人點一份醬油烤飯糰扣的一樣', (w) => {
       const after = takeNeed(w.stock, needOf(w.menu[0]))!
       for (const [k, q] of Object.entries(w.side.take as Record<string, number>)) expect((w.stock[k] ?? 0) + q).toBe(after[k])
