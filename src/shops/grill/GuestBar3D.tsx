@@ -142,7 +142,7 @@ import { atLips, gulpAt, GULPER, gulpsDown, gulpsOf, sipShare, type Gulp, type S
 import { MOTIONS } from '@/data/motions'
 import { pairChatFrame, pairLines } from './guestbar/pairChat'
 import { PILE_LINE, bossCleans, pileLeft, staffSink } from '@/game/service/sinkPile'
-import { BEAT_S, OFF_PAIR, TAKE_OPEN, TAKE_PAIR, itemAt, offHand, offOver, offS, takeS, takenAt, type LoadBeat } from '@/game/service/washerLoad'
+import { BEAT_S, OFF_PAIR, TAKE_OPEN, TAKE_PAIR, itemAt, offHand, offOver, offS, takeS, takenAt, tookS, type LoadBeat } from '@/game/service/washerLoad'
 import { DISH_SOAP } from '@/game/stock/household'
 import { BAR_EDGE, DRYER_KINDS, IN_USE, DISH_PUMP, squeezeSoap } from './bar'
 import { DOOR_BAR, LOAD_OVER, LOAD_V, WASHER_SHIFT, washRuns } from './guestbar/service'
@@ -16279,7 +16279,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (o && w.phase === 'unloadTake' && DRYER.left === 0 && frame.current && wi < PICK_HANDS.length) {
         const f = frame.current, door = markOf('SinkDryerDoor'), tn = trayNow.current.get(wi), basin = basinFloor()
         const pair = Math.floor((w.t - TAKE_OPEN) / TAKE_PAIR) * 2, i = DRYER.n - 1 - pair
-        if (door && w.t < TAKE_OPEN) { PICK_HANDS[wi].copy(door.localToWorld(LOAD_V.b.set(0, DOOR_BAR[0], DOOR_BAR[1]))); pickHand = true }
+        // (item 2026: and on it again as it's swung up, the last of them on the tray)
+        if (door && (w.t < TAKE_OPEN || w.t > tookS(Math.min(DRYER.n, UNLOAD_CARRY)))) { PICK_HANDS[wi].copy(door.localToWorld(LOAD_V.b.set(0, DOOR_BAR[0], DOOR_BAR[1]))); pickHand = true }
         else if (tn && i >= 0) {
           const k = takenAt(w.t, pair), out = Math.min(1, (w.t - TAKE_OPEN - (pair / 2) * TAKE_PAIR) / TAKE_PAIR)
           LOAD_V.a.copy(tn.at).lerp(dryerAt(i, DRYER_KINDS[i] ?? 'round'), 1 - k).addScaledVector(UP_Y, 0.05 + 0.12 * Math.sin(Math.PI * k))
@@ -17310,7 +17311,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
     }
     // (item 1889: its door down from their hands on its bar till the last thing's in; done, once they've come for what's in it. The tap for the rinse, and for washing by hand till it's shut)
-    DRYER.open = waiters.current.some((x) => (x.phase === 'wash' && (!x.wl || x.wl.beat === 'open' || x.wl.beat === 'item')) || (x.phase === 'unloadTake' && DRYER.left === 0)) ? 1 : 0
+    DRYER.open = waiters.current.some((x) => (x.phase === 'wash' && (!x.wl || x.wl.beat === 'open' || x.wl.beat === 'item')) || (x.phase === 'unloadTake' && DRYER.left === 0 && x.t < tookS(Math.min(DRYER.n, UNLOAD_CARRY)))) ? 1 : 0
     SINK.washing = washRuns(bossWash.current) || waiters.current.some((x) => (x.phase === 'wash' && x.wl?.beat === 'item') || (x.phase === 'handwash' && washRuns(x.hw)) || x.phase === 'skWash' || (x.phase === 'chWash' && washUpT(x) < 0)
       || (x.phase === 'clothWash' && x.t > 0.3 && x.t < CLOTH_WASH.rub)) || wash.current !== null || RICE.washing
     // (every plate told over: the racks', the sink's, the washer's, the basket's, and the rest out (at the plating place, on their way, at the
