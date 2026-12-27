@@ -184,6 +184,7 @@ feature('二樓的東西：點了有變化、有人來用', () => {
     and('全關時有人會去開小夜燈', () => { const p = press(t, 'lamp', a); expect(p.did).toBe('out'); expect(p.act).toBe('lampLow'); expect(lampK(t)).toBe(0) })
     and('玩家拉過的燈，當晚不會自己變回去', () => { deed(t, 'low', 'a', a); go(t, a, 30); expect(t.lamp).toBe(1) })
     and('隔天晚上又照平常的來', () => { passTime(t, { ...a, now: at(3) + 1440 }); expect(t.lamp).toBe(2) })
+    and('晚上大家都在樓下上班，樓上留著小夜燈', () => { const n = room(at(20), { dark: true, up: 0, here: [], abed: 0 }); expect(n.t.lamp).toBe(1); go(n.t, n.a, 60); expect(n.t.lamp).toBe(1) })
     and('大家都睡了，剩小夜燈', () => { const n = room(at(3), { dark: true }); go(n.t, Object.assign(n.a, { up: 0, abed: 3 }), 2); expect(n.t.lamp).toBe(1) })
   })
 

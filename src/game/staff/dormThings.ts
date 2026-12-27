@@ -132,7 +132,8 @@ const LATE_LIT = 24
 /** the machine started by its timer, the minutes since ten; the bath's by its own if nobody has, this long before the first of them */
 const TIMER = 30, BATH_TIMER = 14
 const clamp = (k: number, a = 0, b = 1) => Math.max(a, Math.min(b, k))
-const lampFor = (a: Around): 0 | 1 | 2 => (!a.dark ? 0 : a.up ? 2 : a.abed ? 1 : 0)
+/** the lamp by who's in: its small light left on for those down at work of a night, as for those asleep */
+const lampFor = (a: Around): 0 | 1 | 2 => (!a.dark ? 0 : a.up ? 2 : 1)
 
 /** on to `a.now`; what there was to hear of it meanwhile. A long while since it was last looked at (or never): as those living there have left it by now */
 export function passTime(t: Things, a: Around): readonly Rang[] {
