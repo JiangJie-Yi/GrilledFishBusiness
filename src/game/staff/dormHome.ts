@@ -185,17 +185,23 @@ export function askOut(h: Home, ctx: HomeCtx): string | null {
  * it shut or open as it is (`out`) */
 export function doorway(h: Home, others: Iterable<Pt> = []): 'through' | 'out' | null {
   let out = false
-  const mid = (DOORWAY.x0 + DOORWAY.x1) / 2, within = (x: number) => Math.abs(x - mid) < DOOR_NEAR
+  const mid = (DOORWAY.x0 + DOORWAY.x1) / 2
   for (const q of h.who.values()) {
-    if (within(q.x) && q.way) return 'through'
+    if (Math.abs(q.x - mid) < IN_DOOR) return 'through'
     if (q.x > mid) out = true
-    if (q.way) for (let s = 0.15; s <= DOOR_AHEAD; s += 0.15) { alongWay(q.way, Math.min(q.len, q.s + s), A); if (within(A.x)) return 'through' }
+    if (q.way && crosses(q.way, mid)) for (let s = 0; s <= DOOR_AHEAD; s += 0.15) { alongWay(q.way, Math.min(q.len, q.s + s), A); if (Math.abs(A.x - mid) < DOOR_NEAR) return 'through' }
   }
   for (const o of others) { if (o.x > mid - 0.1 && o.x < mid + 0.6) return 'through'; if (o.x > mid) out = true }
   return out ? 'out' : null
 }
-/** in the doorway: this near its middle; on their way through it: this far ahead (m) */
-const DOOR_NEAR = 0.24, DOOR_AHEAD = 0.9
+/** in the doorway: this near its middle; at it on a way through, and how far ahead along it that's looked for (m) */
+const IN_DOOR = 0.15, DOOR_NEAR = 0.24, DOOR_AHEAD = 0.9
+/** whether a way goes from one side of the doorway to the other */
+function crosses(way: readonly Pt[], mid: number) {
+  let by = 0
+  for (const p of way) by |= p.x > mid ? 1 : 2
+  return by === 3
+}
 
 /** their pace across the room (metres a second), slower with the vacuum; at its rounds */
 const WALK = 0.8, WITH_VACUUM = 0.55, ROUNDS = 0.26

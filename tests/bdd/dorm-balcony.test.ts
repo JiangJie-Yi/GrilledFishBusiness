@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { sinceTen, washAt, washDay } from '@/game/staff/dormWash'
-import { BALCONY, BODY_R, DOORWAY, SPOTS, STAIR_TOP, WASH_ALL, alongLine, clearAt, lengthOfWay, lineAt, spotAt, stepAlong, wayBetween, type SpotId } from '@/game/staff/dormPlaces'
+import { BALCONY, BODY_R, CUSHIONS, DOORWAY, SPOTS, STAIR_TOP, WASH_ALL, alongLine, clearAt, lengthOfWay, lineAt, spotAt, stepAlong, wayBetween, type Pt, type SpotId } from '@/game/staff/dormPlaces'
 import { armful, askIn, askOut, callAway, doorway, enterHome, leaveHome, newDay, newHome, setAct, stepHome, type Home, type HomeCtx } from '@/game/staff/dormHome'
 import { AIR, BRING, SOLO_ACTS, weightOf, type HomeNow } from '@/game/staff/dormActs'
 import { POLE, homePose, newPose, type PoseIn } from '@/game/staff/dormPoses'
@@ -37,6 +37,22 @@ feature('二樓的陽台與曬衣服（第 2015 項）', () => {
       const p = washDay(3, DRY)!, at = (m: number, stays = false) => washAt(p, m, stays)
       expect([at(10 * 60 + 30), at(13 * 60), at(16 * 60), at(22 * 60), at(3 * 60)]).toEqual(['basket', 'line', 'in', 'in', 'in'])
       expect([at(16 * 60, true), at(18 * 60 + 30, true)]).toEqual(['line', 'in'])
+    })
+  })
+
+  scenario('在樓梯口繞開別人的人，不會繞進陽台的門口，門不會自己拉開', ({ then, and }) => {
+    const landing: Pt[] = []
+    for (let x = 0.7; x < 1.61; x += 0.15) for (let z = -1.15; z < -0.25; z += 0.17) landing.push({ x, z })
+    const ends: Pt[] = [...CUSHIONS, SPOTS.mat, SPOTS.shelf, SPOTS.lie, SPOTS.rack, SPOTS.bin, { x: 1.335, z: -1.12 }]
+    const each = (f: (way: Pt[]) => void) => { for (const to of ends) for (const by of landing) { f(wayBetween(STAIR_TOP, to, [by])); f(wayBetween(to, STAIR_TOP, [by])) } }
+    then('從樓梯口到房裡每個地方、從每個地方到樓梯口，都離那道牆夠遠', () => { let most = 0; each((w) => { for (const p of w) most = Math.max(most, p.x) }); expect(most).toBeLessThan(DOORWAY.x0 - 0.14) })
+    and('走在那些路上，門都不必開', () => {
+      const ctx = ctxOf(), h = homeOf(1, ctx, ['a']), p = h.who.get('a')!
+      each((w) => { p.way = w; p.len = lengthOfWay(w); for (p.s = 0; p.s < p.len; p.s += 0.1) { const q = stepAlong(w, p.len, p.s, { x: 0, z: 0, yaw: 0 }); p.x = q.x; p.z = q.z; expect(doorway(h)).toBeNull() } })
+    })
+    and('真的要出去、要進來的，人還沒到門就開了', () => {
+      const ctx = ctxOf(), h = homeOf(1, ctx, ['a']), p = h.who.get('a')!
+      for (const [a, b, x0, x1] of [[STAIR_TOP, SPOTS.rail, 1.5, 2], [SPOTS.rail, STAIR_TOP, 1.65, 2.2]] as const) { const w = (p.way = wayBetween(a, b)); p.len = lengthOfWay(w); for (p.s = 0; p.s < p.len; p.s += 0.05) { const q = stepAlong(w, p.len, p.s, { x: 0, z: 0, yaw: 0 }); p.x = q.x; p.z = q.z; if (p.x > x0 && p.x < x1) expect(doorway(h)).toBe('through') } }
     })
   })
 

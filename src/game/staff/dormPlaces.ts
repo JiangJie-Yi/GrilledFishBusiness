@@ -198,11 +198,14 @@ export function wayBetween(from: Pt, to: Pt, others: readonly Pt[] = []): Pt[] {
   const cell = (p: Pt) => Math.max(0, Math.min(NZ - 1, Math.round((p.z - ROOM.z0) / STEP))) * NX + Math.max(0, Math.min(NX - 1, Math.round((p.x - ROOM.x0) / STEP)))
   const s = cell(from), e = cell(to)
   const cost = new Float32Array(N)
+  // (item 2015: from one place in the room to another the balcony's doorway is the wall it's in: stepping round somebody on the landing they went into it, its door slid open for nobody)
+  const within = from.x <= DOORWAY.x0 && to.x <= DOORWAY.x0
   for (let c = 0; c < N; c++) {
     const x = ROOM.x0 + (c % NX) * STEP, z = ROOM.z0 + Math.floor(c / NX) * STEP
     // (a place itself, and a step round it, may be nearer a thing than they'd walk: let through, dear)
     const own = Math.min(Math.hypot(x - from.x, z - from.z), Math.hypot(x - to.x, z - to.z)) < 0.2
-    cost[c] = (Number.isFinite(g[c]) ? g[c] : own ? 12 : Infinity) + nearCost(others, x, z)
+    const wall = within ? DOORWAY.x0 - x : Infinity
+    cost[c] = (Number.isFinite(g[c]) && wall >= BODY_R - 0.07 ? (wall < BODY_R ? Math.max(g[c], 7) : g[c]) : own ? 12 : Infinity) + nearCost(others, x, z)
   }
   const dist = new Float32Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N)
   const ex = e % NX, ez = Math.floor(e / NX), ahead = (c: number) => Math.hypot((c % NX) - ex, Math.floor(c / NX) - ez)
