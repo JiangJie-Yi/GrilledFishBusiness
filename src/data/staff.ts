@@ -56,7 +56,8 @@ const STAFFING = (chef: string, sous: string, chefJa: string, sousJa: string) =>
   { role: 'server' as Role, max: 2, zh: '外場', ja: 'ホール' },
   { role: 'cashier' as Role, max: 2, want: 1, zh: '收銀', ja: 'レジ' },
   { role: 'stock' as Role, max: 1, zh: '倉儲（叫貨・補貨）', ja: '仕入れ' },
-  { role: 'part' as Role, max: 2, hires: 2, zh: '工讀生（收盤・洗碗・打掃）', ja: 'アルバイト' },
+  // (one of the two taken on by the one-click hiring and the auto-run: a second on the same night brought in no more, docs/DETAILS.md)
+  { role: 'part' as Role, max: 2, want: 0.5, hires: 2, zh: '工讀生（收盤・洗碗・打掃）', ja: 'アルバイト' },
 ]
 /** each job's name in English (the roster's, the cards') */
 export const ROLE_EN: Record<Role, string> = { chef: 'Sous chef', sous: 'Prep cook', server: 'Floor', cashier: 'Cashier', stock: 'Stockroom', manager: 'Manager', part: 'Part-timer' }
