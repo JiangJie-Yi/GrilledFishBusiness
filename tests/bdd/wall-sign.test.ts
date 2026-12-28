@@ -2,7 +2,7 @@
 import { expect } from 'vitest'
 import { FAME_ASK, FAME_HUNG, FAME_THANKS, howOf, NOTE_SAYS, NOTE_THANKS, WALL_FAME, type FameHow } from '@/data/wallFame'
 import { LINES, newBeat, newPen, penAt, pressAt, printed, signBeat, signPlan, WRITES } from '@/game/guests/signing'
-import { HANG, hangBeat, hangOver, hopFor, hungAt, newHang, swayAt, SWAYS } from '@/game/play/wallHang'
+import { HANG, hangBeat, hangOver, hopFor, hungAt, newHang, pinBeat, swayAt, SWAYS } from '@/game/play/wallHang'
 import { gained, readWall, wallText } from '@/game/play/wallFame'
 import { feature, scenario } from './bdd'
 
@@ -103,6 +103,24 @@ feature('簽名在座位上寫、打烊後老闆掛上（第 2034 項）', () =>
       expect(hopFor(0.6, 0.63)).toBe(0)
       for (const t of times(hangOver(0))) expect(hangBeat(t, 0, newHang()).air).toBe(0)
     })
+  })
+
+  scenario('員工自己寫的紙條，下班路上自己貼', ({ given, when, then, and }) => {
+    const walk = 0.9, hop = 0.3, hang = newHang(), at = (t: number) => ({ ...pinBeat(t, walk, hop, { by: 0, back: false, over: false }, hang), ...hang }), end = 2 * walk + hangOver(hop) - 0.45
+    given('留言板離他下班走的路有一小段', () => { expect(at(0)).toMatchObject({ by: 0, up: 0, hung: false, over: false }) })
+    when('他先走到板子前，紙條才舉起來', () => {
+      expect(at(walk)).toMatchObject({ by: 1, up: 0, air: 0 })
+      expect(at(walk + HANG.raise).up).toBe(1)
+    })
+    then('手搆不到，跟老闆掛簽名一樣跳起來，最高的那一刻貼上', () => {
+      const top = at(walk + hungAt(hop))
+      expect(top.on).toBe(1); expect(top.hung).toBe(true); expect(top.air).toBeCloseTo(hop, 5)
+    })
+    and('貼好、落地以後才走回原本的路', () => {
+      for (const t of times(end)) { const b = at(t); if (b.back) { expect(b.hung).toBe(true); expect(b.air).toBe(0) } else if (t > walk) expect(b.by).toBe(1) }
+      expect(at(end)).toMatchObject({ by: 0, over: true })
+    })
+    and('不耽誤下班：五秒以內', () => { expect(end).toBeLessThan(5) })
   })
 
   scenario('掛上後輕輕晃兩下就停，最後是正的', ({ given, then, and }) => {

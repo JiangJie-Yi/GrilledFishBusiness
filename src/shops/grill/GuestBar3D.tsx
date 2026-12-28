@@ -289,6 +289,7 @@ import { OPENING, besideIt, capOff, capShut, openEnd, openTurn, toastDue } from 
 import { HANDS_DUE, capKind } from '@/game/guests/uncap'
 import { parcelSweep, parcelTurn } from './guestbar/parcelGift'
 import { signSweep, signTurn } from './guestbar/signGift'
+import { pinsAhead, pinsNote } from './guestbar/crewPins'
 import { QR, qrBegin, qrSweep, qrTurn, type QrSeat } from './guestbar/qrScan'
 import { SEAT_TRAYS, type PlaceAt } from './guestbar/seatTrays'
 import { phoneFoundBy, phoneLostAt, LOST, phonesFetched } from './guestbar/lostPhones'
@@ -10870,10 +10871,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1842: home with the shop left as briskly as the kitchen's go: at a stroll, the last two out held the day's sheet up 14 to 18 minutes)
       // (item 2026: the front door by their own hand (staff/tripDoor))
       tripDoor(o, tr, tick(dt))
+      // (item 2034: a note of the staff's own to pin up by the door on their way: guestbar/crewPins)
+      pinsAhead(o, tr)
       const pose = tripStep(tr, tick(dt), SHOP.leaving && tr.dir === 'out' ? OFF_STEP : 1.1, (v) => (o.parent ? o.parent.localToWorld(v.clone()) : v.clone()))
       if (pose.door) DOOR_BOUND.add(o); else DOOR_BOUND.delete(o)
       w.pos.copy(pose.p)
-      w.yaw = tripFaces(o, tr, pose, w.pos, w.yaw, tick(dt))
+      w.yaw = pinsNote(o, tr, w.pos, w.yaw, tick(dt)) ?? tripFaces(o, tr, pose, w.pos, w.yaw, tick(dt))
       o.position.copy(w.pos)
       // (down on the genkan's stone crossing it, item 203, and over the door's steps, clear of them (item 1431: guestbar/doorStand); up on the sink's step
       // stool over it, item 221)

@@ -33,13 +33,13 @@ const TRY_MS = 500, LONGEST = 90, HOME_TURN = 1.2, UP_S = 0.4
 /** (the way in's units) how far out from the wall he stands to it: the shoe cupboard's depth and his own round; no nearer the wall's end at the door than this */
 const STAND = 0.48, DOOR_END = 0.36
 /** how high his hands are over his feet with them up before him as far as they go, stood on his toes: the rest is a jump */
-const REACH = 0.63
+const REACH = 0.58
 /** before his chest: how far out, how high its middle, how far it's tipped up to him (0 flat); over his head, and how far out there */
 const CHEST = { out: 0.37, up: 0.4, tip: 0.72 } as const, OVER = { out: 0.33, up: 0.05 } as const
 /** a hand's middle on its edge, past it; how far down its sides from its middle (a share of its height) */
 const PAST = 0.012, LOW = 0.3
 /** at the wall: up on his toes and drawn out, leant to it no further than has his head clear of it; the jump his own (the figure's put up by it) */
-const AT_THE_WALL: Room = { ...AT_A_FRONT, hop: 0, step: 0, lean: 0.24, flat: false }
+export const AT_THE_WALL: Room = { ...AT_A_FRONT, hop: 0, step: 0, lean: 0.32, flat: false }
 
 type Trip = {
   phase: 'go' | 'hang' | 'step' | 'back'
@@ -54,7 +54,8 @@ const TRIP = keep(import.meta.hot, 'wallRound', { current: null as Trip | null }
 const BEAT = newHang()
 let tried = 0, waits = false
 
-const clear = (o: THREE.Object3D) => { const ud = o.userData; ud.holdR = ud.holdL = undefined; ud.stoop = false; ud.reachRoom = undefined }
+// (`holding`, item 2026: both his hands on it, the bar's gate goes by his hip: roasting/barGate)
+const clear = (o: THREE.Object3D) => { const ud = o.userData; ud.holdR = ud.holdL = undefined; ud.holding = false; ud.stoop = false; ud.reachRoom = undefined }
 /** let go of (his figure's gone, or he's been out too long): his own back at his place, what he had in his hands with him */
 export function dropWallRound(o?: THREE.Object3D) {
   if (!TRIP.current) return
@@ -68,8 +69,10 @@ export function dropWallRound(o?: THREE.Object3D) {
 
 // ---- where it goes (`par`'s frame)
 const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), E = new THREE.Vector3(), B = new THREE.Matrix4()
+/** what `restOf` last had (guestbar/crewPins' too) */
+export const REST = { p: P, n: N, q: Q, s: S } as const
 /** a piece as it hangs: its middle (`P`), the way out from the wall (`N`), and its own frame (`M`), all in `par`'s */
-function restOf(id: FameId, par: THREE.Object3D): boolean {
+export function restOf(id: FameId, par: THREE.Object3D): boolean {
   const h = WALL_HANDS.get(id)
   if (!h) return false
   par.updateWorldMatrix(true, false)
@@ -78,7 +81,7 @@ function restOf(id: FameId, par: THREE.Object3D): boolean {
   return true
 }
 /** where he stands to it: straight out from it, but no nearer the wall's end by the door than there's room for him */
-function standFor(id: FameId, par: THREE.Object3D, scene: THREE.Object3D): THREE.Vector3 | null {
+export function standFor(id: FameId, par: THREE.Object3D, scene: THREE.Object3D): THREE.Vector3 | null {
   const wall = scene.getObjectByName('wall-signs')
   if (!wall || !restOf(id, par)) return null
   const at = P.clone().addScaledVector(N, STAND)
@@ -144,8 +147,9 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THRE
 const F = new THREE.Vector3(), R = new THREE.Vector3(), C = new THREE.Vector3(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), HL = new THREE.Vector3(), HR = new THREE.Vector3(), PC = new THREE.Vector3()
 /** those in his hands drawn, `up` of the way from before his chest to over his head, `on` from there to the wall (the first of them; the rest under it), `big` as they come up into his hands; and his hands on
  * their edges */
-function hold(r: Trip, o: THREE.Object3D, par: THREE.Object3D, up: number, on: number, big: number) {
+export function hold(r: Pick<Trip, 'ids'>, o: THREE.Object3D, par: THREE.Object3D, up: number, on: number, big: number) {
   const a = o.rotation.y, ud = o.userData, id = r.ids[0], h = WALL_HANDS.get(id)
+  ud.holding = !!h
   if (!h || !restOf(id, par)) { ud.holdL = ud.holdR = undefined; return }
   const tall = h.size[1] * S.y, wide = h.size[0] * S.x
   F.set(Math.sin(a), 0, Math.cos(a)); R.set(-Math.cos(a), 0, Math.sin(a))
@@ -248,6 +252,8 @@ export function wallRound(o: THREE.Object3D, par: THREE.Object3D, dt: number, no
 const DOWN = { bend: 0.12, squat: 0.3, back: 0.02, nod: -0.2 }, LOOK_UP = { bend: 0, squat: 0, back: 0.02, nod: -0.3 }
 /** the others under his arm still as he looks at the one just hung */
 const holdRest = (r: Trip, o: THREE.Object3D, par: THREE.Object3D) => hold(r, o, par, 0, 0, 1)
+/** how high a jump it takes to hang it, stood `foot` high (`restOf` it before) */
+export const hopOf = (id: FameId, foot: number) => hopFor(P.y - LOW * WALL_HANDS.get(id)!.size[1] * S.y - foot, REACH)
 /** stood before the wall with it: which way he faces, how high he has to jump for it */
 function atWall(r: Trip, o: THREE.Object3D, par: THREE.Object3D) {
   COMMUTERS.delete(LANTERN_WALKER)
@@ -256,7 +262,7 @@ function atWall(r: Trip, o: THREE.Object3D, par: THREE.Object3D) {
   if (!h || !restOf(r.ids[0], par)) { homeFrom(r, o); return }
   r.phase = 'hang'; r.t = 0; r.foot = o.position.y
   r.wallYaw = Math.atan2(-N.x, -N.z)
-  r.hop = hopFor(P.y - LOW * h.size[1] * S.y - r.foot, REACH)
+  r.hop = hopOf(r.ids[0], r.foot)
   BEAT.hung = false
 }
 /** home by the way he came, from where he is */

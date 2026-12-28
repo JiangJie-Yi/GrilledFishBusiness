@@ -58,7 +58,9 @@ export function bringSigning(id: number, piece: FameId, how: FameHow) {
 type At = readonly [lay: number, up: number, tip: number]
 /** leant on the bar's edge to write on, over their chopsticks, short of their plate: its foot this far out on the bar, how steep it stands */
 const FOOT = -0.303, SLOPE = 0.36
-const OUT: At = [-0.13, 0.27, 0.42], LAP: At = [-0.41, -0.05, -0.2]
+const OUT: At = [-0.07, 0.27, 0.42], LAP: At = [-0.41, -0.05, -0.2]
+/** and as they bow over it, further out from them: their chest came up to it, and their hands were pushed off its sides */
+const BOW_OUT = 0.05
 /** set down on the bar where there's no rail behind it (as the present for him: ./parcelGift) */
 const BARE = [0.215, 0.003] as const
 function spotOf(s: Signing, at: Spot): At {
@@ -81,7 +83,7 @@ export function signAt(s: Signing, now: number, m: THREE.Matrix4) {
   // (up out of a lap, or from behind the rail, first and over only then; off the rail over its edge and down; up over the rail's edge and onto it)
   const under = b.a === 'under' || b.a === 'lap', down = b.b === 'under', over = under ? k ** 2.4 : down ? 1 - (1 - k) ** 2.4 : k, high = under ? 1 - (1 - k) ** 2 : down ? k * k : b.a === 'rail' ? k * k : k
   const arc = b.a === 'rail' && b.b === 'desk' ? 0.075 : b.b === 'rail' && b.a === 'out' ? 0.07 : 0.015
-  P.copy(mid).addScaledVector(lay, a[0] + (c[0] - a[0]) * over).setY(s.seat.top + a[1] + (c[1] - a[1]) * high + arc * Math.sin(Math.PI * k) * (under || down ? 0 : 1) - 0.03 * b.bow)
+  P.copy(mid).addScaledVector(lay, a[0] + (c[0] - a[0]) * over + BOW_OUT * b.bow).setY(s.seat.top + a[1] + (c[1] - a[1]) * high + arc * Math.sin(Math.PI * k) * (under || down ? 0 : 1) - 0.03 * b.bow)
   Q.setFromAxisAngle(Y, Math.atan2(lay.x, lay.z)).multiply(T.setFromAxisAngle(X, a[2] + (c[2] - a[2]) * k + 0.12 * b.bow))
   m.compose(P, Q, S.setScalar(Math.max(0.001, b.big)))
   return true

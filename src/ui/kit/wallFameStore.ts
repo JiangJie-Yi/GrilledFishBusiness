@@ -52,7 +52,7 @@ export function hangByHand(id: FameId) {
 }
 /** how long his going up for the night waits for it at the most (s of the game, shut and everybody gone) */
 const HOLDS = 45
-/** shut, and something still to be hung: his going up waits for that, asked each frame (`dt` on) */
+/** shut, and something still to be hung: his going up waits for that, asked each frame (`dt` on; 0 while another job of his has him) */
 export function wallHolds(dt: number) {
   if (SHOP.open || SHOP.leaving || !inHand(STORE.here.wall).length) { STORE.held = 0; return false }
   STORE.held += dt

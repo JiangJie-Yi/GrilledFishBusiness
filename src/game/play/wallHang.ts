@@ -29,6 +29,19 @@ export function hangBeat(t: number, hop: number, o: HangBeat): HangBeat {
   return o
 }
 
+// ---- a note of the staff's own, put up on the cork board by one of them on the way home (guestbar/crewPins)
+/** `by`: how far over they are from their way to the board (0..1); `back`: on their way back from it; `over`: on their way again */
+export type PinBeat = { by: number; back: boolean; over: boolean }
+/** `t` in, the board `walk` (s) from their way: over to it, up on it as he hangs one (`hang`: hangBeat's, from when they're there), a shorter look, and back */
+export function pinBeat(t: number, walk: number, hop: number, o: PinBeat, hang: HangBeat): PinBeat {
+  const at = t - walk, done = hangOver(hop) - 0.45
+  hangBeat(Math.max(0, at), hop, hang)
+  o.by = at < done ? ease(t, 0, walk) : 1 - ease(at, done, done + walk)
+  o.back = at >= done
+  o.over = at >= done + walk
+  return o
+}
+
 /** how long it sways after (s), lightly, there and back twice; the angle (radians) it's at, `t` after it's on the wall */
 export const SWAYS = 1.7
 export const swayAt = (t: number) => (t <= 0 || t >= SWAYS ? 0 : 0.085 * Math.exp(-1.9 * t) * (1 - t / SWAYS) * Math.sin((t / SWAYS) * Math.PI * 4))
