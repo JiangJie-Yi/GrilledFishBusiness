@@ -46,11 +46,11 @@ feature('門口石燈籠裡是蠟燭，由老闆每天傍晚走出去親手點�
     and('白天不去', () => { expect(candleDue(4, at(10), NEW_CANDLE)).toBe(false) })
   })
   // (item 1965: at the dusk he was held at his fire till a quarter past five, then away for 24 minutes with the evening's first fish on his board)
-  scenario('老闆提早一刻鐘出門，走到、劃好火柴剛好是黃昏', ({ then, and, but }) => {
+  scenario('老闆在黃昏前二十五分、門剛開的時候出門，走到、劃好火柴剛好是黃昏', ({ then, and, but }) => {
     const go = LIGHT_FROM - GO_BEFORE
-    then('16:45 起就出門，第一批魚還沒上砧板', () => { expect(go).toBe(at(16, 45)); expect(goesOut(3, go, NEW_CANDLE)).toBe(true); expect(goesOut(3, at(16, 59), NEW_CANDLE)).toBe(true) })
-    and('16:44 還太早', () => { expect(goesOut(3, go - 1, NEW_CANDLE)).toBe(false) })
-    and('走過去加點上要一刻鐘左右：不會在大太陽底下亮著', () => { expect(GO_BEFORE).toBeLessThanOrEqual(20); expect(beatFrom(LIGHT_BEATS, 'catch')).toBeLessThan(GO_BEFORE) })
+    then('16:35 起就出門，第一批魚還沒上砧板', () => { expect(go).toBe(at(16, 35)); expect(goesOut(3, go, NEW_CANDLE)).toBe(true); expect(goesOut(3, at(16, 59), NEW_CANDLE)).toBe(true) })
+    and('16:34 還太早', () => { expect(goesOut(3, go - 1, NEW_CANDLE)).toBe(false) })
+    and('開門後先等第一批坐定，走過去加點上又要一刻鐘左右：不會在大太陽底下亮著', () => { expect(GO_BEFORE).toBeLessThanOrEqual(25); expect(beatFrom(LIGHT_BEATS, 'catch')).toBeLessThan(GO_BEFORE) })
     and('要不要換新的，照整晚夠不夠燒算：全新的不換，剩一半的換', () => {
       expect(lightPlan(NEW_CANDLE, 3, goMinute(go), 5, 5)).toEqual({ ok: true, fresh: false }); expect(lightPlan({ left: 0.5, litAt: null, night: 2 }, 3, goMinute(go), 5, 5)).toEqual({ ok: true, fresh: true })
     })

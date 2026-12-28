@@ -5528,13 +5528,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // waiting its turn or being got ready there (OWNER_GRILL.onBoard: he wipes it down only bare))
     // (item 1843: whether what's done on it is left on for him to come back to)
     const fireWaits = fireLeft()
-    let over = 0, onTheFire = 0, boardN = 0
+    let over = 0, onTheFire = 0, boardN = 0, ready = 0
     const frameMs = performance.now()
     for (let i = 0; i < pieces.current.length; i++) {
       const p = pieces.current[i]
       // (nor one just ordered, before it's put out on the board, below, this same frame: counted as on the fire, the owner reached for his tongs a frame)
       if (!present(p) || !p.wasPresent || p.collected || p.carried) continue
-      if (p.staged) { boardN++; continue }
+      if (p.staged) { boardN++; if (!p.fetching && !((p.prepUntil ?? 0) > frameMs)) ready++; continue }
       over++
       if (p.fetching) continue
       if ((p.prepUntil ?? 0) > frameMs) boardN++
@@ -5542,6 +5542,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     OWNER_GRILL.over = onTheFire
     OWNER_GRILL.onBoard = boardN
+    OWNER_GRILL.raw = ready
     PLACE_BUSY.fire = busyOf(onTheFire + boardN)
     // (item 2000: the player at it, from whatever view: something in hand, or food of theirs over the fire and not burnt through, none of what the owner's grilling for himself; item 2028: nor the second cook's, out of its
     // store for him: counted as the player's as it came, he'd wait a quarter of a minute for the hearth by himself)

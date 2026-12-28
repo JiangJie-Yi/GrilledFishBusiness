@@ -522,19 +522,20 @@ export const LanternRound = memo(function LanternRound() {
       STONE_CANDLE.holdFire = holding.current || clearForBoxes()
       // (item 1652: nothing to light it with: he'd have set out now, and says why he doesn't, once a night)
       if (dueNow && plan && !plan.ok && !asked && !STONE_CANDLE.force) {
-        const night = nightOf(c.day, c.minute) ?? -1
+        const night = nightOf(c.day, goMinute(c.minute)) ?? -1
         if (canGo && STONE_CANDLE.hand.t < 0 && STONE_CANDLE.lackNight !== night && mayGoOut({ open, closing, free: CAT_FEED.free && !CAT_FEED.coming,
-          atFire: atHearth(), onFire: OWNER_GRILL.over, onBoard: OWNER_GRILL.onBoard, sinceOpen, overdue: late })) {
+          atFire: atHearth(), onFire: OWNER_GRILL.over, onBoard: OWNER_GRILL.raw, sinceOpen, overdue: late })) {
           STONE_CANDLE.lackNight = night
           STAFF_SAY.say('owner', plan.lack === 'match' ? CANDLE_NO_MATCH : CANDLE_NO_CANDLE)
         }
         return
       }
+      // (item 1965: what lies ready on his board for him, not the orders still in their stores: with the first of those in at half past four, he'd nothing in his hands till a quarter past five and stayed)
       // (item 1388: not while the player's hand is at it; item 1811: its door left open on a burnt-down candle, he may: he's to bring a new one)
       const left = minsLeft(STONE_CANDLE.candle, absMin(c.day, c.minute)), handAt = STONE_CANDLE.hand.t >= 0 && !(left <= 0 && STONE_CANDLE.hand.beats === HAND_OPEN)
       if (!canGo || !BOSS_BED.cat || !BOSS_BED.frame || (!STONE_CANDLE.force && !due) || handAt) return
       if (!STONE_CANDLE.force && !mayGoOut({ open, closing, free: CAT_FEED.free && !CAT_FEED.coming, atFire: atHearth(),
-        onFire: OWNER_GRILL.over, onBoard: OWNER_GRILL.onBoard, sinceOpen, overdue: late })) return
+        onFire: OWNER_GRILL.over, onBoard: OWNER_GRILL.raw, sinceOpen, overdue: late })) return
       const boss = scene.getObjectByName('BossFollow')
       if (!boss) return
       // (his way: from where he stands at his place, out the way he goes to a cat at the door, to where he stands at the window)
