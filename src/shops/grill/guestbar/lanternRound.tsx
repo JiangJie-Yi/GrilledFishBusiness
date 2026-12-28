@@ -63,6 +63,7 @@ import { ownerMayGo } from './ownerThrough'
 import { carrying } from './porter'
 import { dropFanRound, fanRound } from './fanRound'
 import { dropOwnerCare, ownerCare } from './ownerCare'
+import { dropWallRound, wallRound } from './wallRound'
 import { OwnerWalker, type StoopShape } from './ownerWalker'
 import { STAFF_SCALE } from './fixedSizes'
 import { LANE_TAKEN, SPEED } from './walking'
@@ -345,6 +346,7 @@ export const LanternRound = memo(function LanternRound() {
     dropFanRound()
     dropBoxRound()
     dropOwnerCare()
+    dropWallRound()
     if (ROUND.current) { ownerAway('lantern', false); STONE_CANDLE.beatT = -1; STONE_CANDLE.fresh = false; STONE_CANDLE.beats = LIGHT_BEATS; CAT_PET.coming = false }
     COMMUTERS.delete(WALKER_ID)
     gatesLeft(GATE_TURNS, WALKER_ID)
@@ -441,6 +443,8 @@ export const LanternRound = memo(function LanternRound() {
     if (!r && boxRound(o, par, dt, now, scene, shade.current)) return
     // (item 1972: and his round to the rice-ball counter, with no cook in to see to it)
     if (!r && ownerCare(o, par, dt, now, scene, shade.current)) return
+    // (item 2034: and to the wall by the way in with what's come for it, the shop shut)
+    if (!r && wallRound(o, par, dt, now, scene, shade.current)) return
     // (item 1782: let go of from outside it (the lantern found nothing of it going): dropped where it is)
     if (r && r.gen !== STONE_CANDLE.letGo) { dropRound(o); r = null }
     if (r) {

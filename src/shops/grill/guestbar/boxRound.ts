@@ -37,7 +37,7 @@ const GATE_WAIT = 12
 /** bent to a stack, and to the board (ownerWalker's StoopShape) */
 const TO_BOX = { bend: 0.42, squat: 0.36, back: 0.12, nod: 0.12 }, TO_SIGN = { bend: 0.1, squat: 0, back: 0, nod: 0.3 }
 
-type Leg = { pts: THREE.Vector3[]; cum: number[]; d: number; yaw: number }
+export type Leg = { pts: THREE.Vector3[]; cum: number[]; d: number; yaw: number }
 /** (`one`: he's had a stack in his arms, this time out) */
 type Round = { leg: Leg | null; back: boolean; trip: PortTrip | null; one: boolean; age: number; stood: number; homeYaw: number; turned: number }
 const ROUND = keep(import.meta.hot, 'boxRound', { current: null as Round | null })
@@ -113,8 +113,8 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THRE
   return true
 }
 
-/** along his own way, the bar's gates taken in turn (as fanRound), no further than `stop` along it; true at its end */
-function walkLeg(l: Leg, o: THREE.Object3D, par: THREE.Object3D, dt: number, now: number, shade: THREE.Object3D | null, stop = Infinity) {
+/** along his own way, the bar's gates taken in turn (as fanRound), no further than `stop` along it; true at its end (item 2034: guestbar/wallRound's too) */
+export function walkLeg(l: Leg, o: THREE.Object3D, par: THREE.Object3D, dt: number, now: number, shade: THREE.Object3D | null, stop = Infinity) {
   const len = l.cum[l.cum.length - 1], k = par.getWorldScale(W).x || 1, ud = o.userData
   let pace = BRISK, hold = stop
   if (firstLineIn(par, k) && crossingAhead(l.pts, l.cum, FIRST_LINE, l.d, k, CROSS)) {

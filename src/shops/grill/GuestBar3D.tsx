@@ -281,6 +281,7 @@ import { dashSweep, dashTurn, soyIn, soySet } from './guestbar/condiments'
 import { OPENING, besideIt, capOff, capShut, openEnd, openTurn, toastDue } from './guestbar/uncapping'
 import { HANDS_DUE, capKind } from '@/game/guests/uncap'
 import { parcelSweep, parcelTurn } from './guestbar/parcelGift'
+import { signSweep, signTurn } from './guestbar/signGift'
 import { QR, qrBegin, qrSweep, qrTurn, type QrSeat } from './guestbar/qrScan'
 import { SEAT_TRAYS, type PlaceAt } from './guestbar/seatTrays'
 import { phoneFoundBy, phoneLostAt, LOST, phonesFetched } from './guestbar/lostPhones'
@@ -4487,12 +4488,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const f = frame.current, st = seats[seat]
     return f && st ? f.localToWorld(plateWorldAt.current.copy(st.plate).setY(top + 0.015)) : null
   }, [seats, top])
-  /** (item 1979) their mouth wiped, whether they've something for the owner and are at giving it (guestbar/parcelGift): not up to go yet */
+  /** (item 1979) their mouth wiped, whether they've something for the owner and are at giving it (guestbar/parcelGift), or (item 2034) at writing something for the
+   * wall by the way in (guestbar/signGift): not up to go yet */
   const givesParcel = (s: Shown) => {
-    const on = parcelTurn(s.id, () => {
+    const seat = () => {
       const f = frame.current, st = seats[s.seat]
       return f && st ? { frame: f, mid: st.mid, along: st.along, lay: st.lay, top } : null
-    }, clock.current)
+    }
+    const on = parcelTurn(s.id, seat, clock.current) || signTurn(s.id, seat, clock.current)
     if (on && !s.gave) { s.gave = true; redraw() }
     return on
   }
@@ -7512,6 +7515,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (open && LOST.list.length && performance.now() - SHOP.openedAt > PHONE_BACK_MS) phonesFetched(crewAt(0)?.id ?? 'owner')
     // (item 1979: and the present one of them has for the owner)
     parcelSweep(shownRef.current, clock.current)
+    // (item 2034: and what one of them's writing for the wall by the way in; whether one just sat down is a name)
+    signSweep(shownRef.current, clock.current, crewAt(0)?.id ?? 'owner')
     // (item 1721's tail: those getting on or off their stools this frame, listed afresh as they're moved)
     STOOL_STEPPERS.clear()
     GUESTS_AFOOT.clear()
