@@ -2,6 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { chopsShape, SETTING, SETTING_GAP, SETTING_R, dishShape, drinkSpots, fromPlateFrame, gapBetween, placeThings, plateShape, riceSpots, sakeSpots, soupSpot, toPlateFrame } from '@/game/service/placeSetting'
 import type { PlateKind } from '@/game/service/plateSize'
+import { SEAT_PITCH } from '@/shops/grill/bar'
 
 // (item 1689, the owner's 「注意不穿模型」: a customer's can stood on the long plate's edge, another against the soy dish)
 feature('客人座位上的飲料不壓到別的餐具', () => {
@@ -55,6 +56,15 @@ feature('客人座位上的飲料不壓到別的餐具', () => {
       for (const [name, r] of Object.entries(w.round as Record<string, { at: [number, number]; r: number }>)) expect(gapBetween(r, CHOPS), name).toBeGreaterThanOrEqual(SETTING_GAP - 1e-9)
       // (sat 0.58 back from the place's middle, a grown-up 0.823 and a child 0.65 of their own measure: bodies leant no more than 30° and an arm of 0.4)
       for (const [who, size] of [['大人', 0.823], ['小孩', 0.65]] as const) expect((0.58 + CHOPS.at[1]) / size, who).toBeLessThan(0.7)
+    })
+    and('湯碗在盤子的近角旁，大人轉過去兩手捧得到；爐子上做的菜在湯碗後面，不碰到湯碗，也不碰到隔壁那位的醬油碟', (w) => {
+      const [x, z] = w.round.soup.at as [number, number]
+      expect(Math.hypot(x, 0.58 + z) / 0.823).toBeLessThan(0.71)
+      for (const oval of [false, true]) {
+        const dish = dishShape(-soySide, oval)
+        expect(gapBetween(w.round.soup, dish)).toBeGreaterThanOrEqual(0.005)
+        expect(gapBetween({ at: [-soySide * (SEAT_PITCH - SETTING.sauce[0]), SETTING.sauce[1]], r: SETTING_R.soy }, dish)).toBeGreaterThanOrEqual(SETTING_GAP)
+      }
     })
   })
 

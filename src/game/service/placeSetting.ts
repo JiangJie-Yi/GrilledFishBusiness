@@ -20,7 +20,7 @@ export const SETTING_R = { soup: 0.056, soy: 0.0452, drink: 0.045, cup: 0.032, r
 export const PLATE_INK = 0.002
 /**
  * Where each stands (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」: what's taken up again and again before the customer, a short arm away, and what's only dipped in or had once behind it): the soy
- * dish at the plate's end on the customer's left (`sauce`: its offset along is sauceSide's, one side or the other), the soup bowl at its other end; the drink before the soup, level with their
+ * dish at the plate's end on the customer's left (`sauce`: its offset along is sauceSide's, one side or the other), the soup bowl by its other end, its near corner (both hands go round it); the drink before the soup, level with their
  * chopsticks' rest, a sake's or beer's cup beside it, in toward the middle (`cup`: from the drink, toward the outside along); a tokkuri of sake where the drink is on the other side, before the
  * soy dish, its cup beside it, further out. (Until then the soy and the soup were behind the plate's corners at lay 0.19, the drink at its end at 0.07: a customer was half over their plate for
  * every sip.) Before item 1689 the soup stood at lay 0.13 and the drink at (-0.2, 0.08), 6.5 cm
@@ -30,9 +30,9 @@ export const SETTING = {
   plate: 0.0375,
   chop: -0.135,
   /** along (on its own side: sauceSide), lay */
-  sauce: [0.2625, 0.07] as const,
+  sauce: [0.2625, -0.01] as const,
   /** along (on the other side), lay */
-  soup: [0.275, 0.078] as const,
+  soup: [0.275, -0.075] as const,
   /** along (on the soup's side), lay */
   drink: [0.262, -0.187] as const,
   /** from the drink: further out along, lay */
@@ -43,8 +43,9 @@ export const SETTING = {
   sake: [0.262, -0.187] as const,
   sakeCup: [0.08, 0] as const,
 }
-/** the dishes from the stove: the first this far out either side of the place's middle, their row this far in front (guestbar/service) */
-export const DISH_ROW = { along: 0.286, lay: -0.06, halfRound: 0.069, halfOval: (0.27 * 0.75) / 2, halfOvalWide: (0.19 * 0.75) / 2 } as const
+/** the dishes from the stove: the first this far out either side of the place's middle, their row this far in (guestbar/service; item 2012: behind the soup, their chopsticks or their spoon as long again as
+ * their arm; it was before it at -0.06, the soup behind out of their hands' way) */
+export const DISH_ROW = { along: 0.286, lay: 0.063, halfRound: 0.069, halfOval: (0.27 * 0.75) / 2, halfOvalWide: (0.19 * 0.75) / 2 } as const
 
 /** where the drink and its cup stand (along, lay), the soy dish `soySide` (+1: on the customer's left, as at most places; -1 by a gate) */
 export function drinkSpots(soySide: number) {
@@ -77,8 +78,8 @@ export function riceSpots(kind: PlateKind, soySide: number): (readonly [number, 
  * rim's binding the widest. A soup bowl or a soy dish beside it comes in under its mouth
  */
 export const basketR = (h: number) => (h >= 0.0915 ? 0.0756 : 0.0605 + 0.0105 * Math.max(0, h / 0.0915))
-/** how high each thing at a place stands beside it (m): the soup bowl's rim, the soy dish's; the drink and the cups higher than the basket */
-export const SETTING_H = { soup: 0.0523, soy: 0.0188 } as const
+/** how high each thing at a place stands beside it (m): the soup bowl's rim, the soy dish's, a stove dish's (no higher than this); the drink and the cups higher than the basket */
+export const SETTING_H = { soup: 0.0523, soy: 0.0188, dish: 0.05 } as const
 
 type Round = { at: readonly [number, number]; r: number }
 /** `round`: its corners' radius */
