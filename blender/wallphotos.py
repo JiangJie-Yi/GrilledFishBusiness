@@ -21,7 +21,9 @@ import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from wallflow import Nib, brush  # noqa: E402
 from wallhand import Hand, Sheet, write_png  # noqa: E402
+from wallsign import autograph, line  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 PROJECT, WORK = argv[0], argv[1]
@@ -1042,8 +1044,8 @@ def shop(sky=NIGHT, sky_k=0.25, hide=(), only=None):
     return out
 
 
-def glow(piece, col, k):
-    """a lantern lit: its paper gives light"""
+def glow(piece, col, k, warm=False):
+    """a lantern lit: its paper gives light, its own picture's colours (`warm`: all of it through `col`, as the flame's behind it)"""
     for q in [piece] + list(piece.children_recursive):
         if q.type != 'MESH':
             continue
@@ -1055,7 +1057,14 @@ def glow(piece, col, k):
             if not b:
                 continue
             c = b.inputs['Base Color']
-            if c.links:
+            if c.links and warm:
+                mx = m.node_tree.nodes.new('ShaderNodeMix')
+                mx.data_type, mx.blend_type = 'RGBA', 'MULTIPLY'
+                mx.inputs['Factor'].default_value, mx.inputs['B'].default_value = 1, lin(col)
+                m.node_tree.links.new(c.links[0].from_socket, mx.inputs['A'])
+                m.node_tree.links.new(mx.outputs['Result'], b.inputs['Emission Color'])
+                m.node_tree.links.new(mx.outputs['Result'], c)
+            elif c.links:
                 m.node_tree.links.new(c.links[0].from_socket, b.inputs['Emission Color'])
             else:
                 b.inputs['Emission Color'].default_value = lin(col)
@@ -1063,14 +1072,14 @@ def glow(piece, col, k):
             sl.material = m
 
 
-def flower_stand(at, turn, banner, seed):
+def flower_stand(at, turn, banner, seed, colours=('#d8262c', '#f3a7b8', '#fdfbf2', '#f2c12e', '#e86a92', '#c23a7a')):
     """a shop's opening: a stand of flowers on three legs, a ring of them round a board, a slip with who it's from"""
     rnd = np.random.default_rng(seed)
     M = Matrix.Translation(Vector(at)) @ Matrix.Rotation(math.radians(turn), 4, 'Z')
     wood, leaf = mat('leg', '#c9a873', 0.7), mat('green', '#3f6b34', 0.7)
     for x in (-0.3, 0, 0.3):
         tri_tube('leg', [M @ Vector((x * 1.25, 0.28 if x == 0 else 0, 0)), M @ Vector((x * 0.8, 0.1, 0.8)), M @ Vector((x * 0.4, 0.05, 1.55))], [0.02] * 3, wood)
-    cols = [mat('fl%d' % i, c, 0.6) for i, c in enumerate(['#d8262c', '#f3a7b8', '#fdfbf2', '#f2c12e', '#e86a92', '#c23a7a'])]
+    cols = [mat('fl%d' % i, c, 0.6) for i, c in enumerate(colours)]
     src = []
     for m in cols:
         v, f = [(0, 0, 0.35)], []
@@ -1101,11 +1110,10 @@ def flower_stand(at, turn, banner, seed):
         scatter('flower', o, p)
     scatter('leafy', gr, gp)
     # (its slip: red on white, brushed down it)
-    h, w = 300, 96
+    h, w = 600, 192
     img = np.ones((h, w, 3), np.float32) * 0.96
-    img[:14] = img[-14:] = np.array([0.78, 0.1, 0.1])
-    S, H = Sheet(img), Hand(12, uneven=0.05)
-    H.write(S, banner, w / 2, 62, 58, 'brush', vertical=True, col=(0.75, 0.08, 0.08), w=1.2)
+    img[:28] = img[-28:] = np.array([0.78, 0.1, 0.1])
+    line(Sheet(img), banner, w / 2, 128, 132, brush(2.3, col=(0.75, 0.07, 0.07)), seed=seed + 11, gap=1.28, rise=0.03)
     path = os.path.join(WORK, 'slip%d.png' % seed)
     write_png(path, img)
     pm = mat('slip', '#ffffff', 0.7)
@@ -1153,18 +1161,166 @@ def front_lit(k=1.0):
     light('POINT', (9.68, 3.18, -0.35), '#ffa850', 16 * k, 0.08)
 
 
+def box(name, M, lo, hi, m, uvs=None):
+    """a block from corner to corner, its front the side toward -y"""
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    v = [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1), (x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)]
+    o = mesh(name, v, [(0, 1, 2, 3), (1, 5, 6, 2), (5, 4, 7, 6), (4, 0, 3, 7), (3, 2, 6, 7), (4, 5, 1, 0)], m, smooth=False, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)] + [(0.01, 0.01)] * 20 if uvs else None)
+    o.matrix_world = M
+    return o
+
+
+def chalked(path, w=600, h=780):
+    """the opening's board: 本日開店 (it says the same in Chinese and in Japanese), a fish and a few flowers under it"""
+    Y, X = np.mgrid[0:h, 0:w].astype(np.float32)
+    img = np.ones((h, w, 3), np.float32) * np.array([0.150, 0.190, 0.170], np.float32)
+    img *= (0.82 + 0.42 * fbm(X / 170, Y / 150, 5) + 0.12 * vnoise(X / 5, Y / 5, 6))[..., None]
+    S = Sheet(img)
+    chalk = lambda w_, col=(0.96, 0.95, 0.90): Nib(w_, col, 'ink', dry=0.34, thin=0.12, hairs=22, soft=1.3, pool=0)
+    line(S, '本日', 178, 176, 226, chalk(23), seed=4, down=False, gap=1.08, rise=0.05)
+    line(S, '開店', 178, 422, 238, chalk(24), seed=8, down=False, gap=1.03, rise=0.05)
+    autograph(S, ['0,0 40,-24 92,-22 128,-2 160,-26! 156,2 164,30! 128,10 92,30 40,30 0,0', '40,-22*.7 50,2 41,28*.7', '70,-6*.7 82,16*.7', '90,-8*.7 102,16*.7'], 178, 656, 1.5, chalk(9, (1.0, 0.86, 0.52)), 1.0, seed=3, tilt=-0.04, unit=26, lean=0.15, ends=(2, 6))
+    pink = chalk(9, (1.0, 0.66, 0.70))
+    for cx, cy, r in ((86, 650, 27), (520, 640, 30), (470, 712, 17)):
+        for i in range(5):
+            a = i * math.tau / 5 - 1.4
+            ux, uy = math.cos(a), math.sin(a)
+            autograph(S, ['%.1f,%.1f %.1f,%.1f %.1f,%.1f %.1f,%.1f' % (ux * r * 0.3, uy * r * 0.3, ux * r - uy * r * 0.36, uy * r + ux * r * 0.36, ux * r + uy * r * 0.36, uy * r - ux * r * 0.36, ux * r * 0.3, uy * r * 0.3)], cx, cy, 1.0, pink, 1.0, seed=i, unit=12)
+    write_png(path, np.clip(img, 0, 1))
+    return path
+
+
+def easel(at, turn):
+    """a little folding board out on the gravel, chalked for the day"""
+    M = Matrix.Translation(Vector(at)) @ Matrix.Rotation(math.radians(turn), 4, 'Z')
+    wood, face = mat('easel', '#8a5a34', 0.6), mat('slate', '#ffffff', 0.92)
+    t, ns, ln, b = nodes(face)
+    im = ns.new('ShaderNodeTexImage')
+    im.image = load_image(chalked(os.path.join(WORK, 'board_open.png')))
+    ln.new(im.outputs[0], b.inputs[0])
+    w, h, z0, r = 0.37, 0.96, 0.13, 0.045
+    for back in (0, 1):
+        F = M @ Matrix.Translation((0, 0.50 * back, 0)) @ Matrix.Rotation(math.radians(-13 if not back else 13), 4, 'X')
+        box('slate', F, (-w, 0.004, z0), (w, 0.026, z0 + h), face if not back else wood, uvs=True)
+        for sx in (-1, 1):
+            box('stile', F, (sx * w - r, -0.016, 0), (sx * w + r, 0.04, z0 + h + 0.05), wood)
+        for z in (z0, z0 + h):
+            box('rail', F, (-w, -0.013, z - r), (w, 0.037, z + r), wood)
+
+
+def calico(at, turn, size=2.0):
+    """the calico off the lane, sat: her forepaws on the ground at `at`"""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(MODELS, 'strayCat.glb'))
+    new = [o for o in bpy.data.objects if o not in before]
+    arm = next(o for o in new if o.type == 'ARMATURE')
+    body = next(o for o in new if o.type == 'MESH' and base(o) == 'Cat')
+    # (her coat: the third of the four on its picture)
+    for d in body.data.uv_layers[0].data:
+        d.uv = (d.uv[0] * 0.5, d.uv[1] * 0.5)
+    cat_pose(arm, CAT_SIT)
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    e = body.evaluated_get(dg)
+    # (her forepaws' foot, not her tail's)
+    low = min(p.z for p in (e.matrix_world @ v.co for v in e.to_mesh().vertices) if p.y < -0.05)
+    arm.matrix_world = Matrix.Translation(Vector(at)) @ Matrix.Rotation(math.radians(turn), 4, 'Z') @ Matrix.Scale(size, 4) @ Matrix.Translation((0, 0, -low)) @ arm.matrix_world
+
+
+def dusk(k):
+    """the sky over the lane as the lamps come on: the last of the sun low down, blue over it"""
+    t = bpy.context.scene.world.node_tree
+    co, se, ra = [t.nodes.new('ShaderNode' + n) for n in ('TexCoord', 'SeparateXYZ', 'ValToRGB')]
+    t.links.new(co.outputs['Generated'], se.inputs[0])
+    t.links.new(se.outputs['Z'], ra.inputs['Fac'])
+    r = ra.color_ramp
+    r.elements[0].position, r.elements[0].color = 0.0, lin('#ffb98a')
+    r.elements[1].position, r.elements[1].color = 1.0, lin('#33457c')
+    for p, c in ((0.36, '#f7ab8a'), (0.50, '#c79bb4'), (0.64, '#7488bd')):
+        r.elements.new(p).color = lin(c)
+    b = t.nodes['Background']
+    t.links.new(ra.outputs[0], b.inputs[0])
+    # (seen half as bright again as it lights: the lens has it, the lane's own lamps do the lighting)
+    lp, su = t.nodes.new('ShaderNodeLightPath'), t.nodes.new('ShaderNodeMath')
+    su.operation, su.inputs[1].default_value, su.inputs[2].default_value = 'MULTIPLY_ADD', k * 0.7, k
+    t.links.new(lp.outputs['Is Camera Ray'], su.inputs[0])
+    t.links.new(su.outputs[0], b.inputs[1])
+
+
+def lane():
+    """what stands either side of the front in the lane: a garden wall, plastered, with a board foot and a coping of tiles; the house next door's boards; two roofs past them, a window or two lit"""
+    at = Matrix.Identity(4)
+    plaster, dark, tile, side = mat('plaster', '#c2ab86', 0.92), mat('dado', '#4a2f1d', 0.7), mat('tile', '#3b4048', 0.45), mat('siding', '#3d2c22', 0.75)
+    box('wall', at, (8.7, -7, -2.6), (9.02, 3.1, 0.95), plaster)
+    for y in np.arange(-6.8, 3.0, 0.42):
+        box('dado', at, (9.02, y, -1.86), (9.06, y + 0.39, -0.55), dark)
+    box('dadotop', at, (9.02, -7, -0.55), (9.09, 3.1, -0.48), dark)
+    box('house', at, (8.4, 6.58, -2.6), (8.72, 14, 2.75), side)
+    for y in np.arange(6.6, 14, 0.36):
+        box('batten', at, (8.72, y, -2.6), (8.765, y + 0.05, 2.75), dark)
+    for y0, y1, x, z in ((-7, 3.1, 8.86, 0.95), (6.56, 14, 8.56, 2.75)):
+        box('coping', at, (x - 0.3, y0, z), (x + 0.34, y1, z + 0.06), tile)
+        for y in np.arange(y0 + 0.1, y1, 0.24):
+            tri_tube('tile', [(x - 0.28, y, z + 0.17), (x + 0.38, y, z + 0.055)], [0.062, 0.062], tile, 8)
+        tri_tube('ridge', [(x - 0.2, y0, z + 0.2), (x - 0.2, y1, z + 0.2)], [0.085, 0.085], tile, 10)
+    far, pane, bar = mat('far', '#4c5270', 0.95), mat('lit', '#1a1008', 0.9, Emission_Color=lin('#ff9a3c'), Emission_Strength=1.1), mat('bar', '#2a1c14', 0.8)
+    for y0, y1, x, z in ((-3.4, 1.9, 5.2, 3.05), (8.6, 13.5, 5.0, 4.5)):
+        box('far', at, (x - 3, y0, -1.9), (x, y1, z), far)
+        e, m = 0.32, (y1 - y0) * 0.24
+        v = [(x + e, y0 - e, z - 0.02), (x + e, y1 + e, z - 0.02), (x - 3, y1 + e, z - 0.02), (x - 3, y0 - e, z - 0.02), (x - 1.3, y0 + m, z + 0.95), (x - 1.3, y1 - m, z + 0.95)]
+        mesh('farroof', v, [(0, 1, 5, 4), (1, 2, 5), (3, 0, 4), (2, 3, 4, 5), (3, 2, 1, 0)], tile, smooth=False)
+        for y in (y0 + (y1 - y0) * 0.78, y0 + (y1 - y0) * 0.36):
+            box('farwin', at, (x, y - 0.36, z - 0.80), (x + 0.02, y + 0.36, z - 0.30), pane)
+            for dy in (-0.36, -0.12, 0.12, 0.36):
+                box('farbar', at, (x + 0.02, y + dy - 0.02, z - 0.82), (x + 0.04, y + dy + 0.02, z - 0.28), bar)
+            box('farbar', at, (x + 0.02, y - 0.38, z - 0.57), (x + 0.04, y + 0.38, z - 0.53), bar)
+
+
 def opening():
-    """開店紀念, 2024: the owner before his new door, the flowers either side of him, an evening in June"""
-    fresh(720, 520, 130)
-    sh = shop('#8f9cc0', 1.1, hide=('門口菜單看板',))
-    street()
-    front_lit(0.8)
-    light('SUN', (20, 0, 20), '#ffcfa8', 4.2, 0.12, to=(0, 7, 6))
-    flower_stand((10.55, 3.05, -1.82), facing(6), '祝開店', 1)
-    flower_stand((10.5, 6.75, -1.82), facing(-8), '祝開店', 2)
+    """開店紀念 (item 2034, 2036): the first evening. The owner before his new door with his arms wide, the noren out, every lantern lit, the flowers his friends sent either side, the day's board chalked,
+    and the cat who'd come to see. Taken from across the lane; both the big print by the way in and the small one are this"""
+    fresh(1024, 764, 150)
+    sh = shop('#8f9cc0', 0.5, hide=('門口菜單看板',))
+    # (nothing indoors is seen past the shut door: left out, the picture's quicker)
+    for n, c in sh.items():
+        q = [o for o in [c] + list(c.children_recursive) if o.type == 'MESH']
+        if q and max((o.matrix_world @ Vector(v)).x for o in q for v in o.bound_box) < 8.6:
+            for o in q:
+                o.hide_render = o.hide_viewport = True
+    # (the lane's own wet stones, not the bare ground the game's room stands on)
+    for q in list(sh['店面'].children_recursive):
+        if base(q).startswith('shop-ground') or base(q) == 'shop-tufts':
+            q.hide_render = q.hide_viewport = True
+    dusk(0.5)
+    street(wall=False)
+    lane()
+    # (the noren out before the door as it hangs when the shop's open, its face to the lane)
+    n = sh['門簾']
+    n.matrix_world = Matrix.Translation((9.17, 4.86, 0.40)) @ Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Translation(-n.matrix_world.translation) @ n.matrix_world
+    front_lit(1.0)
+    for q in sh['魚燈'].children_recursive:
+        if q.type == 'MESH':
+            top = base(q) == 'FishLanternTopPaper'
+            glow(q, '#ffc864', 1.0 if top else 0.6, warm=top)
+    for q in list(sh['門面'].children_recursive) + list(sh['石燈籠'].children_recursive):
+        if q.type == 'MESH' and (base(q) == 'FacadeLanternPapers' or base(q) == '石燈籠'):
+            glow(q, '#ffd07a', 1.6, warm=True)
+    light('POINT', (9.95, 3.18, -0.27), '#ffa850', 9, 0.06)
+    # (the last of the light down the lane, and a lamp across it)
+    light('SUN', (20, 0, 20), '#ff9f6a', 0.9, 0.2, to=(0, 9, 9))
+    light('AREA', (15.6, 3.0, 2.2), '#ffe4c4', 300, 1.4, to=(10.6, 4.9, -0.8))
+    light('AREA', (15.0, 8.4, 1.4), '#ffd2a0', 80, 1.6, to=(10.4, 5.2, -0.9))
+    gay = ('#f0b428', '#fbe08a', '#fdfbf2', '#e2622c', '#f6cf4a', '#8a4fa0')
+    flower_stand((10.45, 2.45, -1.84), facing(14), '祝開店', 1)
+    flower_stand((10.0, 1.10, -1.84), facing(16), '祝開店', 3, gay)
+    flower_stand((10.5, 7.30, -1.84), facing(-14), '祝開店', 2)
+    flower_stand((10.0, 8.62, -1.84), facing(-16), '祝開店', 4, gay)
+    easel((11.0, 6.12, -1.9), facing(-13))
+    calico((11.05, 3.95, -1.9), facing(12))
     b = boss('laugh')
-    b.pose((10.62, 4.86, -1.82), turn=facing(0), lean=(-3, 0), head=(-4, 0, 3), left=(-0.44, 0.62, 0.16), right=(0.44, 0.62, 0.16), lturn=(0, 0, 30), rturn=(0, 0, -30), size=SHOP_SIZE)
-    camera((17.3, 4.8, -0.2), (9, 4.9, -0.02), 42, focus=6.7, fstop=2.8, roll=0.4)
+    b.pose((10.62, 4.86, -1.82), turn=facing(0), lean=(-4, 0), head=(-5, 0, 4), left=(-0.47, 0.76, 0.16), right=(0.47, 0.80, 0.16), lturn=(0, 0, 24), rturn=(0, 0, -24), size=SHOP_SIZE)
+    c = camera((15.4, 4.80, -0.72), (9, 4.86, -0.72), 26, focus=5.0, fstop=5.6)
+    c.data.shift_y = 0.145
     shot('opening')
 
 
@@ -1420,21 +1576,7 @@ def cat():
     street()
     front_lit(0.9)
     lit_front(sh)
-    before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(MODELS, 'strayCat.glb'))
-    new = [o for o in bpy.data.objects if o not in before]
-    arm = next(o for o in new if o.type == 'ARMATURE')
-    body = next(o for o in new if o.type == 'MESH' and base(o) == 'Cat')
-    # (her coat: the third of the four on its picture)
-    for d in body.data.uv_layers[0].data:
-        d.uv = (d.uv[0] * 0.5, d.uv[1] * 0.5)
-    cat_pose(arm, CAT_SIT)
-    bpy.context.view_layer.update()
-    dg = bpy.context.evaluated_depsgraph_get()
-    e = body.evaluated_get(dg)
-    # (her forepaws' foot, not her tail's)
-    low = min(p.z for p in (e.matrix_world @ v.co for v in e.to_mesh().vertices) if p.y < -0.05)
-    arm.matrix_world = Matrix.Translation((10.34, 4.95, -1.826)) @ Matrix.Rotation(math.radians(facing(-14)), 4, 'Z') @ Matrix.Scale(2.0, 4) @ Matrix.Translation((0, 0, -low)) @ arm.matrix_world
+    calico((10.34, 4.95, -1.826), facing(-14))
     light('POINT', (12.5, 4.0, -0.2), '#fff4e4', 130, 0.05)
     light('POINT', (11.2, 6.2, 0.6), '#ffc888', 30, 0.1)
     camera((12.75, 4.45, -1.2), (10.4, 4.93, -1.36), 74, focus=2.35, fstop=2.0, roll=-1)
