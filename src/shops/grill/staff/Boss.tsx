@@ -2520,13 +2520,14 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, join
       if (tread) obj.rotation.z += rockOf(g)
     }
     // (item 1568: his tenugui off in his nightwear (upstairs after his bath, asleep up there), his hair over his crown then)
-    const hw = obj.userData.headWear as { band?: THREE.Object3D; hair?: THREE.Object3D } | undefined
-    if (hw?.band) hw.band.scale.setScalar(DRESS.yukata ? 0 : 1)
-    if (hw?.hair) hw.hair.scale.setScalar(DRESS.yukata ? 1 : 0)
+    // (and lying in a futon, whatever he's dressed in: beside her up there he had it on (item 1674's 「在二樓也得一樣」))
+    const hw = obj.userData.headWear as { band?: THREE.Object3D; hair?: THREE.Object3D } | undefined, night = DRESS.yukata || !!bedOf?.()
+    if (hw?.band) hw.band.scale.setScalar(night ? 0 : 1)
+    if (hw?.hair) hw.hair.scale.setScalar(night ? 1 : 0)
     // (item 1561: his fan at his waist as his own is (staff/bossFanPose), not in his nightwear)
     const fn = obj.userData.fanNode as THREE.Object3D | undefined
     if (fn) {
-      const on = (waistFan ?? FAN_WORN.on) && !DRESS.yukata
+      const on = (waistFan ?? FAN_WORN.on) && !night
       fn.visible = on
       fn.scale.setScalar(on ? 1 : 0)
       if (on) { fn.position.copy(WAIST_P); fn.quaternion.copy(WAIST_Q) }
