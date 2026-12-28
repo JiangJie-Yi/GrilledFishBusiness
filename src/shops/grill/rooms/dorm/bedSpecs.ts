@@ -55,16 +55,17 @@ export function makePair(scene: THREE.Object3D): Pair | null {
 /** one sleeper's: the pair put down, whose they are (their figure's part), whether they wear any, whether they're off and since when, where they're put (null: nowhere to, they're put away), and
  * whether they're there (`put`) or on their face again (`on`), nothing to do then */
 export type BedSpecs = { mesh: THREE.Mesh; part: THREE.Object3D | null; wears: boolean; off: boolean; at: number; to: Pose | null; put: boolean; on: boolean }
+export function newBedSpecs(boss: THREE.Object3D, mat: THREE.Material): BedSpecs {
+  PAIR ??= makePair(boss)
+  const mesh = new THREE.Mesh(PAIR?.geo, mat)
+  mesh.name = 'bed-specs'
+  mesh.visible = false
+  mesh.raycast = () => {}
+  return { mesh, part: null, wears: false, off: false, at: -1e9, to: null, put: false, on: true }
+}
 export function useBedSpecs(mat: THREE.Material): BedSpecs {
   const gltf = useGLTF(import.meta.env.BASE_URL + 'models/boss.glb') as unknown as { scene: THREE.Group }
-  return useMemo(() => {
-    PAIR ??= makePair(gltf.scene)
-    const mesh = new THREE.Mesh(PAIR?.geo, mat)
-    mesh.name = 'bed-specs'
-    mesh.visible = false
-    mesh.raycast = () => {}
-    return { mesh, part: null, wears: false, off: false, at: -1e9, to: null, put: false, on: true }
-  }, [gltf, mat])
+  return useMemo(() => newBedSpecs(gltf.scene, mat), [gltf, mat])
 }
 
 const UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1)
