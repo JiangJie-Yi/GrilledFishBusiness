@@ -1,11 +1,14 @@
-import { slideDoorSound, wheelDoorSound } from '@/shops/grill/sounds/restroomSound'
+import { slideDoorSound } from '@/shops/grill/sounds/restroomSound'
+import { SHOP_ME } from '@/game/world/doorHands'
+import { doorKept, slideDoor, useDoorRun } from '@/shops/grill/staff/doorRun'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { createPortal, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
 import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
 import { inkBoxes, inkModel, inkTogether } from '@/scene/render/inkHull'
-import { OUTING_PX, paintOuting, whenWallPic } from '@/shops/grill/decor/wallPics'
+import { OUTING_PX, paintBigFrame, whenWallPic } from '@/shops/grill/decor/wallPics'
+import { useWallTrip } from '@/ui/kit/wallFameStore'
 import { cordFaces, facesGeometry, framedFaces } from './framedPicture'
 import { WallGlass, WallShade } from './wallShade'
 import { useGLTF } from '@react-three/drei'
@@ -21,6 +24,7 @@ import { LENS_CURSOR } from '@/scene/interact/pointerArt'
 import { skyNow } from './ambient'
 import { canvasTex, WC_H, plankBoard, ROOM_K } from './base'
 import { DOOR_LIFT, DOOR_OUT, useWcDoor } from './wc'
+import { DoorShade } from './doorShade'
 
 /** the staff's door, its width along the wall (the toilets' own: the owner found it too narrow at 0.66) */
 export const STAFF_W = 0.82
@@ -29,8 +33,8 @@ export const STAFF_W = 0.82
  * its own (blender/wcdoor.py's StaffDoorPanel, 4 cm wider than the doorway each side), sliding aside over the plaster before what hangs flat
  * there (the beauty scroll, 2 cm deep; the shrine's shelf, 33 cm, now past where it reaches: edit.ts's SHRINE_X). (Item 1200 had it slide into
  * the wall, cut at the post, for the shrine then hung just beside the doorway.) (Item 1968, the owner's 「滑輪統一改在地板」: it hung from a dark
- * rail under the frieze, 1.8 long, out over the scroll; it runs on wheels on a rail in the floor now, as the toilets' doors do: wc.tsx's
- * DOOR_OUT, DOOR_LIFT.)
+ * rail under the frieze, 1.8 long, out over the scroll. Item 2018: it runs in a groove down a sill in the floor and one under its head now, as
+ * the toilets' doors do: wc.tsx's DOOR_OUT, DOOR_LIFT.)
  */
 /** how far it slides open: its edge with the pull 4 cm in over the doorway, its other 5 cm short of the shrine's shelf */
 const STAFF_SLIDE = 0.82
@@ -56,7 +60,7 @@ const STAIR_CURSOR = glyphCursor('climb', [3, 2])
  * own depth back, the mark gone (STAFF_STAIRS_SEAL). With no one at the door, only the picture. (Item 1391: the owner, of a morning, to his
  * bath, to her, to bed; those of the staff who live upstairs, to work and back: whoever's at it, stairTrip's atStair)
  */
-const STAFF_EYE = new THREE.Vector3(), STAFF_EYE2 = new THREE.Vector3()
+const STAFF_EYE = new THREE.Vector3()
 /** the stencil's bit marking the doorway where the stair's picture is seen (the toilets' warm light has the low ones, item 733) */
 const STAIR_MARK = 0x80
 /** the eye in the pane's frame, the landing's lamp a little up as it's pointed at: the picture's and its depth's alike */
@@ -371,7 +375,7 @@ export const KSTAND_H = 0.7, KSTAND_OFF = 0.215, KSTAND_ALONG = 0.68
 /**
  * The photograph of the owner and the staff out together (item 296, the owner's, 2026-11-17: 「員工專用與美人圖這邊加一張老闆與員工出遊的
  * 合照」), in the middle of the plaster between the staff's door's frame and the beauty scroll: a thin board, its face the photograph in its
- * frame and mount (wallPics' paintOuting; item 1880, the owner's 「員工合照…可以更細緻、自然、真實些」: a photograph of the game's own figures by a lake
+ * frame and mount (wallPics' paintBigFrame; item 1880, the owner's 「員工合照…可以更細緻、自然、真實些」: a photograph of the game's own figures by a lake
  * under Fuji, blender/wallphotos.py, its frame in its own round and its print set back in it behind glass, on a cord from a nail), hung a
  * little off the wall (clear of the light that spills from the stair by it, behind where the door's panel slides open past it). As big as
  * the koi print on the other wall (item 1170, the owner's 「員工旅遊照大小要跟版畫差不多大」: it was 0.46 by 0.36, the print 0.65 by 0.51
@@ -380,16 +384,21 @@ export const KSTAND_H = 0.7, KSTAND_OFF = 0.215, KSTAND_ALONG = 0.68
 export const OUTING_W = 0.65, OUTING_H = 0.51, OUTING_T = 0.02
 /** its middle along the wall from the staff door's (the door's frame ends 0.47 along, the scroll starts 1.38 along: the middle of between) */
 export const OUTING_ALONG = 0.93
-let OUTING_ZH = true
-const OUTING_TEX = signTexture(OUTING_PX[0], OUTING_PX[1], (g, w, h) => paintOuting(g, w, h, OUTING_ZH))
-/** its canvas painted again: its file in, or the page's language another (the board the owner holds up in it) */
+/** (item 2034, the owner's 「剛開業時是在門口拍張照」: which photograph's in it, the opening day's till the staff's first trip; null, none yet) */
+let OUTING_ZH = true, OUTING_TRIP: boolean | null = null
+const OUTING_TEX = signTexture(OUTING_PX[0], OUTING_PX[1], (g, w, h) => paintBigFrame(g, w, h, OUTING_ZH, !!OUTING_TRIP))
+/** its canvas painted again: its file in, the page's language another (the board the owner holds up in it), or another photograph in it */
 function repaintOuting() {
-  if (!OUTING_TEX) return
+  if (!OUTING_TEX || OUTING_TRIP === null) return
   const c = OUTING_TEX.image as HTMLCanvasElement
-  paintOuting(c.getContext('2d')!, c.width, c.height, OUTING_ZH)
+  paintBigFrame(c.getContext('2d')!, c.width, c.height, OUTING_ZH, !!OUTING_TRIP)
   OUTING_TEX.needsUpdate = true
 }
-whenWallPic('outing', repaintOuting)
+/** (item 2034) a photograph put in it: its file asked for as it's first wanted, the one before it left there till it's in */
+function putInFrame(trip: boolean) {
+  if (OUTING_TRIP === null) { OUTING_TRIP = trip; repaintOuting() }
+  whenWallPic(trip ? 'outing' : 'opening', () => { OUTING_TRIP = trip; repaintOuting() })
+}
 whenWallPic('pieces', repaintOuting)
 const OUTING_FACE = new THREE.MeshToonMaterial({ color: '#ffffff', map: OUTING_TEX })
 const OUTING_EDGE = new THREE.MeshToonMaterial({ color: '#3a2416' }), OUTING_CORD = new THREE.MeshToonMaterial({ color: '#a98a5c' }), OUTING_NAIL = new THREE.MeshToonMaterial({ color: '#c89a48' })
@@ -428,9 +437,11 @@ export function OutingPhoto() {
     OUTING_ZH = l !== 'ja' && l !== 'en'
     repaintOuting()
   })
+  const trip = useWallTrip()
+  useEffect(() => { putInFrame(trip) }, [trip])
   return (
     <group position-x={OUTING_T / 2}>
-      <primitive object={obj} {...nameOver('【照片】員工旅遊合照', '老闆與店裡的大家一起出遊，在湖邊與富士山合影')} />
+      <primitive object={obj} {...(trip ? nameOver('【照片】員工旅遊合照', '老闆與店裡的大家一起出遊，在湖邊與富士山合影') : nameOver('【照片】開店紀念', '開店第一天，老闆在店門口拍的'))} />
       <WallShade x={OUTING_BACK} w={OUTING_W} h={OUTING_H} soft={0.02} drop={0.011} side={0.004} />
       <WallGlass x={-OUTING_T * 0.6} w={OUTING_W - 2 * OUTING_RAIL} h={OUTING_H - 2 * OUTING_RAIL} />
     </group>
@@ -548,7 +559,7 @@ export function StaffDoor() {
   }, [door])
   useEffect(() => () => { for (const o of sign.children) (o as THREE.Mesh).geometry.dispose() }, [sign])
   const g = useRef<THREE.Group>(null)
-  const root = useRef<THREE.Group>(null)
+  const root = useRef<THREE.Group>(null), hung = useRef<THREE.Group>(null)
   const stairs = useRef<THREE.Mesh>(null)
   const stairsDepth = useRef<THREE.Mesh>(null)
   const stairsHold = useRef<THREE.Mesh>(null)
@@ -565,14 +576,19 @@ export function StaffDoor() {
     c.onBeforeRender = (r) => { c.matrixWorld.copy(a.matrixWorld); letDoorwayGo(r) }
   }, [])
   const stairsHot = useRef(false)
-  const st = useRef({ open: false, k: 0 })
-  const heldWas = useRef(false)
+  // (item 2026, the owner's 「老闆下來前門就開了，很不合邏輯，請製作開門的動作」: opened and shut by the hand of whoever goes through it (staff/doorRun), or by the player's; it slid open by itself for anyone
+  // on the stair behind it, no one there yet, and shut again after them)
+  useDoorRun('stair', hung, (k) => {
+    STAFF_DOOR_HOLD.k = k
+    // (item 1815: over the wall)
+    if (g.current) g.current.position.z = k * STAFF_SLIDE
+  })
   const narrow = STAFF_W / WC_W
   useFrame(({ camera, gl }, dt) => {
     // (by night (dusk a little), the washi glows faintly with the stair's lamp, and its light spills round the door)
     // (only while it's shut over the stair: slid open it's off the lamp, just paper in the room's light (the owner's))
     const sky = skyNow(), nightK = sky === 'night' ? 1 : sky === 'dusk' ? 0.4 : 0
-    const shut = Math.max(0, 1 - st.current.k * 4)
+    const shut = Math.max(0, 1 - STAFF_DOOR_HOLD.k * 4)
     STAFF_PAPER.emissiveIntensity += (0.35 * nightK * shut - STAFF_PAPER.emissiveIntensity) * Math.min(1, dt * 6)
     STAFF_SPILL_MAT.opacity += (0.5 * nightK - STAFF_SPILL_MAT.opacity) * Math.min(1, dt * 2)
     // (pointed at: the landing's lamp eased a little brighter)
@@ -591,20 +607,12 @@ export function StaffDoor() {
     if (stairsHold.current) stairsHold.current.visible = on
     if (stairsSeal.current) stairsSeal.current.visible = on
     letDoorwayGo(gl)
-    const s = st.current
-    // (open as one of the staff goes up or comes down the stair, shut again after, its runners heard either way)
-    const held = performance.now() < STAFF_DOOR_HOLD.until
-    if (held !== heldWas.current) { heldWas.current = held; if (!s.open) wheelDoorSound(held, Math.max(0, 1 - (g.current ? g.current.getWorldPosition(STAFF_EYE2).distanceTo(camera.position) : 8) / 8)) }
-    const want = s.open || held ? 1 : 0
-    s.k += Math.sign(want - s.k) * Math.min(Math.abs(want - s.k), Math.min(dt, 0.1) * 1.8)
-    STAFF_DOOR_HOLD.k = s.k
-    const ss = (a: number, b: number) => { const t = Math.min(1, Math.max(0, (s.k - a) / (b - a))); return t * t * (3 - 2 * t) }
-    // (item 1815: over the wall; item 1968: along its rail in the floor)
-    if (g.current) g.current.position.z = ss(0, 1) * STAFF_SLIDE
   })
-  const says = () => (st.current.open ? '點一下關上（員工休息室）' : '點一下打開（員工休息室）')
+  const says = () => (doorKept('stair') ? '點一下關上（員工休息室）' : '點一下打開（員工休息室）')
   return (
     <group ref={root} name="staff-door">
+      {/* (item 2026: its own frame for whoever's at it, in the figures' measure) */}
+      <group ref={hung} scale={SHOP_ME} />
       {/* (item 1096: the toilets' door's frame, ROOM_K as high with the room (made so in blender/wcdoor.py since item 1131), as wide as the
           way through) */}
       <group scale={[1, 1, narrow]}><primitive object={frame} /></group>
@@ -639,13 +647,14 @@ export function StaffDoor() {
       <group ref={g} onClick={(ev) => {
         ev.stopPropagation()
         if (getEdit().on || !inFront(ev)) return
-        st.current.open = !st.current.open
-        wheelDoorSound(st.current.open, Math.max(0, 1 - ev.distance / 8))
+        slideDoor('stair')
         setTip({ title: '員工專用門', hint: says() })
       }}
         onPointerOver={(ev) => { if (getEdit().on || !inFront(ev)) return; tipOver('員工專用門', says()).onPointerOver(ev) }}
         onPointerOut={(ev) => { tipOver('員工專用門', '').onPointerOut(ev) }}>
         <group position={[-DOOR_OUT, DOOR_LIFT, 0]} scale={[1, 1, -1]}><primitive object={panel} /></group>
+        {/* (item 2026: whoever's coming down to it, their shadow on its washi before it's opened) */}
+        <DoorShade door="stair" wide={0.81} foot={0.778 + DOOR_LIFT} top={1.359 + DOOR_LIFT} out={DOOR_OUT + 0.002} />
         {/* (on the board's face, a little above its middle, just clear of it) */}
         <primitive object={sign} />
       </group>

@@ -15,7 +15,7 @@ import { TRAY_AT } from '@/scene/people/StaffFigure'
 import { turnToward } from '@/shops/grill/staff/commuteWalk'
 import { newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Walk } from '@/shops/grill/guestbar/courierWalk'
 import { floorAt as roomFloor } from '@/shops/grill/staff/goBy'
-import { goodsSaid, hangUp, ON_ORDER, ringUp, TAKING } from '@/shops/grill/stock/onOrder'
+import { goodsSaid, hangUp, ON_ORDER, ringUp, takeOver, TAKING } from '@/shops/grill/stock/onOrder'
 import { aisleCornerOf, aisleOf, alongPath, BAR_GATES, fridgesOf, gateOf, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_ROUTE, pathLength, storeOf } from '@/shops/grill/bar'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { BOARD_COOK_AT, floorAt, fromBar, toBar } from './kitchen'
@@ -125,8 +125,11 @@ export function dropRound(r: StockRound, o: THREE.Object3D, id: string) {
 
 /** `dt` s of it (the game's): whether he's at it, and his figure's its to put */
 export function stockRound(r: StockRound, o: THREE.Object3D, dt: number, w: RoundOf): boolean {
-  const a = ON_ORDER.orders.asked, u = o.userData, { id } = w
+  const u = o.userData, { id } = w
   if (w.free || (r.leg === 'back' && r.hung)) { TAKING.manager = id; TAKING.managerAt = performance.now() }
+  // (the owner asked while he wasn't in, and his hands full still: his to do now)
+  if (r.leg === 'none' && w.free) takeOver()
+  const a = ON_ORDER.orders.asked
   if (r.leg === 'none') {
     if (!a || a.by !== 'manager' || TAKING.manager !== id || !w.free) return false
     r.leg = 'down'; r.seen = []; r.at = null; r.call = null; r.hung = false; r.cost = a.cost

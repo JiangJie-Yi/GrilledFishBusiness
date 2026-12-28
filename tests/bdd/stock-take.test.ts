@@ -2,7 +2,10 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { coming, drinkGoods, noOrders, ordersText, place, readOrders, skippedTo, withComing, type Orders } from '@/game/stock/deliveries'
-import { callS, handOver, hungUpAt, orderCall, partOf, ringing, rungIn, stopsOf, TAKE_MOST, throughAt, toldOf, vansOf } from '@/game/stock/stockTake'
+import { skippedToDay } from '@/game/stock/doorStack'
+import { callS, goesThrough, handOver, hungUpAt, orderCall, partOf, ringing, rungIn, stopsOf, TAKE_MOST, takenBy, takenOver, throughAt, toldOf, vansOf } from '@/game/stock/stockTake'
+import { orderWords, VAN_NAME } from '@/data/deliveryText'
+import { RICE_STOCK, riceGood, sackHolds } from '@/game/kitchen/riceKinds'
 import { CHARCOAL } from '@/game/stock/supplies'
 import { JUG } from '@/game/stock/jugStock'
 import { TISSUE } from '@/game/stock/tissues'
@@ -10,7 +13,71 @@ import { TISSUE } from '@/game/stock/tissues'
 const at = (day: number, h: number, m = 0) => day * 1440 + h * 60 + m
 const later = (): Orders => ({ next: 4, list: [] })
 
+/** 沒有人在演：畫面沒畫、門關著、人都還在 */
+const unseen = { seen: false, open: false, nobody: false }
+
 feature('白天補貨先交辦掌櫃：點貨、打電話，掛掉才付錢、才出車（第 1977 項 第二段）', () => {
+  scenario('按下去交給誰', ({ then, and }) => {
+    const day = { open: false, first: false, manager: false, owner: 'free' as const }
+    then('掌櫃在店裡、手上沒事：交給掌櫃，先點貨，還沒打電話', () => { expect(takenBy({ ...day, manager: true })).toEqual({ by: 'manager', rings: false }) })
+    and('掌櫃不在，老闆有空：他馬上打', () => { expect(takenBy(day)).toEqual({ by: 'owner', rings: true }) })
+    and('老闆手上在忙：還是他的，忙完再打', () => { expect(takenBy({ ...day, owner: 'busy' })).toEqual({ by: 'owner', rings: false }) })
+    and('老闆去市場了，店裡有掌櫃：掌櫃來；沒有掌櫃：他在市場用手機打', () => {
+      expect(takenBy({ ...day, manager: true, owner: 'market' })?.by).toBe('manager')
+      expect(takenBy({ ...day, owner: 'market' })).toEqual({ by: 'owner', rings: true })
+    })
+    and('老闆睡了、上樓了，也沒有掌櫃：沒有人可以交辦，跟以前一樣當場下單、當場付', () => { expect(takenBy({ ...day, owner: 'off' })).toBeNull() })
+    and('營業中一律當場下單，不管誰有空；開店以來的第一張單也是', () => {
+      expect(takenBy({ ...day, open: true, manager: true })).toBeNull()
+      expect(takenBy({ ...day, open: true })).toBeNull()
+      expect(takenBy({ ...day, first: true, manager: true })).toBeNull()
+    })
+  })
+
+  scenario('老闆在忙，最多等十五分鐘，一定會下單', ({ given, when, then, and }) => {
+    given('兩點半按了補貨，老闆正在搬東西', (w) => { w.o = handOver(later(), { Salmon: 3 }, 300, 0, 'owner', at(3, 14, 30)) })
+    then('還沒打，也還沒下單', (w) => { expect(w.o.asked.call).toBeNull(); expect(w.o.list).toEqual([]) })
+    and('才過五分鐘，不會自己跳過去', (w) => { expect(goesThrough(w.o.asked, at(3, 14, 35), unseen)).toBe(false) })
+    when('他忙完了，拿起電話', (w) => { w.c = ringing(w.o, at(3, 14, 37)) })
+    then('掛掉那一刻下單，不用等滿十五分鐘', (w) => { expect(throughAt(w.c.asked)).toBeCloseTo(at(3, 14, 37) + hungUpAt(1), 6) })
+    when('他一直沒空', () => {})
+    then(`從按下去算第 ${TAKE_MOST} 分鐘，不管他在做什麼都下單`, (w) => {
+      expect(goesThrough(w.o.asked, at(3, 14, 30 + TAKE_MOST) - 0.1, unseen)).toBe(false)
+      expect(goesThrough(w.o.asked, at(3, 14, 30 + TAKE_MOST), unseen)).toBe(true)
+    })
+    and('正在演的也一樣，不會超過', (w) => {
+      expect(goesThrough(w.c.asked, at(3, 14, 44), { ...unseen, seen: true })).toBe(false)
+      expect(goesThrough(w.c.asked, at(3, 14, 30 + TAKE_MOST), { ...unseen, seen: true })).toBe(true)
+    })
+    and('還沒打他就上樓睡了，或店開了：不等了，當場下單', (w) => {
+      expect(goesThrough(w.o.asked, at(3, 14, 31), { ...unseen, nobody: true })).toBe(true)
+      expect(goesThrough(w.o.asked, at(3, 14, 31), { ...unseen, open: true })).toBe(true)
+    })
+    and('掌櫃點到一半店開了：讓他點完打完', () => {
+      const m = handOver(later(), { Salmon: 3 }, 300, 0, 'manager', at(3, 16, 28))
+      expect(goesThrough(m.asked!, at(3, 16, 31), { seen: true, open: true, nobody: false })).toBe(false)
+    })
+  })
+
+  scenario('老闆還沒打，掌櫃到了就接過去', ({ given, when, then, and }) => {
+    given('三點半按的，老闆答應忙完再打', (w) => { w.o = handOver(later(), { Salmon: 3, Daikon: 2 }, 500, 0, 'owner', at(3, 15, 30)) })
+    when('掌櫃進店坐下了', (w) => { w.m = takenOver(w.o) })
+    then('變成掌櫃的，先點貨；東西、錢、最晚的時間都不變', (w) => { expect(w.m.asked).toEqual({ ...w.o.asked, by: 'manager' }); expect(throughAt(w.m.asked)).toBe(at(3, 15, 30 + TAKE_MOST)) })
+    and('老闆已經在講電話了就不搶', (w) => { const c = ringing(w.o, at(3, 15, 31)); expect(takenOver(c)).toBe(c) })
+    and('沒有交辦什麼，也就沒有東西接', () => { const o = later(); expect(takenOver(o)).toBe(o) })
+  })
+
+  scenario('打電話說的話，照時間、照對方', ({ then, and }) => {
+    const langs = ['zh', 'ja', 'en'] as const, vans = ['food', 'drinks', 'goods'] as const
+    then('每一家都叫得出對方的名字，說得出要什麼', () => {
+      langs.forEach((lang, i) => { for (const van of vans) for (let h = 0; h < 24; h++) { const s = orderWords(lang).call(van, 'XX 8', h * 60); expect(s).toContain(VAN_NAME[van][i]); expect(s).toContain('XX 8') } })
+    })
+    and('白天是當面說，晚上九點到清晨五點那頭沒人：留言', () => {
+      const w = orderWords('zh')
+      for (let h = 0; h < 24; h++) expect(w.call('food', 'XX', h * 60).includes('留個話')).toBe(h >= 21 || h < 5)
+    })
+  })
+
   scenario('按下補貨只是交辦，電話掛掉那一刻才下單', ({ given, when, then, and }) => {
     given('冰箱裡有 2 份鮭魚；下午四點，掌櫃在，按了補貨：8 份鮭魚、5 份白蘿蔔，共 900', (w) => { w.o = handOver(later(), { Salmon: 8, Daikon: 5 }, 900, 0, 'manager', at(3, 16)) })
     then('還沒有任何一張單，也還沒有車', (w) => { expect(w.o.list).toEqual([]); expect(w.o.asked.cost).toBe(900) })
@@ -48,22 +115,23 @@ feature('白天補貨先交辦掌櫃：點貨、打電話，掛掉才付錢、�
   scenario('老闆自己打只有短短一通', ({ then, and }) => {
     then('一家不到 7 秒就掛了；三家也趕得上掌櫃的時限', () => { expect(hungUpAt(1)).toBeLessThan(7); expect(hungUpAt(3)).toBeLessThan(TAKE_MOST - 4) })
     and('沒有人在畫面裡演，時間到了也會下單', () => {
-      const o = handOver(later(), { Salmon: 3 }, 300, 0, 'owner', at(2, 11))
+      const o = handOver(later(), { Salmon: 3 }, 300, 0, 'owner', at(2, 11), true)
       expect(throughAt(o.asked!)).toBeCloseTo(at(2, 11) + hungUpAt(1), 6)
+      expect(goesThrough(o.asked!, at(2, 11, 3), unseen)).toBe(false)
+      expect(goesThrough(o.asked!, at(2, 11, 8), unseen)).toBe(true)
     })
   })
 
-  scenario('掌櫃點的照白天的車程，老闆晚上打的照營業中的', ({ then, and }) => {
-    const due = (o: Orders) => o.list[0].due
-    then('四點二十八分交辦，掛掉時店已經開了，還是照白天到', () => {
-      const r = rungIn(handOver(later(), { Aji: 3 }, 300, 0, 'manager', at(3, 16, 28)), at(3, 16, 41), { open: true })
-      expect(due(r.orders)).toBe(due(place(later(), { Aji: 3 }, 300, at(3, 16, 28)).orders))
+  scenario('開店前交辦的，掛掉時店已經開了，還是照白天的車程到', ({ then }) => {
+    then('四點二十八分交辦，四點四十一分掛掉', () => {
+      const r = rungIn(handOver(later(), { Aji: 3 }, 300, 0, 'manager', at(3, 16, 28)), at(3, 16, 41))
+      expect(r.orders.list[0].due).toBe(place(later(), { Aji: 3 }, 300, at(3, 16, 28)).orders.list[0].due)
     })
-    and('晚上八點老闆自己打，照營業中叫貨的時間到', () => {
-      const r = rungIn(handOver(later(), { Aji: 3 }, 300, 0, 'owner', at(3, 20)), at(3, 20, 6), { open: true })
-      expect(due(r.orders)).toBe(due(place(later(), { Aji: 3 }, 300, at(3, 20), { open: true }).orders))
-      expect(due(r.orders)).not.toBe(due(place(later(), { Aji: 3 }, 300, at(3, 20)).orders))
-    })
+  })
+
+  scenario('米照袋交辦，重量算進要來的米', ({ given, then }) => {
+    given('交辦兩袋日之光', (w) => { w.o = handOver(later(), { [riceGood('hino')]: 2 }, 1000, 0, 'manager', at(3, 16)) })
+    then('補貨時已經當作有這兩袋的米，不會再叫一次', (w) => { expect(coming(w.o)[RICE_STOCK]).toBeCloseTo(2 * sackHolds('hino'), 6) })
   })
 
   scenario('叫幾家就講幾家，一家一句，掛掉才結束', ({ then, and }) => {
@@ -91,5 +159,21 @@ feature('白天補貨先交辦掌櫃：點貨、打電話，掛掉才付錢、�
     and('壞掉的交辦整筆不要，單子照樣讀', () => { expect(readOrders('{"v":1,"next":2,"list":[],"asked":{"at":"x","goods":{"Salmon":3}}}')).toEqual({ next: 2, list: [] }) })
     when('直接跳到隔天早上', (w) => { const t = throughAt(w.o.asked); w.s = skippedTo(rungIn(w.o, t).orders, at(5, 9)) })
     then('那張單早就下了，貨也到了', (w) => { expect(w.s.goods).toEqual({ Aji: 5, Salmon: 8 }); expect(w.s.orders.list).toEqual([]) })
+  })
+
+  scenario('交辦完就按「前往下一個營業日」，錢只付一次，貨一份不少', ({ given, when, then, and }) => {
+    given('兩點半交辦了 8 份鮭魚、一箱啤酒，共 1,500，按下去就跳到四點', (w) => {
+      const o = handOver(later(), { Salmon: 8, [drinkGoods('beer')]: 20 }, 1500, 0, 'owner', at(3, 14, 30))
+      w.r = rungIn(o, Math.min(at(3, 16), throughAt(o.asked!)))
+      w.s = skippedToDay(w.r.orders, at(3, 16), () => true)
+    })
+    then('付了一次 1,500', (w) => { expect(w.r.cost).toBe(1500); expect(w.r.orders.list.reduce((n: number, o: { paid: number }) => n + o.paid, 0)).toBe(1500) })
+    and('進倉庫的加上還在路上、門口的，就是當初交辦的', (w) => {
+      const all: Record<string, number> = { ...w.s.goods }
+      for (const [id, n] of Object.entries(coming(w.s.orders))) all[id] = (all[id] ?? 0) + n
+      expect(all).toEqual({ Salmon: 8, [drinkGoods('beer')]: 20 })
+    })
+    when('再跳一天', (w) => { w.t = skippedToDay(w.s.orders, at(4, 16), () => true); w.again = rungIn(w.t.orders, at(4, 16)) })
+    then('沒有第二張單，也不會再付', (w) => { expect(w.again.cost).toBe(0); expect(w.t.orders.asked).toBeUndefined() })
   })
 })

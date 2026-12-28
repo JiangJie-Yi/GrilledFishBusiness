@@ -5,7 +5,7 @@ import {
   APART, BOXES_MOST, DAY_LEAD, FIRST_LEAD, LATE_MOST, LEAD_SPREAD, LOADS, NIGHT_LEAD, UNLOADS, boxesLeft, carryIn, coming, drinkGoods, goodsOfOrder, nextOf, noOrders,
   ordersText, overdue, packed, place, readOrders, skippedTo, stageOf, vanOf, withComing, type Orders,
 } from '@/game/stock/deliveries'
-import { buyPhase, buyPlan, likely, NIGHT_HOURS, PACE_NEW, paceAfter, wantedFrom, WANTED_AT } from '@/game/stock/usePace'
+import { buyPhase, buyPlan, likely, NIGHT_HOURS, NIGHT_IN, PACE_NEW, paceAfter, wantedFrom, WANTED_AT } from '@/game/stock/usePace'
 import { DISHES } from '@/data/menu'
 import { goodsOf, LEAN_PAR, restockOrder, topUpOrder, type Stock } from '@/game/money/economy'
 import type { Entry } from '@/data/recipes'
@@ -116,17 +116,24 @@ feature('買的東西要等送來，搬進倉庫才算庫存（第 1977 項）',
 feature('叫貨會算等貨的時間（第 1977 項：「自動經營不會因為要等貨就缺料」）', () => {
   scenario('什麼時候叫', ({ then, and }) => {
     then('收店前叫明天的，下午叫還缺的，營業中只補等不及的，快打烊就不補了', () => {
-      expect(buyPhase(4 * 60 + 5)).toBe('close')
+      expect(buyPhase(2 * 60 + 5)).toBe('close')
       expect(buyPhase(14 * 60)).toBe('day')
       expect(buyPhase(20 * 60)).toBe('night')
-      expect(buyPhase(3 * 60)).toBeNull()
+      expect(buyPhase(1 * 60)).toBeNull()
       expect(buyPhase(9 * 60)).toBeNull()
     })
-    and('收店前叫的，明天下午三點到；中午以後叫的照車程', () => {
-      expect(wantedFrom(at(4, 4, 5))).toBe(at(4, 0) + WANTED_AT)
+    and('晚上叫的，最晚一車在倉儲下班前就到、搬得完；沒有倉儲的晚上照剩下的時間算（第 1999 項）', () => {
+      const till = 23 * 60 + 30, ends = (keeper: number | null) => { let m = 18 * 60; while (buyPhase(m % 1440, keeper) === 'night') m++; return m - 1 }
+      expect(ends(till) + NIGHT_LEAD + LEAD_SPREAD + NIGHT_IN).toBe(till)
+      expect(ends(null)).toBeGreaterThan(ends(till))
+      expect(buyPhase(2 * 60 + 5, till)).toBe('close')
+      expect(buyPlan(20 * 60)!.lead * 60).toBeCloseTo(NIGHT_LEAD + NIGHT_IN)
+    })
+    and('收店前叫的，明天下午兩點四十五分到；中午以後叫的照車程', () => {
+      expect(wantedFrom(at(4, 2, 5))).toBe(at(4, 0) + WANTED_AT)
       expect(wantedFrom(at(4, 20))).toBeUndefined()
-      const o = place({ next: 9, list: [] }, { Salmon: 5 }, 1, at(4, 4, 5), { open: true, wanted: wantedFrom(at(4, 4, 5)) }).orders.list[0]
-      expect(o.due).toBe(at(4, 15))
+      const o = place({ next: 9, list: [] }, { Salmon: 5 }, 1, at(4, 2, 5), { open: true, wanted: wantedFrom(at(4, 2, 5)) }).orders.list[0]
+      expect(o.due).toBe(at(4, 14, 45))
     })
   })
   const menu = grill.items.filter((i) => i.id !== 'Rice' && i.id !== 'Sake').slice(0, 12).map((i) => entryOf(i.id))
@@ -158,7 +165,7 @@ feature('叫貨會算等貨的時間（第 1977 項：「自動經營不會因�
       w.menu = [entryOf('Yakitori'), entryOf('PorkBelly')]
       w.stock = { ...besides(), Yakitori: 4, PorkBelly: 0 }
     })
-    when('收店前叫貨', (w) => { w.o = restockOrder(grill, w.menu, w.stock, 1e9, 60, undefined, undefined, { ...buyPlan(4 * 60 + 5)!, pace: { Yakitori: 12 / NIGHT_HOURS } }) })
+    when('收店前叫貨', (w) => { w.o = restockOrder(grill, w.menu, w.stock, 1e9, 60, undefined, undefined, { ...buyPlan(2 * 60 + 5)!, pace: { Yakitori: 12 / NIGHT_HOURS } }) })
     then('雞肉串叫到夠賣一晚', (w) => { expect(4 + w.o.buy.Yakitori).toBeGreaterThanOrEqual(12) })
     and('新菜先照一般的量備', (w) => { expect(w.o.buy.PorkBelly).toBeGreaterThanOrEqual(LEAN_PAR.chilled); expect(w.o.buy.PorkBelly).toBe(likely(PACE_NEW, NIGHT_HOURS)) })
   })

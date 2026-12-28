@@ -28,11 +28,17 @@ export type CrewNow = {
   hands: boolean
   /** something held before them */
   holds: boolean
+  /** (item 2026) at the long broom, at the mop: how many strokes on (rounds); at their phone, talking on it or looking at it */
+  sweeps: number | undefined
+  mops: number | undefined
+  phone: 'call' | 'swipe' | null
   /** taken up with someone or something: what they feel being acted out, a word, a look round, a nod to someone (none of the small things then) */
   taken: boolean
   /** nodding to one of their own near them with all of theirs: how long since it began (s; under 0: not); and whether their hand's at something for it already (a wave, a pat) */
   greet: number
   waves: boolean
+  /** (item 2026) that hand's waving to them: with all of theirs, crewMotions' `wave` (the hand itself is StaffFigure's: they may be walking by) */
+  wave: boolean
   /** how much room there is about them (0..1; squeezing by something, stood where it's one body wide: none) */
   room: number
   /** by the fire (else about the floor): whose busyness goes for them; how pressed they feel themselves (0..1) */
@@ -40,7 +46,7 @@ export type CrewNow = {
   hurry: number
 }
 export const newCrewNow = (): CrewNow => ({
-  said: null, off: true, rooted: false, sat: false, walk: 0, step: 0, prep: false, shape: undefined, scrub: undefined, hands: false, holds: false, taken: false, greet: -1, waves: false, room: 1, cook: false, hurry: 0,
+  said: null, off: true, rooted: false, sat: false, walk: 0, step: 0, prep: false, shape: undefined, scrub: undefined, hands: false, holds: false, sweeps: undefined, mops: undefined, phone: null, taken: false, greet: -1, waves: false, wave: false, room: 1, cook: false, hurry: 0,
 })
 
 /** a motion made round one moment of it, `at` (0..1), when their hand's at the thing (`take`'s at TAKEN, `plate`'s at SET), timed to when that is in a job `all` s
@@ -78,22 +84,27 @@ export function crewGo(n: CrewNow, go: Go, walking: boolean): boolean {
     go.free = s.free ?? 1; go.freeL = s.freeL ?? go.free
     return false
   }
+  // (item 2026: from the waist up, as they are at them: `rooted`)
+  if (n.sweeps !== undefined) { go.id = 'sweep'; go.t = n.sweeps; go.free = go.freeL = 0; return false }
+  if (n.mops !== undefined) { go.id = 'mop'; go.t = n.mops; go.free = go.freeL = 0; return false }
   if (n.off) return false
   if (n.shape !== undefined) { go.id = 'shape'; go.t = n.shape; go.free = go.freeL = 0; return false }
   if (n.scrub !== undefined) { go.id = 'wash'; go.t = n.scrub * SCRUB_ROUNDS; go.free = go.freeL = 0; return false }
   if (n.prep) { go.id = 'wipe'; go.free = go.freeL = 0; return false }
   if (n.greet >= 0 && n.greet < GREETS_S && !walking) {
-    go.id = 'greet'; go.t = n.greet / GREETS_S
+    go.id = n.wave ? 'wave' : 'greet'; go.t = n.greet / GREETS_S
     go.free = go.freeL = n.sat || n.hands || n.holds || n.waves ? 0 : 1
     go.amp *= n.room
     return false
   }
+  if (n.phone && !walking) { go.id = n.phone; go.free = go.freeL = 0; go.amp *= n.room; return false }
   if (n.sat) { go.id = 'sit'; go.free = go.freeL = 0; go.amp *= n.hands ? AT_IT : n.taken ? 0.4 : 1; return false }
   go.amp *= n.room
   if (n.holds) go.free = go.freeL = 0
   if (walking) {
-    go.id = 'walk'; go.t = n.step
-    go.amp *= n.walk * (n.holds || n.hands ? 0.7 : 1)
+    // (item 2026: with something in their hands, borne: it was their own walk, only smaller)
+    go.id = n.holds ? 'carry' : 'walk'; go.t = n.step
+    go.amp *= n.walk * (n.hands && !n.holds ? 0.7 : 1)
     return false
   }
   go.id = 'stand'

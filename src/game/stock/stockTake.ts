@@ -1,7 +1,7 @@
 // (item 1977, its second stage, the owner's 「老闆會利用白天時，掌櫃在的時候會將任務交辦掌櫃點貨、叫貨」) Between the button and the suppliers: with the shop shut and the manager in, what's to be
 // bought is handed over to him. He goes round to where it's kept, looks at how much there is and ticks it off on his board, then rings the suppliers; it's paid for, and their
-// vans set off, as he hangs up. With no manager free the owner rings them himself, no round. Asked for more meanwhile, it goes on the same list; and never longer than TAKE_MOST
-// from the first press, whatever's being acted, so nobody's kept waiting on it.
+// vans set off, as he hangs up. With no manager free the owner rings them himself, no round: there and then, as soon as his hands are free, or from the market if he's down there. Asked for
+// more meanwhile, it goes on the same list; and never longer than TAKE_MOST from the first press, whatever's being acted, so nobody's kept waiting on it.
 //
 // Pure: who goes round is roasting/stockRound's (the manager's figure) and staff/Boss's (the owner's); it's kept in deliveries' orders, live in shops/grill/stock/onOrder.
 import { storageOf } from '@/data/storage'
@@ -26,13 +26,26 @@ export const vansOf = (goods: Goods): Van[] => { const by = new Set(Object.entri
 /** what's on it for one of them */
 export const partOf = (goods: Goods, van: Van): Record<string, number> => Object.fromEntries(Object.entries(goods).filter(([id, n]) => n > 0 && vanOf(id) === van))
 
-/** `buy` handed over at `now` to `by` (the owner on his phone from the first): a list of its own, or on the end of the one being seen to, which stays whose it is and goes through no later for it */
-export function handOver(orders: Orders, buy: Goods, cost: number, fuel: number, by: Asked['by'], now: number): Orders {
+/** how the owner is for it: free to ring it in where he stands; his hands full just now; down at the market, his phone on him; in bed or up in the room */
+export type OwnerNow = 'free' | 'busy' | 'market' | 'off'
+/**
+ * Who it's handed to, and whether they're on the phone from the first (`rings`). With the shop open nobody: whoever's at the counter puts it through that moment, the owner's place is at his
+ * fire; nor the shop's first order of all, nor with him asleep or upstairs and no manager in: put through as it's pressed
+ */
+export function takenBy(s: { open: boolean; first: boolean; /** in, with nothing to do */ manager: boolean; owner: OwnerNow }): { by: Asked['by']; rings: boolean } | null {
+  if (s.open || s.first) return null
+  if (s.manager) return { by: 'manager', rings: false }
+  return s.owner === 'off' ? null : { by: 'owner', rings: s.owner !== 'busy' }
+}
+/** `buy` handed over at `now` to `by` (`rings`: on the phone from the first): a list of its own, or on the end of the one being seen to, which stays whose it is and goes through no later for it */
+export function handOver(orders: Orders, buy: Goods, cost: number, fuel: number, by: Asked['by'], now: number, rings = false): Orders {
   const was = orders.asked, goods: Record<string, number> = { ...was?.goods }
   for (const [id, n] of Object.entries(buy)) if (n > 0) goods[id] = (goods[id] ?? 0) + n
   if (!Object.keys(goods).length) return orders
-  return { ...orders, asked: { by: was?.by ?? by, goods, cost: (was?.cost ?? 0) + cost, fuel: (was?.fuel ?? 0) + fuel, at: was?.at ?? now, stops: stopsOf(goods), call: was ? was.call : by === 'owner' ? now : null } }
+  return { ...orders, asked: { by: was?.by ?? by, goods, cost: (was?.cost ?? 0) + cost, fuel: (was?.fuel ?? 0) + fuel, at: was?.at ?? now, stops: stopsOf(goods), call: was ? was.call : rings ? now : null } }
 }
+/** the manager in and free, the owner not got to it yet: his now, to count and ring in */
+export const takenOver = (orders: Orders): Orders => (orders.asked?.by === 'owner' && orders.asked.call === null ? { ...orders, asked: { ...orders.asked, by: 'manager' } } : orders)
 /** on the phone from `now` on */
 export const ringing = (orders: Orders, now: number): Orders => (orders.asked && orders.asked.call === null ? { ...orders, asked: { ...orders.asked, call: now } } : orders)
 
@@ -64,18 +77,19 @@ export function toldOf(suppliers: number, at: number): { n: number; k: number } 
 }
 
 // ---- when it goes through
-/** by the clock, when nobody's seen at it (a page behind another, the time skipped over, a game taken up again): the owner's call straight away; the manager's round as long as it may be */
-export function throughAt(a: Asked) {
-  const call = hungUpAt(vansOf(a.goods).length)
-  return Math.min(a.at + TAKE_MOST, a.call !== null ? a.call + call : a.by === 'owner' ? a.at + call : a.at + TAKE_MOST)
-}
-/** hung up at `now`: what was handed over ordered of its suppliers (`how` as deliveries' place has it; the manager's as by day, it was asked for with the shop shut: `open` goes for the
- * owner's), its vans no later for the time it took, and what's to be paid for it; nothing, none was */
-export function rungIn(orders: Orders, now: number, how: { open?: boolean; wanted?: number; worth?: (id: string) => number } = {}): { orders: Orders; placed: Order[]; cost: number; fuel: number } {
+/** by the clock, when nobody's seen at it (him down at the market, a page behind another, the time skipped over, a game taken up again): a call begun as long as it lasts; the counting, or his
+ * hands full, as long as it may be */
+export const throughAt = (a: Asked) => Math.min(a.at + TAKE_MOST, a.call !== null ? a.call + hungUpAt(vansOf(a.goods).length) : a.at + TAKE_MOST)
+/** whether it goes through now, `seen`: somebody's drawn at it this moment. Not begun, and the doors open or nobody left to (`nobody`: him gone up to bed): at once; else its time up */
+export const goesThrough = (a: Asked, now: number, s: { seen: boolean; open: boolean; nobody: boolean }) =>
+  (a.call === null && !s.seen && (s.open || s.nobody)) || now >= (s.seen ? a.at + TAKE_MOST : throughAt(a))
+/** hung up at `now`: what was handed over ordered of its suppliers (`how` as deliveries' place has it; as by day, it was asked for with the shop shut), its vans no later for the time it took,
+ * and what's to be paid for it; nothing, none was */
+export function rungIn(orders: Orders, now: number, how: { wanted?: number; worth?: (id: string) => number } = {}): { orders: Orders; placed: Order[]; cost: number; fuel: number } {
   const a = orders.asked
   if (!a) return { orders, placed: [], cost: 0, fuel: 0 }
   const { asked: _, ...rest } = orders
-  const r = place(rest, a.goods, a.cost, now, { ...how, asked: a.at, open: a.by === 'owner' && how.open })
+  const r = place(rest, a.goods, a.cost, now, { ...how, asked: a.at })
   return { ...r, cost: a.cost, fuel: a.fuel }
 }
 

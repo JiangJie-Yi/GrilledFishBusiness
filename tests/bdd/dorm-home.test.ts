@@ -128,7 +128,7 @@ feature('二樓的日常', () => {
   })
 
   scenario('家事一天做一次，做到哪裡看得到', ({ given, when, then, and }) => {
-    given('洗衣籃是滿的：五件衣服、四條毛巾', (w) => { w.r = room(5, 1, 13 * 60); w.r.h.done = {}; w.r.h.wash = { clothes: 5, towels: 4, piled: 0, hung: 0 } })
+    given('洗衣籃是滿的：五件衣服、四條毛巾', (w) => { w.r = room(5, 1, 13 * 60); w.r.h.done = {}; w.r.h.wash = { clothes: 5, towels: 4, piled: 0, hung: 0, drum: 0 } })
     when('溫和的人把衣服摺了、毛巾晾了', (w) => {
       setAct(w.r.h, 'a', 'fold', null, w.r.ctx, false)
       w.steps = new Set<string>()
@@ -137,9 +137,10 @@ feature('二樓的日常', () => {
       go(w.r.h, w.r.ctx, 40)
     })
     then('衣服一件一件從籃子裡少掉、疊起來', (w) => { for (const s of ['5/0', '4/0', '4/1', '3/1', '0/5']) expect([...w.steps]).toContain(s) })
-    and('四條毛巾都掛上了', (w) => { expect(w.r.h.wash).toEqual({ clothes: 0, towels: 0, piled: 5, hung: HANGS }) })
+    and('四條毛巾都掛上了', (w) => { expect(w.r.h.wash).toEqual({ clothes: 0, towels: 0, piled: 5, hung: HANGS, drum: 0 }) })
     and('這一天不會有人再摺一次、再晾一次', (w) => { for (const a of ['fold', 'towels'] as const) expect(weightOf(a, { nature: 'gentle', worn: false }, now({ done: w.r.h.done }))).toBe(0) })
-    and('隔天又有一籃新的', (w) => { newDay(w.r.h, 2, 11 * 60); expect(w.r.h.wash).toEqual({ clothes: 5, towels: 4, piled: 0, hung: 0 }); expect(w.r.h.done).toEqual({}) })
+    // (item 2031: in the washing machine, taken out once it's done)
+    and('隔天洗衣機裡又有新的一批', (w) => { newDay(w.r.h, 2, 11 * 60); expect(w.r.h.wash).toEqual({ clothes: 0, towels: 0, piled: 0, hung: 0, drum: 9 }); expect(w.r.h.done).toEqual({}) })
   })
 
   scenario('拿了的東西會放回去：開始下一件事時手上是空的', ({ given, then }) => {
@@ -181,16 +182,16 @@ feature('二樓的日常', () => {
 
   scenario('電燈一起關：最後一個人上樓、洗好澡，再坐一會兒，大家才一起睡', ({ then, and }) => {
     const up = (here: boolean, bath: [number, number] | null = null) => ({ here, bath: bath ? { from: bath[0], to: bath[1] } : null })
-    then('不到睡覺的時間（凌晨四點前、上午十一點後）燈一直亮著', () => { expect(lightsOut(3 * 60, 0, [up(true)])).toBe(false); expect(lightsOut(12 * 60, 0, [up(true)])).toBe(false) })
+    then('不到睡覺的時間（凌晨兩點前、上午十一點後）燈一直亮著', () => { expect(lightsOut(1 * 60, 0, [up(true)])).toBe(false); expect(lightsOut(12 * 60, 0, [up(true)])).toBe(false) })
     and('有人還沒上來、有人還要洗澡，燈就還亮著', () => {
-      expect(lightsOut(5 * 60, 300, [up(true), up(false)])).toBe(false)
-      expect(lightsOut(5 * 60, 300, [up(true), up(true, [310, 330])])).toBe(false)
+      expect(lightsOut(3 * 60, 300, [up(true), up(false)])).toBe(false)
+      expect(lightsOut(3 * 60, 300, [up(true), up(true, [310, 330])])).toBe(false)
     })
     and('最後一個洗好後再十分鐘就熄燈', () => {
-      expect(lightsOut(5 * 60, 330 + SIT_UP - 1, [up(true), up(true, [310, 330])])).toBe(false)
-      expect(lightsOut(5 * 60, 330 + SIT_UP + 1, [up(true), up(true, [310, 330])])).toBe(true)
+      expect(lightsOut(3 * 60, 330 + SIT_UP - 1, [up(true), up(true, [310, 330])])).toBe(false)
+      expect(lightsOut(3 * 60, 330 + SIT_UP + 1, [up(true), up(true, [310, 330])])).toBe(true)
     })
-    and('再晚也不超過早上六點半', () => { expect(lightsOut(LAST_LIGHT, 390, [up(true), up(false)])).toBe(true) })
+    and('再晚也不超過清晨四點半', () => { expect(lightsOut(LAST_LIGHT, 390, [up(true), up(false)])).toBe(true) })
   })
 
   scenario('四個人都在（連老闆）：各有各的坐墊，丟垃圾、拿東西要排隊，不擠到別人身上', ({ given, when, then, and }) => {

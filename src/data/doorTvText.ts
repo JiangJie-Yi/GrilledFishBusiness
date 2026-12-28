@@ -1,9 +1,9 @@
 // The words on the shop's TV over the way in (item 1598, the owner's 「這邊塞一台電視」): the ball clubs (made up: no real club's name or mark),
-// the news' headlines (made up, the shop's Taiwan's: a harbour, a night market, the rubbish truck), and the screen's own labels, in the page's
+// the news' headlines (made up, the shop's Osaka's, item 2038: a harbour, the stalls by the river, the subway, a shrine's fair), and the screen's own labels, in the page's
 // three languages. game/world/doorTv puts them together; shops/grill/dining/doorTvShows draws them.
 import type { Lang } from './i18n'
 
-/** the clubs: the home town's own (the Currents, 黑潮: the warm current past the island's east coast) and the three that come to play them */
+/** the clubs: the home town's own (the Currents, 黑潮: the warm current past the coast to the south) and the three that come to play them */
 export type TvTeam = 'cur' | 'cyp' | 'mun' | 'egr'
 export const TV_TEAMS: Record<TvTeam, { short: Record<Lang, string>; long: Record<Lang, string>; colour: string; trim: string }> = {
   cur: { short: { zh: '黑潮', ja: '黒潮', en: 'CUR' }, long: { zh: '黑潮', ja: '黒潮', en: 'Currents' }, colour: '#1d3f7a', trim: '#e8eef8' },
@@ -17,11 +17,11 @@ export type TvPicture = 'harbour' | 'market' | 'road' | 'train' | 'temple' | 'ru
 /** the news' own headlines (each a picture), the ball game's result and tomorrow's weather put among them as the night goes */
 export const TV_HEADLINES: { pic: TvPicture; text: Record<Lang, string> }[] = [
   { pic: 'harbour', text: { zh: '漁港清晨卸魚 鯖魚量多價穩', ja: '漁港の朝の水揚げ サバ豊漁で値も安定', en: 'Plenty of mackerel landed at dawn' } },
-  { pic: 'market', text: { zh: '夜市人潮回籠 攤商延長營業', ja: '夜市に人出戻る 屋台は営業延長', en: 'Night markets busy, stalls open late' } },
+  { pic: 'market', text: { zh: '河邊屋台人潮回籠 攤商延長營業', ja: '川沿いの屋台に人出戻る 営業時間を延長', en: 'Riverside stalls busy, open late again' } },
   { pic: 'rubbish', text: { zh: '垃圾車收運時間調整 請留意新時段', ja: 'ゴミ収集車の時間が変わります', en: 'Rubbish truck times are changing' } },
-  { pic: 'road', text: { zh: '國道夜間施工 部分路段封閉', ja: '高速道路で夜間工事 一部通行止め', en: 'Night roadworks close part of the freeway' } },
-  { pic: 'train', text: { zh: '捷運週末延長營運至凌晨', ja: 'MRT 週末は深夜まで運行延長', en: 'Metro runs late at weekends' } },
-  { pic: 'temple', text: { zh: '廟口市集週日登場 古早味吸客', ja: '廟前の市が日曜に 昔ながらの味', en: 'Temple fair on Sunday: old-time snacks' } },
+  { pic: 'road', text: { zh: '高速公路夜間施工 部分路段封閉', ja: '高速道路で夜間工事 一部通行止め', en: 'Night roadworks close part of the freeway' } },
+  { pic: 'train', text: { zh: '地下鐵週末延長營運至凌晨', ja: '地下鉄 週末は深夜まで運行延長', en: 'Subway runs late at weekends' } },
+  { pic: 'temple', text: { zh: '神社緣日週日登場 懷舊小吃吸客', ja: '神社の縁日が日曜に 昔ながらの屋台の味', en: 'Shrine fair on Sunday: old-time snacks' } },
   { pic: 'bento', text: { zh: '超商推烤魚便當 上班族搶購', ja: 'コンビニの焼き魚弁当が人気', en: 'Grilled fish bento sells out' } },
 ]
 
@@ -68,13 +68,13 @@ export const TV_WORDS: Record<Lang, {
     replay: '精華重播',
     result: (w, l, a, b) => `職棒 ${w} ${a}：${b} 擊敗${l}`,
     weather: '天氣預報',
-    city: '台北',
+    city: '大阪',
     when: (t) => (t ? '明天' : '今天'),
     date: (m, d, wd) => `${m}/${d}（${'日一二三四五六'[wd]}）`,
     sky: { clear: '晴天', cloudy: '多雲', shower: '多雲 短暫陣雨', rain: '陰天 有雨', typhoon: '颱風 強風豪雨', thunder: '午後雷陣雨' },
     showerFrom: (h) => `約 ${h} 點起有陣雨`,
     rain: '降雨機率',
-    forecast: (t, s, r) => `${t ? '明天' : '今天'}台北 ${s} 降雨機率 ${r}%`,
+    forecast: (t, s, r) => `${t ? '明天' : '今天'}大阪 ${s} 降雨機率 ${r}%`,
   },
   ja: {
     shows: { pregame: '試合前中継', baseball: 'プロ野球中継', sports: 'スポーツニュース', late: '深夜ニュース', morning: '朝のニュース', midday: '昼のニュース', evening: '夜のニュース', weather: '天気予報' },
@@ -89,13 +89,13 @@ export const TV_WORDS: Record<Lang, {
     replay: 'ハイライト',
     result: (w, l, a, b) => `プロ野球 ${w}が${l}に ${a}－${b} で勝利`,
     weather: '天気予報',
-    city: '台北',
+    city: '大阪',
     when: (t) => (t ? '明日' : '今日'),
     date: (m, d, wd) => `${m}/${d}（${'日月火水木金土'[wd]}）`,
     sky: { clear: '晴れ', cloudy: 'くもり', shower: 'くもり 一時雨', rain: '雨', typhoon: '台風 暴風雨', thunder: '午後 雷雨' },
     showerFrom: (h) => `${h}時ごろから一時雨`,
     rain: '降水確率',
-    forecast: (t, s, r) => `${t ? '明日' : '今日'}の台北 ${s} 降水確率 ${r}%`,
+    forecast: (t, s, r) => `${t ? '明日' : '今日'}の大阪 ${s} 降水確率 ${r}%`,
   },
   en: {
     shows: { pregame: 'PRE-GAME', baseball: 'BASEBALL', sports: 'SPORTS NEWS', late: 'LATE NEWS', morning: 'MORNING NEWS', midday: 'MIDDAY NEWS', evening: 'EVENING NEWS', weather: 'WEATHER' },
@@ -110,12 +110,12 @@ export const TV_WORDS: Record<Lang, {
     replay: 'HIGHLIGHTS',
     result: (w, l, a, b) => `Baseball: ${w} beat ${l} ${a}-${b}`,
     weather: 'WEATHER',
-    city: 'TAIPEI',
+    city: 'OSAKA',
     when: (t) => (t ? 'TOMORROW' : 'TODAY'),
     date: (m, d, wd) => `${['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][wd]} ${m}/${d}`,
     sky: { clear: 'Fair', cloudy: 'Cloudy', shower: 'Showers', rain: 'Rain', typhoon: 'Typhoon', thunder: 'Thunderstorms' },
     showerFrom: (h) => `Showers from about ${h}:00`,
     rain: 'RAIN',
-    forecast: (t, s, r) => `${t ? 'Tomorrow' : 'Today'} in Taipei: ${s}, ${r}% chance of rain`,
+    forecast: (t, s, r) => `${t ? 'Tomorrow' : 'Today'} in Osaka: ${s}, ${r}% chance of rain`,
   },
 }

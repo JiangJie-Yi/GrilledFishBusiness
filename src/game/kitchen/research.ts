@@ -1,7 +1,7 @@
 // Working out the menu: what a shop's foods could be made into, and how good each ought to come out.
 import { KITCHEN_IDS } from '@/data/kitchenDishes'
 import type { Dish } from '@/data/menu'
-import { SEASONINGS, type Seasoning } from '@/data/recipes'
+import { HOUSE_WAY, SEASONINGS, type Seasoning } from '@/data/recipes'
 import type { Lang } from '@/data/i18n'
 import type { Stage, Step } from '@/game/types'
 import { bestStage, PAIRING, PAIRING_DEFAULT, timingLoss } from '@/game/kitchen/taste'
@@ -10,13 +10,15 @@ export type Idea = { id: string; dabs: Seasoning[]; taste: number }
 
 /**
  * Every dish a cook could try at a shop, with how good it ought to come out made well: at the grill each food plain
- * and with each seasoning that suits it; anything else as it comes.
+ * and with each seasoning that suits it; anything else as it comes. (Item 2024) One named for how it's made, only
+ * that way, or with something more on it: a 大肥沙丁魚 with no salt on it isn't one.
  */
 export function trialIdeas(d: Dish): Idea[] {
   const ideas: Idea[] = []
   if (d.roast) {
     for (const it of d.items) {
       if (!(it.id in d.roast.times)) continue
+      const way = HOUSE_WAY[it.id]?.way, first = ideas.length
       ideas.push({ id: it.id, dabs: [], taste: 62 })
       const good = (SEASONINGS as (keyof typeof PAIRING)[]).map((k) => ({ k, w: PAIRING[k][it.id] ?? PAIRING_DEFAULT[k] }))
         .filter((x) => x.w > 5).sort((a, b) => b.w - a.w)
@@ -25,6 +27,7 @@ export function trialIdeas(d: Dish): Idea[] {
       for (let i = 0; i < good.length; i++) for (let j = i + 1; j < good.length; j++) {
         ideas.push({ id: it.id, dabs: [good[i].k, good[j].k], taste: Math.min(98, 62 + good[i].w + good[j].w * 0.6) })
       }
+      if (way) ideas.push(...ideas.splice(first).filter((x) => x.dabs.includes(way)))
     }
     // (and the dishes made off the fire, as they come (items 461, 469): no seasoning dabbed on them at the grill)
     for (const it of d.items) if (KITCHEN_IDS.has(it.id)) ideas.push({ id: it.id, dabs: [], taste: 72 })
@@ -32,6 +35,21 @@ export function trialIdeas(d: Dish): Idea[] {
     for (const it of [...d.bases.filter((b) => !b.includes), ...d.items]) ideas.push({ id: it.id, dabs: [], taste: 72 })
   }
   return ideas
+}
+
+/**
+ * (Item 2028, the owner's 「這個有BUG，假設是我手動key字，他不會有反應。」) The ideas still new to the shop (`known`: what the dishes tried or on the menu are called, `nameOf` telling an idea's), each dish
+ * once, the first of a name kept. Black cod with miso and soy was told from the same with soy and miso (and the one with miso and salt is called the same, 味噌烤銀鱈), so the second cook went on
+ * recommending what the menu had already, and made it, and nothing came of it.
+ */
+export function freshIdeas<T extends { id: string; dabs: Seasoning[] }>(ideas: readonly T[], known: ReadonlySet<string>, nameOf: (x: T) => string): T[] {
+  const seen = new Set(known)
+  return ideas.filter((x) => {
+    const n = nameOf(x)
+    if (seen.has(n)) return false
+    seen.add(n)
+    return true
+  })
 }
 
 const STAGE_WORD: Record<Lang, Record<Stage, string>> = {

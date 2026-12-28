@@ -66,6 +66,16 @@
   outline-offset: 2px;
 }
 
+/* (item 2000) from another view than the hearth's own the food's small and close together: each one's ring alone, all of its tag as it's pointed at */
+.roast-tag.is-far:not(:hover, :focus-visible, .roast-tag-lit) {
+  gap: 0;
+  padding: 2px;
+}
+
+.roast-tag.is-far:not(:hover, :focus-visible, .roast-tag-lit) > span {
+  display: none;
+}
+
 .roast-ring {
   width: 18px;
   height: 18px;
@@ -127,6 +137,12 @@
 
 .gas-left.is-low { --gas: #ffb347; }
 .gas-left.is-out { --gas: transparent; color: #ff9d80; }
+
+/* (item 2000) lit from a view further off than the hearth's own: over the hearth, clear of its coals */
+.gas-left.is-far {
+  font-size: 12px;
+  transform: translateY(-40px);
+}
 
 .gas-left em { font-style: normal; }
 

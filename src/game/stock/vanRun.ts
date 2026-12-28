@@ -20,8 +20,8 @@ export function roadOf(ends: readonly [number, number], bay: readonly [number, n
   const stop = bay[1] - TRUCK.nose, cross = [door - KEEPS.half, door + KEEPS.half] as const
   return { from: ends[0] - TRUCK.nose - KEEPS.off, stop, past: stop + KEEPS.past, hold: cross[0] - KEEPS.short - TRUCK.nose, cross, gone: ends[1] + TRUCK.tail + KEEPS.off }
 }
-/** how fast it drives (the floor's units a second), backs up, picks up speed and brakes (a second, a second) */
-export const PACE = { road: 2.7, back: 0.52, up: 1.5, brake: 1.9 } as const
+/** how fast it drives (the floor's units a second), backs up, picks up speed and brakes (a second, a second; `stamp`, for somebody come out before it) */
+export const PACE = { road: 2.7, back: 0.52, up: 1.5, brake: 1.9, stamp: 8 } as const
 
 /** where it is, how fast it's going (never less than 0: `to` says which way) and how hard it's picking up speed (+) or braking (-) just now */
 export type Drive = { x: number; v: number; a: number }
@@ -35,7 +35,8 @@ export function driveTo(d: Drive, to: number, top: number, dt: number): boolean 
     if (far < 2e-3) { d.x = to; d.v = 0; d.a = 0; return true }
     // (as fast as it can still stop from by there)
     const most = Math.min(top, Math.sqrt(2 * PACE.brake * 0.8 * far))
-    const v = d.v < most ? Math.min(most, d.v + PACE.up * h) : Math.max(most, d.v - PACE.brake * 1.6 * h)
+    // (item 2022: somebody come out close before it: braked for as hard as it takes to be stood by there)
+    const v = d.v < most ? Math.min(most, d.v + PACE.up * h) : Math.max(most, d.v - Math.max(PACE.brake * 1.6, (d.v * d.v) / (2 * far)) * h)
     d.a = (v - d.v) / h
     d.v = Math.max(v, 0.04)
     d.x += Math.sign(gap) * Math.min(far, d.v * h)
@@ -49,22 +50,17 @@ export const shortOf = (x: number) => x - 0.42 - TRUCK.nose
 
 /** so long before it's due it comes in at the road's end (the shop's minutes: a second each), to be standing there about when it was said */
 export const SETS_OFF = 5
-/** the van to be at the door just now: the first that's due, one at a time (null: none is) */
-export const calledFor = (list: readonly Order[], now: number): Order | null => {
-  const o = list[0]
-  return o && now >= o.due - SETS_OFF ? o : null
-}
 
 // ---- its load
 /** what each kind weighs to him; at the most he takes ARMS' worth at a time: two boxes, one on the other, or one heavy one */
 export const HEFT: Record<BoxKind, number> = { foam: 1, carton: 1, crate: 1, coal: 2, jug: 2 }
 export const ARMS = 2
-/** the lots an order's boxes still to come in go in by, in turn: each their places in the order, the lower one first */
+/** the lots an order's boxes still on their van go by, in turn: each their places in the order, the lower one first */
 export function lotsOf(boxes: readonly Box[]): number[][] {
   const lots: number[][] = []
   let load = ARMS
   boxes.forEach((b, k) => {
-    if (b.in) return
+    if (b.in || b.door !== undefined) return
     const w = HEFT[b.kind]
     if (load + w > ARMS) { lots.push([]); load = 0 }
     lots[lots.length - 1].push(k)

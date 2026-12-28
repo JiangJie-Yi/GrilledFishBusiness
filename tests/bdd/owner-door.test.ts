@@ -1,41 +1,31 @@
+import * as THREE from 'three'
+import { expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
-import { expect } from 'vitest'
-import { OWN_GO, OWN_LEAD_S, OWN_LET, OWN_OPEN_S, OWN_SHUT_S, doorKShutting, doorShown, ownerDoorBeat } from '@/game/world/slideDoor'
+import { newPin } from '@/shops/grill/staff/doorRun'
+import { newOwnerHands, ownerAtDoor, ownerLetsGo } from '@/shops/grill/staff/ownerDoor'
 
-// (item 1733, the owner's 「老闆端魚出去餵食貓咪時開門，一手開門的細節要做到，畫面要合理。」)
-const steps = (from: number, to: number, n = 200) => Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n)
+// (item 2026: the owner drawn with no walker of his own, upstairs and on the motion editor's stage. His model itself is a page's to load: a figure of the same parts here)
+vi.mock('@/shops/grill/staff/Boss', async () => { const T = await import('three'); return { drawnCentre: () => new T.Vector3() } })
 
-feature('老闆端著盤子一手開門、關門', () => {
-  scenario('開門：先站定、手伸到拉手上，門才跟著手滑開', ({ given, then, and }) => {
-    const w = { rows: [] as ReturnType<typeof ownerDoorBeat>[] }
-    given('老闆在關著的門前停下，一手端著盤子', () => { w.rows = steps(0, OWN_OPEN_S).map((t) => ownerDoorBeat('open', t)) })
-    then('手還沒搭上拉手以前，門一點都沒動', () => { for (const r of w.rows) { if (r.hand >= 0.999) break; expect(r.drawn).toBe(0) } })
-    and(`一開始站定 ${OWN_LEAD_S} 秒，手才伸出去`, () => expect(ownerDoorBeat('open', OWN_LEAD_S * 0.9).hand).toBe(0))
-    and('手搭著的時候門越拉越開，不會倒回去', () => {
-      let was = 0
-      for (const r of w.rows) { expect(r.drawn ?? 0).toBeGreaterThanOrEqual(was - 1e-9); was = r.drawn ?? 0 }
-    })
-    and(`門開到 ${OWN_GO} 以上他才往前走`, () => { for (const r of w.rows) if (r.go) expect(r.drawn ?? 0).toBeGreaterThanOrEqual(OWN_GO) })
-  })
-  scenario('關門：走過門口停一步，回身伸手搭上拉手，把門拉上，放手時門自己滑到底', ({ given, then, and }) => {
-    const w = { ts: [] as number[] }
-    given('老闆剛走過門口、站在門外一步', () => { w.ts = steps(0, OWN_SHUT_S) })
-    then('先回身，手才伸出去；手搭上以前門不動', () => {
-      const first = w.ts.map((t) => ownerDoorBeat('shut', t)).find((r) => r.hand > 0.01)!
-      expect(first.turn).toBeGreaterThan(0.99)
-      for (const t of w.ts) { const r = ownerDoorBeat('shut', t); if (r.hand >= 0.999) break; expect(r.drawn).toBe(1) }
-    })
-    and(`手拉到剩 ${OWN_LET} 就放手，之後門交給自己的滑軌`, () => {
-      const last = w.ts.map((t) => ownerDoorBeat('shut', t)).filter((r) => r.drawn !== null).at(-1)!
-      expect(last.drawn!).toBeGreaterThan(OWN_LET - 0.01)
-      expect(last.drawn!).toBeLessThan(OWN_LET + 0.05)
-    })
-    and('放手那一格，門的滑軌從手放開的地方接著關，看起來不跳', () => {
-      for (const s of [0.9, 0.5, 0.3, OWN_LET, 0.05]) expect(doorShown(doorKShutting(s), false)).toBeCloseTo(s, 4)
-    })
-    and('轉回去、手放下才往前走', () => {
-      for (const t of w.ts) { const r = ownerDoorBeat('shut', t); if (r.go) { expect(r.turn).toBeLessThan(0.05); expect(r.hand).toBe(0) } }
-      expect(ownerDoorBeat('shut', OWN_SHUT_S).go).toBe(true)
-    })
+/** his parts as his model has them: two hands, two sleeves, on a body stood off the middle of the room */
+function stands() {
+  const root = new THREE.Group(), m = new THREE.Group(), part = (name: string, x: number, y: number) => { const o = new THREE.Group(); o.name = name; o.position.set(x, y, 0.05); m.add(o); return o }
+  root.add(m); root.position.set(1, 0, 2)
+  const l = part('BossHandL', -0.31, 0.26), r = part('BossHandR', 0.31, 0.26); part('BossUpperL', -0.21, 0.47); part('BossUpperR', 0.21, 0.47)
+  root.updateMatrixWorld(true)
+  return { root, m, l, r }
+}
+const armsOut = (w: { l: THREE.Object3D; r: THREE.Object3D }) => [w.l.userData.armOut ?? 0, w.r.userData.armOut ?? 0]
+
+feature('老闆自己的手在門把上（二樓、編輯器的台上）', () => {
+  scenario('手放到門把上，袖子跟著伸到手邊；放開就回到身邊', ({ given, when, then, and }) => {
+    given('他站在門前，兩手垂著', (w) => { Object.assign(w, stands(), { s: newOwnerHands(), pin: newPin() }); w.pin.at.set(0.8, 0.6, 2.3); w.pin.into = new THREE.Vector3(0, 0, 1); w.pin.k = 1 })
+    when('門把在他左手邊', (w) => { w.pin.side = -1; ownerAtDoor(w.s, w.m, w.pin, 1 / 60); w.root.updateMatrixWorld(true) })
+    then('左手在門把上，左邊的袖子整條伸出去；右手、右袖沒有動', (w) => { expect(w.l.getWorldPosition(new THREE.Vector3()).distanceTo(w.pin.at)).toBeLessThan(0.02); expect(armsOut(w)).toEqual([1, 0]) })
+    when('換右手（從裡面拉）', (w) => { w.pin.side = 1; ownerAtDoor(w.s, w.m, w.pin, 1 / 60) })
+    then('左袖收回來，換右袖', (w) => expect(armsOut(w)).toEqual([0, 1]))
+    and('手只搭上一半，袖子也只伸一半', (w) => { ownerLetsGo(w.s); w.pin.k = 0.5; ownerAtDoor(w.s, w.m, w.pin, 1 / 60); expect(armsOut(w)).toEqual([0, 0.5]) })
+    when('放開', (w) => ownerAtDoor(w.s, w.m, null, 1 / 60))
+    then('兩邊都回到身邊', (w) => expect(armsOut(w)).toEqual([0, 0]))
   })
 })

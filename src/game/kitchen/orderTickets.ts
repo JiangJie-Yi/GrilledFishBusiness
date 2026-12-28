@@ -14,8 +14,9 @@
  * ANSWER_GAP_MS), which hang on the rail in which place.
  */
 
-/** how the order came: sat at the bar, a takeaway asked for at the till, one rung in, a delivery app's */
-export type TicketKind = 'seat' | 'walk' | 'call' | 'app'
+/** how the order came: sat at the bar, a takeaway asked for at the till, one rung in, a delivery app's; (item 2023) a dish on the house for one kept waiting, asked
+ * for by the owner (guestbar/calmRun), beside what they ordered: a ticket of its own */
+export type TicketKind = 'seat' | 'walk' | 'call' | 'app' | 'treat'
 /** a dish's name in each of the page's languages */
 export type TicketName = { zh: string; ja: string; en: string }
 /** a line on a ticket: a dish (or a set) as it was ordered, and the foods it's made of (Roasting's ids: a set's two, a dish's one), each

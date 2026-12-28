@@ -15,6 +15,21 @@ export const TRAY_PLACES = 4
  * fire's metres) */
 export const TRAY_WIDE = 1.0, BOWL_WIDE = 0.74, ROW_AIR = 0.012
 
+/** (item 2024) the tasting bowl's inside, out from its middle (of its radius) to its rim: how high its face is there over its foot (shops/grill/roasting/serving's TasteBowl is turned from it) */
+export const BOWL_IN: readonly (readonly [number, number])[] = [[0, 0.024], [0.4, 0.024], [0.66, 0.05], [0.9, 0.11], [0.98, 0.158]]
+/** how high over the bowl's foot a thing's origin is for it to lie in it, or across its rim, none of it through its side: its every point (`pts`: along the bowl, up, across it, about its origin; `n` of them), its
+ * origin `along` and `across` from the bowl's middle */
+export function bowlRest(pts: ArrayLike<number>, n: number, along: number, across: number, radius: number): number {
+  let up = 0
+  for (let i = 0; i < n * 3; i += 3) {
+    const r = Math.hypot(pts[i] + along, pts[i + 2] + across) / radius, k = BOWL_IN.findIndex(([out]) => r <= out)
+    // (over its rim, as wide as it's thick; past it, the table)
+    const face = k === 0 ? BOWL_IN[0][1] : k > 0 ? BOWL_IN[k - 1][1] + ((BOWL_IN[k][1] - BOWL_IN[k - 1][1]) * (r - BOWL_IN[k - 1][0])) / (BOWL_IN[k][0] - BOWL_IN[k - 1][0]) : r < 1.03 ? BOWL_IN[BOWL_IN.length - 1][1] : 0
+    up = Math.max(up, face - pts[i + 1])
+  }
+  return up
+}
+
 /** (item 1831) what lies in a row: how far its middle is across it from the row's, and how wide it is */
 export type InRow = { x: number; w: number }
 

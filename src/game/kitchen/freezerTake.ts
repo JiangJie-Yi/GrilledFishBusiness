@@ -8,28 +8,29 @@
 /** the beats of a take with the lid shut as he comes to it, seconds of the game's from his getting there (his own pace scales them) */
 export const FZ_TAKE = {
   /** the lid hand on its front edge (its reach out to it the figure's own, 0.3 s) */
-  grip: 0.3,
+  grip: 0.42,
   /** lifted to `hold` by here */
-  lifted: 0.62,
+  lifted: 0.72,
   /** the other hand: before the freezer's front (its own reach out), then from here over the rim and down in, in by `inside` */
-  reach: 0.45, inside: 0.82,
+  reach: 0.55, inside: 0.92,
   /** what's wanted taken hold of: the hand back up out with it from here (seen in it from FZ_SHOW on its way) */
-  grab: 0.92,
+  grab: 1.02,
   /** back up out over the rim with it by here */
-  out: 1.12,
+  out: 1.22,
   /** the lid let down from `hold` (as the hand comes out), shut by `shut` */
-  lower: 1.05, shut: 1.42,
+  lower: 1.16, shut: 1.5,
   /** the hand with it in from before the freezer's front to before him, by here (from `out`) */
-  held: 1.38,
+  held: 1.48,
   /** done: the lid hand in off the lid beside it (from `shut`), and off to the board */
-  done: 1.62,
-  /** how far up the lid's held (radians, 29 degrees): its front edge a third of a metre up off the rim, room for a hand in under it */
-  hold: 0.5,
-  /** how far he bends over it reaching in (radians at the waist) */
-  lean: 0.26,
+  done: 1.7,
+  /** how far up the lid goes (radians, 18 degrees): his other hand in over the rim under it (item 2012: 29 degrees, as it was, was over his head: to hold it there and reach in he was up on the freezer, his
+   * head through the lid; his hand goes up with it only as far as FZ_LETS_GO) */
+  hold: 0.32,
+  /** how far he bends to it reaching in (radians at the waist; the rest is his body's after his hands: shortArm's AT_THE_FREEZER) */
+  lean: 0.08,
 }
 /** the beats with the lid up already as he comes to it (opened by hand, the stock panel up): no lid to lift or let down, both hands in */
-export const FZ_TAKE_UP = { reach: 0.12, inside: 0.45, grab: 0.55, out: 0.75, held: 0.95, done: 0.95, lean: 0.26 }
+export const FZ_TAKE_UP = { reach: 0.12, inside: 0.45, grab: 0.55, out: 0.75, held: 0.95, done: 0.95, lean: 0.08 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
 const smooth = (x: number) => { const k = clamp01(x); return k * k * (3 - 2 * k) }
@@ -68,6 +69,12 @@ export function freezerLidAt(t: number, up: boolean): number | null {
   const k = clamp01((t - B.lower) / (B.shut - B.lower))
   return B.hold * (1 - k * k)
 }
+
+/** (item 2012) how far up his hand goes with the lid (radians, 6 degrees): its front edge no higher than his short arm has it from where he stands. It goes on up from there by itself on its stays, and stays up */
+export const FZ_LETS_GO = 0.1
+/** where his lid hand is with the lid `up` so far, as how far up its edge would be there: with it, then down on the rim it shuts on (0) while it's up by itself, and under its edge again for the last of
+ * its way down */
+export const freezerGripUp = (up: number) => (up <= FZ_LETS_GO ? up : Math.max(0, FZ_LETS_GO - 0.6 * (up - FZ_LETS_GO)))
 
 /**
  * Where the reaching hand is along its way `t` into the take: 0 before the freezer's front at its rim's height, 1 just over the rim, 2

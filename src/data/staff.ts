@@ -13,7 +13,7 @@
 import { MIN_WAGE } from './osaka'
 import { FATIGUE } from './fatigue'
 
-export type Role = 'chef' | 'sous' | 'cashier' | 'server' | 'stock' | 'manager'
+export type Role = 'chef' | 'sous' | 'cashier' | 'server' | 'stock' | 'manager' | 'part'
 /** how someone looks, for their picture: a woman or a man, young, middle-aged or older */
 export type Look = { female: boolean; age: 'young' | 'middle' | 'old' }
 export type Worker = {
@@ -46,6 +46,9 @@ export type Worker = {
 // purchasing his (the stock keeper still carries it in and shelves it). Named next to the owner. (Item 1666, the owner's 「自動模式下也得補掌櫃」: taken on
 // by the one-click hiring and the auto-run too, one, with room for him on both shifts at the counter: game/staff/hiring's fillHires; the two places at
 // the counter are his and the cashiers' together, game/staff/counterCrew)
+// (Item 2029, the owner's 「增加兩個工讀生的位置，因為是工讀生多半是打雜(打掃、洗碗、搬貨)，較全能一些但能力值不會太高(魅力除外)，薪水條件也不會太高，一般會希望能供住。」)
+// And the part-timers (工讀生, アルバイト): two at the most, both in on the one night; the odd jobs theirs (the places cleared, the washing up, the sweeping, the boxes
+// carried in), and a hand wherever the floor's short of one. Never at the fire, the skewers, the seasoning or the till (game/staff/partTime)
 const STAFFING = (chef: string, sous: string, chefJa: string, sousJa: string) => [
   { role: 'manager' as Role, max: 1, hires: 1, zh: '掌櫃（進貨・櫃台副位）', ja: '番頭' },
   { role: 'chef' as Role, max: 1, zh: chef, ja: chefJa },
@@ -53,9 +56,11 @@ const STAFFING = (chef: string, sous: string, chefJa: string, sousJa: string) =>
   { role: 'server' as Role, max: 2, zh: '外場', ja: 'ホール' },
   { role: 'cashier' as Role, max: 2, want: 1, zh: '收銀', ja: 'レジ' },
   { role: 'stock' as Role, max: 1, zh: '倉儲（叫貨・補貨）', ja: '仕入れ' },
+  // (one of the two taken on by the one-click hiring and the auto-run: a second on the same night brought in no more, docs/DETAILS.md)
+  { role: 'part' as Role, max: 2, want: 0.5, hires: 2, zh: '工讀生（收盤・洗碗・打掃）', ja: 'アルバイト' },
 ]
 /** each job's name in English (the roster's, the cards') */
-export const ROLE_EN: Record<Role, string> = { chef: 'Sous chef', sous: 'Prep cook', server: 'Floor', cashier: 'Cashier', stock: 'Stockroom', manager: 'Manager' }
+export const ROLE_EN: Record<Role, string> = { chef: 'Sous chef', sous: 'Prep cook', server: 'Floor', cashier: 'Cashier', stock: 'Stockroom', manager: 'Manager', part: 'Part-timer' }
 export type Job = { role: Role; max: number; want?: number; hires?: number; zh: string; ja: string }
 export const ROLES: Record<string, Job[]> = {
   grilledfish: STAFFING('二廚（取料・穿串）', '三廚（擺盤・顧火・收拾）', '二番手', '追い回し'),
@@ -70,13 +75,16 @@ export const hireWant = (r: Pick<Job, 'max' | 'want' | 'hires'>) => Math.min(hir
  * about ¥1,400 to ¥1,450; (item 1549) the manager (掌櫃) over the till's for the same hand (the owner's deputy: the money for the buying goes through him).
  * (item 1975, the owner's 「員工價格請參考日本厚生勞動省，掌櫃的上班時間會比一般員工多4H」: held up against the ministry's figures (data/osaka): one middling at a part-timer's job about
  * ¥1,340, a little over the trade's part-time average as Osaka's minimum is over the country's; the second cook about ¥1,640; the manager, twelve hours a night and the shop in his hands, no
- * part-timer: a full-timer's, about ¥1,665, ¥1,810 at best; he was at ¥1,400) */
-const PER_SKILL: Record<Role, number> = { chef: 1.6, sous: 0.55, server: 0.45, stock: 0.45, cashier: 0.35, manager: 0.6 }
+ * part-timer: a full-timer's, about ¥1,665, ¥1,810 at best; he was at ¥1,400)
+ * (item 2029: the part-timer's next to nothing over the minimum, whatever their hand: PART_MOST the most of them, under the least any other job's paid) */
+const PER_SKILL: Record<Role, number> = { chef: 1.6, sous: 0.55, server: 0.45, stock: 0.45, cashier: 0.35, manager: 0.6, part: 0.1 }
 /** over the minimum wage before their skill counts: the second cook in charge of the fire's board, and (item 1549) the manager's deputy's allowance */
 const BASE_UP: Partial<Record<Role, number>> = { chef: 5, manager: 60 }
 // a fair wage for someone this good at this job (NT$/h): from Osaka's minimum wage (data/osaka, the owner's, 2026-11-16: the shop's in Osaka)
 // up, never under it
 export const fair = (role: Role, skill: number) => Math.max(MIN_WAGE, Math.round((MIN_WAGE + (BASE_UP[role] ?? 0) + skill * PER_SKILL[role]) / 5) * 5)
+/** (item 2029) the most a part-timer asks an hour, a raise of theirs on top */
+export const PART_MOST = 265
 
 /**
  * Special skills (the owner's): now and then an applicant has one, at random, of a quality: 特殊 green, 菁英 blue, 稀有 purple, 極品 a dark

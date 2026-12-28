@@ -204,6 +204,24 @@ function whose(j: PlaterJob) {
     for (let k = 0; !p.on && k < j.more.length; k++) p.on = p.guest === j.more[k].guest
   }
 }
+/** (item 2028) with a dish the owner's to taste: on the way to him with it, held out to him, a little further out and up; then on to the sink, up over its edge, and down into it */
+const HANDED: ReadonlySet<string> = new Set(['toTaste', 'tasted', 'toLeave', 'left']), OFFERED = { up: 0.03, out: 0.06, s: 0.4 }, SUNK = { over: 0.05, down: 0.16, out: 0.12, s: 0.45 }
+function handing(pl: PlaterRun, j: PlaterJob, ware: Cookware, shop: PlaterShop) {
+  const { phase, t } = pl, last = pl.len / SERVER_SPEED - t
+  let high = CARRY.y, out = 0
+  if (phase === 'toTaste') high += (OVER_TOP - CARRY.y) * lowering(pl)
+  else if (phase === 'tasted') { const k = soft(t / OFFERED.s); high += OFFERED.up * k; out = OFFERED.out * k }
+  else {
+    const rim = F.set(0, shop.sinkTop(), 0).applyMatrix4(OF_BAR).y + SUNK.over, over = Math.max(0, rim - CARRY.y)
+    if (phase === 'toLeave') { const back = 1 - soft(t / OFFERED.s); high += Math.max(OFFERED.up * back, over * soft(1 - last / 0.6)); out = OFFERED.out * back }
+    else { const k = soft(t / SUNK.s); high += over - (SUNK.over + SUNK.down) * k; out = SUNK.out * soft(t / (SUNK.s * 0.6)) }
+  }
+  held(high, 1)
+  PORTIONS[0].at.z += out
+  under(ware, 1)
+  R.copy(UNDER_R); L.copy(UNDER_L)
+  draw(j, pl.yaw)
+}
 /** where they are held, `high` up (his own frame), the pot's second so far over from his right arm into his left hand (`apart`) */
 function held(high: number, apart: number) {
   for (let i = 0; i < portions; i++) {
@@ -467,7 +485,8 @@ function atBoard(j: PlaterJob, t: number, shop: PlaterShop): boolean {
 // ---- the plates: off a pile into his arms, and down onto another
 
 /** his hands by a stack's foot in his arms (under it), and round it by its rims on a pile (up from its foot, back toward him), his own units */
-const UNDER = { x: 0.13, y: -0.064, z: -0.02 }, RIM = { x: 0.03, y: 0.02, z: -0.09 }
+// (item 2012: under the near half of it, as far out as his arms go)
+const UNDER = { x: 0.13, y: -0.064, z: -0.12 }, RIM = { x: 0.03, y: 0.02, z: -0.09 }
 const IN_ARMS = new THREE.Vector3(0, 0.4243, 0.4)
 /** a round plate he carries, its radius (his own units) */
 const HELD_R = PLATE_DIMS.round.w / 2 / STAFF_SCALE
@@ -659,6 +678,8 @@ export function platerActs(o: THREE.Object3D, bar: THREE.Object3D, pl: PlaterRun
       if (hands) L.copy(H)
       hands = ud.carry = true
     } else if (phase === 'dishPut') hands = setting(pl, j, ware, dt, shop)
+    // (item 2028: one tried out: to the owner, held out to him, and what's left of it to the sink)
+    else if (HANDED.has(phase)) { handing(pl, j, ware, shop); hands = ud.carry = true }
   } else if (phase === 'shape') hands = shaping(t, shop, ud)
   else if (phase === 'caseUp' || phase === 'caseShut') hands = casing(t, phase === 'caseUp', shop, ud)
   // (his hands out as he comes up to it)

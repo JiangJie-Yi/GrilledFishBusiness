@@ -19,14 +19,14 @@ import { tissuePull } from '@/shops/grill/sounds/paperSound'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { wareDesign } from '@/shops/grill/kitchen/wareDesigns'
-import { COND_AT, COND_MODEL, CONDIMENTS, heldKey, SOY_TURN, SPOON_IN, SPOON_REST } from '@/shops/grill/guestbar/condiments'
+import { COND_AT, COND_MODEL, CONDIMENTS, heldKey, SOY_TURN, SPOON_IN, SPOON_REST, TRAY_AT } from '@/shops/grill/guestbar/condiments'
 import { CondimentsHeld } from '@/shops/grill/guestbar/condimentsHeld'
 import { ParcelHeld } from '@/shops/grill/guestbar/parcelHeld'
+import { SignHeld } from '@/shops/grill/guestbar/signHeld'
 import { TRAY } from '@/shops/grill/guestbar/seatTrays'
 import type { Condiment } from '@/game/guests/condiments'
-import { SEATS_SAT, DRAWER_KICK, TISSUE_REACH_MS, seatLabel, CHOPS_UP, CHOPS_OFF, CHOPS_LOOSE, LIP_H, PLACE, sharedAlong, seatAlong, tipOver, sauceSide, BAR_GATES, GRILL_COUNTERS, nameOver, SOY_DISH_AT, BASKETS, type Counter } from '@/shops/grill/bar'
+import { SEATS_SAT, DRAWER_KICK, TISSUE_REACH_MS, seatLabel, CHOPS_UP, CHOPS_OFF, CHOPS_LOOSE, PLACE, sharedAlong, seatAlong, tipOver, sauceSide, BAR_GATES, GRILL_COUNTERS, nameOver, SOY_DISH_AT, BASKETS, type Counter } from '@/shops/grill/bar'
 import { BAR_TOP } from './barPlaces'
-import { RAIL } from './lipPlan'
 import { ShikiPapers } from './placemats'
 import { BasketBalls, TableBasket } from './bins'
 import { SeatTray } from './seatTray'
@@ -160,6 +160,8 @@ export const BarTableware = memo(function BarTableware() {
       <CondimentsHeld />
       {/* (item 1979: a customer's present for the owner, on its way over the bar) */}
       <ParcelHeld />
+      {/* (item 2034: a board or a note being written on for the wall by the way in, and its pen) */}
+      <SignHeld />
       {GRILL_COUNTERS.map((c, ci) => {
         const yaw = Math.atan2(-c.along.z, c.along.x), gate = BAR_GATES[ci]
         const base = first
@@ -209,23 +211,23 @@ export const BarTableware = memo(function BarTableware() {
               )
             })}
             {/* the soy, the wasabi and the seven spice that each two places share, between them (items 334, 1870: hung from the lip on a little shelf; item 1967,
-                the owner's 「增加芥末選項，並優化美感…很少有用掛的」): stood on a little lacquer tray on the rail along the lip's top (blender/barsetting.py's cond_tray), as
-                things are on a bar's 付け台; the pitcher, the wasabi's spoon and the gourd pieces of their own, off it while a customer has one in hand. Their
+                the owner's 「增加芥末選項，並優化美感…很少有用掛的」): stood on a little lacquer tray (blender/barsetting.py's cond_tray), on the rail along the lip's top; item 2012:
+                before them, a short arm from either: a sleeve was drawn out over the whole plate to it; the pitcher, the wasabi's spoon and the gourd pieces of their own, off it while a customer has one in hand. Their
                 bin under it on the counter, as it was */}
             {sharedAlong(c).map((x, j) => {
               const a = seatLabel(base + j), b = j + 1 < c.seats ? seatLabel(base + j + 1) : null
               return (
                 <group key={`shared${j}`}>
                 <Movable id={`condiments${base}-${j}`} label={`醬料盤（座位 ${b === null ? a : `${Math.min(a, b)}・${Math.max(a, b)}`}）`}>
-                  <group ref={keep(k++)} position={[x, BAR_TOP + LIP_H + 0.0008, RAIL.lay]} userData={{ condShelf: base + j }}
-                    {...nameOver('醬料盤', '擺在隔板上緣的小漆盤，醬油、山葵、七味兩個座位共用')}>
+                  <group ref={keep(k++)} position={[x, BAR_TOP + TRAY_AT.up, TRAY_AT.lay]} userData={{ condShelf: base + j }}
+                    {...nameOver('醬料盤', '擺在兩個座位中間的小漆盤，醬油、山葵、七味一起用')}>
                     <BarPiece name="BarCondTray" />
                     <group position={COND_AT.wasabi} {...nameOver('山葵', '現磨的山葵泥，客人挖一點攪進醬油碟，挖太多會嗆到')}><BarPiece name="BarWasabi" /></group>
                   </group>
                   {CONDS.map((kind) => {
                     const at = COND_AT[kind], on = kind === 'wasabi' ? SPOON_IN : NOWHERE
                     return (
-                      <group key={kind} ref={keep(k++)} position={[x + at[0] + on.x, BAR_TOP + LIP_H + 0.0008 + at[1] + on.y, RAIL.lay + at[2] + on.z]}
+                      <group key={kind} ref={keep(k++)} position={[x + at[0] + on.x, BAR_TOP + TRAY_AT.up + at[1] + on.y, TRAY_AT.lay + at[2] + on.z]}
                         quaternion={kind === 'wasabi' ? SPOON_REST : kind === 'soy' ? SOY_STOOD : undefined} userData={{ cond: { shelf: base + j, kind } }}
                         {...(kind === 'soy' ? nameOver('醬油壺', '染付的醬油差し，客人拿去倒在醬油碟或淋在烤物上')
                           : kind === 'spice' ? nameOver('七味罐', '朱漆的瓢簞，客人掀開木塞把七味撒在烤物上') : nameOver('山葵', '現磨的山葵泥，客人挖一點攪進醬油碟，挖太多會嗆到'))}>

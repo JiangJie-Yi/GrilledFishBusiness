@@ -71,10 +71,13 @@ export const airWord = (s: number): AirWord => (s >= AIR_AT.thick ? 'thick' : s 
  */
 export const SMOKE_OF: Readonly<Record<string, number>> = {
   ExtraFish: 0.8, Aji: 0.9, Shishamo: 0.8, Saury: 1.7, Mackerel: 1.6, Iwashi: 1.4, Salmon: 1.3, Hokke: 1.5, Buri: 1.5, Gindara: 1.7,
+  // (item 2024: the opened sardines the most of all, their fat straight down onto the coals; the kinki; the lobster's little)
+  ToroIwashi: 2.2, Kinki: 1.9, OdoriAyu: 0.9, IseEbi: 0.7, EbiMaki: 1.3,
   Nodoguro: 1.6, PorkBelly: 1.8, Sausage: 1.3, Yakitori: 1.0, ShrimpSkewer: 0.5, Squid: 0.6, Scallop: 0.5,
   GrilledCorn: 0.35, GrilledShiitake: 0.3, Onigiri: 0.45, BloodCake: 0.4, NetMochi: 0.3, Shishito: 0.3, KingOyster: 0.3, Asparagus: 0.3,
   Okra: 0.3, Onion: 0.35, Negi: 0.35, Carrot: 0.3, Gobo: 0.3, Daikon: 0.3, Tomato: 0.3, Cucumber: 0.3, Eggplant: 0.35, Piman: 0.3,
   Paprika: 0.3, Potato: 0.1, SweetPotato: 0.1,
+  Threadfin: 1.4, Tachiuo: 1.4, Karasumi: 0.5, Sakuradai: 1.0, Amadai: 1.2, TunaKama: 1.8, Unagi: 1.7, Kue: 1.3,
 }
 /** a piece's smoke as it cooks (smokeOf): what isn't listed smokes as an ordinary fish */
 export const smokeOf = (id: string) => SMOKE_OF[id] ?? 1

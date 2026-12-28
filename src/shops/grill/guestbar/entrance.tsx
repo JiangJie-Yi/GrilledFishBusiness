@@ -23,6 +23,7 @@ import { DoorRain } from './doorRain'
 import { RoofRain } from './roofRain'
 import { GRAVEL_Y } from './fixedSizes'
 import { MenuBoard } from './menuBoard'
+import { OwnerScooter } from './scooter'
 import { WIND_NOW, WIND_W } from './windNow'
 import { forceRain, forceSky } from '@/game/world/weather'
 import { StoneLantern, StoneLanternLight } from './stoneLantern'
@@ -154,8 +155,8 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
     // (item 1686: the wind's way in the world, the way in's frame's along the street)
     if (front.current) WIND_W.set(WIND_NOW.dir, 0, 0).transformDirection(front.current.matrixWorld)
     // (the rain heard inside (item 623): fuller with the way in's door open, a little more from up under the roof; item 1686: louder as a
-    // typhoon's gust drives it against the front)
-    rainHum.set(Math.min(1, RAIN_NOW.k * (1 + 0.25 * WIND_NOW.gust)), DOOR_OPEN.k, FLOOR.up ? 1 : 0)
+    // typhoon's gust drives it against the front; item 2031: up there, by its own window and the balcony's door)
+    rainHum.set(Math.min(1, RAIN_NOW.k * (1 + 0.25 * WIND_NOW.gust)), FLOOR.up ? FLOOR.open : DOOR_OPEN.k, FLOOR.up ? 1 : 0)
     // (item 1686: the menu board rocked by the gusts on its downwind feet)
     const mr = menuRock.current
     if (mr && (WIND_NOW.k > 0.005 || mr.rotation.z !== 0)) {
@@ -341,6 +342,8 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
         <group ref={menuRock} position={MENU_BOARD_AT}><group rotation-y={MENU_BOARD_TURN}><MenuBoard /></group></group>
         <group position={MENU_BOARD_AT}><BlobShadow r={0.3} /></group>
       </Movable>
+      {/* (item 2032, the owner's 「然後這邊新增一台摩托車(紅框)」: his scooter beside the menu board, that he rides to the market on fine days (scooter.tsx)) */}
+      <OwnerScooter />
       {/* (item 1401: its light on the gravel, the steps and the building's foot round it, flickering with its candle) */}
       <StoneLanternLight />
       {/* (item 1365: the owner out to it each evening to light its candle, in the way in's frame: his figure walked out and back) */}

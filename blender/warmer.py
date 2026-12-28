@@ -23,10 +23,11 @@ import sys
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
+from gaspic import brushed  # noqa: E402
 from atlas_kit import (Atlas, _obj, boxed, ladder, p_black, p_dish, p_hinoki,  # noqa: E402
                        p_lacquer, p_lacquer_black, p_nori, p_porcelain, p_stoneware,
                        p_water, p_wood, p_wrap, slab, turned)
@@ -144,7 +145,8 @@ M = {}
 M.update(mats("Warmer"))
 M.update({f"p_{k}": m for k, m in mats("Prep").items()})
 M.update({
-    "well": pbr("WarmerWell", lin("#5a5f66"), rough=0.35, metal=0.6),
+    # (item 2003: the stock pot in the soup's cupboard; the game shines it as the room's other stainless (Decor's Warmer))
+    "steel": pbr("WarmerSteel", (1, 1, 1), tex=image("warmer_steel", np.clip(brushed(128), 0, 1).astype(np.float32)), rough=0.25, metal=0.7),
     "hinoki": pbr("PrepHinoki", (1, 1, 1), tex=image("prep_hinoki", np.clip(hin, 0, 1).astype(np.float32)), rough=0.55),
     "rice": pbr("PrepRice", lin("#f6f3ea"), rough=0.8),
     "nori": pbr("PrepNori", (1, 1, 1), tex=image("prep_nori", np.clip(nori_sheet(), 0, 1).astype(np.float32)), rough=0.6),
@@ -403,12 +405,21 @@ def stores(inn, yf, ys, zb, zs):
     l, r = inn[0]
     # (a stock pot (寸胴鍋): its body, its lid and the lid's knob, its two handles)
     # (as tall as stands under the shelf with its lid and knob, 3 cm clear (item 1085: 0.36 it was, the counter lowered))
-    px, pz, pr, ph = l + 0.27, zc - 0.07, 0.2, min(0.36, round(ys - 0.022 - yf - 0.062 - 0.03, 3))
-    put(lathe("pot", px, yf, pz, [(pr, 0.0), (pr, ph)], "well", segs=16, top=False))
-    put(lathe("potlid", px, yf + ph, pz, [(pr + 0.012, 0.0), (pr + 0.012, 0.012), (pr * 0.55, 0.035), (0.03, 0.04)], "well", segs=16))
+    # (item 2003: it stood at the back, a flat dark grey: from over the counter all that was seen of it was its foot, a grey half moon on the cupboard's floor under the
+    # shelf's edge. Up to the shelf's front now, of brushed steel, one of its ears to the front, its side and its lid's edge in sight; what stands to its right, in the
+    # middle, is the soup burner's gas cock (blender/soupburner.py's GasTap))
+    px, pz, pr, ph = l + 0.236, 0.142, 0.196, min(0.36, round(ys - 0.022 - yf - 0.062 - 0.03, 3))
+    put(lathe("pot", px, yf, pz, [(pr - 0.008, 0.0), (pr, 0.009), (pr, ph - 0.016), (pr + 0.006, ph - 0.012), (pr + 0.006, ph)], "steel", segs=20, top=False))
+    put(lathe("potlid", px, yf + ph, pz, [(pr + 0.012, 0.0), (pr + 0.012, 0.011), (pr * 0.94, 0.018), (pr * 0.5, 0.036), (0.03, 0.04)], "steel", segs=20))
     put(lathe("potknob", px, yf + ph + 0.04, pz, [(0.022, 0.0), (0.026, 0.022)], "s_black", segs=8))
+    ears = Matrix.Translation(P(px, 0, pz)) @ Matrix.Rotation(math.radians(-62), 4, "Z") @ Matrix.Translation(-P(px, 0, pz))
     for sd in (-1, 1):
-        put(box(f"pothandle{sd}", px + sd * (pr + 0.004), px + sd * (pr + 0.05), yf + ph - 0.09, yf + ph - 0.06, pz - 0.035, pz + 0.035, "well"))
+        ear = [box(f"potear{sd}{q}", px + sd * (pr - 0.002), px + sd * (pr + 0.036), yf + ph - 0.086, yf + ph - 0.072, pz + q * 0.036 - 0.006, pz + q * 0.036 + 0.006, "steel") for q in (-1, 1)]
+        ear.append(box(f"potbar{sd}", px + sd * (pr + 0.026), px + sd * (pr + 0.038), yf + ph - 0.0865, yf + ph - 0.0715, pz - 0.046, pz + 0.046, "steel", bev=0.003))
+        bpy.context.view_layer.update()
+        for q in ear:
+            q.matrix_world = ears @ q.matrix_world
+            put(q)
     # (the two tubs of miso that stood by it are gone (item 275: miso's kept cold, in the cook's table's fridge, as many as its stock); the
     # peanut powder's pouches stand there now, as many as its stock (blender/pantry.py))
     # (on its shelf, the soup bowls in stacks (汁椀, red lacquer), and their lids in one)

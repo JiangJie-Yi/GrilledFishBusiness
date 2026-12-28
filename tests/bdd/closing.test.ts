@@ -2,6 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { ASK_S, BAG_STEP, CLOSE_PACE, LET_BY_MIN, MOP_BY_MIN, MOP_LEAST, MOP_SAT, OVER_BEAT_MIN, OVER_BEAT_MS, ROUNDS, ROUND_LEAST, ROUND_WAIT, SEEN_OUT_MIN, SHUT_MOST, SIP_BY_MIN, STUCK_MIN, SWEEP_OFF, UNSEEN_MS, UNSEEN_OUT_MIN, UNSEEN_OUT_MS, askBow, askNext, bagGoesOut, bagWaits, barLeft, clearsOnTheWay, comesUp, cookHelps, cookTakes, foodToCome, furtherOn, keepsSweepOff, loopTurns, mayWindUp, mopsAfter, newBarNows, newPlaceNow, newStuck, nextPlace, nextRound, nightOver, oneWay, readyFor, roundDue, seenNow, sipsBeforeHome, stretchesFirst, stuckStep, tally, toMop, toServe, windsUp, type BarNow, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
 import { SEEN_MOST } from '@/game/guests/lastOrders'
+import { CLOSE_UP_HOLD_MIN, closeUpHolds } from '@/game/service/closeUp'
 import { CLOSE_ASK } from '@/data/talkLines'
 import { clockIn, clockOut, goneHome, ON_DUTY, SHOP } from '@/game/world/shopState'
 
@@ -91,7 +92,7 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
   const at = { open: true, leaving: false, last: false, closing: false }
   scenario('最後點餐以後，空下來的位子先收，不等全部的人走光', ({ then, and, but }) => {
     then('平常營業不收', () => { expect(windsUp(at)).toBe(false) })
-    and('04:00 最後點餐、04:30 打烊以後、提早打烊，客人還在就開始收', () => { expect(windsUp({ ...at, last: true })).toBe(true); expect(windsUp({ ...at, closing: true })).toBe(true) })
+    and('02:00 最後點餐、02:30 打烊以後、提早打烊，客人還在就開始收', () => { expect(windsUp({ ...at, last: true })).toBe(true); expect(windsUp({ ...at, closing: true })).toBe(true) })
     but('最後點餐之前又按回營業，就不收了', () => { expect(windsUp({ ...at, closing: false })).toBe(false) })
     and('沒開店、大家已經在下班，都不算', () => { expect(windsUp({ ...at, open: false, last: true })).toBe(false); expect(windsUp({ ...at, leaving: true, closing: true })).toBe(false) })
   })
@@ -326,5 +327,15 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
   })
   scenario('收店時手腳快一點，不是用跑的', ({ then }) => {
     then('快四分之一', () => { expect(CLOSE_PACE).toBe(1.25) })
+  })
+})
+
+// (item 1996, the owner's 「在營業時間尾段時，有廚師打掃時會一直忙上忙下來回瞎忙，可能是BUG」: the broom fetched, put back unused, fetched again)
+feature('收店的時限過了，不再派人去拿掃把（第 1996 項）', () => {
+  scenario('客人走完，走道還有幾段沒掃', ({ given, when, then, and }) => {
+    given('吧台都收好了，只剩四段走道沒掃', (w) => { w.bar = newBarNows(2); w.bar[0].sweep.ready = 4; w.since = [{}, {}]; w.left = 200; w.next = (now: number) => nextRound(w.bar, w.since, now, 1, () => true, closeUpHolds(true, w.left, now)) })
+    when('時限以內，廚師閒著', (w) => { w.first = w.next(w.left + 60) })
+    then('派他去拿掃把', (w) => { expect(w.first).toEqual({ r: 'sweep', c: 0 }) })
+    and('時限到了，他把掃把放回去以後，再怎麼問都不會又派他去拿，直接回家', (w) => { for (let t = CLOSE_UP_HOLD_MIN; t < CLOSE_UP_HOLD_MIN + 240; t++) expect(w.next(w.left + t)).toBeNull() })
   })
 })

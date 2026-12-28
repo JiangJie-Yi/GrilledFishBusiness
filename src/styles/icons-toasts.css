@@ -42,6 +42,8 @@
 /* (in from the side the view lies toward in the list (the owner's): on to a later one from the right, out to the left; back to an earlier
    one the other way) */
 .view-toast.is-from-left { animation-name: view-toast-l; }
+/* (item 2032: words to be read, not a name) */
+.view-toast.is-said { animation-duration: 3.2s; }
 .view-toast svg { color: #e6c8a0; }
 @keyframes view-toast-r {
   0% { opacity: 0; translate: 28px 0; }

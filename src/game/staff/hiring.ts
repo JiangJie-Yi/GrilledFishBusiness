@@ -2,9 +2,9 @@
 // data/people.ts, so the hiring list is never the same twice. Older hands are more skilled and tire sooner; young
 // ones are quicker and tireless but still learning. Most ask a fair wage; now and then one is a bargain, now and
 // then one asks too much.
-import { BACKGROUNDS, INTRO, JP_GIVEN, JP_SURNAMES, PAY, TO_JA, TRAITS, TW_GIVEN, TW_SURNAMES } from '@/data/people'
+import { BACKGROUNDS, INTRO, JP_GIVEN, JP_SURNAMES, PART_ALL, PART_KINDS, PAY, TO_JA, TRAITS, TW_GIVEN, TW_SURNAMES } from '@/data/people'
 import { DISHES } from '@/data/menu'
-import { fair, hireWant, SKILLS, TIER_ODDS, type Job, type Look, type Role, type SkillId, type Tier, type Worker } from '@/data/staff'
+import { fair, hireWant, PART_MOST, SKILLS, TIER_ODDS, type Job, type Look, type Role, type SkillId, type Tier, type Worker } from '@/data/staff'
 import { MIN_WAGE } from '@/data/osaka'
 import { charmOf, charmPay, charmWorth } from './charm'
 import { atCounter, counterFits, counterShift } from './counterCrew'
@@ -15,17 +15,18 @@ export type Rand = () => number
 
 /** how many come for each job at each shop: a good few to choose from for each place (the owner's: there were too few, four cooks for
  * the grill and three of the rest), the most for the grill (the cook in charge of it, the shop's own 師傅) and the floor (two places) */
-// (item 1549: the manager, one to a shop, last: drawn after the rest, the others of a game made from the same numbers are as they were)
-export const APPLICANTS: Record<Role, number> = { chef: 8, sous: 6, cashier: 8, server: 8, stock: 5, manager: 5 }
+// (item 1549: the manager, one to a shop, last: drawn after the rest, the others of a game made from the same numbers are as they were; item 2029: and the part-timers after him)
+export const APPLICANTS: Record<Role, number> = { chef: 8, sous: 6, cashier: 8, server: 8, stock: 5, manager: 5, part: 8 }
 /** how likely each job's applicants are women */
-const WOMEN: Record<Role, number> = { chef: 0.3, sous: 0.4, cashier: 0.7, server: 0.55, stock: 0.35, manager: 0.4 }
+const WOMEN: Record<Role, number> = { chef: 0.3, sous: 0.4, cashier: 0.7, server: 0.55, stock: 0.35, manager: 0.4, part: 0.5 }
 const AGES: Look['age'][] = ['young', 'middle', 'old']
-/** a special skill now and then (data/staff's SKILLS, the owner's): its quality drawn by TIER_ODDS (most have none), then one of that quality */
-export function skillDraw(rand: Rand): SkillId[] {
+/** a special skill now and then (data/staff's SKILLS, the owner's): its quality drawn by TIER_ODDS (most have none), then one of that quality (item 2029: `only`, whatever's drawn is
+ * one of these: a part-timer's is never more than a special one) */
+export function skillDraw(rand: Rand, only?: Tier): SkillId[] {
   let r = rand()
   for (const tier of ['legend', 'rare', 'elite', 'special'] as Tier[]) {
     if (r < TIER_ODDS[tier]) {
-      const of = (Object.keys(SKILLS) as SkillId[]).filter((k) => SKILLS[k].tier === tier)
+      const of = (Object.keys(SKILLS) as SkillId[]).filter((k) => SKILLS[k].tier === (only ?? tier))
       return [of[Math.floor(rand() * of.length) % of.length]]
     }
     r -= TIER_ODDS[tier]
@@ -38,6 +39,10 @@ const STATS: Record<Look['age'], { skill: [number, number]; speed: [number, numb
   middle: { skill: [60, 88], speed: [62, 90], stamina: [64, 90] },
   old: { skill: [72, 96], speed: [52, 78], stamina: [48, 74] },
 }
+
+/** (item 2029, the owner's 「較全能一些但能力值不會太高」) and of those who come for the part-timer's job, all of them young: willing, no hand to speak of yet, and some way behind the young of the
+ * other jobs at everything */
+const PART_STATS: { skill: [number, number]; speed: [number, number]; stamina: [number, number] } = { skill: [32, 55], speed: [55, 78], stamina: [60, 84] }
 
 /** how old someone of each age group is: 19-29, 30-49, 50-68 */
 const YEARS: Record<Look['age'], [number, number]> = { young: [19, 29], middle: [30, 49], old: [50, 68] }
@@ -66,6 +71,18 @@ function nameOf(rand: Rand, shop: string, female: boolean, age: Look['age']) {
   while (given[0] === given[1]) given = pick(rand, first) + pick(rand, second)
   const ja = (s: string) => [...s].map((c) => TO_JA[c] ?? c).join('')
   return { zh: sur + given, ja: `${ja(sur)} ${ja(given)}` }
+}
+
+/** their name without the surname: after the gap in a Japanese one, after the one character of a Taiwanese one */
+export const givenOf = (zh: string) => zh.slice(zh.indexOf(' ') + 1 || 1)
+/** somebody of that sex and age come to be hired, named as nobody of `taken` is, nor called as another of the lot (`given`, what they're called; item 2029: 渡辺 結衣 and 山田 結衣, one card
+ * over the other) */
+function newName(rand: Rand, shop: string, female: boolean, age: Look['age'], taken: Set<string>, given: Set<string>) {
+  let name = nameOf(rand, shop, female, age)
+  for (let tries = 0; tries < 60 && (taken.has(name.zh) || given.has(givenOf(name.zh))); tries++) name = nameOf(rand, shop, female, age)
+  taken.add(name.zh)
+  given.add(givenOf(name.zh))
+  return name
 }
 
 /** a line about them: where they're from, what they're like, and (if it's out of the ordinary) their pay */
@@ -98,7 +115,7 @@ export const statScore = (w: { skill: number; speed: number; stamina: number }) 
 type Stats = { skill: number; speed: number; stamina: number }
 const isWho = (w: Stats | Natured): w is Natured => 'years' in w && 'zh' in w
 export const wageOf = (role: Role, w: Stats | Natured, jitter = 1) =>
-  Math.max(MIN_WAGE, Math.round((fair(role, statScore(w)) * jitter * (isWho(w) ? charmPay(role, charmOf(w)) : 1)) / 5) * 5)
+  Math.min(role === 'part' ? PART_MOST : Infinity, Math.max(MIN_WAGE, Math.round((fair(role, statScore(w)) * jitter * (isWho(w) ? charmPay(role, charmOf(w)) : 1)) / 5) * 5))
 /** (item 1975) what one from a game kept before the wages were gone over is paid now: the going rate for them as it is (the manager's a full-timer's; what their charm asks, item 1945),
  * as much over it or under as theirs was drawn (makeCandidates' three per cent); a raise of theirs is their own, on top (the rota's) */
 export const wageMended = (w: Worker) => {
@@ -107,20 +124,37 @@ export const wageMended = (w: Worker) => {
 }
 /** how much more a manager's paid than before it */
 const MANAGER_WAS = 55
+/**
+ * (Item 2029) One of those who come for the part-timer's job: a student, a postgraduate or somebody on a working holiday (data/people's PART_KINDS), twenty to twenty-six. `said`: what the
+ * others of the lot have said of themselves already, so no two of them say the same
+ */
+function partTimer(rand: Rand, shop: string, taken: Set<string>, given: Set<string>, id: string, said: Set<string>): Worker {
+  const own = (list: readonly string[]) => {
+    const left = list.filter((x) => !said.has(x)), x = pick(rand, left.length ? left : list)
+    said.add(x)
+    return x
+  }
+  const female = rand() < WOMEN.part, name = newName(rand, shop, female, 'young', taken, given)
+  const stats = { skill: between(rand, PART_STATS.skill), speed: between(rand, PART_STATS.speed), stamina: between(rand, PART_STATS.stamina) }
+  const r = rand(), kind = r < PART_KINDS.student.odds ? PART_KINDS.student : r < PART_KINDS.student.odds + PART_KINDS.grad.odds ? PART_KINDS.grad : PART_KINDS.away
+  const like = own([...PART_ALL.like, ...(stats.stamina >= 74 ? PART_ALL.strong : []), ...(stats.skill < 40 ? PART_ALL.green : [])])
+  const w: Worker = { id, look: { female, age: 'young' }, ...name, role: 'part', ...stats, wage: 0, note: `${own(kind.from)}，${like}`, years: between(rand, kind.years),
+    intro: `${own(kind.why)}，${own(PART_ALL.likes)}，${own(kind.when)}。`, skills: skillDraw(rand, 'special') }
+  w.wage = wageOf('part', w, 0.97 + rand() * 0.06)
+  return w
+}
 /** how many times a day the applicants can be drawn again by hand (the dice, the owner's), on top of the new lot each day brings */
 export const ROLLS_PER_DAY = 2
 
-export function makeCandidates(shop: string, rand: Rand = Math.random, taken = new Set<string>(), prefix = `${shop}-`, roles = Object.keys(APPLICANTS) as Role[]): Worker[] {
+export function makeCandidates(shop: string, rand: Rand = Math.random, taken = new Set<string>(), prefix = `${shop}-`, roles = Object.keys(APPLICANTS) as Role[], given = new Set<string>()): Worker[] {
   const out: Worker[] = []
   for (const role of roles) {
-    const off = Math.floor(rand() * 3)
+    const off = Math.floor(rand() * 3), said = new Set<string>()
     for (let k = 0; k < APPLICANTS[role]; k++) {
+      if (role === 'part') { out.push(partTimer(rand, shop, taken, given, `${prefix}${out.length}`, said)); continue }
       // (a shop's applicants for a job cover the ages: one of each first, then any)
       const age = k < 3 ? AGES[(k + off) % 3] : pick(rand, AGES)
-      const female = rand() < WOMEN[role]
-      let name = nameOf(rand, shop, female, age)
-      for (let tries = 0; taken.has(name.zh) && tries < 20; tries++) name = nameOf(rand, shop, female, age)
-      taken.add(name.zh)
+      const female = rand() < WOMEN[role], name = newName(rand, shop, female, age, taken, given)
       const s = STATS[age]
       const stats = { skill: between(rand, s.skill), speed: between(rand, s.speed), stamina: between(rand, s.stamina) }
       // (their pay by what they're worth, give or take three per cent: no more bargains and no more chancers (the owner's))
@@ -148,18 +182,20 @@ export function makeCandidates(shop: string, rand: Rand = Math.random, taken = n
 export function refreshApplicants(shop: string, keep: (id: string) => boolean, tag: string, rand: Rand = Math.random) {
   const kept = (CANDIDATES[shop] ?? []).filter((w) => keep(w.id))
   const taken = new Set(kept.map((w) => w.zh))
-  CANDIDATES[shop] = [...kept, ...makeCandidates(shop, rand, taken, `${shop}-${tag}-`)]
+  CANDIDATES[shop] = [...kept, ...makeCandidates(shop, rand, taken, `${shop}-${tag}-`, undefined, new Set(kept.map((w) => givenOf(w.zh))))]
 }
 
 /**
  * (item 1549) A game kept from before a job was made (the manager, 掌櫃): its applicants, as kept, with that job's come in too (none of them before; they'd
  * have come with the next day's lot): those kept all there, as they were and first (the staff taken on are some of them), the new ones named apart from
- * them, their ids their own (`tag`). The same list back if every job has some
+ * them, their ids their own (`tag`, and the job: item 2029, the part-timers came in with the ids a game that had the manager's let in by the same tag had given his already). The same
+ * list back if every job has some
  */
 export function withRoles(shop: string, list: readonly Worker[], tag: string, rand: Rand = Math.random): Worker[] {
   const missing = (Object.keys(APPLICANTS) as Role[]).filter((r) => !list.some((w) => w.role === r))
   if (!missing.length) return list as Worker[]
-  return [...list, ...makeCandidates(shop, rand, new Set(list.map((w) => w.zh)), `${shop}-${tag}-`, missing)]
+  const taken = new Set(list.map((w) => w.zh)), given = new Set(list.map((w) => givenOf(w.zh)))
+  return [...list, ...missing.flatMap((r) => makeCandidates(shop, rand, taken, `${shop}-${tag}-${r}-`, [r], given))]
 }
 
 /** this game's applicants at every shop (made once, when the page loads: a new game, a new lot; a new lot each day after, refreshApplicants) */

@@ -8,6 +8,7 @@
 // moved copy. Taken off its plate (eaten and put back on the order, binned, kept warm in the bowl), it's drawn from the model's own geometry
 // again, as every other portion is. No new material, so no new shader program (the copy has the very attributes the model's has).
 import * as THREE from 'three'
+import { SERVED_SHAPES } from '@/data/servedShapes'
 import { chunkLabels, layOff, scaleRoom, type Chunk, type LayRoom } from '@/game/service/offSkewer'
 import { TEETH, type Bites } from './foodLook'
 import type { Piece } from './piece'
@@ -80,9 +81,9 @@ export function unlayCopy(node: THREE.Object3D) {
   })
 }
 
-/** a piece's chunks, as the model has them (one kind's, worked out once): null where it's one piece of food, or has no stick */
+/** a piece's chunks, as the model has them (one kind's, worked out once): null where it's one piece of food (item 2024: or laid as one, the menu's `asOne`), or has no stick */
 function labelsOf(p: Piece) {
-  if (!p.sticks.length || p.loose || !p.food.length || p.puffs.length) return null
+  if (!p.sticks.length || p.loose || !p.food.length || p.puffs.length || SERVED_SHAPES[p.id]?.chunks === 1) return null
   const first = p.food[0].geometry
   if (LABELS.has(first)) return LABELS.get(first) ?? null
   p.node.updateWorldMatrix(true, true)

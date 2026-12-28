@@ -2,10 +2,11 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { OPEN_AT } from '@/game/world/hours'
 import { needOf, takeNeed, type Entry, type Stock } from '@/game/money/economy'
+import { riceIn } from '@/game/kitchen/riceKinds'
 import { coldOil, coversIn, fryerOn, OIL_COVERS, OIL_READY, oilStep } from '@/game/kitchen/gas'
 import { soupDay, soupIn, soupOver, soupTipped } from '@/game/kitchen/soup'
-import { CARE_OWNER, CARE_WAITS, careByItself, careFirst, careWho, counterWants, endsFor, oilCovered, OWNER_SETS, potShut, type CareCook, type CounterSeen } from '@/game/service/counterCare'
-import { careAct, careBack, careHand, careMan, carePlan, careSoupRuns, careThing, careWater, COUNTER, ELSEWHERE, endBy, endPlan, onThing, PAIL, POT, restOf, THINGS, type CarePlan, type Ends } from '@/game/staff/counterRound'
+import { CARE_OWNER, CARE_WAITS, careByItself, careFirst, careWho, counterWants, endsFor, oilCovered, OWNER_SETS, potShut, tapWanted, type CareCook, type CounterSeen } from '@/game/service/counterCare'
+import { careAct, careBack, careHand, careMan, carePlan, careSoupRuns, careThing, careWater, COUNTER, ELSEWHERE, endBy, endPlan, GAS_DOOR, GAS_TAP, onThing, PAIL, POT, restOf, tapPlan, THINGS, type CarePlan, type Ends } from '@/game/staff/counterRound'
 import { PREP_TRAY } from '@/shops/grill/bar'
 
 const shut: CounterSeen = { open: false, closing: false, leaving: false, done: false, cooks: 0, minute: 9 * 60 + 24 }, night: CounterSeen = { ...shut, open: true, cooks: 2, minute: 23 * 60 }
@@ -93,14 +94,15 @@ feature('收店後飯糰台不留食材，開店前再擺出來（第 1972 項�
     then('帶走三顆，剛好少三份的料', () => {
       const one: Entry = { key: '', shop: 'grilledfish', name: '', ja: '', price: 0, parts: Array.from({ length: 3 }, () => ({ id: 'Onigiri', dabs: [], name: '', ja: '' })) } as Entry
       const need = needOf(one), had: Stock = Object.fromEntries(Object.entries(need).map(([k, q]) => [k, q + 7])), left = takeNeed(had, need)!
-      expect(need.Onigiri).toBe(3)
+      // (item 2021: by the weight of its rice, 50 g each: 0.6 of the stock's portions)
+      expect(need.Onigiri).toBeCloseTo(3 * riceIn('Onigiri'), 9)
       for (const k of Object.keys(need)) expect(left[k], k).toBe(7)
     })
   })
 })
 
 feature('收店後油鍋、湯鍋也蓋起來（第 1989 項）', () => {
-  const all: Ends = { soup: 10, pot: true, fryer: true, rests: 0 }
+  const all: Ends = { soup: 10, pot: true, fryer: true, rests: 0, tap: true }
   /** the whole round with both of them in it: a pot of soup left, none left with the oil hot yet, set out; and each by itself */
   const rounds = () => [carePlan(true, 0, PREP_TRAY, all), carePlan(true, 3, PREP_TRAY, { ...all, soup: 0, rests: 40 }), carePlan(false, 0, PREP_TRAY, all)], alone = () => [true, false].flatMap((fryer) => [endPlan(fryer, true), endPlan(fryer, false)])
   /** the first moment a thing's off its place */
@@ -111,7 +113,7 @@ feature('收店後油鍋、湯鍋也蓋起來（第 1989 項）', () => {
     and('開店前把料理台擺出來，兩個都打開', () => { expect(oilCovered({ out: true, frying: false, lifted: false })).toBe(false); expect(potShut({ out: true, soup: 0, lidOff: false })).toBe(false) })
     and('收的那一輪做完，籃子在滴油架上、兩個蓋子都在鍋上、湯杓在鍋蓋上；擺出來剛好相反', () => rounds().concat(alone()).forEach((p) => {
       for (const th of ELSEWHERE) {
-        const seen = /basket|cover/.test(th) ? p.ends.fryer : p.ends.pot
+        const seen = /basket|cover/.test(th) ? p.ends.fryer : /gas/.test(th) ? p.ends.tap : p.ends.pot
         const from = careThing(p, 0, th, row()), to = careThing(p, p.lasts, th, row()), a = restOf(th, !p.away, PREP_TRAY), b = seen ? restOf(th, p.away, PREP_TRAY) : a
         // (the pot come round a whole turn with him is as it was)
         const round = (x: number, c: number) => (c >= 4 && c <= 6 ? Math.atan2(Math.sin(x), Math.cos(x)) : x)
@@ -149,10 +151,10 @@ feature('收店後油鍋、湯鍋也蓋起來（第 1989 項）', () => {
     // (business days: past midnight, still the evening's)
     const tonight = soupDay({ open: true, day: 6, evening: 5, last: 5 }), forNext = soupDay({ open: false, day: 6, evening: 6, last: 5 }), atNight = soupDay({ open: false, day: 6, evening: 5, last: 5 })
     given('第 5 天晚上煮的湯，過了午夜收店', () => { expect(tonight).toBe(5) })
-    then('今晚的已經賣完一輪，要倒掉，鍋子蓋起來', () => { expect(soupOver(tonight, { evening: 5, last: 5 })).toBe(true); expect(endsFor(true, { soup: 7, over: true, oil: 40, covered: false, shut: false })).toEqual({ soup: 7, pot: true, fryer: true, rests: 0 }) })
+    then('今晚的已經賣完一輪，要倒掉，鍋子蓋起來', () => { expect(soupOver(tonight, { evening: 5, last: 5 })).toBe(true); expect(endsFor(true, { soup: 7, over: true, oil: 40, covered: false, shut: false, tap: true, fire: false })).toEqual({ soup: 7, pot: true, fryer: true, rests: 0, tap: true }) })
     but('老闆隔天下午先煮的是當天晚上要用的，不倒、不蓋', () => {
       for (const pot of [forNext, atNight]) { expect(pot).toBe(6); expect(soupOver(pot, { evening: 5, last: 5 })).toBe(false); expect(soupOver(pot, { evening: 6, last: 5 })).toBe(false) }
-      expect(endsFor(true, { soup: 12, over: false, oil: 40, covered: false, shut: false })).toMatchObject({ soup: 0, pot: false })
+      expect(endsFor(true, { soup: 12, over: false, oil: 40, covered: false, shut: false, tap: true, fire: false })).toMatchObject({ soup: 0, pot: false })
       expect(potShut({ out: false, soup: 12, lidOff: false })).toBe(false)
     })
     and('那天沒開店，隔天就不能用了', () => { expect(soupOver(forNext, { evening: 7, last: 5 })).toBe(true) })
@@ -233,6 +235,49 @@ feature('收店後油鍋、湯鍋也蓋起來（第 1989 項）', () => {
       careMan(p, 0, m)
       through(p, (t) => { careMan(p, t, n); expect(Math.hypot(n[1] - m[1], n[2] - m[2]) * 60).toBeLessThan(3); for (let c = 1; c < 5; c++) m[c] = n[c] })
     }))
-    and('多這兩件，收一趟不超過四十八秒，擺一趟不超過二十五秒', () => { const [a, , out] = rounds(); expect(a.lasts).toBeLessThan(48); expect(out.lasts).toBeLessThan(25) })
+    and('多這兩件和瓦斯栓（第 2003 項），收一趟不超過五十秒，擺一趟不超過二十八秒', () => { const [a, , out] = rounds(); expect(a.lasts).toBeLessThan(50); expect(out.lasts).toBeLessThan(28) })
+  })
+})
+
+// (item 2003, the owner's 「瓦斯開關要牽線移到櫃子下面，且能手動開關。」)
+feature('湯鍋的瓦斯栓在下面的櫃子裡：收店關上，開店前打開（第 2003 項）', () => {
+  const only: Ends = { soup: 0, pot: false, fryer: false, rests: 0, tap: true }, trips = () => [carePlan(true, 0, PREP_TRAY, only), carePlan(false, 0, PREP_TRAY, only), tapPlan(false), tapPlan(true)]
+  const doorAt = (p: CarePlan, t: number) => -careThing(p, t, 'gasDoor', row())[5], handle = (p: CarePlan, t: number) => careThing(p, t, 'gasTap', row())
+  scenario('什麼時候要轉它', ({ then, and, but }) => {
+    const s = { soup: 0, over: false, oil: 24, covered: true, shut: true, tap: true, fire: false }
+    then('收店時關上，開店前擺料理台的時候打開', () => { expect(endsFor(true, s).tap).toBe(true); expect(endsFor(false, { ...s, tap: false }).tap).toBe(true) })
+    but('已經是那樣了，就不用再彎腰去轉', () => { expect(endsFor(true, { ...s, tap: false }).tap).toBe(false); expect(endsFor(false, s).tap).toBe(false) })
+    and('老闆先煮的湯還要加熱，就先不關', () => { expect(endsFor(true, { ...s, soup: 12, fire: true }).tap).toBe(false) })
+  })
+  scenario('營業中被關掉了，湯又要用火', ({ given, then, and, but }) => {
+    const s = { open: true, leaving: false, out: true, tap: false, fire: true }
+    given('料理台擺好了，鍋裡有湯', () => {})
+    then('就有人過去把它打開，不會卡著出不了湯', () => { expect(tapWanted(s)).toBe(true) })
+    but('爐子自己的旋鈕關著、鍋子空的、要打烊走人，或店沒開，就隨它', () => { for (const w of [{ fire: false }, { leaving: true }, { open: false }, { out: false }, { tap: true }]) expect(tapWanted({ ...s, ...w })).toBe(false) })
+    and('去開的那一趟只碰櫃門和瓦斯栓，檯面上的東西一樣都不動，五秒內做完', () => [tapPlan(false), tapPlan(true)].forEach((p) => {
+      expect(p.aside).toBe(true); expect(p.away).toBe(false); expect(p.lasts).toBeLessThan(5)
+      for (const th of [...THINGS, ...ELSEWHERE]) if (!/gas/.test(th)) through(p, (t) => { expect(careThing(p, t, th, row()).slice(1), th).toEqual(restOf(th, false, { x: 0, up: 0, z: [0, 0, 0], turn: [0, 0, 0] }).slice(1)) }, 0.25)
+    }))
+    and('櫃門本來就開著，就直接轉，轉完順手關上', () => { const p = tapPlan(true); expect(doorAt(p, 0)).toBeCloseTo(GAS_DOOR.open, 5); expect(doorAt(p, p.lasts)).toBeCloseTo(0, 5); expect(p.lasts).toBeLessThan(tapPlan(false).lasts) })
+  })
+  scenario('是人打開櫃門、伸手下去轉的', ({ then, and }) => {
+    then('一開始是關的，做完就開了；收店剛好相反', () => trips().forEach((p) => { expect(handle(p, 0)[6]).toBeCloseTo(p.away ? 0 : GAS_TAP.shut, 5); expect(handle(p, p.lasts)[6]).toBeCloseTo(p.away ? GAS_TAP.shut : 0, 5) }))
+    and('把手轉到一半的那一刻，瓦斯才開或關', () => trips().forEach((p) => { expect(handle(p, p.cock)[6]).toBeCloseTo(GAS_TAP.shut / 2, 1) }))
+    and('櫃門全開了才轉，轉好了才關門', () => trips().forEach((p) => { through(p, (t) => { const k = handle(p, t)[6]; if (k > 0.001 && k < GAS_TAP.shut - 0.001) expect(doorAt(p, t), t.toFixed(2)).toBeCloseTo(GAS_DOOR.open, 2) }) }))
+    and('門在動的時候左手拉著它的把手，栓在轉的時候右手握著它', () => trips().forEach((p) => {
+      const at = [0, 0, 0], hand = [0, 0, 0], a = row(), b = row()
+      for (const [th, right, x, y, z] of [['gasDoor', false, 0.607, 0.622, 0.065], ['gasTap', true, 0, -0.075, 0.02]] as const) {
+        careThing(p, 0, th, a)
+        through(p, (t) => {
+          careThing(p, t, th, b)
+          if (Math.abs(b[5] - a[5]) + Math.abs(b[6] - a[6]) > 0.004) { careHand(p, t, right, hand); onThing(b, x, y, z, at); expect(apart(hand, at), `${p.away ? '關' : '開'} ${th} ${t.toFixed(2)}`).toBeLessThan(0.02) }
+          for (let c = 0; c < 8; c++) a[c] = b[c]
+        })
+      }
+    }))
+    and('手不穿過檯面：低於檯面的時候，不是在櫃子前面就是在開著的櫃子裡', () => trips().concat(carePlan(true, 0, PREP_TRAY, { soup: 6, pot: true, fryer: true, rests: 0, tap: true })).forEach((p) => {
+      const hand = [0, 0, 0]
+      through(p, (t) => { for (const right of [true, false]) { careHand(p, t, right, hand); const [, y, z] = hand; if (y < COUNTER.top - 0.01 && y > 0.78 && careAct(p, t, { name: '', k: 0 }).name.startsWith('gas')) expect(z, `${right} ${t.toFixed(2)}`).toBeGreaterThan(COUNTER.front) } })
+    }))
   })
 })

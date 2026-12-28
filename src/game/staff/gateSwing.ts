@@ -14,10 +14,10 @@ export const GATE_SWING = {
   /** half a body (the bar's units): this far past a leaf's reach from its hinge, or across its line on the other side, one's still in its way
    * as it swings back shut */
   body: 0.25,
-  /** a gate that swings out only, come at from the floor along a way through it (the bar's units, along that way, short of its line): called
-   * for (pulled open toward them) from this far, and stood at this far while it opens (past its leaf's reach from its middle and half a body),
-   * till it's this much of the way open */
-  call: 1.3, stand: 0.8, open: 0.95,
+  /** a gate that swings out only, come at from the floor along a way through it (the bar's units, along that way, short of where its leaf hangs):
+   * stood at this far while it opens (past its leaf's reach from its middle and half a body; item 2026: drawn open by their own hand from there,
+   * game/staff/gateShove's DRAW), till it's this much of the way open */
+  stand: 0.76, open: 0.95,
   /** how much of its speed a leaf keeps bouncing off the stop on its kitchen's side */
   bounce: 0.3,
 } as const
@@ -52,6 +52,11 @@ export const leafTo = (side: number, end: number, open: number, out?: number) =>
  * heads (`plate`)
  */
 export const GATE_LEAF = { thick: 0.03, foot: 0.095, top: 0.40, edge: 0.007, post: 0.006, axis: 0.007, plate: 0.006 } as const
+/** (item 2026) how far to the floor's side of its gate's line (the middle of the counter's base: bar's gateOf) a leaf's hung as it's made; and how far from the leaf one is, `to` short of that line, come at
+ * from `side` of it (+ the kitchen's), it hung `hung` to the floor's side of it as it's been put since (edit.ts: both have been moved in toward the kitchen past that line; bar's GATE_SHOVE has it): a hand
+ * reaches for the leaf, not for the line */
+export const LEAF_OUT = 0.07
+export const toLeaf = (to: number, side: number, hung: number) => to + (side > 0 ? hung : -hung)
 
 /**
  * The line a leaf turns about at `ang` (rad, its own turn: three.js's about y; `end` its counter's end, a leaf turned `end`'s way swings toward

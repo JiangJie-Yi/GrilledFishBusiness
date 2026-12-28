@@ -21,7 +21,9 @@ export const BOND_START = 50
 // (item 1694, the owner's 「員工表現不好的時候，老闆會念他，而且這會影響老闆和員工之間的關係。」: told off by the owner (game/staff/scold),
 // scold; a second time the same day, nag, harder to take; worn out and nodding off, only a word (chide); his word of thanks after a rush got
 // through, cheer)
-export const BOND_DELTA = { praise: 3, meal: 6, trip: 14, rested: 1, overwork: -2, worn: -3, unpaid: -8, wasted: -2, chide: -2, scold: -4, nag: -6, cheer: 2 } as const
+// (item 2032, the owner's 「烤給員工犒賞(提升親密值)」: a rare fish off the market grilled for them, feast; what was left of one, had after closing, supper: game/staff/crewTreat)
+export const BOND_DELTA = { praise: 3, meal: 6, trip: 14, rested: 1, overwork: -2, worn: -3, unpaid: -8, wasted: -2, chide: -2, scold: -4, nag: -6, cheer: 2, treat: 1,
+  feast: 4, supper: 1 } as const
 export type BondEvent = keyof typeof BOND_DELTA
 /** the most praise counts for, a day (a second word the same day is just words) */
 export const PRAISE_PER_DAY = 1

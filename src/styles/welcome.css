@@ -403,23 +403,51 @@
 /* (item 348) a customer getting cross: the button to see to them under their label, its three ways beside it; pointed at and clicked (the label
    itself lets the pointer through) */
 .g3-label .calm { display: inline-flex; gap: 4px; align-items: center; pointer-events: auto; }
-.g3-label .calm button {
+.g3-label .calm-btn,
+.g3-label .calm-opt,
+.g3-label .calm-strip {
+  display: inline-flex;
+  align-items: center;
   border: 0;
   border-radius: 999px;
   padding: 4px 10px;
   font: 700 12px/1 var(--brush);
   white-space: nowrap;
-  cursor: pointer;
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
-  transition: transform 0.12s ease-out, filter 0.12s ease-out;
 }
-.g3-label .calm-btn { background: #e8823a; color: #fff; animation: calm-pop 0.36s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.g3-label .calm button { cursor: pointer; transition: transform 0.12s ease-out, filter 0.12s ease-out; }
+.g3-label .calm-btn { padding: 2px 10px 2px 3px; gap: 4px; background: #e8823a; color: #fff; animation: calm-pop 0.36s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
 .g3-label .calm-btn[aria-expanded='true'] { background: #c4612a; }
 .g3-label .calm-opt { background: #fffaf0; color: #3b2a20; animation: calm-pop 0.28s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
 .g3-label .calm button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
 .g3-label .calm button:active:not(:disabled) { transform: none; filter: brightness(0.9); transition-duration: 0s; }
 .g3-label .calm-opt:disabled { opacity: 0.55; cursor: default; }
 @keyframes calm-pop { from { scale: 0.6; opacity: 0; } }
+/* (item 2023, the owner's 「這邊給個回饋感不夠」) one of the ways pressed: it goes down and lights, the others fold away toward it (calmStrip's FOLD_MS) */
+.g3-label .calm-opt.is-picked { background: #c4612a; color: #fff; animation: calm-press 0.17s ease-out both; }
+.g3-label .calm .is-off { overflow: hidden; pointer-events: none; animation: calm-fold 0.14s ease-in both; }
+@keyframes calm-press { 40% { scale: 0.88; } to { scale: 0.97; } }
+@keyframes calm-fold { from { max-width: 260px; } to { max-width: 0; padding-inline: 0; margin-inline: -2px; opacity: 0; } }
+/* and in their place how it's going: how much of their patience is left, its steps (done, now, to come), what's come back up off the ring */
+.g3-label .calm-strip { position: relative; gap: 3px; padding: 2px 9px 2px 3px; background: #fffaf0; color: #3b2a20; font-size: 11px; animation: calm-pop 0.22s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.g3-label .calm-strip b { display: inline-flex; align-items: center; gap: 2px; padding: 3px 2px; border-radius: 999px; opacity: 0.55; }
+.g3-label .calm-strip b.is-now { padding: 3px 7px; background: #c4612a; color: #fff; opacity: 1; animation: calm-now 0.7s ease-in-out infinite alternate; }
+.g3-label .calm-strip b.is-was { color: #39752b; opacity: 1; }
+.g3-label .calm-strip .calm-to { opacity: 0.4; }
+.g3-label .calm-strip.is-done { animation: calm-gone 0.3s ease-in 1.35s both; }
+@keyframes calm-now { to { filter: brightness(1.22); } }
+@keyframes calm-gone { to { translate: 0 -5px; opacity: 0; } }
+.g3-label .calm-ring { position: relative; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #fffaf0; color: var(--ring); }
+.g3-label .calm-ring.is-high { --ring: #4c8f3a; }
+.g3-label .calm-ring.is-mid { --ring: #d9791f; }
+.g3-label .calm-ring.is-low { --ring: #cf3f2a; }
+.g3-label .calm-ring > svg:first-child { position: absolute; inset: 0; rotate: -90deg; }
+.g3-label .calm-ring circle { fill: none; stroke: rgb(59 42 32 / 0.16); stroke-width: 2.6; }
+.g3-label .calm-ring circle + circle { stroke: var(--ring); stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: var(--gone); transition: stroke-dashoffset 0.4s; animation: calm-fill 0.9s 0.12s cubic-bezier(0.3, 0.1, 0.2, 1) backwards; }
+@keyframes calm-fill { from { stroke-dashoffset: var(--was); } }
+.g3-label .calm-plus { position: absolute; left: 13px; bottom: 100%; translate: -50% 0; color: #fff; font: 700 14px/1 var(--brush); font-style: normal; text-shadow: 0 0 3px #2f6a22, 0 0 3px #2f6a22, 0 1px 2px #2f6a22; pointer-events: none; animation: calm-plus 1.15s ease-out both; }
+@keyframes calm-plus { from { translate: -50% 6px; opacity: 0; scale: 0.7; } 18% { translate: -50% -2px; opacity: 1; scale: 1.12; } 30% { scale: 1; } 65% { opacity: 1; } to { translate: -50% -20px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .g3-label .calm-strip b.is-now { animation: none; } }
 
 /* (item 348) one of the staff clicked in the room: the owner's ways with them, by the pointer */
 .staff-pop {
@@ -439,7 +467,9 @@
 .staff-pop-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: #6a4a2a; white-space: nowrap; }
 .staff-pop-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .staff-pop-acts { display: flex; gap: 6px; }
+/* (item 2001: sharing the card's whole width between them, two of them or three) */
 .staff-pop-acts > button {
+  flex: 1 1 auto;
   padding: 6px 12px;
   border: 0;
   border-radius: 8px;
@@ -450,6 +480,7 @@
   cursor: pointer;
 }
 .staff-pop-acts > button + button { background: #c4612a; }
+.staff-pop-acts > button + button + button { background: #2f5d8a; }
 .staff-pop-acts > button:hover:not(:disabled) { filter: brightness(1.1); }
 .staff-pop-acts > button:disabled { opacity: 0.45; cursor: default; }
 /* (items 770, 796) off duty: a note, and after work's things, two a row, in the evening's indigo */
@@ -509,16 +540,28 @@
 .sheet-att .is-none { background: rgb(196 68 47 / 0.14); color: #a5331f; }
 .sheet-att button:hover { border-color: rgb(90 61 40 / 0.4); }
 .sheet-att button[aria-pressed='true'] { border-color: currentcolor; }
-.sheet-how { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; padding-top: 7px; border-top: 1px dashed rgb(90 61 40 / 0.3); }
-.sheet-bar { display: grid; grid-template-columns: auto 1fr 20px; align-items: center; gap: 6px; font-size: 12px; }
-.sheet-bar i { height: 5px; border-radius: 3px; background: rgb(90 61 40 / 0.16); overflow: hidden; }
-.sheet-bar b { display: block; height: 100%; background: #b08a4e; }
-.sheet-bar.is-spirit b { background: #5fa040; }
-.sheet-bar.is-low b { background: #d49a2a; }
-.sheet-bar.is-worn b { background: #c4442f; }
-.sheet-bar.is-bond b { background: #d0607a; }
-.sheet-bar em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
-.sheet-stage { display: inline-flex; align-items: center; gap: 4px; color: #b0405c; font-size: 12px; }
+/* (item 2001) how they are: the two a line each, name, bar, number and word in the same four columns; what they can do: five alike in a row, on the ground their days are on */
+.sheet-how { display: grid; gap: 6px; padding-top: 8px; border-top: 1px dashed rgb(90 61 40 / 0.3); }
+.sheet-state { display: grid; grid-template-columns: auto 1fr auto auto; gap: 5px 9px; margin-bottom: 3px; }
+.sheet-state > span { --st: #5fa040; --st-ink: #3d7426; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; line-height: 1.2; }
+.sheet-state > .is-low { --st: #d49a2a; --st-ink: #875c0a; }
+.sheet-state > .is-worn { --st: #c4442f; --st-ink: #a5331f; }
+.sheet-state > .is-bond { --st: #d0607a; --st-ink: #a83a56; }
+.sheet-state i, .sheet-skills i { height: 6px; border-radius: 3px; background: rgb(90 61 40 / 0.16); overflow: hidden; }
+.sheet-state i b { display: block; height: 100%; background: var(--st); }
+.sheet-state em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.sheet-state em s { font-size: 0.8em; font-weight: 500; text-decoration: none; opacity: 0.75; }
+.sheet-state small { color: var(--st-ink); }
+.sheet-skills { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; padding: 0; list-style: none; }
+.sheet-skills li { --sk: #b08a4e; display: grid; justify-items: center; gap: 2px; padding: 4px 7px 7px; border-radius: 6px; background: rgb(90 61 40 / 0.08); }
+.sheet-skills li.is-high { --sk: #c4442f; }
+.sheet-skills li.is-low { --sk: #a9a093; }
+.sheet-skills small { font-size: 11px; }
+.sheet-skills b { font-size: 16px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sheet-skills .is-high b { color: #a8351f; }
+.sheet-skills .is-low b { color: #7a6c5e; }
+.sheet-skills i { width: 100%; height: 5px; margin-top: 2px; }
+.sheet-skills s { display: block; height: 100%; background: var(--sk); }
 
 .g3-label .mood-face {
   width: 22px;

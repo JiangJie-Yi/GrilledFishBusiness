@@ -10,6 +10,7 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { askDrinks, askedLeft, DRINK_ASK, DRINK_BACK, DRINK_FRIDGE_TEMP, DRINKS, FRIDGE_STOCK, FRIDGE_UNITS, placesOf, pressDrinkTemp, SHOP_PURSE, type DrinkId } from '@/shops/grill/bar'
 import { DRINK_MAX, DRINK_MIN, servedWarm } from '@/game/stock/fridgeTemp'
 import { drinksAt } from '@/shops/grill/dining/drinkChill'
+import { PART_STOCK } from '@/shops/grill/guestbar/partStock'
 import { Glyph } from '@/ui/art/GameIcons'
 import { money } from '@/data/currency'
 
@@ -148,7 +149,7 @@ export function DrinkStockBody({ lang }: { lang: Lang }) {
                 const out = c.have <= 0
                 const cost = caseCost(id)
                 return (
-                  <div key={id} className={`chiller-bin drink-bin${out ? ' is-out' : ''}`}
+                  <div key={id} data-id={id} className={`chiller-bin drink-bin${out ? ' is-out' : ''}`}
                     aria-label={`${name}：${tl(lang, '櫃中', '庫内', 'in the fridge')} ${c.have}/${c.places}，${tl(lang, '後場', 'バック', 'in the back')} ${back}`}>
                     <span className="chiller-bin-head"><DrinkIcon d={d} /><FitLine className="chiller-bin-name">{name}</FitLine></span>
                     <span className="drink-bin-sub">{tl(lang, `一箱 ${CASE_SIZE[id]} 瓶`, `1ケース ${CASE_SIZE[id]}本`, `${CASE_SIZE[id]} a case`)}</span>
@@ -185,9 +186,9 @@ export function DrinkStockBody({ lang }: { lang: Lang }) {
         ))}
       </div>
       <footer className="drink-stock-foot">
-        {/* (who's bringing them: the stock keeper, or, none in the shop, put in one at a time) */}
+        {/* (who's bringing them: the stock keeper, or, him not in, a part-timer (item 2029); neither in the shop, put in one at a time) */}
         {anyAsked && (
-          <span className="drink-ask" role="status"><i aria-hidden="true" />{DRINK_ASK.keeper ? tl(lang, '倉儲補貨中', '倉庫係が補充中', 'The stock keeper is on it')
+          <span className="drink-ask" role="status"><i aria-hidden="true" />{DRINK_ASK.keeper ? (PART_STOCK.id ? tl(lang, '工讀生補貨中', 'アルバイトが補充中', 'The part-timer is on it') : tl(lang, '倉儲補貨中', '倉庫係が補充中', 'The stock keeper is on it'))
             : tl(lang, '後場補貨中', 'バックから補充中', 'Coming from the back')}<b>{tl(lang, `還差 ${asking} 瓶`, `あと ${asking} 本`, `${asking} to go`)}</b></span>
         )}
         <button type="button" className={`tally-restock${anyAsked ? ' is-asked' : ''}`} disabled={!anyToFill && !anyAsked} onClick={() => ask()}>

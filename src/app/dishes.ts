@@ -1,4 +1,5 @@
 import { DISHES, type Dish as DishInfo } from '@/data/menu'
+import { SPECIAL_IDS, specialItem } from '@/data/specialFish'
 import { RING_SLOTS } from '@/game/kitchen/fireSlots'
 
 // distance between dishes on the carousel
@@ -7,8 +8,12 @@ export const SPACING = 6
 export const FIRE_CAPACITY = RING_SLOTS
 
 export const ITEM_IDS = Object.fromEntries(DISHES.map((d) => [d.id, d.items.map((it) => it.id)]))
-/** every menu item by id (for its calories when it's eaten) */
-export const ALL_ITEMS = new Map(DISHES.flatMap((d) => d.items.map((it) => [it.id, it] as const)))
+/** (item 2032) and what may be on the cook's table and the fire: those, and the market's rare fish */
+export const TABLE_IDS = Object.fromEntries(DISHES.map((d) => [d.id, d.roast ? [...ITEM_IDS[d.id], ...SPECIAL_IDS] : ITEM_IDS[d.id]]))
+/** the rare fish's model, taken into the grill's own (scene/props/Dish's `also`), each standing at the fire as the mackerel does */
+export const RARE_FISH = { url: import.meta.env.BASE_URL + 'models/marketFish.glb', like: 'Mackerel' }
+/** every menu item by id (for its calories when it's eaten), the market's rare fish with them */
+export const ALL_ITEMS = new Map([...DISHES.flatMap((d) => d.items), ...SPECIAL_IDS.map((id) => specialItem(id)! as DishInfo['items'][number])].map((it) => [it.id, it] as const))
 /** a comfortably full adult meal, and how fast it settles */
 export const FULL_KCAL = 1500
 export const DIGEST_KCAL_PER_SEC = 1.2
@@ -51,8 +56,3 @@ export const orderedBase = (dish: DishInfo, order: Record<string, number>) => di
 
 /** The stage's centre and size in canvas pixels (the canvas fills the whole app). */
 export type Frame = { cx: number; cy: number; w: number; h: number }
-
-/** the sake offered at the shrine stands (and brings its extra custom) this long (ms) */
-export const OMIKI_MS = 180000
-/** what offering the sake costs (NT$) */
-export const OFFERING_COST = 1000

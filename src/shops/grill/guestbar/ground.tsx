@@ -23,6 +23,8 @@ import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { FOLIAGE } from '@/scene/props/foliage'
+import { TUFT_FOOT, TUFT_KINDS, TUFT_SIZE, grassGeometry } from './grass'
 import { curbStones, earthSquare, frontBed, groundPlan, type PlinthPlan, type Rect, type Run } from '@/game/world/groundLayout'
 import { DEEPER } from '@/game/world/yard'
 import { groundWet, inWater, PUDDLE_POOLS, puddleLine, puddleWater, ringsFor, ringsStep, splashes, type PuddleWater } from '@/game/world/puddles'
@@ -71,7 +73,7 @@ const DOOR_POT = { x: [0.118, 0.365], z: [0.051, 0.299] }, POT_PAD = 0.06
  * front, kept as it was); its picture's pixels to a unit. Its edge square (item 765, the owner's 「泥土地必須要方的」: rounded, blurred and
  * ragged with blobs before), straight along each side and square at each corner; soft (item 779, the owner's 「泥土地要有點柔邊」: crisp
  * to a pixel, a darker tamped line round it, since item 765): faded out over EARTH_SOFT each side of its outline */
-// (item 1083, the owner's 「我需要泥土地有點厚度」: its edge as solid as its side under it (EARTH_DEPTH), soft over a pixel or so, not faded
+// (item 1083, the owner's 「我需要泥土地有點厚度」: its edge as solid as its side under it (guestbar/groundCut), soft over a pixel or so, not faded
 // out over 4.4 cm as item 779 had it)
 const EARTH_REACH = 0.42, EARTH_BAND = 0.36, EARTH_FADE = 0.04, EARTH_PX = 96, EARTH_SOFT = 0.012
 /** (item 828, the owner's 「然後到最外圍就稍微淡些」) its outermost band lighter: how wide, and how much paler at its very edge (item 1083: it
@@ -475,208 +477,17 @@ GRAVEL_MAT.name = 'ShopGravel'
  */
 const STONE_MAT = new THREE.MeshToonMaterial({ map: graniteDetail(), vertexColors: true })
 STONE_MAT.name = 'ShopCurb'
-/**
- * (item 1083, the owner's 「草可以細緻、自然、多元些」: one kind it was, mondo grass, its blades thick) the grass's kinds side by side, each a
- * quarter of the picture (TUFT_KINDS): 0 mondo grass (竜のひげ: narrow dark blades arching out, finer and more of them than before), 1 fine
- * wild grass (thin, paler, nearer upright, a few seed heads), 2 clover (シロツメクサ: round leaflets in threes on short stalks, a white
- * flower or two over them), 3 foxtail (エノコログサ: thin stems nodding under fuzzy seed heads, blades at their foot); clear between
- */
-const TUFT_KINDS = 4
-const TUFT_TEX = signTexture(512, 128, (g) => {
-  g.clearRect(0, 0, 512, 128)
-  const rnd = seeded(726)
-  const blade = (x0: number, base: number, lean: number, h: number, w0: number, c0: string, c1: string, c2: string) => {
-    const tipX = base + lean * h * 0.62, tipY = 128 - h, cx = base + lean * h * 0.2, cy = 128 - h * 0.72
-    const grad = g.createLinearGradient(0, 128, 0, tipY)
-    grad.addColorStop(0, c0); grad.addColorStop(0.55, c1); grad.addColorStop(1, c2)
-    g.fillStyle = grad
-    g.beginPath()
-    g.moveTo(x0 + base - w0 / 2, 128)
-    g.quadraticCurveTo(x0 + cx - w0 * 0.45, cy, x0 + tipX, tipY)
-    g.quadraticCurveTo(x0 + cx + w0 * 0.45, cy, x0 + base + w0 / 2, 128)
-    g.closePath(); g.fill()
-    return [x0 + tipX, tipY] as const
-  }
-  // (0: mondo grass)
-  for (let i = 0; i < 26; i++) blade(0, 64 + (rnd() - 0.5) * 22, (rnd() - 0.5) * 1.8, 58 + rnd() * 62, 2.2 + rnd() * 1.2, '#1b3317', '#2d5427', i % 3 ? '#4b7a3c' : '#6a9552')
-  // (1: fine wild grass, a seed head up the tip of every sixth blade)
-  for (let i = 0; i < 34; i++) {
-    const lean = (rnd() - 0.5) * 1.1
-    const [tx, ty] = blade(128, 64 + (rnd() - 0.5) * 30, lean, 40 + rnd() * 80, 1.3 + rnd() * 0.9, '#2f4a1f', '#5a7f35', i % 2 ? '#93ad5a' : '#7fa04a')
-    if (i % 6 === 0) {
-      g.fillStyle = '#b9b27a'
-      for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(tx - lean * k * 2.2, ty + k * 3, 1.3, 2, lean * 0.5, 0, Math.PI * 2); g.fill() }
-    }
-  }
-  // (2: clover: a few blades of grass behind, the leaflets on their stalks low, two flowers on taller ones)
-  for (let i = 0; i < 6; i++) blade(256, 64 + (rnd() - 0.5) * 40, (rnd() - 0.5) * 1.4, 26 + rnd() * 26, 1.6, '#2f4a1f', '#4f7432', '#6f9446')
-  const stalk = (x: number, top: number, bend: number) => {
-    g.strokeStyle = '#4c7a3a'; g.lineWidth = 1.4
-    g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + bend, (128 + top) / 2, x + bend * 1.6, top); g.stroke()
-    return x + bend * 1.6
-  }
-  for (let i = 0; i < 9; i++) {
-    const x = 256 + 64 + (rnd() - 0.5) * 56, top = 128 - (22 + rnd() * 26), tx = stalk(x, top, (rnd() - 0.5) * 10)
-    for (let k = 0; k < 3; k++) {
-      const a = -Math.PI / 2 + (k - 1) * 2.1 + (rnd() - 0.5) * 0.3, r = 5.6 + rnd() * 1.4
-      const lx = tx + Math.cos(a) * r * 0.9, ly = top + Math.sin(a) * r * 0.55
-      g.fillStyle = i % 3 ? '#3f7a34' : '#4c8a3e'
-      g.beginPath(); g.ellipse(lx, ly, r, r * 0.62, a, 0, Math.PI * 2); g.fill()
-      g.strokeStyle = 'rgba(190,220,170,0.55)'; g.lineWidth = 1
-      g.beginPath(); g.arc(lx, ly, r * 0.45, a + 2.2, a + 4.1); g.stroke()
-    }
-  }
-  for (let i = 0; i < 2; i++) {
-    const x = 256 + 50 + i * 30 + (rnd() - 0.5) * 8, top = 128 - (58 + rnd() * 16), tx = stalk(x, top, (rnd() - 0.5) * 8)
-    g.fillStyle = '#e8dccb'; g.beginPath(); g.arc(tx, top + 2, 7.5, 0, Math.PI * 2); g.fill()
-    g.fillStyle = '#f7f5ee'; g.beginPath(); g.arc(tx, top, 6.6, 0, Math.PI * 2); g.fill()
-    g.fillStyle = 'rgba(200,190,170,0.8)'
-    for (let k = 0; k < 9; k++) { const a = rnd() * Math.PI * 2, r = rnd() * 5; g.fillRect(tx + Math.cos(a) * r, top + Math.sin(a) * r, 1, 1) }
-  }
-  // (3: foxtail: blades at its foot, then the stems, each nodding under its head)
-  for (let i = 0; i < 9; i++) blade(384, 64 + (rnd() - 0.5) * 30, (rnd() - 0.5) * 1.5, 30 + rnd() * 34, 2, '#2c4a1e', '#55793a', '#7d9c4c')
-  for (let i = 0; i < 5; i++) {
-    const x = 384 + 64 + (rnd() - 0.5) * 26, h = 82 + rnd() * 36, lean = (rnd() - 0.5) * 34
-    const tx = x + lean, ty = 128 - h
-    g.strokeStyle = '#5f8a3c'; g.lineWidth = 1.3
-    g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + lean * 0.2, 128 - h * 0.7, tx, ty); g.stroke()
-    const nod = Math.sign(lean || 1) * (0.35 + rnd() * 0.35)
-    g.save(); g.translate(tx, ty); g.rotate(nod)
-    g.fillStyle = '#b8bf73'; g.beginPath(); g.ellipse(0, 9, 3.6, 10, 0, 0, Math.PI * 2); g.fill()
-    g.strokeStyle = 'rgba(214,214,150,0.9)'; g.lineWidth = 0.8
-    for (let k = 0; k < 14; k++) { const y = 1 + k * 1.3, sd = k % 2 ? 1 : -1; g.beginPath(); g.moveTo(sd * 2.6, y); g.lineTo(sd * 5.4, y - 2.2); g.stroke() }
-    g.restore()
-  }
-})
-const TUFT_MAT = new THREE.MeshToonMaterial({ map: TUFT_TEX, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true })
-TUFT_MAT.name = 'ShopTuft'
-/** each kind's shape: three cards crossed, so wide across and so high (each its quarter of the picture), their foot at 0 (their normals up:
- * lit as the ground round them is): mondo grass as it was; the fine grass a little taller, the clover low, the foxtail tallest */
-const TUFT_SIZE: readonly [number, number][] = [[0.15, 0.12], [0.15, 0.14], [0.13, 0.075], [0.15, 0.2]]
 /** (item 1292, the owner's 「花草穿過盤子?」: the plate put down for the cat stood in a tuft, its blades up through the plate) where the tufts
  * stand (the floor's frame, as the cat's street has it): each its root and how far round it its blades come up out of the ground (their feet
- * within the middle third of its cards: TUFT_FOOT of a card's width either way), for what's put down out there to keep clear of them
+ * within the middle third of it: grass.ts's TUFT_FOOT of its width either way), for what's put down out there to keep clear of them
  * (guestbar/strayCat's plate); laid out again with the ground */
 export const TUFT_ROOTS: { x: number; z: number; r: number }[] = []
-const TUFT_FOOT = 0.17
-const TUFT_GEOS = TUFT_SIZE.map(([w, h], kind) => {
-  const pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = []
-  const u0 = kind / TUFT_KINDS + 0.002, u1 = (kind + 1) / TUFT_KINDS - 0.002
-  for (let k = 0; k < 3; k++) {
-    const a = (k * Math.PI) / 3, c = Math.cos(a) * w / 2, sn = Math.sin(a) * w / 2, n = pos.length / 3
-    pos.push(-c, 0, -sn, c, 0, sn, c, h, sn, -c, h, -sn)
-    uv.push(u0, 0, u1, 0, u1, 1, u0, 1)
-    for (let q = 0; q < 4; q++) nor.push(0, 1, 0)
-    idx.push(n, n + 1, n + 2, n, n + 2, n + 3)
-  }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  g.setIndex(idx)
-  return g
-})
 /** (item 1083) the kinds' shares (mondo grass, fine grass, clover, foxtail): along the plinth's foot and the curb, at the corners, out over
  * the earth; a clump mostly the one kind */
 const EDGE_MIX = [0.5, 0.3, 0.15, 0.05], CORNER_MIX = [0.35, 0.25, 0.15, 0.25], OPEN_MIX = [0.15, 0.4, 0.3, 0.15]
 /** each kind's tints, one to a tuft in turn */
 const TUFT_TINTS = [['#ffffff', '#e4eed6', '#d4e4c4', '#f2f6e6'], ['#ffffff', '#f2f0d8', '#e8efd0', '#fffbe6'], ['#ffffff', '#eef4e8', '#f6f6f0'],
   ['#ffffff', '#f4ecd2', '#ece6c8']]
-/**
- * (item 1083, the owner's 「我需要泥土地有點厚度」: its edge was a sheet's, thin as paper over the dark past it) the earth's side, down from its
- * edge all round: how deep, how far its foot's drawn in under it (cut soil, a little crumbled), how much of it one repeat of its picture
- * covers; the picture: a crumb of its tan top, then darker soil in uneven bands, small stones in it, a few roots down from the top, its foot
- * darkest (v: 1 its top, 0 its foot)
- */
-const EARTH_DEPTH = 0.085, SIDE_IN = 0.012, SIDE_TILE = 0.7
-const SIDE_TEX = signTexture(256, 64, (g) => {
-  const rnd = seeded(1083)
-  const grad = g.createLinearGradient(0, 0, 0, 64)
-  grad.addColorStop(0, 'rgb(132,104,76)'); grad.addColorStop(0.14, 'rgb(112,86,62)'); grad.addColorStop(0.2, 'rgb(98,74,54)')
-  grad.addColorStop(0.75, 'rgb(80,60,44)'); grad.addColorStop(1, 'rgb(58,43,32)')
-  g.fillStyle = grad
-  g.fillRect(0, 0, 256, 64)
-  // (bands, wavering across: a paler one, a darker one; tiling across the picture's width)
-  for (const [y0, rgb, a] of [[22, '128,100,72', 0.35], [36, '70,52,38', 0.4], [48, '118,92,66', 0.25]] as const) {
-    g.fillStyle = `rgba(${rgb},${a})`
-    g.beginPath(); g.moveTo(0, y0)
-    for (let x = 0; x <= 256; x += 8) g.lineTo(x, y0 + Math.sin((x / 256) * Math.PI * 2 * 3 + y0) * 2.2 + Math.sin((x / 256) * Math.PI * 2 * 7) * 1.1)
-    for (let x = 256; x >= 0; x -= 8) g.lineTo(x, y0 + 5 + Math.sin((x / 256) * Math.PI * 2 * 2 + y0) * 1.8)
-    g.closePath(); g.fill()
-  }
-  // (grit)
-  for (let i = 0; i < 1400; i++) { g.fillStyle = i % 3 ? 'rgba(50,38,28,0.35)' : 'rgba(170,146,116,0.3)'; g.fillRect(rnd() * 256, 10 + rnd() * 54, 1, 1) }
-  // (small stones: lit from above, a shadow under)
-  // (muted, set in the soil's own tones: bright, they read as snow on it)
-  for (let i = 0; i < 18; i++) {
-    const x = rnd() * 256, y = 14 + rnd() * 44, rx = 1.2 + rnd() * 1.8, ry = rx * (0.55 + rnd() * 0.3)
-    g.fillStyle = 'rgba(30,22,16,0.45)'; g.beginPath(); g.ellipse(x + 0.5, y + 0.9, rx, ry, 0, 0, Math.PI * 2); g.fill()
-    const t = 92 + rnd() * 34
-    g.fillStyle = `rgb(${t},${t - 8},${t - 18})`; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill()
-    g.fillStyle = 'rgba(196,184,160,0.28)'; g.beginPath(); g.ellipse(x - rx * 0.25, y - ry * 0.4, rx * 0.45, ry * 0.3, 0, 0, Math.PI * 2); g.fill()
-  }
-  // (roots: thin, dark, down from the top crumb, wandering)
-  g.strokeStyle = 'rgba(48,34,24,0.7)'; g.lineWidth = 0.9
-  for (let i = 0; i < 9; i++) {
-    let x = rnd() * 256, y = 6 + rnd() * 4
-    g.beginPath(); g.moveTo(x, y)
-    for (let k = 0; k < 6; k++) { x += (rnd() - 0.5) * 7; y += 2 + rnd() * 4; g.lineTo(x, y) }
-    g.stroke()
-  }
-  // (the top's crumb: a ragged lighter lip)
-  g.fillStyle = 'rgba(150,120,88,0.9)'
-  for (let x = 0; x < 256; x += 2) g.fillRect(x, 0, 2, 3 + Math.round(rnd() * 3))
-}, true)
-const SIDE_MAT = new THREE.MeshToonMaterial({ map: SIDE_TEX })
-SIDE_MAT.name = 'ShopEarthSide'
-/** the earth's side round its outline (`sq`'s box, its corners rounded `rr`): straight runs cut every ~0.2, each corner in ten steps; its top
- * at the earth's level, its foot EARTH_DEPTH down (a little more or less along it) and SIDE_IN under; each quad facing out */
-function earthSide(sq: Rect, rr: number, rnd: () => number) {
-  const [x0, z0, x1, z1] = sq
-  const pts: [number, number, number, number][] = []
-  const run = (ax: number, az: number, bx: number, bz: number, nx: number, nz: number) => {
-    const len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / 0.2))
-    for (let i = 0; i < n; i++) pts.push([ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, nx, nz])
-  }
-  const arc = (cx: number, cz: number, from: number) => {
-    for (let i = 0; i < 10; i++) {
-      const a = from + (i / 10) * (Math.PI / 2)
-      pts.push([cx + Math.cos(a) * rr, cz + Math.sin(a) * rr, Math.cos(a), Math.sin(a)])
-    }
-  }
-  run(x0 + rr, z0, x1 - rr, z0, 0, -1); arc(x1 - rr, z0 + rr, -Math.PI / 2)
-  run(x1, z0 + rr, x1, z1 - rr, 1, 0); arc(x1 - rr, z1 - rr, 0)
-  run(x1 - rr, z1, x0 + rr, z1, 0, 1); arc(x0 + rr, z1 - rr, Math.PI / 2)
-  run(x0, z1 - rr, x0, z0 + rr, -1, 0); arc(x0 + rr, z0 + rr, Math.PI)
-  const n = pts.length, pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = []
-  let along = 0
-  const ph = [rnd() * 6.3, rnd() * 6.3]
-  for (let i = 0; i <= n; i++) {
-    const [x, z, nx, nz] = pts[i % n]
-    if (i > 0) along += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1])
-    const foot = EARTH_Y - EARTH_DEPTH * (1 + 0.12 * Math.sin(along * 7.1 + ph[0]) + 0.07 * Math.sin(along * 17.3 + ph[1]))
-    // (its normal tipped a little up, as the cut face leans back toward its foot)
-    const k = 1 / Math.hypot(1, SIDE_IN / EARTH_DEPTH)
-    pos.push(x, EARTH_Y, z, x - nx * SIDE_IN, foot, z - nz * SIDE_IN)
-    for (let q = 0; q < 2; q++) nor.push(nx * k, (SIDE_IN / EARTH_DEPTH) * k, nz * k)
-    uv.push(along / SIDE_TILE, 0.99, along / SIDE_TILE, 0.01)
-    if (i < n) { const a = i * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2) }
-  }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  g.setIndex(idx)
-  // (facing out: turned round if its first quad came out facing in)
-  const p0 = new THREE.Vector3(pos[0], pos[1], pos[2]), p1 = new THREE.Vector3(pos[3], pos[4], pos[5]), p3 = new THREE.Vector3(pos[9], pos[10], pos[11])
-  const face = new THREE.Vector3().subVectors(p1, p0).cross(new THREE.Vector3().subVectors(p3, p0))
-  if (face.x * pts[0][2] + face.z * pts[0][3] < 0) {
-    for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t }
-    g.setIndex(idx)
-  }
-  return g
-}
-
 /** flat faces, each its own colour at each point: the stones' one mesh */
 class Faces {
   pos: number[] = []
@@ -1026,7 +837,8 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
         data[to + i] = col[from + i] + (200 - col[from + i]) * du
         data[to + i + 1] = col[from + i + 1] + (182 - col[from + i + 1]) * du
         data[to + i + 2] = col[from + i + 2] + (152 - col[from + i + 2]) * du
-        data[to + i + 3] = 255 * ease(d, -EARTH_SOFT, EARTH_SOFT)
+        // (item 2017: none of it past the outline: soft over the lip of the block it lies on (guestbar/groundCut), not out over the dark)
+        data[to + i + 3] = 255 * ease(d, 0, 2 * EARTH_SOFT)
       }
     }
     const tex = new THREE.DataTexture(data, cw, ch, THREE.RGBAFormat)
@@ -1133,15 +945,13 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
         return lx * lx + lz * lz < 1
       })) tufts.splice(i, 1)
     }
-    // (item 1083) its side down from its outline, all round
-    const side = earthSide(all, Math.min(EARTH_ROUND, (all[2] - all[0]) / 2, (all[3] - all[1]) / 2), seeded(1083))
     const area = puddles.reduce((t, q) => t + q.r * q.r * q.long, 0)
     // (item 1341: each one's water where it stands as full as it's laid (WATER_GROUND), one kept for each)
     const water: PuddleWater[] = puddles.map(() => ({ x: 0, z: 0, hx: 0, hz: 0, turn: 0 }))
-    return { gravel, stones, tufts, tex, earthMat, earth, side, ex: (X0 + X1) / 2, ez: (Z0 + Z1) / 2, puddles, area, water, walkable, sq: all }
+    return { gravel, stones, tufts, tex, earthMat, earth, ex: (X0 + X1) / 2, ez: (Z0 + Z1) / 2, puddles, area, water, walkable, sq: all }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
-  useEffect(() => () => { if (!made) return; made.gravel.dispose(); made.stones.dispose(); made.tex.dispose(); made.earthMat.dispose(); made.earth.dispose(); made.side.dispose() }, [made])
+  useEffect(() => () => { if (!made) return; made.gravel.dispose(); made.stones.dispose(); made.tex.dispose(); made.earthMat.dispose(); made.earth.dispose() }, [made])
   // (item 1585) the earth's square as it's laid and the group it's laid in, for those walking on it to be kept to it (guestbar/onGround:
   // nobody drawn off it)
   const laid = useRef<THREE.Group>(null)
@@ -1155,32 +965,11 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     TUFT_ROOTS.length = 0
     for (const [x, z, , k, kind] of made?.tufts ?? []) TUFT_ROOTS.push({ x, z, r: TUFT_FOOT * TUFT_SIZE[kind][0] * k })
   }, [made])
-  // (the tufts: every kind's in one mesh (one picture, one material), each tuft its place, turn, size and a little of its own green in its
-  // points' colour; nothing of them moves. Item 1083 had a mesh of copies for each kind, four draws: one now, each tuft as it was (its
-  // place, its height's share and its tint by its turn among its kind's))
+  // (the tufts: every kind's in one mesh, a blade at a time in the leaves' one material (item 2006: grass.ts, scene/props/foliage), so it goes in
+  // the one draw with the other plants that stand still; each tuft its place, turn, size and a little of its own green)
   const tuftMesh = useMemo(() => {
     if (!made || !made.tufts.length) return null
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), v = new THREE.Vector3()
-    const pos: number[] = [], uv: number[] = [], nor: number[] = [], rgb: number[] = [], idx: number[] = []
-    const turnOf = new Array(TUFT_KINDS).fill(0)
-    for (const [x, z, turn, k, kind] of made.tufts) {
-      const i = turnOf[kind]++, geo = TUFT_GEOS[kind], tints = TUFT_TINTS[kind]
-      m.compose(v.set(x, EARTH_Y, z), q.setFromAxisAngle(up, turn), new THREE.Vector3(k, k * (0.85 + ((i * 37) % 10) / 30), k))
-      col.set(tints[i % tints.length])
-      const p = geo.attributes.position, u = geo.attributes.uv, base = pos.length / 3
-      for (let j = 0; j < p.count; j++) {
-        v.fromBufferAttribute(p, j).applyMatrix4(m)
-        pos.push(v.x, v.y, v.z); uv.push(u.getX(j), u.getY(j)); nor.push(0, 1, 0); rgb.push(col.r, col.g, col.b)
-      }
-      for (const j of geo.index!.array) idx.push(base + j)
-    }
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-    g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3))
-    g.setIndex(idx)
-    const mesh = new THREE.Mesh(g, TUFT_MAT)
+    const mesh = new THREE.Mesh(grassGeometry(made.tufts, EARTH_Y, TUFT_TINTS), FOLIAGE)
     mesh.name = 'shop-tufts'
     mesh.receiveShadow = true
     mesh.raycast = () => null
@@ -1272,7 +1061,6 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     if (Math.abs(damp - w.damp) > 1e-3) {
       // (wet earth darker, the gravel and the curb a little darker with it)
       made.earthMat.color.setRGB(1 - 0.4 * damp, 1 - 0.42 * damp, 1 - 0.44 * damp)
-      SIDE_MAT.color.setRGB(1 - 0.3 * damp, 1 - 0.32 * damp, 1 - 0.34 * damp)
       GRAVEL_MAT.color.setScalar(1 - 0.22 * damp)
       STONE_MAT.color.setScalar(1 - 0.18 * damp)
     }
@@ -1382,8 +1170,6 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
         renderOrder={-2} receiveShadow raycast={() => null} />
       <mesh name="shop-gravel" geometry={made.gravel} material={GRAVEL_MAT} receiveShadow raycast={() => null} />
       <mesh name="shop-curb" geometry={made.stones} material={STONE_MAT} receiveShadow raycast={() => null} />
-      {/* (item 1083) the earth's side under its edge */}
-      <mesh name="shop-ground-side" geometry={made.side} material={SIDE_MAT} receiveShadow raycast={() => null} />
       {tuftMesh && <primitive object={tuftMesh} />}
       {puddleMesh && <primitive object={puddleMesh} />}
     </group>

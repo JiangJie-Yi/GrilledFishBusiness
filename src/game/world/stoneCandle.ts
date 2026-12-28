@@ -30,7 +30,7 @@ export const LIGHT_FROM = SKIES.find((s) => s.sky === 'dusk')?.from ?? 17 * 60
 export const DARK_FROM = SKIES.find((s) => s.sky === 'night')?.from ?? 18 * 60 + 30
 /** it's burnt down as the day comes (the sky's day, 06:30), as item 1318 had it lit till then */
 export const OUT_AT = SKIES.find((s) => s.sky === 'day')?.from ?? 6 * 60 + 30
-/** not gone out to light after the shop's shut for the night (04:30): no one's coming, and it'd be burnt down by daybreak */
+/** not gone out to light after the shop's shut for the night (02:30): no one's coming, and it'd be burnt down by daybreak */
 export const DUE_TILL = CLOSE_AT
 /** how long it gutters before it's out (game minutes): its flame down to nothing over them */
 export const GUTTER_MIN = 15
@@ -122,6 +122,17 @@ export function candleDue(day: number, minute: number, c: Candle): boolean {
   if (n === null || n === c.night || burningAt(c, absMin(day, minute))) return false
   return minute >= LIGHT_FROM || minute < DUE_TILL
 }
+
+/**
+ * (item 1965, game minutes) he sets out for it so long before the dusk: once the doors are open and the first in sat down, and with the walk there and his matches it's lit as the dusk comes (LIGHT_FROM),
+ * not in the daylight (item 1383). Setting out at the dusk itself he was held at his fire till it was overdue, and then away from it from a quarter past five for half an hour and more, the evening's
+ * first fish on his board with nobody to put it on; before, there's nothing on it yet
+ */
+export const GO_BEFORE = 25
+/** the minute his setting out goes by: just before the dusk, as at the dusk (a candle's enough for the night, or it isn't) */
+export const goMinute = (minute: number) => (minute >= LIGHT_FROM - GO_BEFORE && minute < LIGHT_FROM ? LIGHT_FROM : minute)
+/** whether it's time he set out for it */
+export const goesOut = (day: number, minute: number, c: Candle) => candleDue(day, goMinute(minute), c) && !burningAt(c, absMin(day, minute))
 
 /**
  * (item 1383) how its glow's colour stands at a moment, lit: 0 a pale gold, as he lights it with the sky still light (dusk), deepening (eased

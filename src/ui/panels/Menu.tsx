@@ -13,6 +13,9 @@ import { FoodArt, hasFoodArt } from '@/ui/art/FoodArt'
 import { DishArt, hasDishArt } from '@/ui/art/DishArt'
 import { Glyph } from '@/ui/art/GameIcons'
 import { money, moneyFigure } from '@/data/currency'
+import { marketCards } from '@/data/marketText'
+import { SPECIAL_FISH } from '@/data/specialFish'
+import { SPECIAL_KEY, type DaySpecial } from '@/game/kitchen/daySpecial'
 
 export type Restock = 'avg' | 'each' | 'full'
 
@@ -50,6 +53,8 @@ type MenuProps = {
   cash?: number
   /** (the pantry) shut it: its × */
   onClose?: () => void
+  /** (item 2032) the day's special, the first of the open menu's tags: beside its dishes, not one of them */
+  special?: DaySpecial | null
 }
 
 /**
@@ -106,8 +111,9 @@ const picOf = (x: object) => (x as { pic?: string }).pic
 
 
 export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, feed = [], locked = false, open = false, stock, research = false, unitCost, onBuy, onRestock, restockCost, days, layoutLike,
-  cash = Infinity, onClose }: MenuProps) {
+  cash = Infinity, onClose, special = null }: MenuProps) {
   const t = UI[lang]
+  const cards = marketCards(lang), up = special && { ...SPECIAL_FISH[special.id].dish, id: SPECIAL_KEY + special.id, name: SPECIAL_FISH[special.id].dish.zh, price: special.price, icon: special.id }
   const ordered = dish.bases.filter((b) => (quantities[b.id] ?? 0) > 0)
   const count = [...dish.bases, ...dish.items].reduce((n, x) => n + (quantities[x.id] ?? 0), 0)
   const total = [...dish.bases, ...dish.items].reduce((sum, x) => sum + x.price * (quantities[x.id] ?? 0), 0)
@@ -190,9 +196,11 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
 
   // every tag on the board is lettered the same size: the size the longest one needs (with room for its stamp)
   // (the price in kanji numerals, the board's way; in English in figures, which an English reader can read)
-  const priceText = (x: { price: number }) => (research ? '' : boardPrice(x.price, lang !== 'en'))
+  const priceText = (x: { price: number }) => (research ? '' : boardPrice(x.price, lang === 'en' ? false : lang === 'ja' ? 'ja' : true))
   const boardFit = Math.min(1, ...all.map((x) => tagFit(nameIn(lang, x), lang === 'en' ? undefined : x.en, priceText(x), true, research && !!onBuy, !!layoutLike)))
   const fitStyle = { '--fit': boardFit.toFixed(3) } as CSSProperties
+  // (the day's special fitted by itself: a long name of its own doesn't have the rest of them written smaller for a day)
+  const upStyle = up ? { '--fit': Math.min(boardFit, tagFit(nameIn(lang, up), undefined, priceText(up), true, false, !!layoutLike)).toFixed(3) } as CSSProperties : fitStyle
 
   const baseName = ordered.length ? ordered.map((b) => nameIn(lang, b)).join('、') : null
   const [beforeCount, n1, beforeTotal, n2, after] = t.tally(baseName, count, total, locked)
@@ -208,12 +216,13 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
     const hasSet = base && !!(x as { includes?: object }).includes
     const filling = feed.filter((f) => f.id === x.id)
     const parts = (x as { includes?: Record<string, number> }).includes ?? { [x.id]: 1 }
-    const out = !!stock && Object.entries(parts).some(([k, q]) => (stock[k] ?? 0) < q)
+    const own = up && x.id === up.id ? special : null
+    const out = !own && !!stock && Object.entries(parts).some(([k, q]) => (stock[k] ?? 0) < q)
     return (
       <button key={x.id} type="button" aria-pressed={n > 0} data-id={x.id}
-        className={`strip${research ? ' is-research' : ''}${base ? ' strip-base' : ''}${incl ? ' is-included' : ''}${filling.length ? ' is-filling' : ''}${out ? ' is-out' : ''}`}
+        className={`strip${research ? ' is-research' : ''}${base ? ' strip-base' : ''}${own ? ` strip-special${own.left ? '' : ' is-sold'}` : ''}${incl ? ' is-included' : ''}${filling.length ? ' is-filling' : ''}${out ? ' is-out' : ''}`}
         aria-label={`${name} ${x.en ?? ''}，${money(x.price)}${n ? `，${t.ordered(n)}` : ''}`}
-        style={layoutLike ? { ...fitStyle, '--two-col-rows': name.length > TWO_COL_FROM ? Math.ceil(name.length / 2) : name.length } as CSSProperties : fitStyle}
+        style={layoutLike ? { ...(own ? upStyle : fitStyle), '--two-col-rows': name.length > TWO_COL_FROM ? Math.ceil(name.length / 2) : name.length } as CSSProperties : fitStyle}
         onClick={() => {
           const fired = press.current?.fired
           press.current = null
@@ -237,8 +246,9 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
         <StripArt id={x.id} icon={icon} pic={picOf(x)} />
         <span className="strip-name">{name}</span>
         {/* (the English under the name: not in English, where the name already is) */}
-        {x.en && lang !== 'en' && <span className="strip-en" lang="en">{x.en}</span>}
+        {x.en && lang !== 'en' && !own && <span className="strip-en" lang="en">{x.en}</span>}
         {!research && <span className="strip-price">{price}</span>}
+        {own && <span className="strip-left">{own.left ? cards.left(own.left) : cards.out}</span>}
         {research && onBuy && (
           // (stocked right here: it isn't the tag itself, which takes one to try)
           <span className="strip-stock" aria-hidden="true">
@@ -454,6 +464,10 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
             }
             dragged.current = 0
           }}>
+          {up && <>
+            <div className="strip-head strip-head-special" aria-hidden="true"><b>{cards.use.special}</b></div>
+            {tag(up, up.icon, false)}
+          </>}
           {/* bases (the dark walnut tags) are ordered the same way as everything else */}
           {dish.bases.map((b) => tag(b, iconFor(dish.id, { ...b, icon: iconOf(b) }, true), true))}
           {(() => {

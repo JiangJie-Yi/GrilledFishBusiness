@@ -69,6 +69,8 @@ const ZH = {
   onFire: (n: string) => `${n}上烤架。`,
   fanned: (n: string) => `${n}火力全開！啪嗒啪嗒搧起炭香！`,
   stickAway: '燙燙燙！竹籤俐落收掉！',
+  // (item 2024: what's left of a lobster)
+  shellAway: '蝦殼收掉，碗空出來！',
   noSkewer: '燒烤串用光了！得先把髒的燒烤串洗好！',
   skewerWash: '把燒烤串刷得亮晶晶！',
   // (item 1977: from whichever of the three suppliers (`from`), the driver having carried it in)
@@ -113,6 +115,12 @@ const ZH = {
   // (item 1837: come in for a takeaway that can't be made in time any more: told so at the till; one taken and not done in time after closing: told sorry for it
   // (theirs isn't paid for till they've got it, a rider's is given back by the platform), and in the kitchen's log; and what they say to it)
   takeoutOver: '不好意思，今天收單了！現在點的來不及做。' as string,
+  // (item 2008, the owner's 「營業結束前1H會禁止內用，如果還有客人進來，櫃台會提醒」: one come in for a stool in the last hour, what they're told, theirs to take with them then; the last half hour, neither)
+  seatsHi: (id: number): string => pick(id, ['請問還有位子嗎？', '一位，還可以內用嗎？', '還來得及坐下來吃嗎？']),
+  seatsOver: '不好意思，內用已經收了，外帶還可以點喔！' as string,
+  seatsTake: (id: number): string => pick(id, ['那我外帶回去吃好了！', '好，那幫我外帶～', '那就外帶一份！']),
+  allOver: '不好意思，今天內用、外帶都收單了，明天請早一點來！' as string,
+  lastTake: '外帶、外送也收單囉！做完手上的就準備打烊。' as string,
   takeoutLate: (rider: boolean): string => rider ? '真的很抱歉，這張單來不及出餐，我們這邊退單！' : '真的很抱歉，您的外帶來不及做好，今天不跟您收錢！',
   takeoutGivenUp: (app: string): string => app ? `${app} 的外送單沒趕上，退單退錢。` : '外帶沒趕上，跟客人道歉、退錢。',
   takeoutNoBack: (id: number, rider: boolean): string => rider ? pick(id, ['好，那我回報平台。', '了解，我跟平台說一聲。']) : pick(id, ['這樣啊，那我改天早點來～', '沒關係，下次早點來！', '好吧，辛苦了，晚安～']),
@@ -126,9 +134,8 @@ const ZH = {
     dinner: '晚餐時間，下班的上班族和一家大小坐滿了吧台。',
     evening: '九點了，小朋友都回家了。接下來是大人下班喝一杯的時間。',
     midnight: '十一點半，錯過末班車的、收工的廚師、剛下台的樂團進來了。',
-    deep: '一點半，休息的計程車司機、工地夜班、下班的護理師，還有暴走族。',
-    dawn: '三點半，魚市場的人趕在拍賣前來吃一頓。',
-  } as Record<'afterSchool' | 'dinner' | 'evening' | 'midnight' | 'deep' | 'dawn', string>,
+    deep: '十二點半，休息的計程車司機、工地夜班、下班的護理師、趕去上工的魚市場師傅，還有暴走族。',
+  } as Record<'afterSchool' | 'dinner' | 'evening' | 'midnight' | 'deep', string>,
   orphanAgain: (n: string) => `運氣太好了！這份熱騰騰的${n}剛好有客人點，直接送上！`,
 
   // 客人點餐與反應（移除前置編號 #ID）
@@ -185,8 +192,10 @@ const ZH = {
   // beer), the owner in the day (tea), one of the staff their night's work done; in turn)
   sipOwnerLate: (k: number) => ['呼，收工後喝這個最痛快。', '辛苦了，敬自己一下。', '總算可以喘口氣了。', '就是在等這一口。'][Math.abs(k) % 4],
   sipOwner: (k: number) => ['喝口茶，等一下再忙。', '嗯，冰得剛剛好。', '開店前先潤個喉。', '呼，舒服多了。'][Math.abs(k) % 4],
+  sipQuiet: (k: number) => ['呼，活過來了。', '冰冰涼涼的，真舒服。', '好，繼續忙！', '趁現在有空，喝一口。'][Math.abs(k) % 4],
   sipStaff: (k: number) => ['今天也辛苦了。', '呼，活過來了。', '冰冰涼涼的，真舒服。', '喝完這瓶就回家。'][Math.abs(k) % 4],
-  riceDone: '[內場] 呼～新潟越光米剛炊熟！粒粒分明、米香撲鼻！',
+  // (item 2021: whichever rice is in the pot; it was always a Koshihikari out of Niigata)
+  riceDone: (rice: string) => `[內場] 呼～${rice}的白飯剛炊熟！粒粒分明、米香撲鼻！`,
   soupDone: '[內場] 味噌湯煮好了，豆腐、海帶芽都下鍋，保溫中！',
   soupLow: '[內場] 味噌湯剩沒幾碗了，等一下再加一鍋！',
   fullHouse: '大入！今晚滿座，謝謝大家捧場！',
@@ -311,6 +320,7 @@ const JA: typeof ZH = {
   onFire: (n: string) => `${n}を焼き台へ。`,
   fanned: (n: string) => `${n}、パタパタ扇いで炭火の火力を引き上げる！`,
   stickAway: 'アチチッ！串を手早く片付けるぞ！',
+  shellAway: '海老の殻を下げて、器を空けるぞ！',
   noSkewer: '焼き串が切れた！使った串を先に洗わないと！',
   skewerWash: '焼き串をピカピカに磨くぞ！',
   deliveryIn: (from: string, what: string) => `${from}さんの荷物、全部入りました：${what}。しまっておきます！`,
@@ -339,6 +349,11 @@ const JA: typeof ZH = {
     : rang ? pick(id, ['こんばんは、持ち帰りを取りに来ました～', 'さっき電話した持ち帰りです～', '電話で頼んだ持ち帰り、受け取りに来ました！']) : pick(id, ['こんばんは、持ち帰りをお願いします～', 'お持ち帰りの者です、お願いします！', '持ち帰りでいくつか頼みたいです～']),
   takeoutHiBack: (rider: boolean) => rider ? 'はい、すぐお持ちします、少々お待ちください！' : 'はい、少々お待ちくださいね～',
   takeoutOver: '申し訳ありません、本日は受付終了です！今からだと間に合わなくて…',
+  seatsHi: (id: number) => pick(id, ['まだ座れますか？', '一人ですけど、店内まだいけます？', '今からでも食べていけますか？']),
+  seatsOver: '申し訳ありません、店内は終了しました。お持ち帰りならまだ承れます！',
+  seatsTake: (id: number) => pick(id, ['じゃあ持ち帰りで！', 'それなら持ち帰りにします～', 'では、持ち帰りを一つ！']),
+  allOver: '申し訳ありません、店内もお持ち帰りも受付終了です。明日はお早めにどうぞ！',
+  lastTake: 'お持ち帰りも配達も受付終了です！今の分が終わったら店じまい。',
   takeoutLate: (rider: boolean) => rider ? '本当にすみません、間に合いませんでした。こちらでキャンセルします！' : '本当にすみません、間に合いませんでした。お代は結構です！',
   takeoutGivenUp: (app: string) => app ? `${app}の注文が間に合わず、キャンセルして返金しました。` : 'お持ち帰りが間に合わず、お詫びして返金しました。',
   takeoutNoBack: (id: number, rider: boolean) => rider ? pick(id, ['はい、アプリに連絡しておきます。', '了解です、報告しておきます。']) : pick(id, ['そうですか、また早めに来ます～', '大丈夫です、次は早く来ますね！', 'わかりました、おやすみなさい～']),
@@ -350,8 +365,7 @@ const JA: typeof ZH = {
     dinner: '夕食どき。仕事帰りの会社員と家族連れでカウンターが埋まってきた。',
     evening: '九時。子どもたちは帰った。ここからは大人が一杯やる時間。',
     midnight: '十一時半。終電を逃した人、仕事帰りの板前、ライブ帰りのバンドマンがやって来た。',
-    deep: '一時半。休憩のタクシー運転手、夜間工事の職人、夜勤明けの看護師、そして暴走族。',
-    dawn: '三時半。市場の人がセリの前に腹ごしらえに来る。',
+    deep: '零時半。休憩のタクシー運転手、夜間工事の職人、準夜勤明けの看護師、出勤前の市場の人、そして暴走族。',
   },
   orphanAgain: (n: string) => `ツイてる！${n}の注文がちょうど入った、出来立てをそのまま出そう！`,
 
@@ -398,8 +412,9 @@ const JA: typeof ZH = {
   strayOwner: (k: number) => ['誰だ、床に飲み物置いたのは……', 'ちゃんと戻しとけよ……', 'まったく、床は棚じゃないぞ……', '冷たいのは冷蔵庫だろ……'][Math.abs(k) % 4],
   sipOwnerLate: (k: number) => ['くぅ、仕事終わりの一本は格別だ。', 'お疲れさん、俺。', 'やっと一息つける。', 'これのために働いてるんだよな。'][Math.abs(k) % 4],
   sipOwner: (k: number) => ['お茶でも飲んで、ひと休み。', 'うん、よく冷えてる。', '開店前に喉を潤しとこう。', 'ふう、生き返る。'][Math.abs(k) % 4],
+  sipQuiet: (k: number) => ['ふう、生き返った。', '冷たくて気持ちいい。', 'よし、もうひと頑張り！', '今のうちに一口。'][Math.abs(k) % 4],
   sipStaff: (k: number) => ['今日もお疲れさまでした。', 'ふう、生き返った。', '冷たくて気持ちいい。', 'これ飲んだら帰ろう。'][Math.abs(k) % 4],
-  riceDone: '[厨房] 新潟産コシヒカリがふっくら艶やかに炊き上がりました！',
+  riceDone: (rice: string) => `[厨房] ${rice}がふっくら艶やかに炊き上がりました！`,
   soupDone: '[厨房] 味噌汁ができました！豆腐とわかめ入り、保温中です！',
   soupLow: '[厨房] 味噌汁が残りわずかです、すぐ足します！',
   fullHouse: '大入り！満席です、ありがとうございます！',
@@ -510,6 +525,7 @@ const EN: typeof ZH = {
   onFire: (n: string) => `${n} on the grill.`,
   fanned: (n: string) => `Fanning the embers for ${n}! Fanning up the aroma!`,
   stickAway: 'Hot skewers cleared with chef speed!',
+  shellAway: 'Shell cleared away, bowl’s free!',
   noSkewer: 'Out of skewers! The used ones need washing first!',
   skewerWash: 'Scrubbing the skewers till they shine!',
   deliveryIn: (from: string, what: string) => `${from}'s all in: ${what}. I'll put it away!`,
@@ -538,6 +554,11 @@ const EN: typeof ZH = {
     : rang ? pick(id, ['Hi, I am here for my takeaway~', 'I rang about a takeaway~', 'Here for the takeaway I rang in!']) : pick(id, ['Hi, a takeaway please~', 'Takeaway, please!', 'I would like a takeaway~']),
   takeoutHiBack: (rider: boolean) => rider ? 'Sure, it will be right out, one moment!' : 'Sure, just a moment~',
   takeoutOver: 'So sorry, orders are over for today! We could not make it in time.',
+  seatsHi: (id: number) => pick(id, ['Any seats left?', 'Just me, can I still eat in?', 'Am I too late to sit down?']),
+  seatsOver: 'Sorry, no more eating in tonight, but takeaway is still on!',
+  seatsTake: (id: number) => pick(id, ['Takeaway it is then!', 'I will take it home then~', 'OK, one to take away!']),
+  allOver: 'So sorry, we are done for tonight, takeaway too. Do come earlier tomorrow!',
+  lastTake: 'Takeaway and delivery are closed now too! We finish these and shut.',
   takeoutLate: (rider: boolean) => rider ? 'We are so sorry, this one did not make it. We will cancel it!' : 'We are so sorry, yours did not make it. No charge today!',
   takeoutGivenUp: (app: string) => app ? `${app}'s order did not make it in time: cancelled and refunded.` : 'A takeaway did not make it in time: apologised and refunded.',
   takeoutNoBack: (id: number, rider: boolean) => rider ? pick(id, ['OK, I will tell the app.', 'Got it, I will report it.']) : pick(id, ['I see, I will come earlier next time~', 'No problem, another day then!', 'All right, good night~']),
@@ -549,8 +570,7 @@ const EN: typeof ZH = {
     dinner: 'Dinner time: the offices let out, and families fill the counter.',
     evening: "Nine o'clock: the children have gone home. Now it's the grown-ups' time for a drink after work.",
     midnight: 'Half past eleven: those who missed the last train, cooks off their shift, a band off the stage.',
-    deep: 'Half past one: taxi drivers on their break, the night road crews, nurses off the late shift, and the bikers.',
-    dawn: "Half past three: the fish market's hands come in for a meal before the auction.",
+    deep: 'Half past midnight: taxi drivers on their break, the night road crews, nurses off the late shift, market hands on their way to work, and the bikers.',
   },
   orphanAgain: (n: string) => `What luck! An order just rolled in for ${n}—send it out piping hot!`,
 
@@ -597,8 +617,9 @@ const EN: typeof ZH = {
   strayOwner: (k: number) => ['Who left a drink on my floor...', 'A good bottle, back where it belongs.', 'Honestly, the floor is not a shelf...', 'Cold ones go in the fridge...'][Math.abs(k) % 4],
   sipOwnerLate: (k: number) => ['Ah, nothing beats the one after closing.', 'Good work today, me.', 'Finally, a breather.', 'This is what I work for.'][Math.abs(k) % 4],
   sipOwner: (k: number) => ['A sip of tea, then back to it.', 'Mm, nice and cold.', 'Wet my throat before we open.', 'Phew, that hits the spot.'][Math.abs(k) % 4],
+  sipQuiet: (k: number) => ['Phew, that brings me back.', 'Nice and cold.', 'Right, back to it!', 'A sip while it\'s quiet.'][Math.abs(k) % 4],
   sipStaff: (k: number) => ['Good work today, everyone.', 'Phew, that brings me back.', 'Nice and cold.', 'One drink, then home.'][Math.abs(k) % 4],
-  riceDone: '[Kitchen] Freshly steamed Koshihikari rice is ready! Fluffy and fragrant!',
+  riceDone: (rice: string) => `[Kitchen] Freshly steamed ${rice} rice is ready! Fluffy and fragrant!`,
   soupDone: '[Kitchen] The miso soup is hot, tofu and wakame in, kept warm!',
   soupLow: '[Kitchen] Only a few bowls of miso soup left: more going on soon!',
   fullHouse: 'Full house! Every seat taken, thank you all!',
@@ -680,13 +701,14 @@ export const LINES: Record<Lang, typeof ZH> = { zh: ZH, ja: JA, en: EN }
 /** (item 1539, the owner's 「接單的時候也得有鈴聲、互動」) the kitchen answering an order's call as its ticket prints, one of the cooks, each
  * their own way of it; by how the order came: sat at the bar (said back to them already: the rest of the kitchen's answer), a takeaway at the
  * till, one rung in, a delivery's */
-export const TICKET_HEARD: Record<Lang, Record<'seat' | 'walk' | 'call' | 'app', readonly string[]>> = {
-  zh: { seat: ['好～！', '收到！', '來了來了！', '馬上做！'], walk: ['外帶收到！', '外帶一張，好！'], call: ['電話單收到！', '電話外帶，好！'], app: ['外送單收到！', '外送一張，好！'] },
+/** (item 2023: a dish on the house for one kept waiting, the owner's word for it) */
+export const TICKET_HEARD: Record<Lang, Record<'seat' | 'walk' | 'call' | 'app' | 'treat', readonly string[]>> = {
+  zh: { treat: ['招待一份，馬上做！', '招待的先做，好！'], seat: ['好～！', '收到！', '來了來了！', '馬上做！'], walk: ['外帶收到！', '外帶一張，好！'], call: ['電話單收到！', '電話外帶，好！'], app: ['外送單收到！', '外送一張，好！'] },
   ja: {
-    seat: ['はい、喜んでー！', 'はいよー！', 'ありがとうございまーす！', '入りまーす！'], walk: ['お持ち帰り、はいよー！', 'テイクアウト入りまーす！'],
+    treat: ['サービス一丁、すぐ作ります！', 'サービス、先にやります！'], seat: ['はい、喜んでー！', 'はいよー！', 'ありがとうございまーす！', '入りまーす！'], walk: ['お持ち帰り、はいよー！', 'テイクアウト入りまーす！'],
     call: ['電話のお持ち帰り、はいよー！', 'お電話のご注文、入りまーす！'], app: ['デリバリー入りまーす！', 'デリバリー、はいよー！'],
   },
-  en: { seat: ['Heard!', 'Yes, chef!', 'Got it!', 'On it!'], walk: ['Takeaway, heard!', 'One to go, got it!'], call: ['Phone order, heard!', 'Phone takeaway, got it!'], app: ['Delivery, heard!', 'Delivery order, got it!'] },
+  en: { treat: ['One on the house, on it!', 'The treat first, got it!'], seat: ['Heard!', 'Yes, chef!', 'Got it!', 'On it!'], walk: ['Takeaway, heard!', 'One to go, got it!'], call: ['Phone order, heard!', 'Phone takeaway, got it!'], app: ['Delivery, heard!', 'Delivery order, got it!'] },
 }
 
 // (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」) what a customer says now and then putting down what they won't finish, by why

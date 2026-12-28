@@ -8,8 +8,10 @@ import { type Rota, type Shift, worksOn } from '@/game/staff/shifts'
 import { CANDIDATES, handsOf, ROLLS_PER_DAY, refreshApplicants } from '@/game/staff/hiring'
 import { weekPlanned } from '@/game/staff/rotaPlan'
 import { atCounter, counterShift } from '@/game/staff/counterCrew'
+import { BLESS_AIR } from '@/game/play/blessing'
 import { dutyDay, STAFF_BOND, CREW_BONDS, ATMOS, moodFor, URGED, SHOP, LODGERS, COMPANION, LATE } from '@/game/world/shopState'
 import { NATURE_PRAISED } from '@/data/natureLines'
+import { PART_PRAISED } from '@/data/partLines'
 import { linesFor } from '@/data/commuteLines'
 import { heardBy, staffIn } from '@/game/staff/hearers'
 import { rotaDay } from '@/app/core/rotaDay'
@@ -24,6 +26,7 @@ import { AT_HOME, sitDown } from '@/shops/grill/rooms/dorm/homeNow'
 import { useDormTalk } from './dormTalk'
 import { useNerveTell } from '@/app/domains/nerveTell'
 import { useBossTell } from './bossTell'
+import { useDrinkTab } from './drinkTab'
 import { type SkillId, type Worker as Hand, type Role, effective } from '@/data/staff'
 import { personName } from '@/data/people'
 import { urgeOk, URGE_BOND } from '@/game/staff/urge'
@@ -58,27 +61,28 @@ const GIFT_SAYS: Record<Taste | 'again', { zh: string[]; ja: string[]; en: strin
   again: { zh: ['又是這個呀……不過還是謝謝老闆。'], ja: ['またこれですか……でも、ありがとうございます。'], en: ['This again... thanks all the same, boss.'] },
 }
 
-/** (item 1679) where the staff dinner goes, round in turn (the shop's in Taiwan: the places a crew goes after a late close), and where the staff
- * trip goes, one a fortnight in turn: zh, ja, en */
+/** (item 1679) where the staff dinner goes, round in turn (the shop's in Osaka, item 2038: the places a crew goes after a late close), and where the staff
+ * trip goes, one a fortnight in turn, the first of them all to Mount Fuji (the photograph that's hung by the door for it): zh, ja, en */
 const MEAL_OUT: readonly (readonly [string, string, string])[] = [
-  ['巷口的熱炒店', '路地の熱炒（台湾居酒屋）', 'the stir-fry house down the lane'],
-  ['漁港邊的海產店', '漁港そばの海鮮料理店', 'the seafood place by the harbour'],
-  ['二十四小時的火鍋店', '24時間営業の火鍋店', 'the all-night hotpot place'],
+  ['巷口的大阪燒店', '路地のお好み焼き屋', 'the okonomiyaki place down the lane'],
+  ['漁港邊的海鮮店', '漁港そばの海鮮料理店', 'the seafood place by the harbour'],
+  ['開到天亮的火鍋店', '朝までやっている鍋料理店', 'the hotpot place open till dawn'],
   ['燒肉店', '焼肉店', 'the barbecue place'],
 ]
 const TRIP_TO: readonly (readonly [string, string, string])[] = [
-  ['墾丁', '墾丁', 'Kenting'],
-  ['花蓮', '花蓮', 'Hualien'],
-  ['日月潭', '日月潭', 'Sun Moon Lake'],
-  ['九份', '九份', 'Jiufen'],
-  ['阿里山', '阿里山', 'Alishan'],
+  ['有馬溫泉', '有馬温泉', 'the Arima hot springs'],
+  ['白濱海邊', '白浜の海', 'the beach at Shirahama'],
+  ['琵琶湖', '琵琶湖', 'Lake Biwa'],
+  ['奈良', '奈良', 'Nara'],
+  ['淡路島', '淡路島', 'Awaji Island'],
 ]
+const FIRST_TRIP: readonly [string, string, string] = ['富士山', '富士山', 'Mount Fuji']
 
 export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, shopDayPart: ShopDayPart) {
   const { lang, langRef, talk } = chatCore
   const { book, cash } = moneyCore
   const { ai, hired, hiredOf, hoursToday, newDay, setHired, staffOf } = shopCore
-  const { sayStaff } = shopDayPart
+  const { blessed, sayStaff } = shopDayPart
   // (the owner's own tiredness (item 444, game/bossStamina): kept in its own key, brought back as the page loads; ticked with the staff's;
   // item 1671: kept at the save points with the rest of the game, device's)
   const [bossFatigue, setBossFatigue] = useState(() => {
@@ -122,6 +126,8 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   useDormTalk(chatCore, hiredNow, pairsNow, tiesNow, shopCore.visitsNow)
   // (item 1694: the owner tells one off as he sees them let the shop down, and thanks them after a rush got through)
   useBossTell(chatCore, shopCore, hiredNow, sayStaff)
+  // (item 1992: a drink of the shop's had by one of them, on their account or the owner's treat)
+  const treat = useDrinkTab(chatCore, moneyCore, shopCore, sayStaff)
   useNerveTell(shopCore.ai, sayStaff)
   // (in development, each hand's feeling for the owner set by hand, to try what follows from it: __setBond(id, 90))
   if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, {
@@ -142,8 +148,9 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     }
     const pairBonds: number[] = []
     for (let i = 0; i < who.length; i++) for (let j = i + 1; j < who.length; j++) pairBonds.push(pairNow(pairs, who[i].id, who[j].id, natureOf(who[i]), natureOf(who[j])))
-    return atmosphere(on, pairBonds)
-  }, [hired, pairs, ai])
+    // (item 2027, the owner's 「店內氣氛也會變得比較好」: and warmer with Ebisu's blessing on the shop)
+    return Math.min(100, atmosphere(on, pairBonds) + (blessed ? BLESS_AIR : 0))
+  }, [hired, pairs, ai, blessed])
   useEffect(() => {
     STAFF_BOND.clear()
     CREW_BONDS.clear()
@@ -192,7 +199,8 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
       return { ...h, [dishId]: { ...h[dishId], [w.id]: { ...x, bond, praised: today, bondLog: bondLogged(x.bondLog, { d: today, k: 'praise', v: bond - bondOf(x.bond) }) } } }
     })
     // (item 1969: as one like them would take it, mostly; else what anyone says)
-    const pool = Math.random() < 0.75 ? linesFor(NATURE_PRAISED[nature], heardBy(true, staffIn(w.id)))[lang] : lang === 'ja' ? ['ありがとうございます！頑張ります。', '恐縮です、えへへ。', '店長にそう言ってもらえると嬉しいです。']
+    // (item 2029: a part-timer's half the time as one that young would)
+    const pool = w.role === 'part' && Math.random() < 0.5 ? PART_PRAISED[lang] : Math.random() < 0.75 ? linesFor(NATURE_PRAISED[nature], heardBy(true, staffIn(w.id)))[lang] : lang === 'ja' ? ['ありがとうございます！頑張ります。', '恐縮です、えへへ。', '店長にそう言ってもらえると嬉しいです。']
       : lang === 'en' ? ['Thanks, boss! I will keep at it.', 'Oh, you flatter me.', 'That makes my day, boss.']
         : ['謝謝老闆！我會繼續加油的。', '老闆過獎了，嘿嘿。', '被老闆這樣說，今天值得了。']
     talk('staff', `${personName(w, lang)}${lang === 'en' ? ': ' : '：'}「${pool[Math.floor(Math.random() * pool.length)]}」`)
@@ -414,7 +422,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
       return [id, { ...r, fatigue: 0, floor: 0, streak: 0, bond, bondLog: bondLogged(r.bondLog, { d: today, k: 'trip', v: bond - bondOf(r.bond) }) }]
     })) }))
     for (const w of all) moodFor(w.id, 'happy', 6000)
-    const [zh, ja, en] = TRIP_TO[Math.floor(today / TRIP_EVERY) % TRIP_TO.length]
+    const [zh, ja, en] = tripDay < 0 ? FIRST_TRIP : TRIP_TO[Math.floor(today / TRIP_EVERY) % TRIP_TO.length]
     talk('owner', tl(lang, `員工旅遊，老闆出錢：全店的人包車去${zh}玩一天，回來大家都很有精神（${all.length} 人，${money(cost.toLocaleString('en-US'))}）`,
       `社員旅行、店長のおごり：店のみんなで貸切バスに乗って${ja}へ日帰り旅行、みんな元気いっぱいで帰ってきた（${all.length}人、${money(cost.toLocaleString('en-US'))}）`,
       `A staff trip, on the boss: the whole crew by hired coach for a day at ${en}, all back full of life (${all.length}, ${money(cost.toLocaleString('en-US'))})`))
@@ -429,13 +437,22 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     const hands = (CANDIDATES[dishId] ?? []).filter((x) => atCounter(x.role) && h[dishId]?.[x.id]).map((x) => ({ role: x.role, shift: h[dishId][x.id].shift }))
     return counterShift(role, hands, short) ?? short
   }
-  const hire = (dishId: string, ws: Hand[]) => setHired((h) => {
+  /** taken on; (item 2029) `lodged`, with a place upstairs there and then, as they'd said they'd like as they came for the job (lodging's lodgeAtHiring): as many as there are beds */
+  const hire = (dishId: string, ws: Hand[], lodged = false) => {
+    if (lodged) for (const w of ws.slice(0, Math.max(0, DORM_CAP - lodgerCount(dishId)))) {
+      const name = personName(w, lang)
+      talk('staff', tl(lang, `雇用了${name}，並答應供住二樓。${name}：「謝謝老闆！行李不多，今天就能搬進來。」`, `${name}を住み込みで雇った。${name}「ありがとうございます！荷物は少ないので、今日から入れます。」`,
+        `Took on ${name}, with a place upstairs. ${name}: "Thank you, boss! I haven't much, I can move in today."`))
+    }
+    setHired((h) => hiredWith(h, dishId, ws, lodged))
+  }
+  const hiredWith = (h: typeof hired, dishId: string, ws: Hand[], lodged: boolean) => {
     const next = { ...h, [dishId]: { ...(h[dishId] ?? {}) } }
-    for (const w of ws) next[dishId][w.id] = { fatigue: 0, shift: shiftFor(dishId, w.role, next) }
+    for (const w of ws) next[dishId][w.id] = { fatigue: 0, shift: shiftFor(dishId, w.role, next), ...(lodged && hasRoom(Object.values(next[dishId]).filter((r) => r.lives).length) ? { lives: true } : {}) }
     // (item 1858: their week made out among the rest of the crew's, where their job's short)
     next[dishId] = weekPlanned(next[dishId], handsOf(CANDIDATES[dishId] ?? [], next[dishId]), BOOK_DAYS.days, rotaDay(!!ai), (d) => weatherOf(d).sky, { open: !!ai, only: ws.map((w) => w.id) })
     return next
-  })
+  }
   /** the kitchen's cooking as the simulation needs it: the owner is the head chef; a hired chef (or, failing that,
    * the sous chef) is the hand that works alongside, and every cook in the kitchen speeds things up */
   const chefOf = (dishId: string): Chef => {
@@ -453,6 +470,6 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
       pullAt: pullAtOf(best.e), seasonChance: Math.min(1, 0.25 + best.e * 0.8),
       wagePerHour: staffOf(dishId).reduce((n, w) => n + payOf(dishId, w), 0), skill: best.e, cooks: all.length + 1 }
   }
-  return { afterWith, atmosNow, bossFatigue, changePay, chefOf, closeStaffPop, gift, giveMeal, giveTrip, hire, hiredNow, lodge, lodgerCount, mealDay, tripDay, pairs, pairsNow, ties, tiesNow, setTies, three, threeNow, setThree, hearts, payOf, praise, rollApplicants, rolls, setBossFatigue, setPairs, setStaffPop, staffPop, stay, urge }
+  return { afterWith, atmosNow, bossFatigue, changePay, chefOf, closeStaffPop, gift, giveMeal, giveTrip, hire, hiredNow, lodge, lodgerCount, mealDay, tripDay, pairs, pairsNow, ties, tiesNow, setTies, three, threeNow, setThree, hearts, payOf, praise, rollApplicants, rolls, setBossFatigue, setPairs, setStaffPop, staffPop, stay, treat, urge }
 }
 export type StaffPart = ReturnType<typeof useStaff>

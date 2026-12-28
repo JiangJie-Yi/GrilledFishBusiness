@@ -28,7 +28,7 @@
 :root[data-theme='dark'] .way-van { --van: #6fc79a; }
 :root[data-theme='dark'] .way-van.is-drinks { --van: #8fb3ea; }
 :root[data-theme='dark'] .way-van.is-goods { --van: #e9b45c; }
-.way-van:is(.is-ordered, .is-road, .is-soon, .is-door, .is-asked) { border-color: color-mix(in srgb, var(--van) 55%, transparent); cursor: help; }
+.way-van:is(.is-ordered, .is-road, .is-soon, .is-door, .is-sign, .is-carry, .is-asked) { border-color: color-mix(in srgb, var(--van) 55%, transparent); cursor: help; }
 .way-head { display: flex; align-items: center; gap: 6px; height: 18px; }
 .way-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; line-height: 18px; }
 .way-head > i {
@@ -51,13 +51,13 @@
 .way-line i { display: block; height: 100%; border-radius: 2px; background: var(--van); transition: width 1s linear; }
 .way-truck { position: absolute; inset: 0; transition: transform 1s linear; }
 .way-truck svg { display: block; width: 38px; height: 20px; }
-.way-van:not(.is-ordered, .is-road, .is-soon, .is-door) :is(.way-truck, .way-shop) { opacity: 0.38; }
+.way-van:not(.is-ordered, .is-road, .is-soon, .is-door, .is-sign, .is-carry) :is(.way-truck, .way-shop), .way-van.is-carry .way-truck { opacity: 0.38; }
 .way-road .way-shop { position: absolute; right: -17px; bottom: 0; color: var(--van); }
 .way-when { color: var(--ink-soft); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
 .way-when b { color: var(--ink); font-weight: 700; }
 /* (on its road it bounces a little on its springs; at the door it stands, its lights going) */
 .way-van:is(.is-road, .is-soon) .way-truck svg { animation: way-drive 0.42s ease-in-out infinite; }
-.way-van.is-door .way-truck svg { animation: way-lights 0.9s steps(2, jump-none) infinite; }
+.way-van:is(.is-door, .is-sign) .way-truck svg { animation: way-lights 0.9s steps(2, jump-none) infinite; }
 @keyframes way-drive { 50% { transform: translateY(-1px); } }
 @keyframes way-lights { 0% { filter: none; } 100% { filter: brightness(1.16); } }
 @media (prefers-reduced-motion: reduce) { .way-van .way-truck svg { animation: none; } .way-truck, .way-line i { transition: none; } }

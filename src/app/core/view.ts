@@ -2,7 +2,12 @@
 import { useState, useRef, useCallback } from 'react'
 import type { ViewId } from '@/data/views'
 import type { OfficeTab } from '@/ui/panels/Office'
+import { hhmm } from '@/game/world/clock'
+import { MARKET } from '@/shops/grill/stock/marketNow'
 import { FLY_S } from '@/app/camera'
+
+/** (item 2032) the minutes the owner takes from turning for home till he's at the door */
+const RIDE_HOME = 3
 
 export function useViewCore() {
   // which view the camera's on (data/views): the grill's own, the whole shop, or a part of it
@@ -25,8 +30,12 @@ export function useViewCore() {
   const [floorGo, setFloorGo] = useState<{ dir: 'up' | 'down'; stage: number } | null>(null)
   const beforeUp = useRef<ViewId>('free')
   const viewNow = useRef(view)
+  // (item 2032: his own view asked for with him out at the market: how often so far, and about when he's back)
+  const [ownerOut, setOwnerOut] = useState({ k: 0, back: '' })
   const goView = useCallback((id: ViewId | 'down') => {
     setViewMenu(false)
+    // (nobody there to go with: the whole shop instead, and where he is said at the foot of the screen)
+    if (id === 'boss' && MARKET.trip.phase === 'away') { setOwnerOut((o) => ({ k: o.k + 1, back: hhmm(MARKET.trip.due + RIDE_HOME) })); id = 'free' }
     const cur = viewNow.current
     if (id === 'upstairs' && cur !== 'upstairs') {
       beforeUp.current = cur
@@ -48,6 +57,6 @@ export function useViewCore() {
     if (id !== 'upstairs') setDorm(false)
     setView(id); setResetView((n) => n + 1)
   }, [])
-  return { dorm, floorGo, goView, office, resetView, setFloorGo, setOffice, setResetView, setShowRating, setTillOpen, setToolsOpen, setView, setViewMenu, showRating, tillOpen, toolsOpen, view, viewMenu, viewNow }
+  return { dorm, floorGo, goView, office, ownerOut, resetView, setFloorGo, setOffice, setResetView, setShowRating, setTillOpen, setToolsOpen, setView, setViewMenu, showRating, tillOpen, toolsOpen, view, viewMenu, viewNow }
 }
 export type ViewCore = ReturnType<typeof useViewCore>

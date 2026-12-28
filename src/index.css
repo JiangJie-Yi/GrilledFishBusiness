@@ -42,6 +42,8 @@
 @import './styles/stock-office.css';     /* the stock panel in the office's finish */
 @import './styles/supply-table.css';     /* the stock's supplies as a table (item 1973) */
 @import './styles/delivery.css';         /* what's on its way: the suppliers' vans (item 1977) */
+@import './styles/market.css';           /* the owner's rides to the market, the rare fish (item 2032) */
+@import './styles/rice.css';             /* the seven rices: the stock's shelf of them, an opened sack's card (item 2021) */
 @import './styles/boss-floats.css';      /* the owner's answers, hearts, Zz, coins, the full house, a review's card */
 @import './styles/day-summary.css';      /* the day's closing sheet */
 @import './styles/autosave.css';         /* the save point's tag under the sign, over the closing sheet's veil (item 1671) */
@@ -50,6 +52,7 @@
 @import './styles/rota.css';             /* the week's rota, the office's page */
 @import './styles/dish-art.css';         /* a dish as it's served, its picture (item 1861) */
 @import './styles/recipes.css';          /* the office's recipe book (item 1156) */
+@import './styles/chef-card.css';        /* the second cook's cards in the talk with him (item 2028) */
 @import './styles/icons-toasts.css';     /* the game's drawn icons, the view's name, 人事's 替換 */
 @import './styles/speaker-player.css';   /* the speaker's card: the music's switch, its songs, how loud (item 1682) */
 @import './styles/editor.css';           /* the shop's editor (editor.html) */

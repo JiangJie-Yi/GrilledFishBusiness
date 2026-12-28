@@ -6,6 +6,7 @@ import { dayPairs, pairKey } from '@/game/staff/affinity'
 import { OWNER_SOUL } from '@/game/staff/charm'
 import { ONE_SIDED, OWNER, STEP_AT, bowsOut, dayAlong, dayThree, mayCourt, mutual, threeOver, type Heart, type Three } from '@/game/staff/courtship'
 import { didForHer, dayOfHearts, heartOf, ownerChooses, readyWith, type HeartMate, type HeartNews } from '@/game/staff/heartDay'
+import { clearAt } from '@/game/staff/dormPlaces'
 import { LOVE_SCENES, SCENE_ACTS, placesOf, sceneFor, threeScene, type SceneAct } from '@/game/staff/heartScenes'
 import { enterHome, newDay, newHome, stepHome, type Home, type HomeCtx } from '@/game/staff/dormHome'
 import type { HomeAct } from '@/game/staff/dormActs'
@@ -123,7 +124,7 @@ feature('熟悉、打情罵俏、曖昧、交往，一步一步來', () => {
       for (const act of SCENE_ACTS) for (const way of act === 'sweet' ? (['hands', 'lean', 'feed', 'dryer', 'hug', 'brow'] as const) : [null]) {
         const p = placesOf(act, way)
         for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) expect(Math.hypot(p[i].x - p[j].x, p[i].z - p[j].z), `${act} ${way}`).toBeGreaterThan(0.42)
-        for (const q of p) { expect(q.z).toBeGreaterThan(0.6); expect(q.z).toBeLessThan(1.2); expect(Math.abs(q.x)).toBeLessThan(0.6) }
+        for (const q of p) { expect(q.z).toBeGreaterThan(0); expect(q.z).toBeLessThan(1.2); expect(Math.abs(q.x)).toBeLessThan(0.72); expect(clearAt(q.x, q.z), `${act} ${way}`).toBeGreaterThan(0.19) }
       }
     })
   })

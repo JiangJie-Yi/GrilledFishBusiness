@@ -5,6 +5,8 @@
 // Pure: GuestBar3D stands them and moves the leaf by it, FolkFigure's hands follow it. Lengths in the fridge's own measure: x across (their right as they
 // face it), z out from its front.
 
+import { DIP_S } from './fridgeHop'
+
 /** the leaf it's behind: the one on their left as they face it, or on their right (each hinged on its outer edge, its handle by the middle) */
 export type Leaf = 0 | 1
 export const leafOf = (x: number): Leaf => (x < 0 ? 0 : 1)
@@ -12,12 +14,15 @@ export const leafOf = (x: number): Leaf => (x < 0 ? 0 : 1)
 /** when each beat's done (s): turned to it; the hand on the handle; the leaf open; stepped over before the opening; the other hand on the drink; and from
  * `back`, stepping back again, the leaf let go of and the drink out from in front of it (`off`); the hands back at their sides */
 export const FRIDGE_T = { turn: 0.32, on: 0.42, wide: 1.06, stepFrom: 0.66, inBy: 1.1, grab: 1.5, back: 1.58, off: 2.05, end: 2.24 } as const
+/** (item 1991) one jumped for (fridgeHop), `up` seconds up: when they're at the top of it, the drink taken hold of there; and how much later all that follows is */
+export const hopTop = (up: number) => FRIDGE_T.inBy + DIP_S + up
+export const hopLate = (up: number) => (up > 0 ? hopTop(up) + up + 0.1 - FRIDGE_T.back : 0)
 /** (from when they step back: the leaf let go of; the step done; the hand back at their side) */
 export const LEAF_LET = 0.24, LEAF_OFF = FRIDGE_T.off - FRIDGE_T.back, HAND_BACK = 0.36
 /** (taken in their left hand (the right leaf's: the right has the leaf), across to the right before them, as it's carried: from when, and how long) */
 export const PASS_AT = 2.08, PASS_S = 0.46
 /** how long it takes (s) */
-export const fridgeStay = (leaf: Leaf) => (leaf === 0 ? FRIDGE_T.end : PASS_AT + PASS_S)
+export const fridgeStay = (leaf: Leaf, up = 0) => (leaf === 0 ? FRIDGE_T.end : PASS_AT + PASS_S) + hopLate(up)
 /** how far a leaf's drawn open by hand, of square out from the front (1): a little past it, out of the way of one stood before the opening */
 export const LEAF_BY_HAND = 1.08
 /** how long a leaf takes to swing to by itself once it's let go of (or open, the pair swung wide by a click) (s) */
@@ -46,14 +51,15 @@ export function leafHold<T extends LeafHold>(t: number, u: number | null, out: T
  * `has` it's in that hand, `lift` it's off its shelf, `pass` how far across to their right hand one taken in the left is (0..1) */
 export type FridgeBeat = LeafHold & { turn: number; take: number; has: boolean; lift: number; pass: number }
 export const newFridgeBeat = (): FridgeBeat => ({ ...newLeafHold(), turn: 0, take: 0, has: false, lift: 0, pass: 0 })
-export function fridgeBeat(t: number, leaf: Leaf, out: FridgeBeat = newFridgeBeat()): FridgeBeat {
-  const T = FRIDGE_T
-  leafHold(t, t < T.back ? null : t - T.back, out)
+export function fridgeBeat(t: number, leaf: Leaf, out: FridgeBeat = newFridgeBeat(), up = 0): FridgeBeat {
+  const T = FRIDGE_T, late = hopLate(up), back = T.back + late, grab = up > 0 ? hopTop(up) : T.grab
+  leafHold(t, t < back ? null : t - back, out)
   out.turn = span(t, 0, T.turn)
-  out.take = t < T.grab ? span(t, T.wide, T.grab - 0.03) : 1 - span(t, T.grab + 0.04, T.off)
-  out.has = t >= T.grab
-  out.lift = span(t, T.grab, T.grab + 0.12)
-  out.pass = leaf === 0 ? 0 : Math.min(1, Math.max(0, (t - PASS_AT) / PASS_S))
+  // (item 1991: jumped for, the hand up as they go up, and out over its shelf's edge with it before it comes down with them)
+  out.take = t < grab ? span(t, up > 0 ? grab - up - 0.05 : T.wide, grab - 0.03) : 1 - span(t, grab + 0.04, up > 0 ? grab + up + 0.18 : T.off)
+  out.has = t >= grab
+  out.lift = span(t, grab, grab + 0.12)
+  out.pass = leaf === 0 ? 0 : Math.min(1, Math.max(0, (t - PASS_AT - late) / PASS_S))
   return out
 }
 
@@ -83,21 +89,25 @@ export function pairBeat(t: number, out: PairBeat = newPairBeat()): PairBeat {
 export const PAIR_Z = { folk: { near: 0.43, far: 0.7 }, owner: { near: 0.49, far: 0.775 } } as const
 
 /** how wide a head is from its middle, its hair with it (a customer's or the staff's; the owner's), how far it's to the leaf's side of their feet as they're
- * at it, and how far on of them (the fridge's measure): the widest of them, more than half an opening's width */
-export const HEAD = { folk: { r: 0.25, side: 0.04 }, owner: { r: 0.31, side: 0.01 }, on: 0.06 } as const
+ * at it, and how far `on` of them (the fridge's measure): the widest of them, more than half an opening's width. (Item 2012: `in`, how much further on as a customer reaches in: a step nearer,
+ * upright, side-on, the way game/staff/shortArm's FETCHING has them do it) */
+export const HEAD = { folk: { r: 0.25, side: 0, in: 0.055 }, owner: { r: 0.31, side: 0.01, in: 0 }, on: 0.06 } as const
 export type Who = 'folk' | 'owner'
 /** where they stand to pull a leaf open: `x` from the front's middle, before the other one, their head out of the way of its swing; `z` out from it, their
  * back clear of whoever's sat at the bar behind them; and stepped over before the opening, between the leaf stood open and the shut one's edge (`in`). (The
  * first go was measured by the belly alone: the head went a hand's breadth through the open leaf as they reached in) */
-export const STAND = { folk: { x: 0.3, z: 0.41, in: -0.05 }, owner: { x: 0.28, z: 0.46, in: -0.04 } } as const
-export const standAt = (leaf: Leaf, step = 0, who: Who = 'folk'): [number, number] => {
+// (item 2012: and closer in with the step, `near`, their head just clear of the shut leaf's front: an arm as short as theirs is in there with their shoulder)
+export const STAND = { folk: { x: 0.3, z: 0.41, in: -0.11, near: 0.41 }, owner: { x: 0.28, z: 0.46, in: -0.04, near: 0.45 } } as const
+/** how much nearer one `size` of a grown-up's in (their head's smaller, their arm shorter) */
+export const nearIn = (who: Who, size = 0.82) => STAND[who].near - Math.max(0, 0.82 - size) * 0.3
+export const standAt = (leaf: Leaf, step = 0, who: Who = 'folk', size = 0.82): [number, number] => {
   const P = STAND[who]
-  return [(leaf === 0 ? 1 : -1) * (P.x + (P.in - P.x) * step), P.z]
+  return [(leaf === 0 ? 1 : -1) * (P.x + (P.in - P.x) * step), P.z + (nearIn(who, size) - P.z) * step]
 }
-/** and their head's middle there */
+/** and their head's middle there (reaching in once they've stepped over) */
 export const headAt = (leaf: Leaf, step = 0, who: Who = 'folk'): [number, number] => {
   const [x, z] = standAt(leaf, step, who)
-  return [x - (leaf === 0 ? 1 : -1) * HEAD[who].side, z - HEAD.on]
+  return [x - (leaf === 0 ? 1 : -1) * HEAD[who].side, z - HEAD.on - HEAD[who].in * Math.max(0, 20 * step - 19)]
 }
 
 /** a leaf as it's hung (blender/drinkfridge.py, fridge.tsx's pivots): its hinge from the middle and out from the front, how wide it is; and in its own frame,

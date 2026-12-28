@@ -19,9 +19,9 @@ feature('掌櫃是老闆的副手：一間店一位（第 1549 項）', () => {
     then('每間店的工作裡有掌櫃，排在最前面（老闆的副手）', () => { expect(ROLES.grilledfish[0].role).toBe('manager') })
     and('一間店只能請一位', () => { expect(hireCap(manager)).toBe(1); expect(manager.max).toBe(1) })
     and('一鍵徵人與自動經營也會補一位（第 1666 項）', () => { expect(hireWant(manager)).toBe(1) })
-    and('其他工作照舊：收銀每班一位、其他請滿兩班', () => {
+    and('其他工作照舊：收銀每班一位、其他請滿兩班（工讀生全店最多兩位，第 2029 項）', () => {
       expect(hireWant(cashier)).toBe(2)
-      for (const r of ROLES.grilledfish) if (r.role !== 'manager' && r.role !== 'cashier') expect(hireWant(r)).toBe(r.max * 2)
+      for (const r of ROLES.grilledfish) if (!['manager', 'cashier', 'part'].includes(r.role)) expect(hireWant(r)).toBe(r.max * 2)
     })
   })
   scenario('每天都有人來應徵掌櫃', ({ given, then, and }) => {
@@ -232,7 +232,7 @@ feature('自動經營也補掌櫃（第 1666 項）', () => {
     when('自動經營照兩班的份量補人', (w) => { w.hires = fill(w.hired) })
     then('掌櫃補了一位，是應徵掌櫃的人裡最划算的', (w) => { expect(w.hires.filter((x: Worker) => x.role === 'manager').map((x: Worker) => x.id)).toEqual([best('manager')[0].id]) })
     and('其他工作照舊：收銀每班一位，其他請滿兩班', (w) => {
-      for (const r of ROLES.grilledfish) if (r.role !== 'manager') expect(roleCount(w.hires, r.role)).toBe(r.role === 'cashier' ? 2 : r.max * 2)
+      for (const r of ROLES.grilledfish) if (r.role !== 'manager') expect(roleCount(w.hires, r.role)).toBe(r.role === 'cashier' ? 2 : r.role === 'part' ? hireWant(r) : r.max * 2)
     })
   })
   scenario('已經有掌櫃就不再補', ({ given, when, then }) => {

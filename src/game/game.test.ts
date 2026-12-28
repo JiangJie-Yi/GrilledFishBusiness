@@ -15,7 +15,7 @@ import { YEN, yen } from '@/data/osaka'
 import { ROLES } from '@/data/staff'
 import { KINDS, kindOf } from '@/data/guests'
 import { SAY_CHUNK, sayChunks } from '@/game/guests/say'
-import { buyAllCost, canServe, costOf, entryCost, goodsOf, inPacks, needOf, PAR, partCost, partsOf, portionsLeft, REORDER_AT, restockOrder, supplierDiscount, takeStock, topUpOrder, SIDE_PAR, parOf } from '@/game/money/economy'
+import { buyAllCost, canServe, costOf, entryCost, goodsOf, inPacks, needOf, PAR, partCost, partsOf, plainGoods, portionsLeft, REORDER_AT, restockOrder, supplierDiscount, takeStock, topUpOrder, SIDE_PAR, parOf } from '@/game/money/economy'
 import { SEASON_GOODS, SEASON_PAR } from '@/game/stock/supplies'
 import { trialIdeas } from '@/game/kitchen/research'
 import { APPLICANTS, makeCandidates, pickHires, seeded, valueOf } from '@/game/staff/hiring'
@@ -51,10 +51,10 @@ describe('data: every shop', () => {
     expect(MENU_MAX).toBe(40)
     for (const d of DISHES) expect(MENU_MIN[d.id]).toBeLessThanOrEqual(MENU_MAX)
   })
-  it('staffs two cooks, two servers, up to two at the counter (item 1409), a stock keeper and a manager (item 1549) at each shop', () => {
+  it('staffs two cooks, two servers, up to two at the counter (item 1409), a stock keeper, a manager (item 1549) and two part-timers (item 2029) at each shop', () => {
     for (const d of DISHES) {
       const roles = ROLES[d.id]
-      expect(roles.map((r) => `${r.role}x${r.max}`).sort(), d.id).toEqual(['cashierx2', 'chefx1', 'managerx1', 'serverx2', 'sousx1', 'stockx1'])
+      expect(roles.map((r) => `${r.role}x${r.max}`).sort(), d.id).toEqual(['cashierx2', 'chefx1', 'managerx1', 'partx2', 'serverx2', 'sousx1', 'stockx1'])
     }
   })
   it('has the grill pairing for every grill food (or the default)', () => {
@@ -113,9 +113,9 @@ describe('economy: cost and stock', () => {
     expect(takeStock(e, { GrilledCorn: 5, Rice: 1 })).toEqual({ GrilledCorn: 3, Rice: 1 })
     expect(takeStock(e, { GrilledCorn: 1 })).toBeNull()
   })
-  it('prices buying in everything as the sum of its goods', () => {
+  it('prices buying in everything as the sum of its goods (the dear ones never bought with the rest: item 2024)', () => {
     const d = shop('grilledfish')
-    expect(buyAllCost(d, 10)).toBe(goodsOf(d).reduce((n, g) => n + costOf(g) * inPacks(g.id, 10), 0))
+    expect(buyAllCost(d, 10)).toBe(plainGoods(d).reduce((n, g) => n + costOf(g) * inPacks(g.id, 10), 0))
     expect(goodsOf(d).some((g) => g.id === 'ayu')).toBe(false) // (sets aren't bought)
   })
 })

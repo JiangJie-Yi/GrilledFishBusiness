@@ -71,7 +71,7 @@ export const NEAR_TALK: readonly HeartScript[] = [
 export const SWEET_TALK: Readonly<Record<'hands' | 'lean' | 'feed' | 'dryer' | 'hug' | 'brow', readonly HeartScript[]>> = {
   hands: [
     { lines: [
-      [2.8, 'A', '放假要不要去夜市？', '休みの日、夜市行かない？', 'Night market on our day off?'], [5.2, 'B', '好啊，你請客。', '行く行く。おごりね。', 'Sure. Your treat.'],
+      [2.8, 'A', '放假要不要去逛緣日？', '休みの日、縁日行かない？', 'The shrine fair on our day off?'], [5.2, 'B', '好啊，你請客。', '行く行く。おごりね。', 'Sure. Your treat.'],
       [8.2, 'A', '又是我請？', 'またおごり？', 'My treat again?'], [10.4, 'B', '誰叫你牽著我不放。', '手、離してくれないから。', "You won't let go of my hand."], [12.8, 'A', '哈哈，說不過你。', 'あはは、かなわないな。', "Ha, I can't win."],
     ] },
     { lines: [

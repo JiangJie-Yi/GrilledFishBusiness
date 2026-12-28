@@ -5,6 +5,7 @@ import { keepOut, nearTable, type HearthRole } from '@/game/kitchen/hearthGuard'
 import * as THREE from 'three'
 import { FIGURES, CARRIED, ALONG, LAY } from '@/shops/grill/bar'
 import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
+import { crewGather, crewGatherDrawn } from '@/shops/grill/staff/crewGather'
 import { dozeVisits, dozeVisitsDrawn } from '@/shops/grill/staff/dozeVisit'
 import { GATE_LINES } from '@/game/staff/gateTurn'
 import { SQUEEZE, nearFirstGate, nookFor, squeezeOf } from '@/game/staff/squeezeBy'
@@ -650,6 +651,8 @@ export function HearthGuard() {
       GUARD_INV.copy(frame.matrixWorld).invert()
       // (item 1613: one going over to wake a colleague asleep at their post put along their way first, the stepping aside and the guard after)
       dozeVisits()
+      // (item 2032: those called over to the bar for a rare fish)
+      crewGather()
       // (item 659: those standing in his way as he walks home stood aside first, the guard after: nobody put into the table for it)
       standAside(boss ??= scene.getObjectByName('BossFollow') ?? null)
       if (boss && !boss.parent) boss = null
@@ -660,6 +663,7 @@ export function HearthGuard() {
       FIGURES.forEach(guard)
       standAsideDrawn()
       dozeVisitsDrawn()
+      crewGatherDrawn()
     })
     return off
   }, [scene])

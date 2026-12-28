@@ -99,7 +99,7 @@ export function DaySummary({ s, day, hours, goal, goalMade, streak = 0, broke = 
             owner's 「可以滑動的僅有內容」: it all scrolled away together, item 715)) */}
         <div className="day-sum-head">
           {/* (when it opened and when it closed (the owner's: the sheet says what time the day's business ended)) */}
-          {/* (and how late either was, past 16:30 and 04:30 (the owner's, 2026-11-10); early, how early) */}
+          {/* (and how late either was, past 16:30 and 02:30 (the owner's, 2026-11-10); early, how early) */}
           {hours && (
             <p className="day-sum-hours">
               {/* (on one line, smaller where it's long: both late by hours) */}

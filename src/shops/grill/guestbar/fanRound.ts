@@ -13,11 +13,12 @@ import { setOffPace } from '@/game/staff/setOff'
 import { BOSS_TURN, FIRST_GATE, turnPace } from '@/game/staff/firstGate'
 import { GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { shadeSize } from '@/game/staff/doorSteps'
-import { VIEW_NOW } from '@/scene/kit/viewNow'
-import { BOSS_BED, CAT_FEED, OWNER_GRILL, OWNER_OUT, SELF_GRILL, bossAway, ownerAway, ownerReady, ownerWaited } from '@/shops/grill/bar'
+import { atHearth } from '@/shops/grill/kitchen/hearthHands'
+import { BOSS_BED, CAT_FEED, GRILL_SCALE, OWNER_GRILL, OWNER_OUT, SELF_GRILL, bossAway, ownerAway, ownerReady, ownerWaited } from '@/shops/grill/bar'
 import { FAN_CORD, TUG_D, folkDone, switchFan } from '@/shops/grill/decor/wallFan'
 import { BOSS_DRINK, BOSS_TASTE } from '@/shops/grill/staff/Boss'
 import { COMMUTERS, turnEase } from '@/shops/grill/staff/commuteWalk'
+import { atGate, backOnWay, byLine, facesGate, standsAt, type AtGate, type OffWay } from '@/shops/grill/staff/gateWay'
 import { FIRST_LINE, SECOND_LINE, firstLineIn, secondLineIn, waitLag } from '@/shops/grill/staff/ownerHands'
 import { LANTERN_WALKER, STONE_CANDLE } from './candleParts'
 import type { OwnerPose } from './doorStand'
@@ -34,7 +35,7 @@ const HOME_TURN = 1.2
 /** leant in to the cord over the benches' ends (ownerWalker's StoopShape: no squat) */
 const LEAN_IN = { bend: 0.2, squat: 0, back: 0, nod: -0.14 }
 
-type Trip = { phase: 'go' | 'pull' | 'back'; job: FanJob; pts: THREE.Vector3[]; cum: number[]; d: number; t: number; yaw: number; homeYaw: number; wallYaw: number
+type Trip = { phase: 'go' | 'pull' | 'back'; /** (item 2026) how far off his way he's stood at the second gate, drawing it open */ off?: OffWay; job: FanJob; pts: THREE.Vector3[]; cum: number[]; d: number; t: number; yaw: number; homeYaw: number; wallYaw: number
   to: FanSpeed; pulls: number; clicks: number; age: number; turned: number; said: boolean }
 const TRIP = keep(import.meta.hot, 'fanRound', { current: null as Trip | null })
 const CROSS: Crossing = { gate: -1, to: 0, side: 0 }, AT = new THREE.Vector3(), GO = new THREE.Vector3(), HAND = new THREE.Vector3(), W = new THREE.Vector3(), POSE = newTug()
@@ -63,7 +64,7 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THRE
   if (OWNER_OUT.by !== null || bossAway() || BOSS_TASTE.at || BOSS_DRINK.at || now - OWNER_AT.hereAt > 600 || HOOD_DUTY.wait || CAT_FEED.coming) return false
   // (open, his fire quiet; shut, nobody at it, the hood over it seen to first, and the crew off home, not in his way along the aisle)
   if (open ? now - SHOP.openedAt < OPEN_SETTLE_MS || OWNER_GRILL.over > 0 || OWNER_GRILL.onBoard > 0
-    : SHOP.leaving || HOOD_DUTY.due || OWNER_GRILL.over > 0 || SELF_GRILL.on || (OWNER_GRILL.lit && VIEW_NOW.id === 'grill')) return false
+    : SHOP.leaving || HOOD_DUTY.due || OWNER_GRILL.over > 0 || SELF_GRILL.on || (OWNER_GRILL.lit && atHearth())) return false
   const boss = scene.getObjectByName('BossFollow')
   if (!boss) return false
   fr.updateWorldMatrix(true, false); par.updateWorldMatrix(true, false); boss.updateWorldMatrix(true, false)
@@ -129,12 +130,14 @@ export function fanRound(o: THREE.Object3D, par: THREE.Object3D, dt: number, now
     folkDone('owner', false)
   }
   const len = r.cum[r.cum.length - 1], k = par.getWorldScale(W).x || 1
-  let pace = 1, hold = Infinity
+  let pace = 1, hold = Infinity, atLeaf: AtGate | null = null
   if (firstLineIn(par, k) && crossingAhead(r.pts, r.cum, FIRST_LINE, r.d, k, CROSS)) {
     const to = CROSS.to - waitLag(CROSS.side, CROSS.to)
     if (!gateGo(GATE_TURNS[0], LANTERN_WALKER, to, CROSS.side, now / 1000, dt, BOSS_TURN)) { pace = turnPace(to); hold = r.d + (to - FIRST_GATE.hold) / k }
   } else if (secondLineIn(par, k) && crossingAhead(r.pts, r.cum, SECOND_LINE, r.d, k, CROSS)) {
     if (!gateGo(GATE_TURNS[1], LANTERN_WALKER, CROSS.to, CROSS.side, now / 1000, dt)) hold = r.d
+    // (item 2026: from the floor he draws it open, a step up to it and back again)
+    else { const at = atGate(1, o, CROSS.to / GRILL_SCALE, CROSS.side, dt, CROSS.side < 0 ? byLine(o.position, r.yaw, SECOND_LINE[0], GRILL_SCALE / k) : undefined); if (at.hold) { hold = r.d; atLeaf = at } else pace = 1 - at.ease }
   } else gatesLeft(GATE_TURNS, LANTERN_WALKER)
   along(r.pts, r.cum, r.d, AT, GO)
   if (GO.lengthSq() > 1e-10) pace *= setOffPace(Math.atan2(GO.x, GO.z) - r.yaw, r.d * k)
@@ -142,8 +145,10 @@ export function fanRound(o: THREE.Object3D, par: THREE.Object3D, dt: number, now
   r.d = Math.min(len, r.d + SPEED * dt * pace)
   if (was <= hold) r.d = Math.min(r.d, hold)
   along(r.pts, r.cum, r.d, o.position, GO)
+  r.off ??= { x: 0, z: 0 }
+  if (atLeaf) standsAt(r.off, o.position, SECOND_LINE[0], GRILL_SCALE / k, atLeaf); else backOnWay(r.off, o.position, GRILL_SCALE / k, dt)
   const there = r.d >= len - 1e-4
-  if (!there && GO.lengthSq() > 1e-10) r.yaw = turnEase(r.yaw, Math.atan2(GO.x, GO.z), dt)
+  if (!there && (atLeaf || GO.lengthSq() > 1e-10)) r.yaw = turnEase(r.yaw, atLeaf ? facesGate(SECOND_LINE[0]) : Math.atan2(GO.x, GO.z), dt)
   o.rotation.set(0, r.yaw, 0)
   const over = Math.max(0, onFloor(par, r, o.position, dt, ud.ownerPose as OwnerPose | undefined))
   if (shade) { shade.position.y = -over / STAFF_SCALE; shade.scale.setScalar(shadeSize(over)) }

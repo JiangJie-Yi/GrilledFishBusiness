@@ -62,6 +62,13 @@ export function dinersFirst<T extends { id: string }>(board: readonly T[], owed:
 
 /** how many a night are told it's too late for one: after that word's got round, no one more comes in for one */
 export const TURNED_MOST = 2
+/** (item 2008, the owner's 「營業結束前1H會禁止內用，如果還有客人進來，櫃台會提醒」) in the last hour some still come in to sit down and eat: about one every so many of the shop's seconds, no more than
+ * so many a night, told at the till it's over; how many of them have theirs to take with them, while that's still to be had */
+export const SEATS_GAP = 20, SEATS_TOLD = 2, SEATS_TAKE = 0.5
+/** what someone's told at the till: theirs not done in time ('late'); or, no order of theirs at all, that it's too late for one to take away ('over'), for a stool with something still to be had
+ * to take with them (`away`, game/hours' takesAway: 'seats'), or for anything ('all') */
+export type LateWord = 'late' | 'over' | 'seats' | 'all'
+export const lateWord = (o: { over?: boolean; seat?: boolean }, away: boolean): LateWord => (!o.over ? 'late' : !away ? 'all' : o.seat ? 'seats' : 'over')
 
 /** how long past closing one not packed yet is still cooked for (as long as those sat in are waited for at their food), and how much longer one that's all but done is given; the
  * longest any's waited for, the shop shut early by hand with one only just taken; and how much longer they stay once it's been settled, for its customer to be off */

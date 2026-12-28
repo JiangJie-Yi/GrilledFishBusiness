@@ -126,7 +126,7 @@ export const YardLamp = memo(function YardLamp({ plan, back, ends, top }: { plan
     GLOBE_MAT.emissiveIntensity = 1.35 * BIN_LIT.k
   })
   // (where its light falls: the yard, the lane and the ground at its two ends, up to the canopy over the door)
-  const lit = useMemo(() => new THREE.Box3(new THREE.Vector3(x - 0.3, EARTH_Y, plan.wall.z[0] - 0.4), new THREE.Vector3(plan.green.x[1] + 1, 1.7, back)), [x, plan, back])
+  const lit = useMemo(() => new THREE.Box3(new THREE.Vector3(x - 0.3, EARTH_Y, plan.wall.z[0] - 0.4), new THREE.Vector3(plan.paper.x[1] + 1, 1.7, back)), [x, plan, back])
   const shade = useMemo(() => {
     const [out, near] = plan.wall.z, y = SLAB_Y + YARD_WALL.high - LEDGE.under, mid = (out + near) / 2
     const parts = [new THREE.BoxGeometry(ends[1] - ends[0], top - EARTH_Y, 0.03).translate((ends[0] + ends[1]) / 2, (top + EARTH_Y) / 2, back + 0.02),

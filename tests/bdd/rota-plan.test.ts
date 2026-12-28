@@ -4,7 +4,7 @@ import type { DayRecord } from '@/game/money/daySummary'
 import { breakEven, crewFor, crewOn, hoursPay, expectGuests, FIRST, gapsIn, leavesEach, lateBy, MID_AT, NIGHTS_MOST, nightCopied, nightOf, planWeek, seatHours, STOCK_AT, tillNights, weekPlanned, type Hand } from '@/game/staff/rotaPlan'
 import { PEAK } from '@/game/staff/rotaView'
 import { DUTY_HOURS, dutyOf, hoursFor, ownDuty, WEEK_DAYS, weekSlot, type Duty, type Rota, type Span } from '@/game/staff/shifts'
-import { PREP_PAID } from '@/game/world/hours'
+import { PREP_PLAN } from '@/game/world/hours'
 import { dateAt } from '@/game/world/clock'
 import type { Sky } from '@/game/world/weather'
 
@@ -36,13 +36,13 @@ feature('班表怎麼算：來客、薪水、打平要幾位', () => {
   })
   scenario('薪水照時段算：夜間與超過八小時的加成都算進去', ({ when, then, and }) => {
     let early = 0, late = 0, all = 0
-    const meal: Span = [22 * 60, 22 * 60 + 45], prep = PREP_PAID / 60
+    const meal: Span = [22 * 60, 22 * 60 + 45], prep = PREP_PLAN / 60
     when('時薪 300，早班、晚班、整晚各排一次，準時收店，中間沒休息', () => { early = dutyPay(300, 'early', 0); late = dutyPay(300, 'late', 0); all = dutyPay(300, 'all', 0) })
     then('休假不用付', () => expect(dutyPay(300, 'off', 90)).toBe(0))
     and('早班是 45 分備料加八小時，其中兩個半小時是夜間、最後 45 分是加班', () => expect(early).toBeCloseTo(300 * (prep + 8 + 2.5 * 0.25 + prep * 0.25), 0))
     and('中間休息 45 分的話，剛好做滿八小時：沒有加班，休息那段不算錢', () => expect(dutyPay(300, 'early', 0, meal)).toBeCloseTo(300 * (8 + 1.75 * 0.25), 0))
-    and('晚班八小時，其中六個半小時是夜間', () => expect(late).toBeCloseTo(300 * (8 + 6.5 * 0.25), 0))
-    and('整晚是備料加十二小時，八小時以後再加加班的', () => expect(all).toBeCloseTo(300 * (prep + 12 + 6.5 * 0.25 + (prep + 4) * 0.25), 0))
+    and('晚班八小時，其中四個半小時是夜間', () => expect(late).toBeCloseTo(300 * (8 + 4.5 * 0.25), 0))
+    and('整晚是備料加十小時，八小時以後再加加班的', () => expect(all).toBeCloseTo(300 * (prep + 10 + 4.5 * 0.25 + (prep + 2) * 0.25), 0))
     and('晚收一小時，晚班和整晚多付，早班不變', () => { expect(dutyPay(300, 'late', 60)).toBeGreaterThan(late); expect(dutyPay(300, 'early', 60)).toBe(early) })
   })
   scenario('估一晚的薪水時，各人的休息已經扣掉', ({ when, then }) => {
@@ -66,7 +66,7 @@ feature('班表怎麼算：來客、薪水、打平要幾位', () => {
     })
     then('缺的是 00:30 到打烊', () => expect(gaps).toEqual([[DUTY_HOURS.early[1], DUTY_HOURS.all[1]]]))
     and('都排滿時沒有臨時工', () => expect(full.temps).toEqual([]))
-    and('只排早班時，外場有四小時是臨時工', () => expect(half.temps).toEqual([{ role: 'server', min: 240 }]))
+    and('只排早班時，外場有兩小時是臨時工', () => expect(half.temps).toEqual([{ role: 'server', min: 120 }]))
   })
   // (item 1975) the kitchen's two stand in for each other
   scenario('二廚下班以後三廚頂上，不用請臨時工', ({ when, then, and }) => {
@@ -77,7 +77,7 @@ feature('班表怎麼算：來客、薪水、打平要幾位', () => {
       alone = nightOf(four, { c1: wk('early'), u1: wk('off'), s1: wk('all') }, 9, 0)
     })
     then('整晚廚房都有人', () => expect(night.temps).toEqual([]))
-    and('三廚休假那晚，00:30 以後請一位臨時工', () => expect(alone.temps).toEqual([{ role: 'chef', min: 240 }]))
+    and('三廚休假那晚，00:30 以後請一位臨時工', () => expect(alone.temps).toEqual([{ role: 'chef', min: 120 }]))
   })
   scenario('位置滿了，多的那位等前面的人下班才進來，薪水從那時算', ({ when, then, and }) => {
     let hours = new Map<string, Span>()

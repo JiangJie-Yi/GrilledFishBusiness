@@ -185,3 +185,17 @@ feature('門口上方的電視：營業時自己開著，傍晚轉播職棒、�
     and('同一則播 12 分鐘（12 秒）才換下一則', () => { expect(headlineIndex(at(1, 0), 9)).toBe(headlineIndex(at(1, 11), 9)); expect(headlineIndex(at(1, 12), 9)).not.toBe(headlineIndex(at(1, 11), 9)) })
   })
 })
+
+// (item 2038: the forecast said Taipei, over a map of Taiwan, and the news a night market and the MRT; the shop's in Tenma, Osaka: the owner's 「店當然在大阪，故事都有」)
+feature('電視說的是大阪（第 2038 項）', () => {
+  scenario('天氣預報報大阪，溫度是大阪那個月的樣子', ({ then, and }) => {
+    then('三種語言都寫大阪', () => { expect((['zh', 'ja', 'en'] as const).map((l) => TV_WORDS[l].city)).toEqual(['大阪', '大阪', 'OSAKA']) })
+    and('十二月（開店的頭三個禮拜）白天十幾度、晚上個位數', () => {
+      for (let d = 1; d <= 21; d++) { const f = forecastOf(d); expect(f.hi).toBeGreaterThanOrEqual(7); expect(f.hi).toBeLessThanOrEqual(17); expect(f.lo).toBeLessThanOrEqual(10) }
+    })
+    and('八月熱到三十度以上', () => { for (let d = 242; d <= 270; d++) expect(forecastOf(d).hi).toBeGreaterThanOrEqual(28) })
+  })
+  scenario('新聞的標題沒有台灣才有的說法', ({ then }) => {
+    then('沒有捷運、國道、廟口、夜市', () => { expect(TV_HEADLINES.flatMap((h) => Object.values(h.text)).join('')).not.toMatch(/捷運|國道|廟口|夜市|台北|台湾|台灣|MRT|Taipei/) })
+  })
+})

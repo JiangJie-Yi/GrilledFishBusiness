@@ -6,13 +6,17 @@ import type { Dish } from '@/data/menu'
 import { findItem, MENU_MAX, partName, recipeKey, SEASON_NAME, suggestPrice, type Entry, type Part } from '@/data/recipes'
 import { dishBlurb } from '@/data/dishBlurb'
 import { kitchenDish } from '@/data/kitchenDishes'
-import { stockNameOf } from '@/data/storage'
+import { stockNameOf, storageOf } from '@/data/storage'
 import { starsOf } from '@/game/kitchen/taste'
 import { idealSteps, recipeSteps, timingTips } from '@/game/kitchen/research'
 import { byKind, menuKindName, menuKindOf, offMenu, type MenuKind } from '@/game/kitchen/menuMix'
-import { menuPrice } from '@/game/money/economy'
+import { GARNISH, SHISO } from '@/game/stock/supplies'
 import { Glyph, Stars } from '@/ui/art/GameIcons'
 import { DishArt } from '@/ui/art/DishArt'
+import { FoodArt } from '@/ui/art/FoodArt'
+import { marketCards } from '@/data/marketText'
+import { SPECIAL_FISH } from '@/data/specialFish'
+import type { DaySpecial } from '@/game/kitchen/daySpecial'
 import { FitLine } from '@/ui/kit/FitLine'
 import { panelSound, stampSound } from '@/ui/kit/uiSound'
 import { donenessWord, fromShown, PriceBox, shown, UnlistButton, type Recipe } from './Notebook'
@@ -41,13 +45,16 @@ type Props = {
   shelf: 'on' | 'off'
   recipes: Recipe[]
   entries: Entry[]
-  /** what a part costs to make (the food and what goes on it) */
+  /** what a part costs to make (the food and what goes on it), and what it's put on the menu at (item 2021: both by the rice that's in the pot) */
   partCost: (p: Part) => number
+  putAt: (p: Part) => number
   onPublish: (e: Entry) => void
   onUnpublish: (key: string) => void
   onReprice: (key: string, price: number) => void
   /** (item 1917) the shop open: prices to look at, nothing to press */
   open: boolean
+  /** (item 2032) the day's special, over the menu's own: not one of its forty, its price the fish's, taken down by itself at closing */
+  special?: DaySpecial | null
 }
 
 const t = (lang: Lang, zh: string, ja: string, en: string) => (lang === 'ja' ? ja : lang === 'en' ? en : zh)
@@ -56,15 +63,25 @@ const MADE: Record<string, (q: number, lang: Lang) => string> = {
   Potato: (q, lang) => t(lang, `馬鈴薯 ${q} 顆`, `じゃがいも${q}個`, `${q} potato${q > 1 ? 'es' : ''}`),
   ShrimpSkewer: (q, lang) => t(lang, `蝦 ${q} 尾`, `海老${q}尾`, `${q} prawn${q > 1 ? 's' : ''}`),
   'cut:SweetPotato': (_q, lang) => t(lang, '地瓜片（四分之一顆）', 'さつまいも（4分の1本）', 'sweet potato (a quarter)'),
+  // (item 2024: the ayu, the sardines and the pork made another way)
+  ExtraFish: (q, lang) => t(lang, `香魚 ${q} 尾`, `鮎${q}尾`, `${q} ayu`),
+  Iwashi: (q, lang) => t(lang, `沙丁魚 ${q} 尾`, `いわし${q}尾`, `${q} sardine${q > 1 ? 's' : ''}`),
+  PorkBelly: (q, lang) => t(lang, `五花肉 ${q} 份`, `豚バラ${q}人前`, `pork belly (${q} portion${q > 1 ? 's' : ''})`),
 }
 /** (item 1362) and what's done to it at the board first, before its station */
 const PREP: Record<string, [string, string, string]> = {
   Fries: ['在砧板削皮、切條', 'まな板で皮をむき、切る', 'Peeled and cut at the board'],
   Tempura: ['在砧板切地瓜片、沾麵衣', 'まな板で切り、衣をつける', 'Sliced and battered at the board'],
+  // (item 2024: how the house's own are made ready)
+  IseEbi: ['活龍蝦縱剖兩半，殼朝下放烤網', '活けのまま縦に半割り、殻を下に網へ', 'Split lengthwise alive, onto the net shell down'],
+  Kinki: ['去鱗、去內臟，整尾上串', 'うろこと内臓を取り、一尾のまま串を打つ', 'Scaled and cleaned, skewered whole'],
+  OdoriAyu: ['兩尾彎成游水的樣子串起，鰭和尾抹化粧鹽', '二尾を泳ぐ姿に串打ち、ひれと尾に化粧塩', 'Two skewered as if swimming, fins and tails packed in salt'],
+  ToroIwashi: ['背開攤平、抽掉中骨，皮面朝炭火', '背開きにして中骨を抜き、皮目を炭火へ', 'Opened down the back, the bone out, skin side to the coals'],
+  EbiMaki: ['蝦包一片紫蘇，外面捲五花肉，兩捲一串', '海老を大葉で包み、豚バラを巻いて二つ刺す', 'Each prawn in a shiso leaf, pork belly round it, two to a stick'],
 }
 const pick = (lang: Lang, x: [string, string, string]) => x[lang === 'ja' ? 1 : lang === 'en' ? 2 : 0]
 
-export function DishList({ dish, lang, shelf, recipes, entries, partCost, onPublish, onUnpublish, onReprice, open: shopOpen }: Props) {
+export function DishList({ dish, lang, shelf, recipes, entries, partCost, putAt, onPublish, onUnpublish, onReprice, open: shopOpen, special = null }: Props) {
   // (the row open to how it's made: one at a time)
   const [openKey, setOpenKey] = useState('')
   // (item 1917) the price being typed over, one dish's at a time, the menu's only once it's confirmed; and the dish just put to its new one, its box lit a moment
@@ -87,12 +104,13 @@ export function DishList({ dish, lang, shelf, recipes, entries, partCost, onPubl
    * seasonings; off the fire its eggs, oil, nori */
   const needs = (r: Recipe) => {
     const item = findItem(dish, r.part.id), kd = kitchenDish(r.part.id)
-    // (item 1362: one made of the shop's own food, what of it goes into one: the fries' potato, the tempura's prawn and sweet potato)
-    const bits = kd?.madeOf ? Object.entries(kd.madeOf).map(([k, q]) => MADE[k]?.(q, lang) ?? stockNameOf(k, lang) ?? k)
+    // (item 1362: one made of the shop's own food, what of it goes into one: the fries' potato, the tempura's prawn and sweet potato; item 2024: off the fire too)
+    const from = kd?.madeOf ?? (item as { madeOf?: Record<string, number> } | undefined)?.madeOf, leaves = kd ? kd.shiso : GARNISH[r.part.id]?.[SHISO]
+    const bits = from ? Object.entries(from).map(([k, q]) => MADE[k]?.(q, lang) ?? stockNameOf(k, lang) ?? k)
       : [stockNameOf(r.part.id, lang) ?? (item ? nameIn(lang, item) : r.part.name)]
     for (const k of r.part.dabs) bits.push(SEASON_NAME[lang][k])
     if (kd?.eggs) bits.push(t(lang, `蛋 ${kd.eggs} 顆`, `卵 ${kd.eggs}個`, `${kd.eggs} egg${kd.eggs > 1 ? 's' : ''}`))
-    if (kd?.shiso) bits.push(t(lang, `紫蘇 ${kd.shiso} 片`, `大葉${kd.shiso}枚`, `${kd.shiso} shiso leaves`))
+    if (leaves) bits.push(t(lang, `紫蘇 ${leaves} 片`, `大葉${leaves}枚`, `${leaves} shiso leaves`))
     if (kd?.batter) bits.push(t(lang, '天婦羅粉', '天ぷら粉', 'tempura flour'))
     if (kd?.oil) bits.push(t(lang, '炸油', '揚げ油', 'frying oil'))
     if (kd?.nori) bits.push(t(lang, '海苔', '海苔', 'nori'))
@@ -110,7 +128,7 @@ export function DishList({ dish, lang, shelf, recipes, entries, partCost, onPubl
     if (!roast) return { list: [], tips: [] }
     const s = r.best.steps ?? idealSteps(r.part.dabs)
     const secs = Math.round((roast.times[r.part.id] ?? 30) * (r.best.doneness ?? 1.1))
-    return { list: recipeSteps(s, secs, donenessWord(r.best.doneness ?? 1.1, lang), lang), tips: timingTips(s, lang) }
+    return { list: [...(PREP[r.part.id] ? [pick(lang, PREP[r.part.id])] : []), ...recipeSteps(s, secs, donenessWord(r.best.doneness ?? 1.1, lang), lang)], tips: timingTips(s, lang) }
   }
   /** how it's made, under its row: its stars, what goes in, step by step, what it costs and what's left of its price */
   const made = (r: Recipe | undefined, parts: Part[], price: number) => {
@@ -154,6 +172,20 @@ export function DishList({ dish, lang, shelf, recipes, entries, partCost, onPubl
     last = k
   }
   if (shelf === 'on') {
+    if (special) {
+      const f = SPECIAL_FISH[special.id], cards = marketCards(lang)
+      rows.push(<li key="sec-special" className="rcp-section is-special"><b>{cards.use.special}</b></li>,
+        <li key="special" className="rcp-row is-special">
+          <div className="rcp-main">
+            <span className="rcp-pic"><FoodArt id={special.id} store={storageOf(special.id)} band /></span>
+            <span className="rcp-text">
+              <span className="rcp-head"><FitLine className="rcp-name">{f.dish[lang]}</FitLine></span>
+              <span className="rcp-say">{f.about[lang]}</span>
+            </span>
+          </div>
+          <div className="nb-publish rcp-side"><b className="rcp-price">{money(special.price)}</b><span className="rcp-left">{special.left ? cards.left(special.left) : cards.out}</span></div>
+        </li>)
+    }
     for (const e of byKind(entries, (x) => x.parts[0]?.id ?? '')) {
       const p = e.parts[0]
       if (!p) continue
@@ -186,7 +218,7 @@ export function DishList({ dish, lang, shelf, recipes, entries, partCost, onPubl
   } else {
     for (const r of byKind(offMenu(recipes, entries), (x) => x.part.id)) {
       under(r.part.id, r.key)
-      const at = roast ? menuPrice(dish, r.part) : suggestPrice(r.cost)
+      const at = roast ? putAt(r.part) : suggestPrice(r.cost)
       rows.push(row(r.key, recipeKey(r.part.id, r.part.dabs), nameOf(r.part), dishBlurb(r.part, lang),
         <><b className="rcp-price">{money(at)}</b>
           {!shopOpen && <button type="button" className="rcp-put" disabled={full} title={full ? t(lang, `菜單滿了（${MENU_MAX} 樣）`, `メニューがいっぱい（${MENU_MAX} 品）`, `The menu’s full (${MENU_MAX})`) : undefined}

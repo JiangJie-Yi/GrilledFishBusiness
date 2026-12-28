@@ -1,7 +1,7 @@
 // The wall by the way in where the shop's visitors have left their mark (item 295): where every piece of it stands, and the one canvas its boards are drawn
 // on: the cork, the tapes and the pins painted here, the photographs and the signed boards drawn onto it from their files (item 1880: wallPics; what's come
 // since, and the cork board's notes, have pictures of their own, item 1925). Everyone and every name in them made up.
-import { drawWallPic, NOTE_PX, NOTES, OPENING_WORDS, VISITOR_EDGES, VISITORS } from './wallPics'
+import { drawWallPic, NOTE_PX, NOTES, OPENING_WORDS, VISITOR_EDGES, VISITORS, WALL_PICS, type WallFile } from './wallPics'
 
 /** a soft colour a little lighter (k > 0) or darker (k < 0) */
 const shade = (hex: string, k: number) => {
@@ -84,8 +84,8 @@ export const WALL_LEDGE = { id: 'sign-ledge', label: '展示層架', back0: 0.52
  * middle 0.40 back) the black card (its foot on the photographs' line), the polaroid and the wooden board (its top on the ledge's line); the
  * cork board under the shrine's shelf, between its brackets, 1.035 to 1.365 (item 616). Clear of the light switches (back 1.20 to 1.41, up 1.05 to 1.19), the shrine's shelf
  * (back 1.27 on, up 1.46 on), the exit sign (back 0.42 to 0.82, up 1.8 on) and the doorway (0.26 back) */
-// (item 1880: each where he put it, hung as a hand hangs it: a degree off true, the photographs on their nails, the wooden slip by a cord, the black
-// card on two brass pins, the polaroid under a strip of tape)
+// (item 1880: each where he put it, the photographs on their nails, the wooden slip by a cord, the black card on two brass pins, the polaroid under a strip of
+// tape; item 2036: all of them true, no slant (they hung a degree off))
 export const WALL_PIECES: WallPiece[] = [
   // (item 616, the owner's 「留言板移駕到紅框區。」: under the shrine's shelf, its middle under the shrine's (back 1.98, its 1.48 to 2.49), its top
   // 10 cm under the shelf's foot (up 1.46): 0.30 clear of the light switches (1.41), well over the bench under it (0.38); it was under the
@@ -97,26 +97,27 @@ export const WALL_PIECES: WallPiece[] = [
   // the two photographs off the ledge to beyond its far end, one over the other (the opening's 1.9 cm under the celebrity's), the polaroid
   // beside them, the black card and the wooden board in the column by the door changed round (the board over, 2 cm between); they were the
   // photographs over the shikishi and the round one at 1.66, the column the black card 1.645, the polaroid 1.435, the board 1.24)
-  { id: 'sign-photo0', label: '合照（名人來店）', tip: ['【合照】名人來店', '歌手唱完來吃宵夜，簽在照片上'], back: 1.584, up: 1.233, t: 0.012, tilt: 0.7, layer: 0, rect: WALL_SIGNS.photos[0], edge: WALL_SIGNS.wood, frame: [6, 5], hold: 'nail' },
-  { id: 'sign-photo1', label: '合照（開店紀念）', tip: ['【合照】開店紀念', '開店那天，第一張全員合照'], back: 1.584, up: 1.402, t: 0.012, tilt: -0.9, layer: 0, rect: WALL_SIGNS.photos[1], edge: WALL_SIGNS.wood, frame: [6, 5], hold: 'nail' },
-  { id: 'sign-card1', label: '簽名色紙（黒川）', tip: ['【色紙】黒川', '專寫烤魚的作家，只寫了四個字'], back: 1.027, up: 0, t: 0.004, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[0], edge: WALL_SIGNS.gold, lean: true },
-  { id: 'sign-card2', label: '圓色紙（さくら）', tip: ['【圓色紙】さくら', '吃遍烤魚店，這裡是第一百家'], back: 0.792, up: 0, t: 0.005, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[1], edge: WALL_SIGNS.gold, lean: true, round: true },
-  { id: 'sign-card3', label: '黑卡金字（健與結衣）', tip: ['【黑卡】健與結衣', '開店一周年那天送來的'], back: 0.4, up: 1.37, t: 0.002, tilt: -0.8, layer: 0, rect: WALL_SIGNS.signs[2], edge: WALL_SIGNS.black, hold: 'pins' },
-  { id: 'sign-card4', label: '拍立得（林小雨）', tip: ['【拍立得】林小雨', '好吃到想哭的那一晚'], back: 1.412, up: 1.387, t: 0.002, tilt: 2.6, layer: 0, rect: WALL_SIGNS.signs[3], edge: WALL_SIGNS.card, hold: 'tape1', tape: 1 },
-  { id: 'sign-card5', label: '木牌（阿翔）', tip: ['【木牌】阿翔', '常客，木板也是自己刨的'], back: 0.393, up: 1.51, t: 0.008, tilt: 1.1, layer: 0, rect: WALL_SIGNS.signs[4], edge: WALL_SIGNS.hinoki, hold: 'cord' },
-  { id: 'sign-card6', label: '金箔小色紙（美咲）', tip: ['【金箔色紙】美咲', '從大阪來，說會再來'], back: 0.599, up: 0, t: 0.003, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[5], edge: WALL_SIGNS.gold, lean: true },
-  { id: 'sign-card7', label: '短冊（青嵐）', tip: ['【短冊】青嵐', '等烤串時寫下的一句'], back: 1.2, up: 0, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[6], edge: WALL_SIGNS.gold, lean: true },
+  { id: 'sign-photo0', label: '合照（名人來店）', tip: ['【合照】歌手 Shiro', '唱完來吃宵夜，簽在照片上'], back: 1.584, up: 1.233, t: 0.012, tilt: 0, layer: 0, rect: WALL_SIGNS.photos[0], edge: WALL_SIGNS.wood, frame: [6, 5], hold: 'nail' },
+  { id: 'sign-photo1', label: '合照（開店紀念）', tip: ['【合照】開店紀念', '老闆開店那天，在店門口拍的'], back: 1.584, up: 1.402, t: 0.012, tilt: 0, layer: 0, rect: WALL_SIGNS.photos[1], edge: WALL_SIGNS.wood, frame: [6, 5], hold: 'nail' },
+  { id: 'sign-card1', label: '簽名色紙（黒川）', tip: ['【色紙】黒川', '專寫烤魚的作家，吃完當場寫的'], back: 1.027, up: 0, t: 0.004, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[0], edge: WALL_SIGNS.gold, lean: true },
+  { id: 'sign-card2', label: '圓色紙（さくら）', tip: ['【圓色紙】さくら', '美食家，這裡是她吃的第一百家'], back: 0.792, up: 0, t: 0.005, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[1], edge: WALL_SIGNS.gold, lean: true, round: true },
+  { id: 'sign-card3', label: '黑卡金字（健與結衣）', tip: ['【黑卡】健與結衣', '做美食節目的夫妻，開店百日那天送來的'], back: 0.4, up: 1.37, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[2], edge: WALL_SIGNS.black, hold: 'pins' },
+  { id: 'sign-card4', label: '拍立得（林小雨）', tip: ['【拍立得】林小雨', '客人送的，好吃到想哭的那一晚'], back: 1.412, up: 1.387, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[3], edge: WALL_SIGNS.card, hold: 'tape1', tape: 1 },
+  { id: 'sign-card5', label: '木牌（阿翔）', tip: ['【木札】阿翔', '常客送的，木板也是自己刨的'], back: 0.393, up: 1.51, t: 0.008, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[4], edge: WALL_SIGNS.hinoki, hold: 'cord' },
+  { id: 'sign-card6', label: '金箔小色紙（美咲）', tip: ['【金箔色紙】美咲', '大阪出身的女演員，說會再來'], back: 0.599, up: 0, t: 0.003, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[5], edge: WALL_SIGNS.gold, lean: true },
+  { id: 'sign-card7', label: '短冊（青嵐）', tip: ['【短冊】青嵐', '俳人，等烤串時寫下的一句'], back: 1.2, up: 0, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[6], edge: WALL_SIGNS.gold, lean: true },
   // (item 1925, the owner's 「簽名牆還有不少AI感，再調整一下，再豐富一些無訪」: seven boards signed alike read as made in one go. Eight things of other kinds
-  // round them, what a grill's wall really gathers: hung in a loose row over the boards and the photographs, 3 cm and more between any two, the
-  // cartoon under the black card, the full-house envelope between the haiku slip and the instant photo; those the owner placed left where he put them)
-  { id: 'sign-tegata', label: '手形色紙（鯖ノ海）', tip: ['【手形】鯖ノ海', '力士的手，比菜單還大'], back: 1.585, up: 1.637, t: 0.004, tilt: -0.6, layer: 0, ...visitor('tegata', 'gold'), hold: 'nail' },
-  { id: 'sign-player', label: '簽名色紙（17 號）', tip: ['【色紙】17 號', '投手，贏球那晚來的'], back: 1.375, up: 1.6, t: 0.004, tilt: 1.3, layer: 0, ...visitor('player', 'gold'), hold: 'tape', tape: 2 },
-  { id: 'sign-sticker', label: '節目貼紙（飢情大探索）', tip: ['【貼紙】飢情大探索', '電視節目來拍過'], back: 1.1, up: 1.66, t: 0.0006, tilt: -2.4, layer: 0, ...visitor('sticker', 'film'), round: true, stuck: true },
-  { id: 'sign-gyotaku', label: '魚拓（真鯛）', tip: ['【魚拓】真鯛', '老闆在基隆釣的，一尺七寸'], back: 0.835, up: 1.665, t: 0.001, tilt: 0.5, layer: 0, ...visitor('gyotaku', 'white'), hold: 'pins', curl: 7 },
-  { id: 'sign-page', label: '雜誌剪報（巷食）', tip: ['【雜誌】巷食', '九月號，介紹這間店的一頁'], back: 0.585, up: 1.625, t: 0.0012, tilt: -1.2, layer: 0, ...visitor('page', 'film'), hold: 'pins', gloss: true },
-  { id: 'sign-mat', label: '杯墊（Marco）', tip: ['【杯墊】Marco', '拿坡里來的客人，原子筆寫的'], back: 0.36, up: 1.69, t: 0.0016, tilt: -2.8, layer: 0, ...visitor('mat', 'board'), round: true, hold: 'pin', tape: 1 },
-  { id: 'sign-cartoon', label: '漫畫像（老闆）', tip: ['【漫畫像】老闆', '漫畫家墨魚，喝到一半畫的'], back: 0.4, up: 1.195, t: 0.004, tilt: 1.6, layer: 0, ...visitor('cartoon', 'gold'), hold: 'tape1', tape: 3 },
-  { id: 'sign-pouch', label: '大入袋', tip: ['【大入袋】', '客滿那天，老闆發給大家的'], back: 1.297, up: 1.4, t: 0.0014, tilt: -1.7, layer: 0, ...visitor('pouch', 'red'), hold: 'pin', tape: 3 },
+  // round them, what a grill's wall really gathers, the cartoon under the black card, the full-house envelope between the haiku slip and the instant photo;
+  // those the owner placed left where he put them. Item 2036, his 「簽名牆那個整體要符合邏輯，且簽名要正式、好看!」: in one row over the boards and the photographs,
+  // their tops in a line (1.73), 7 cm between any two (they hung in a loose one, each a degree or three off true), the mat over the column by the door)
+  { id: 'sign-tegata', label: '手形色紙（鯖ノ海）', tip: ['【手形】鯖ノ海', '相撲力士的手，比菜單還大'], back: 1.585, up: 1.623, t: 0.004, tilt: 0, layer: 0, ...visitor('tegata', 'gold'), hold: 'nail' },
+  { id: 'sign-player', label: '簽名色紙（17 號）', tip: ['【色紙】Riky（17 號）', '投手，贏球那晚來的'], back: 1.335, up: 1.635, t: 0.004, tilt: 0, layer: 0, ...visitor('player', 'gold'), hold: 'tape', tape: 2 },
+  { id: 'sign-sticker', label: '節目貼紙（飢情大探索）', tip: ['【貼紙】飢情大探索', '電視節目播出後，寄來的推薦貼紙'], back: 1.136, up: 1.685, t: 0.0006, tilt: 0, layer: 0, ...visitor('sticker', 'film'), round: true, stuck: true },
+  { id: 'sign-gyotaku', label: '魚拓（真鯛）', tip: ['【魚拓】真鯛', '老闆在明石釣的，一尺七寸'], back: 0.872, up: 1.665, t: 0.001, tilt: 0, layer: 0, ...visitor('gyotaku', 'white'), hold: 'pins', curl: 7 },
+  { id: 'sign-page', label: '雜誌剪報（巷食）', tip: ['【雜誌】巷食', '雜誌社寄來的，有一頁介紹這間店'], back: 0.585, up: 1.642, t: 0.0012, tilt: 0, layer: 0, ...visitor('page', 'film'), hold: 'pins', gloss: true },
+  { id: 'sign-mat', label: '杯墊（Marco）', tip: ['【杯墊】Marco', '拿坡里的客人送的，原子筆寫的'], back: 0.4, up: 1.6825, t: 0.0016, tilt: 0, layer: 0, ...visitor('mat', 'board'), round: true, hold: 'pin', tape: 1 },
+  { id: 'sign-cartoon', label: '漫畫像（老闆）', tip: ['【漫畫像】老闆', '漫畫家墨魚，喝到一半畫的'], back: 0.4, up: 1.195, t: 0.004, tilt: 0, layer: 0, ...visitor('cartoon', 'gold'), hold: 'tape1', tape: 3 },
+  { id: 'sign-pouch', label: '大入袋', tip: ['【大入袋】', '第一次客滿那晚，老闆發給大家的'], back: 1.297, up: 1.387, t: 0.0014, tilt: 0, layer: 0, ...visitor('pouch', 'red'), hold: 'pin', tape: 3 },
 ]
 /**
  * (item 1112, the owner's 「玄關的簽名刊版調整一下」) How far along the wall from its end at the door the signed pieces reach, in their own
@@ -158,25 +159,35 @@ export const SIGNS_REACH = SIGNS_PIVOT.back + (Math.max(WALL_LEDGE.back1, ...SIG
 type CorkNote = { id: string; pic: keyof typeof NOTES; label: string; tip: [title: string, hint: string]; dz: number; dy: number; rot: number; pins: [number, number, number][]
   curl?: boolean; layer?: number }
 export const CORK_NOTES = [
-  { id: 'cork-thanks', pic: 'thanks', tip: ['【便利貼】謝謝招待', '每個星期五都來的上班族'], label: '便利貼（黃）', dz: -0.132, dy: 0.068, rot: -0.05, pins: [[-0.039, 0.035, 0]], curl: true },
-  { id: 'cork-boss', pic: 'boss', tip: ['【便利貼】老闆好帥', '後面兩桌也跟著加一'], label: '便利貼（粉紅）', dz: -0.135, dy: -0.027, rot: 0.05, pins: [[0.035, 0.031, 1]] },
-  { id: 'cork-fish', pic: 'fish', tip: ['【拍立得】烤魚', '上桌先拍，再動筷子'], label: '烤魚的照片', dz: 0.027, dy: 0.048, rot: -0.035, pins: [[0, 0.05, 2]] },
-  { id: 'cork-toast', pic: 'toast', tip: ['【拍立得】同事聚餐', '加班後的第一杯'], label: '合照（乾杯）', dz: -0.258, dy: 0.116, rot: -0.04, pins: [[0, 0.044, 3]] },
-  { id: 'cork-night', pic: 'night', tip: ['【照片】秋夜', '住對面的鄰居拍的'], label: '店面夜景的照片', dz: 0.262, dy: 0.119, rot: 0.03, pins: [[-0.054, 0.04, 2], [0.054, 0.04, 0]] },
-  { id: 'cork-crayon', pic: 'crayon', tip: ['【蠟筆畫】老闆與魚', '小晴畫的，五歲'], label: '小朋友的畫', dz: -0.262, dy: -0.11, rot: 0.03, pins: [[-0.055, 0.04, 1], [0.055, 0.04, 3]] },
-  { id: 'cork-english', pic: 'english', tip: ['【留言卡】Tom', '沒趕上末班車，他說值得'], label: '英文留言卡', dz: -0.02, dy: -0.06, rot: 0.03, pins: [[-0.047, 0.029, 1]], layer: 1 },
-  { id: 'cork-bday', pic: 'bday', tip: ['【卡片】生日快樂', '小翔在這裡過六歲生日'], label: '牛皮紙卡片', dz: -0.13, dy: -0.125, rot: -0.04, pins: [[0.038, 0.04, 0]] },
-  { id: 'cork-saba', pic: 'saba', tip: ['【小票】鹽烤鯖魚套餐', '客人自己圈起來：必點'], label: '收銀小票', dz: 0.27, dy: -0.115, rot: 0.06, pins: [[-0.027, 0.036, 1]], layer: 1 },
-  { id: 'cork-stamps', pic: 'stamps', tip: ['【集點卡】阿翔', '再三點就換烤飯糰'], label: '集點卡', dz: -0.025, dy: -0.14, rot: -0.03, pins: [[-0.043, 0.023, 2]] },
-  { id: 'cork-title', pic: 'title', tip: ['【留言板】', '來過的客人都能貼一張'], label: '留言板標題', dz: -0.04, dy: 0.143, rot: -0.015, pins: [] },
-  { id: 'cork-cat', pic: 'cat', tip: ['【拍立得】門口的貓', '每晚打烊前來坐一下'], label: '門口野貓的照片', dz: 0.13, dy: 0.1, rot: 0.04, pins: [[0, 0.046, 3]] },
-  { id: 'cork-lost', pic: 'lost', tip: ['【失物招領】', '雨傘領回了，手套還在等'], label: '失物招領', dz: 0.13, dy: 0.003, rot: -0.03, pins: [[-0.04, 0.03, 0], [0.04, 0.03, 2]] },
-  { id: 'cork-motto', pic: 'motto', tip: ['【老闆語錄】', '員工在數他今天說了幾次'], label: '老闆語錄', dz: -0.264, dy: 0.02, rot: 0.025, pins: [[0, 0.028, 1]] },
-  { id: 'cork-omikuji', pic: 'omikuji', tip: ['【御神籤】大吉', '客人抽到，釘在這裡分福氣'], label: '大吉籤', dz: -0.053, dy: 0.04, rot: 0.07, pins: [[0, 0.048, 0]], layer: 1 },
-  { id: 'cork-wanted', pic: 'wanted', tip: ['【徵人】試吃員', '限貓，已經有一隻蓋了掌印'], label: '徵人啟事（限貓）', dz: 0.255, dy: 0.015, rot: 0.035, pins: [[0.038, 0.03, 3]], layer: 2 },
+  { id: 'cork-thanks', pic: 'thanks', tip: ['【便利貼】謝謝招待', '每個星期五都來的上班族'], label: '便利貼（黃）', dz: -0.132, dy: 0.068, rot: -0.012, pins: [[-0.039, 0.035, 0]], curl: true },
+  { id: 'cork-boss', pic: 'boss', tip: ['【便利貼】老闆好帥', '後面兩桌也跟著加一'], label: '便利貼（粉紅）', dz: -0.135, dy: -0.027, rot: 0.013, pins: [[0.035, 0.031, 1]] },
+  { id: 'cork-fish', pic: 'fish', tip: ['【拍立得】烤魚', '上桌先拍，再動筷子'], label: '烤魚的照片', dz: 0.027, dy: 0.048, rot: -0.009, pins: [[0, 0.05, 2]] },
+  { id: 'cork-toast', pic: 'toast', tip: ['【拍立得】同事聚餐', '加班後的第一杯'], label: '合照（乾杯）', dz: -0.258, dy: 0.116, rot: -0.01, pins: [[0, 0.044, 3]] },
+  { id: 'cork-night', pic: 'night', tip: ['【照片】夜裡的店', '住對面的鄰居拍的'], label: '店面夜景的照片', dz: 0.262, dy: 0.119, rot: 0.008, pins: [[-0.054, 0.04, 2], [0.054, 0.04, 0]] },
+  { id: 'cork-crayon', pic: 'crayon', tip: ['【蠟筆畫】老闆與魚', '小晴畫的，五歲'], label: '小朋友的畫', dz: -0.262, dy: -0.11, rot: 0.008, pins: [[-0.055, 0.04, 1], [0.055, 0.04, 3]] },
+  { id: 'cork-english', pic: 'english', tip: ['【留言卡】Tom', '沒趕上末班車，他說值得'], label: '英文留言卡', dz: -0.02, dy: -0.06, rot: 0.008, pins: [[-0.047, 0.029, 1]], layer: 1 },
+  { id: 'cork-bday', pic: 'bday', tip: ['【卡片】生日快樂', '小翔在這裡過六歲生日'], label: '牛皮紙卡片', dz: -0.13, dy: -0.125, rot: -0.01, pins: [[0.038, 0.04, 0]] },
+  { id: 'cork-saba', pic: 'saba', tip: ['【小票】鹽烤鯖魚套餐', '客人自己圈起來：必點'], label: '收銀小票', dz: 0.27, dy: -0.115, rot: 0.015, pins: [[-0.027, 0.036, 1]], layer: 1 },
+  { id: 'cork-stamps', pic: 'stamps', tip: ['【集點卡】阿翔', '再三點就換烤飯糰'], label: '集點卡', dz: -0.025, dy: -0.14, rot: -0.007, pins: [[-0.043, 0.023, 2]] },
+  { id: 'cork-title', pic: 'title', tip: ['【留言板】', '來過的客人都能貼一張'], label: '留言板標題', dz: -0.04, dy: 0.143, rot: -0.004, pins: [] },
+  { id: 'cork-cat', pic: 'cat', tip: ['【拍立得】門口的貓', '每晚打烊前來坐一下'], label: '門口野貓的照片', dz: 0.13, dy: 0.1, rot: 0.01, pins: [[0, 0.046, 3]] },
+  { id: 'cork-lost', pic: 'lost', tip: ['【失物招領】', '雨傘領回了，手套還在等'], label: '失物招領', dz: 0.13, dy: 0.003, rot: -0.007, pins: [[-0.04, 0.03, 0], [0.04, 0.03, 2]] },
+  { id: 'cork-motto', pic: 'motto', tip: ['【老闆語錄】', '員工在數他今天說了幾次'], label: '老闆語錄', dz: -0.264, dy: 0.02, rot: 0.006, pins: [[0, 0.028, 1]] },
+  { id: 'cork-omikuji', pic: 'omikuji', tip: ['【御神籤】大吉', '客人抽到，釘在這裡分福氣'], label: '大吉籤', dz: -0.053, dy: 0.04, rot: 0.018, pins: [[0, 0.048, 0]], layer: 1 },
+  { id: 'cork-wanted', pic: 'wanted', tip: ['【徵人】試吃員', '限貓，已經有一隻蓋了掌印'], label: '徵人啟事（限貓）', dz: 0.255, dy: 0.015, rot: 0.009, pins: [[0.038, 0.03, 3]], layer: 2 },
 ] as CorkNote[]
 /** a note's size (millimetres): its picture's */
 export const noteSize = (n: CorkNote): [number, number] => { const [, , w, h] = NOTES[n.pic]; return [w / NOTE_PX, h / NOTE_PX] }
+/** (item 2034) a piece's own picture (its file, its place there in pixels, in a page's Chinese or not) and what's said of it: for the card that shows it hung */
+export function pieceShown(id: string, zh: boolean): { file: WallFile; at: Rect; round: boolean; tip: [title: string, hint: string] } | null {
+  const n = CORK_NOTES.find((x) => x.id === id)
+  if (n) return { file: zh ? 'notes' : 'notesJa', at: NOTES[n.pic], round: false, tip: n.tip }
+  const p = WALL_PIECES.find((x) => x.id === id)
+  if (!p?.tip || p.wall) return null
+  if (p.sheet) return { file: 'visitors', at: p.rect.map((v) => v * VISITOR_MM) as Rect, round: !!p.round, tip: p.tip }
+  const k = WALL_SIGNS.signs.indexOf(p.rect), name = k >= 0 ? SIGN_PICS[k] : p.rect === WALL_SIGNS.photos[0] ? 'celebrity' : 'opening'
+  return { file: 'pieces', at: WALL_PICS[name], round: !!p.round, tip: p.tip }
+}
 /** (item 1925) a granule of cork: a chip of it, five to seven corners, no two alike */
 function granule(g: CanvasRenderingContext2D, x: number, y: number, r: number, rnd: () => number) {
   const n = 5 + Math.floor(rnd() * 3), a0 = rnd() * 7, flat = 0.6 + rnd() * 0.4, t = rnd() * 7, c = Math.cos(t), s = Math.sin(t)

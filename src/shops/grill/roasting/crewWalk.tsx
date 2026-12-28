@@ -13,20 +13,23 @@ import { blobOf } from '@/scene/effects/BlobShadow'
 import { shadeUnder, staffStand, standAt } from '@/shops/grill/guestbar/doorStand'
 import { atStair, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairTurn, stairWayUp } from '@/shops/grill/staff/stairTrip'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
-import { STAIR_GAIT } from '@/game/staff/stairWay'
+import { STAIR_GAIT, newStairActs, stairActs } from '@/game/staff/stairWay'
 import { afterPhase, CHEF_PACE, prepDone, PUSH_S, TAKE_S } from '@/game/kitchen/chefFlow'
-import { freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE, FZ_TAKE_UP } from '@/game/kitchen/freezerTake'
+import { freezerGripUp, freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE, FZ_TAKE_UP } from '@/game/kitchen/freezerTake'
+import { AT_THE_FREEZER } from '@/game/staff/shortArm'
 import { CUBBY_TAKE, cubbyDoorAt, cubbyDoorHandAt, cubbyLeanAt, cubbyReachAt } from '@/game/kitchen/cubbyTake'
 import { minutesNow } from '@/ui/kit/clockStore'
-import { SHAPE_S, takeRice } from '@/game/kitchen/rice'
+import { SHAPE_S } from '@/game/kitchen/rice'
+import { dishUp } from '@/shops/grill/kitchen/riceServed'
 import { BOARD_TOP, boardHands, comeOver, heldUp } from './boardHands'
 import type { Role } from '@/data/staff'
 import { TAKEN, timedTo, type Said } from '@/game/staff/crewActs'
-import { ringsUp } from '@/game/staff/floorActs'
+import { givesChange, ringsUp } from '@/game/staff/floorActs'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { cashierIn, TAKEOUT, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
 import { CHAIR_ON, chairBody, chairGoes, chairHop, chairOffYaw, newChairBody, sideOver, sideUp, STOOL_PULL_S, stoolPullK } from '@/game/staff/counterCrew'
 import { askedBy, overNow, COUNTER_BY, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, drawerNear, PAYING, QUIET_TILL, STOOL_HANDS, stoolBusy, stoolIn, holdChair, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
+import { tillAsked } from '@/shops/grill/guestbar/vanNow'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { onPhone, PHONE } from '@/shops/grill/till/phoneState'
 import { keepsHands, tillReach } from '@/game/staff/tillHands'
@@ -42,9 +45,10 @@ const SEAT_BEND = 0.15, WAIST_BEND = 0.55, SAT_TIP = 0.07, SEAT_ROUND = 0.57, SE
 /** (item 1382) the cashier's figure's body (StaffFigure's, its tip and its squash as it's drawn this frame), found once */
 const FIG_BODY = new WeakMap<THREE.Object3D, THREE.Object3D>()
 import { LATE_IN, SHOP, STAFF_GAZE, clockIn, comeInNow, goneHome, idleTick, paceOfStaff } from '@/game/world/shopState'
-import { aisleCornerOf, aisleOf, CREW_OWN, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
+import { aisleCornerOf, aisleOf, CREW_OWN, FIGURES, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, staffWayOut, crewOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
 import { CHEF_AT, CHEF_SCALE, DAIS_LEVELS, NOTCH_STEP, fromBar, toBar, floorAt } from './kitchen'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
+import { tripDoor, tripFaces, tripHands } from '@/shops/grill/staff/tripDoor'
 import { careTrip, dropCare, newCareTrip } from './careTrip'
 import { CASE_HANDS, CASE_MID, CASE_TRIP, caseHeld, caseIsHis, caseSpot, caseTakes } from './caseTake'
 import { careKeeps, cookIn } from '@/shops/grill/kitchen/counterStore'
@@ -55,6 +59,8 @@ import { CHEF_TRIP, CUBBY_REACH, cubbyPull, counterStand, prepOf, takeOf, inHand
  * behind its pane); drawn in turn with its pane from this far before it (the door's units), and wholly through it from this far behind (their
  * front's 0.3 to 0.38 of it out before their middle coming down, tests/e2e/_stairsize.mjs outside git, and a margin) */
 const ON_STAIR = { y: 0, back: 0 }
+/** (item 2026) where they nod to the room before the stair's door, out from its pane (the world's): a step short of where they stop to open it; and scratch */
+const NOD_OUT = 1.24
 /** (item 1562) the second cook at the torch: the owner's place in the notch, up on its step (where he's to stand just now, kitchen/torch's
  * TORCH.stand, along it from there); and scratch for where that is and what he's turned to */
 const TORCH_STAND = CHEF_AT.clone().setY(CHEF_AT.y + NOTCH_STEP.h)
@@ -62,13 +68,15 @@ const TORCH_TO = new THREE.Vector3(), TORCH_FACE = new THREE.Vector3()
 const CREW_STAIR_NEAR = 1, CREW_STAIR_DEEP = 0.45
 /** (item 1212) the second cook's hands taking something out of the freezer (the world): the one on the lid's edge, the one reaching in; and
  * the two as his figure's job has them (StaffFigure's handsAt), each to the hand on its side as he got there (handsKeep) */
-const FZ_LID_HAND = new THREE.Vector3(), FZ_REACH_HAND = new THREE.Vector3(), FZ_HANDS = { left: FZ_LID_HAND, right: FZ_REACH_HAND }
+const FZ_LID_HAND = new THREE.Vector3(), FZ_REACH_HAND = new THREE.Vector3(), FZ_HANDS = { left: FZ_LID_HAND, right: FZ_REACH_HAND, room: AT_THE_FREEZER }
 const FZ_A = new THREE.Vector3(), FZ_B = new THREE.Vector3()
 /** how far the lid hand's come in beside the other (game/freezerTake's freezerLidHandAt): what he's taken out goes from the hand that took
  * it to between the two as it does */
 const FZ_IN = { v: 0 }
 /** (item 1829) what goes over him as he takes something out of a store */
 const TAKING: Said = { id: 'take', t: 0, amp: 1, free: 0 }
+/** (item 2026) and at the lid or the glass door it's behind */
+const LIDS: Said = { id: 'openLid', t: 0, amp: 1, free: 0 }
 /** (item 1379) the second cook's hands taking something out of the fridge under the cook table (the world): the one on its door's pull, the
  * one reaching in; each to the hand on its side as he got there (handsKeep), as at the freezer */
 const CB_DOOR_HAND = new THREE.Vector3(), CB_REACH_HAND = new THREE.Vector3(), CB_HANDS = { left: CB_DOOR_HAND, right: CB_REACH_HAND }
@@ -123,13 +131,14 @@ function atTill(o: THREE.Object3D, seated: boolean, prep = false, dt = 0) {
   const r = tillReach({ seated, bag: bagOf('chair') && BAG_OVER.hands, paying: PAY_HANDS.on, prep })
   // (item 1654, the owner's 「測到這邊明明沒有客人，有點像在瞎忙，不像真人」: at none of its work, between bills: at a small job of the till's
   // (QUIET_TILL), or resting on its counter before her (COUNTER_REST), not her own hands tapping at its keys)
-  const q = seated && r === null && quietOn('chair'), rest = seated && r === null && !q
-  o.userData.handsAt = swapTo(o, r === 'bag' ? BAG_HANDS : r === 'pay' ? PAY_HANDS : r === 'prep' ? TILL_PREP : q ? QUIET_TILL.chair : rest && COUNTER_REST.chair.on ? COUNTER_REST.chair : undefined, dt)
+  // (item 1999: signing for what a van's brought, over all but a bag and a payment)
+  const q = seated && (r === null || (r === 'prep' && tillAsked())) && quietOn('chair'), rest = seated && r === null && !q
+  o.userData.handsAt = swapTo(o, r === 'bag' ? BAG_HANDS : r === 'pay' ? PAY_HANDS : q ? QUIET_TILL.chair : r === 'prep' ? TILL_PREP : rest && COUNTER_REST.chair.on ? COUNTER_REST.chair : undefined, dt)
   o.userData.handsKeep = keepsHands(r) ? true : undefined
   o.userData.counter = seated ? true : undefined
   o.userData.rest = rest ? true : undefined
-  // (item 1829: down over the keys as the bill's rung up, and up at whoever's paying)
-  o.userData.act = r === 'pay' && TILL_STATE.k >= 0 ? ringsUp(PAYING.u) ?? undefined : undefined
+  // (item 1829: down over the keys as the bill's rung up, and up at whoever's paying; item 2026: their change out of the drawer and over to them)
+  o.userData.act = r === 'pay' && TILL_STATE.k >= 0 ? ringsUp(PAYING.u) ?? (TILL_STATE.card ? null : givesChange(PAYING.u, PAYING.paper)) ?? undefined : undefined
 }
 /** (item 1409) the same for the second, on the stool: at a takeaway's bag, a card's payment or the tablet (till/paying's STOOL_HANDS), else at rest over the
  * counter (COUNTER_REST), only while they're sat there */
@@ -137,8 +146,8 @@ function atStool(o: THREE.Object3D, seated: false): void
 function atStool(o: THREE.Object3D, seated: true, dt: number): void
 function atStool(o: THREE.Object3D, seated: boolean, dt = 0) {
   // (item 1654: and between bills at a small job of the till's (QUIET_TILL: the change tray squared; the tablet's is STOOL_HANDS), else at rest)
-  const bag = seated && bagOf('stool') && BAG_OVER.hands, q = seated && !bag && !STOOL_HANDS.on && quietOn('stool')
-  const at = swapTo(o, !seated ? undefined : bag ? BAG_HANDS : STOOL_HANDS.on ? STOOL_HANDS : q ? QUIET_TILL.stool : COUNTER_REST.stool.on ? COUNTER_REST.stool : undefined, dt)
+  const bag = seated && bagOf('stool') && BAG_OVER.hands, q = seated && !bag && (!STOOL_HANDS.on || tillAsked()) && quietOn('stool')
+  const at = swapTo(o, !seated ? undefined : bag ? BAG_HANDS : q ? QUIET_TILL.stool : STOOL_HANDS.on ? STOOL_HANDS : COUNTER_REST.stool.on ? COUNTER_REST.stool : undefined, dt)
   o.userData.handsAt = at
   o.userData.handsKeep = at ? true : undefined
   o.userData.counter = seated ? true : undefined
@@ -146,7 +155,7 @@ function atStool(o: THREE.Object3D, seated: boolean, dt = 0) {
   o.userData.act = seated && !bag && TILL_STATE.k >= 0 && PAYING.seat === 'stool' ? ringsUp(PAYING.u) ?? undefined : undefined
 }
 /** (item 1654) whether guestbar/register has the hands of whoever's at `seat` at a small job of the till's just now (QUIET_TILL) */
-const quietOn = (seat: 'chair' | 'stool') => QUIET_TILL[seat].on && QUIET_TILL[seat].q.act !== 'rest' && performance.now() - QUIET_TILL[seat].seen < 250
+const quietOn = (seat: 'chair' | 'stool') => QUIET_TILL[seat].on && (QUIET_TILL[seat].q.act !== 'rest' || tillAsked()) && performance.now() - QUIET_TILL[seat].seen < 250
 /** (item 1654) where those sat at the till look now and then (game/staff/quietTill's LookTo), the world's: the way in (guestbar/entrance's look-door),
  * the cat clock on the wall (DiningRoom's catclock); found as they're first wanted (looked for again a few times if they're not there yet); the room,
  * out before them over the counter, to one side or the other */
@@ -558,7 +567,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
           const k = T.t, up = freezerLidAt(k, T.lidUp)
           // (his, from his hand's on its edge: the lid where his hand has it)
           if (up !== null && k >= FZ_TAKE.grip) { FREEZER_HELD.up = up; FREEZER_HELD.at = performance.now() }
-          if (up !== null) freezerGrip(lid, up, FZ_LID_HAND)
+          if (up !== null) freezerGrip(lid, freezerGripUp(up), FZ_LID_HAND)
           else freezerWay(lid, freezerReachAt(k, true), true, FZ_LID_HAND)
           freezerWay(lid, freezerReachAt(k, T.lidUp), false, FZ_REACH_HAND)
           // (out over the rim with it, in before him to carry it; the lid hand off the lid once it's down, in beside it: so he turns from it
@@ -605,8 +614,11 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       // (item 1829: his body in it: back with the lid or the door as he pulls it, down to what he's come for with his hand and up with it. He stood upright
       // at the freezer for a second and a half, only his hands going)
       const rice = T.store === 'ricetub', all = rice ? TAKE_S : takeOf(T.store, T.shape, T.lidUp)
-      if (T.t < all) {
-        TAKING.t = timedTo(TAKEN, T.t, T.store === 'freezer' ? (T.lidUp ? FZ_TAKE_UP : FZ_TAKE).inside : T.store === 'cubby' ? CUBBY_TAKE.inside : TAKE_S / 2, all)
+      // (item 2026: the lid, or the glass door, with a motion of its own first (crewMotions' `openLid`), and then down to what's in there: the one motion went over both)
+      const lid = T.lidUp || rice ? 0 : T.store === 'freezer' ? FZ_TAKE.lifted : T.store === 'cubby' ? CUBBY_TAKE.opened : 0
+      if (T.t < lid) { LIDS.t = T.t / lid; o.userData.act = LIDS }
+      else if (T.t < all) {
+        TAKING.t = timedTo(TAKEN, T.t - lid, (T.store === 'freezer' ? (T.lidUp ? FZ_TAKE_UP : FZ_TAKE).inside : T.store === 'cubby' ? CUBBY_TAKE.inside : TAKE_S / 2) - lid, all - lid)
         TAKING.amp = T.store === 'cubby' ? 0.5 : 0.85
         TAKING.free = rice ? 1 : 0
         o.userData.act = TAKING
@@ -616,7 +628,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       T.t += dt * paceOfStaff(id)
       if (T.t >= takeOf(T.store, T.shape, T.lidUp)) {
         // (a rice ball's rice out of the cooker, for each one he's making (game/rice))
-        if (T.store === 'ricetub') for (let i = 0; i < Math.max(0, T.shape); i++) { const r = takeRice(RICE.rice, RICE.kama); RICE.rice = r.rice; RICE.kama = r.kama }
+        if (T.store === 'ricetub') dishUp('Onigiri', T.keys.slice(0, Math.max(0, T.shape)))
         T.shape = -1
         T.phase = afterPhase(T.phase); T.t = 0
       }
@@ -652,6 +664,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
   /** (item 1391) how far behind the staff door's pane they are this frame, on their way up the stair behind it or down it (the door's units);
    * not on it: none */
   const stairBack = useRef(-Infinity)
+  /** (item 2026) and what they do with the whole of them on it */
+  const treads = useRef(newStairActs())
   useEffect(() => {
     const o = g.current
     if (!o) return
@@ -692,7 +706,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       // door they walked through the first counter's stools, a hair off the second one's middle (item 49, tests/e2e/_chefway.mjs))
       const c0 = GRILL_COUNTERS[0], gate = gateOf(c0, BAR_GATES[0]).mid
       const aisle = [gate.clone().addScaledVector(c0.lay, -aisleOf(c0)), aisleCornerOf(GRILL_COUNTERS, GRILL_COUNTERS[1])].map((v) => floor(fromBar(v)))
-      const toDoor = [...head.map((v, i) => (i ? floor(v) : v)), floor(fromBar(out[1])), ...aisle, here(dW.clone().addScaledVector(room, 1.6)), here(dW.clone().addScaledVector(room, 0.75)),
+      const toDoor = [...head.map((v, i) => (i ? floor(v) : v)), floor(fromBar(out[1])), ...aisle, here(dW.clone().addScaledVector(room, 1.6)), here(dW.clone().addScaledVector(room, NOD_OUT)),
         here(dW.clone()), here(dW.clone().addScaledVector(room, -0.6))]
       // (item 1391: their nod to the room a step before the door, out in the room: turned there from the room to the door and on through it
       // straight; nodded in the doorway, they turned there, and their sides swung into its jambs, 0.07 (tests/e2e/_stairs1391.mjs outside git))
@@ -701,7 +715,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     }
     const w = (toGate ? [...toGate, ...out.slice(1).map(fromBar)] : [from, ...way.slice(1)]).map((v, i) => (i ? floor(v) : v))
     // (on out through the sliding door's open way and down its steps (item 410: a step past the door, through its shut middle))
-    return [...w, ...doorOutOf(GRILL_COUNTERS).map((v) => floor(fromBar(v)))]
+    return [...w, ...crewOutOf(GRILL_COUNTERS).map((v) => floor(fromBar(v)))]
   }
   /** stood on the floor `d` along a way of theirs, as high as it is there, their shadow under them */
   const standOn = (o: THREE.Object3D, w: readonly THREE.Vector3[], d: number, s: number) => {
@@ -731,32 +745,34 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     w.down = (quick) => getDown(o, dt * quick); w.home = placeOf(); w.yaw = here.current.yaw; w.stand = standOn
     return stockRound(take.current, o, tick(dt), w)
   }
-  /** a step along their walk: where they stand and face, how much of them shows, their stretch and nod; the stair's door slid open
-   * for them as they near it; whether it's done */
+  /** a step along their walk: where they stand and face, how much of them shows, their stretch and nod; whether it's done */
   const stepCommute = (o: THREE.Group, dt: number) => {
     const tr = commute.current!
+    // (item 2026, the owner's 「老闆下來前門就開了，很不合邏輯，請製作開門的動作」: the door to the stair, or the front door, opened and shut by their own hand as they go through it: staff/tripDoor.
+    // It slid open for anyone on their way to it, or on the stair behind it, before they were there)
+    tripDoor(o, tr, tick(dt))
     const pose = tripStep(tr, tick(dt), stayed.current && tr.dir === 'out' ? OFF_STEP : 1.6, (v) => (o.parent ? o.parent.localToWorld(v.clone()) : v.clone()))
     if (pose.door) DOOR_BOUND.add(o); else DOOR_BOUND.delete(o)
     o.position.copy(pose.p)
-    if (pose.yaw !== null) o.rotation.y = turnToward(o.rotation.y, pose.yaw, tick(dt))
+    o.rotation.y = tripFaces(o, tr, pose, o.position, o.rotation.y, tick(dt))
     standOn(o, tr.way, tr.d, tick(dt))
     // (item 1391: up the stair behind the staff's door or down it: as high as they stand there, a hop a tread (as the owner, with their own
     // bottom's gait), and how far behind its pane they are)
-    const door = tr.stair !== undefined && o.parent ? staffDoorOf(o) : null
-    if (door && o.parent) {
-      onStair(door, o.parent, o.position, ON_STAIR, STAIR_GAIT.crew)
+    const stairDoor = tr.stair !== undefined && o.parent ? staffDoorOf(o) : null
+    if (stairDoor && o.parent) {
+      onStair(stairDoor, o.parent, o.position, ON_STAIR, STAIR_GAIT.crew)
       stairBack.current = ON_STAIR.back
       if (ON_STAIR.back > 0) o.position.y = ON_STAIR.y
     }
+    // (item 2026: up it or down it with all of them, a tread at a time: they went up it as if it were the floor, only higher; at its door, their hand on that)
+    o.userData.act = stairDoor ? stairActs(treads.current, ON_STAIR.back, tr.dir === 'out', STAIR_GAIT.crew) ?? undefined : undefined
     o.visible = pose.shown
     o.userData.fade = pose.vis
-    o.userData.nod = pose.nod
+    o.userData.nod = pose.nod; o.userData.bow = pose.bow
     o.userData.stretch = pose.stretch
-    // (item 1391: and all the while they're up the stair behind it, or coming down it to the room: open from the top of it, not only once
-    // they were near their way's end a step behind it going out, nor ever coming in)
-    const nearDoor = tr.toDoor === undefined ? tr.len - tr.d < 1.6 : tr.dir === 'out' ? tr.d > tr.toDoor - 1.6 : tr.d < tr.toDoor + 1.6
-    if (commuteOf(role, id) === 'dorm' && nearDoor && tr.t > tr.wait && !tr.done) STAFF_DOOR_HOLD.until = performance.now() + 1500
-    if (tr.done) { o.userData.fade = 1; o.userData.nod = 0; o.userData.stretch = false }
+    // (their hand on it, last: where they are this frame)
+    tripHands(o, tr)
+    if (tr.done) { o.userData.fade = 1; o.userData.nod = 0; o.userData.bow = undefined; o.userData.stretch = false }
     return tr.done
   }
   /** (item 1393) off today, whether they go now: set off already; or done with what they were at (a round of the orders, out with plates or

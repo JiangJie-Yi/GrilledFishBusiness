@@ -1,15 +1,17 @@
 // (item 1828) A customer's action (data/motions: whole poses at moments of it) as the motion editor has a motion (game/staff/acting: each joint's own
 // keys over its time), and back again. The same moves either way: both ease out of one key and into the next.
 import type { Motion as Clip, MotionKey, Vec3 } from '@/data/motions'
-import { REACH, tidyTrack, trackAt, type Channel, type Key, type Motion } from '@/game/staff/acting'
+import { REACH, tidyTrack, trackAt, type Channel, type Key, type Motion, type TrackId } from '@/game/staff/acting'
 
 /** where a customer's hands are at rest (FolkFigure's REST): the editor's nothing */
 const REST = { right: [-0.31, 0.26, 0.05], left: [0.31, 0.26, 0.05] } as const
 /** how far a customer's joints go: their hands up over their heads and out before them, more than the staff's acting takes a hand from its work */
 export const GUEST_REACH: Record<Channel, number> = { ...REACH, nod: 0.7, turn: 1.1, bend: 0.9, twist: 1, rx: 0.5, ry: 1, rz: 0.55, rw: 2.4, lx: 0.5, ly: 1, lz: 0.55, lw: 2.4 }
 /** which of a clip's leans and turns each joint is (their head's under `bend` and `twist`: they've no waist, the staff no neck), and which way */
-const LEANS: readonly [Channel, 'lean' | 'turn' | 'rise' | 'pitch' | 'yaw' | 'rightTurn' | 'leftTurn', 1 | -1][] = [
-  ['nod', 'lean', 1], ['turn', 'turn', 1], ['up', 'rise', 1], ['bend', 'pitch', -1], ['twist', 'yaw', 1], ['rw', 'rightTurn', -1], ['lw', 'leftTurn', -1]]
+const LEANS: readonly [TrackId, 'lean' | 'turn' | 'rise' | 'pitch' | 'yaw' | 'rightTurn' | 'leftTurn' | 'grip' | 'door', 1 | -1][] = [
+  ['nod', 'lean', 1], ['turn', 'turn', 1], ['up', 'rise', 1], ['bend', 'pitch', -1], ['twist', 'yaw', 1], ['rw', 'rightTurn', -1], ['lw', 'leftTurn', -1],
+  // (item 2026: and a door's own beat, their hand on it and how far it's drawn)
+  ['grip', 'grip', 1], ['door', 'door', 1]]
 const HANDS = [['right', ['rx', 'ry', 'rz'], -1], ['left', ['lx', 'ly', 'lz'], 1]] as const
 const isPlace = (v: MotionKey['right']): v is Vec3 => Array.isArray(v)
 /** a clip's hand that goes to wherever it's asked (a toast: between the two of them) isn't the editor's to move */
@@ -17,7 +19,7 @@ export const handAsked = (c: Clip, hand: 'right' | 'left') => c.keys.some((k) =>
 
 /** a clip as the editor has it */
 export function sheetOf(c: Clip): Motion {
-  const tracks: Partial<Record<Channel, Key[]>> = {}
+  const tracks: Partial<Record<TrackId, Key[]>> = {}
   for (const [ch, name, way] of LEANS) {
     const keys = c.keys.filter((k) => k[name] !== undefined).map((k) => ({ t: k.at, v: way * k[name]! || 0 }))
     if (keys.length) tracks[ch] = keys
@@ -55,4 +57,4 @@ export function clipOf(m: Motion, base: Clip): Clip {
   return { ...base, ms: Math.round(m.s * 1000), keys }
 }
 /** a sheet kept in bounds, as the editor's changes are */
-export const tidyGuest = (c: Channel, keys: readonly Key[]) => tidyTrack(c, keys, GUEST_REACH)
+export const tidyGuest = (c: TrackId, keys: readonly Key[]) => tidyTrack(c, keys, GUEST_REACH)

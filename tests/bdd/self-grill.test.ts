@@ -51,7 +51,7 @@ feature('閉店時老闆偶爾自己烤一條魚試吃（第 1360 項）', () =>
       expect(grillDue(p, p.next)).toBe(false)
     })
   })
-  scenario('過了收店的 04:30 是新的一天，重新排', ({ given, then }) => {
+  scenario('過了收店的 02:30 是新的一天，重新排', ({ given, then }) => {
     let plan: GrillPlan
     given('昨天烤過了', () => { plan = grillHad(grillPlanAt(undefined, at(6, 10), 0, 0), at(6, 13), 'good') })
     then('今天又能烤，計畫是新的', () => {
@@ -73,6 +73,14 @@ feature('閉店時老闆偶爾自己烤一條魚試吃（第 1360 項）', () =>
     and('沒有魚（只有雞肉串與洋蔥，或魚都用完了）就不烤', () => {
       expect(grillFish({ Yakitori: 20, Onion: 9 }, 0.5)).toBeNull()
       expect(grillFish({ Saury: 0, Mackerel: 0 }, 0.5)).toBeNull()
+    })
+    and('一尾一萬多的喜知次是要賣的：一樣多、或只剩牠，他都不拿來自己烤', () => {
+      for (const u of [0, 0.5, 0.99]) expect(grillFish({ Saury: 1, Kinki: 1 }, u)).toBe('Saury')
+      expect(grillFish({ Kinki: 2, Yakitori: 5 }, 0.5)).toBeNull()
+    })
+    and('掛出來賣的特殊魚不會被他拿去自己吃（第 2032 項）', () => {
+      expect(grillFish({ Sakuradai: 5, Saury: 1 }, 0.5)).toBe('Saury')
+      expect(grillFish({ Kue: 6 }, 0.5)).toBeNull()
     })
   })
   scenario('大多烤得剛好，偶爾講電話烤過頭', ({ then, and }) => {

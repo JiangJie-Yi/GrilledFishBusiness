@@ -159,6 +159,30 @@ export function joySound() {
   bell(a, t, 1318.5, 0.045, 0.5)
   bell(a, t + 0.09, 1760, 0.04, 0.7)
 }
+/** (item 2023, the owner's 「這邊給個回饋感不夠」) one of the ways to see to a customer kept waiting pressed: a soft knock on wood and one warm note, at once */
+export function calmTapSound() {
+  const a = ctx()
+  if (!a) return
+  const t = a.currentTime, o = a.createOscillator(), g = a.createGain()
+  o.type = 'triangle'
+  o.frequency.setValueAtTime(620, t)
+  o.frequency.exponentialRampToValueAtTime(300, t + 0.05)
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.linearRampToValueAtTime(0.09, t + 0.004)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08)
+  o.connect(g).connect(a.destination)
+  o.start(t)
+  o.stop(t + 0.09)
+  bell(a, t + 0.01, 784, 0.026, 0.24)
+}
+/** (item 2023) and it's done, their patience back: two warm notes, up a fifth, under the brightness of one who loved it (joySound) */
+export function calmDoneSound() {
+  const a = ctx()
+  if (!a) return
+  const t = a.currentTime
+  bell(a, t, 784, 0.034, 0.32)
+  bell(a, t + 0.1, 1175, 0.036, 0.55)
+}
 /** money in: a coin's light double ping */
 let coinAt = -1
 export function coinSound() {

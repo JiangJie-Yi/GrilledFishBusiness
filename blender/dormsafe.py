@@ -1,17 +1,18 @@
 """The safe upstairs (item 1639, the owner's 「下班後老闆會把錢都收走不會留...都會把錢拿到2樓保險箱儲(紅框位置)」): a small floor safe (金庫) in the
-owner's room, in the corner of the back wall between the chest of drawers and the window (blender/dorm.py: the chest x -1.78..-1.22 against
-the back wall, the window from x -1.15 over its sill at 0.745), under the window's left end, its back off the wall and its side off the chest.
+owner's own place upstairs (item 2031: the front left corner, before the low screen pasted with the old menu, his radio on it, his desk at its right;
+till then under the window by the chest of drawers), its back to the screen, its left side 4 cm off the wall.
 
-Built in the room's own frame (dorm.py's: y up, the back wall's face at z = -1.35, the mats' top at 0.055), as the room is, so it stands where
+Built in the room's own frame (dorm.py's: y up, the mats' top at 0.055), as the room is, so it stands where
 it's drawn with no placing in the game (rooms/DormRoom adds it to the room as it does the wastebasket).
 
 A real one's size: 42 cm wide, 37 deep, 50 tall (a 50 kg household safe); a dark green-grey steel body, its edges rounded, on a black plinth;
 its door a panel standing proud of the front, a chrome dial and a lever handle on it, a keyhole's brass plate under the dial.
 
-Nodes: "DormSafe" (the body, the plinth and, behind the door, the dark of its inside and a shelf's edge: one mesh, its parts each its own
-material); "DormSafeDoor" under the root (the door's panel, the keyhole's plate and the handle), its origin on its hinge (its left edge, at its
-front), so the game swings it open about y; "DormSafeDial" under the door, its origin at the dial's middle, so the game turns it about z
-(item 1639: the owner putting the night's money in, rooms/DormRoom).
+Nodes: "DormSafe" (the body, hollow (item 2013, the owner's 「保險箱要做的跟藏寶箱一樣」: it's opened to look into; it was a solid block with a dark
+plate behind its door), its shelf and the plinth: one mesh, its parts each its own material); "DormSafeDoor" under the root (the door's panel,
+its inner face and the keyhole's plate), its origin on its hinge (its left edge, at its front), so the game swings it open about y; under it
+"DormSafeDial", its origin at the dial's middle, and "DormSafeHandle", its at the lever's hub, so the game turns each about z (item 1639: the
+owner putting the night's money in, rooms/DormRoom); "DormSafeCash", four straps of notes on its shelf, shown while there's money in it.
 
 Run:
     blender -b --factory-startup --python blender/dormsafe.py -- <project path> [preview.png]
@@ -45,10 +46,10 @@ def lin(h):
 
 
 # ---------------------------------------------------------------- where (the room's frame, metres)
-Z0 = -1.35                       # the back wall's face (dorm.py's Z0)
+Z0 = 1.27                        # (behind it the low screen, to z 1.265)
 FLOOR = 0.055                    # the mats' top
-X0, X1 = -1.18, -0.76            # 4 cm off the chest (its right side x -1.22), under the window's left end
-ZB, ZF = Z0 + 0.03, Z0 + 0.40    # its back 3 cm off the wall (clear of the skirting's 1.2 cm), its front
+X0, X1 = -2.56, -2.14            # 4 cm off the left wall
+ZB, ZF = Z0 + 0.03, Z0 + 0.40    # its back 3 cm off the screen, its front
 PLINTH = 0.03                    # the black plinth under it
 Y0, Y1 = FLOOR + PLINTH, FLOOR + 0.50   # the body (its top 19 cm under the window's sill)
 R = 0.018                        # the body's edges rounded
@@ -60,6 +61,9 @@ M = {
     "chrome": pbr("DormSafeChrome", lin("#c9ccc8"), rough=0.25, metal=0.8),
     "brass": pbr("DormSafeBrass", lin("#b8913e"), rough=0.35, metal=0.7),
     "dark": pbr("DormSafeDark", lin("#141414"), rough=0.7),
+    "inside": pbr("DormSafeInside", lin("#6f7d74"), rough=0.7),
+    "notes": pbr("DormSafeNotes", lin("#c3cdb4"), rough=0.85),
+    "strap": pbr("DormSafeStrap", lin("#c8653f"), rough=0.8),
 }
 MATS = list(M.values())
 MI = {k: i for i, k in enumerate(M)}
@@ -108,17 +112,31 @@ bv.segments = 2
 bv.limit_method = "ANGLE"
 bpy.context.view_layer.objects.active = ob_b
 bpy.ops.object.modifier_apply(modifier="round")
+# (its door's place: a panel 4.5 cm in from the body's front edges, standing 1.2 cm proud of it (its back 4 mm into the body, closed))
+DX0, DX1, DY0, DY1 = X0 + 0.045, X1 - 0.045, Y0 + 0.045, Y1 - 0.045
+FZ = ZF + 0.012
+# (item 2013: its inside, 1.2 cm in from the door's edges, 4 cm of steel behind it: its front's one flat face left out, a frame round the opening
+# in its stead, and the four walls and the back of the inside)
+IX0, IX1, IY0, IY1, IZ = DX0 + 0.012, DX1 - 0.012, DY0 + 0.012, DY1 - 0.012, ZB + 0.04
+hb = bmesh.new()
+hb.from_mesh(me_b)
+front = max(hb.faces, key=lambda f: -f.normal.y * f.calc_area())
+rim = sorted(front.verts, key=lambda v: (round(v.co.z, 3), v.co.x))         # (left and right below, left and right above: Blender's x and z, the game's x and y)
+hb.faces.remove(front)
+at = lambda z: [hb.verts.new(P(x, y, z)) for x, y in ((IX0, IY0), (IX1, IY0), (IX0, IY1), (IX1, IY1))]
+mouth, deep = at(ZF), at(IZ)
+for i, j in ((0, 1), (1, 3), (3, 2), (2, 0)):
+    hb.faces.new((rim[i], rim[j], mouth[j], mouth[i])).material_index = MI["steel"]
+    hb.faces.new((mouth[i], mouth[j], deep[j], deep[i])).material_index = MI["inside"]
+hb.faces.new((deep[0], deep[1], deep[3], deep[2])).material_index = MI["inside"]
+hb.to_mesh(me_b)
+hb.free()
 
 # (the plinth, 1.5 cm in all round, from the mats up into the body's underside)
 box((X0 + 0.015, FLOOR + 0.0005, ZB + 0.015), (X1 - 0.015, Y0 + 0.004, ZF - 0.015), "plinth")
-# (the door: a panel 4.5 cm in from the body's front edges, standing 1.2 cm proud of it (its back 4 mm into the body, closed))
-DX0, DX1, DY0, DY1 = X0 + 0.045, X1 - 0.045, Y0 + 0.045, Y1 - 0.045
-FZ = ZF + 0.012
-# (behind it, seen only with it open: its inside's dark, 1.2 cm in from the door's edges, 2 mm proud of the body's front (inside the closed
-# door's 1.6 cm, so never seen through it), and the edge of a shelf across it at two thirds up)
-box((DX0 + 0.012, DY0 + 0.012, ZF - 0.002), (DX1 - 0.012, DY1 - 0.012, ZF + 0.002), "dark")
+# (a shelf across its inside at two thirds up, its ends 2 mm into the walls, its edge 5 cm in behind the door)
 SH = DY0 + (DY1 - DY0) * 0.6
-box((DX0 + 0.012, SH - 0.006, ZF + 0.002), (DX1 - 0.012, SH + 0.006, ZF + 0.005), "steel")
+box((IX0 - 0.002, SH - 0.006, IZ - 0.002), (IX1 + 0.002, SH + 0.006, ZF - 0.05), "steel")
 
 me = bpy.data.meshes.new("DormSafeParts")
 bm.to_mesh(me)
@@ -168,9 +186,14 @@ HINGE = (DX0, (DY0 + DY1) / 2, FZ)
 
 def door_parts():
     box((DX0, DY0, ZF - 0.004), (DX1, DY1, FZ), "door")
+    # (its inner face, a step in from its edges: 1.2 cm into the inside, 8 mm clear of its walls all round as it swings)
+    box((IX0 + 0.008, IY0 + 0.008, ZF - 0.016), (IX1 - 0.008, IY1 - 0.008, ZF - 0.003), "inside")
     # (the keyhole's brass plate under the dial, its slot dark)
     box((MX - 0.018, KY - 0.028, FZ - 0.002), (MX + 0.018, KY + 0.028, FZ + 0.004), "brass")
     box((MX - 0.003, KY - 0.014, FZ + 0.002), (MX + 0.003, KY + 0.01, FZ + 0.0055), "dark")
+
+
+def handle_parts():
     # (the handle: a hub to the right of the keyhole and a lever off it, down and to the right)
     disc(HX, HY, FZ - 0.002, FZ + 0.022, 0.016, 10, "chrome")
     lv = box((HX - 0.008, HY - 0.085, FZ + 0.012), (HX + 0.008, HY, FZ + 0.024), "chrome")
@@ -187,22 +210,38 @@ def dial_parts():
     box((MX - 0.0025, DY + 0.05, FZ - 0.002), (MX + 0.0025, DY + 0.062, FZ + 0.006), "brass")
 
 
+def cash_parts():
+    # (four straps of a hundred notes on the shelf, a paper band round each: two one on the other, the top one a little askew, and two alone)
+    w, d, h = 0.076, 0.156, 0.02
+    for i, (x, y, z, t) in enumerate(((-0.095, 0, 0, 0.0), (-0.095, h + 0.0006, 0.004, 0.09), (0.0, 0, 0.006, -0.05), (0.093, 0, -0.004, 0.04))):
+        cx, cy, cz = MX + x, SH + 0.0065 + y, ZF - 0.155 + z
+        c, s = math.cos(t), math.sin(t)
+        for lo, hi, m in (((-w / 2, 0, -d / 2), (w / 2, h, d / 2), "notes"), ((-w / 2 - 0.0012, 0.0002, -0.013), (w / 2 + 0.0012, h + (0.0012 if i else 0.0003), 0.013), "strap")):
+            for v in box(lo, hi, m):
+                a, b, k = v.co.x, v.co.z, -v.co.y
+                v.co = P(cx + a * c + k * s, cy + b, cz - a * s + k * c)
+
+
 door = part("DormSafeDoor", door_parts, HINGE)
 dial = part("DormSafeDial", dial_parts, (MX, DY, FZ))
-for o in (door, dial):
+lever = part("DormSafeHandle", handle_parts, (HX, HY, FZ))
+cash = part("DormSafeCash", cash_parts, (MX, SH, ZF - 0.155))
+for o in (door, dial, lever, cash):
     bpy.context.view_layer.objects.active = o
     bpy.ops.object.select_all(action="DESELECT")
     o.select_set(True)
     bpy.ops.object.shade_flat()
 
-tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in (safe, door, dial)}
+tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in (safe, door, dial, lever, cash)}
 print("DormSafe", tris, sum(tris.values()))
 
 root = bpy.data.objects.new("DormSafeRoot", None)
 bpy.context.collection.objects.link(root)
 safe.parent = root
 door.parent = root
-# (the dial on the door: its place the door's own (from its hinge), so it swings with it)
-dial.parent = door
+cash.parent = root
+# (the dial and the lever on the door: their places the door's own (from its hinge), so they swing with it)
+dial.parent = lever.parent = door
 dial.location = P(MX, DY, FZ) - P(*HINGE)
-export_dish(root, [safe, door, dial], os.path.join(PROJECT, "public", "models", "dormSafe.glb"), os.path.join(PROJECT, "blender", "dormsafe.blend"), PREVIEW)
+lever.location = P(HX, HY, FZ) - P(*HINGE)
+export_dish(root, [safe, door, dial, lever, cash], os.path.join(PROJECT, "public", "models", "dormSafe.glb"), os.path.join(PROJECT, "blender", "dormsafe.blend"), PREVIEW)

@@ -1,15 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
-import { CHEF_TALK } from '@/data/chefTalk'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { CHEF_TALK, chefChips } from '@/data/chefTalk'
 import type { Lang } from '@/data/i18n'
 import type { Dish } from '@/data/menu'
 import { findItem, MENU_MAX, MENU_MIN, partName, recipeKey, signature,
-  type Entry, type Part, type Seasoning } from '@/data/recipes'
+  houseLeft, type Entry, type Part, type Seasoning } from '@/data/recipes'
 import { menuKindName, menuMix, offMenu } from '@/game/kitchen/menuMix'
 import { Glyph } from '@/ui/art/GameIcons'
+import { BOOK_AT, bookAsked, bookAskedAt, onOfficeFocus, type BookView } from '@/ui/kit/officeFocus'
 import { panelSound } from '@/ui/kit/uiSound'
 import { sectionRank } from '@/data/kitchenDishes'
 import type { Notes, Talk, Try } from '@/game/types'
+import type { CardAct } from '@/game/kitchen/chefTurn'
+import { ChefCard } from './ChefCard'
+import type { DaySpecial } from '@/game/kitchen/daySpecial'
 import { DishList } from './DishList'
+import { TrialLine } from './TrialLine'
 import { SYMBOL, currencyNow, inCurrency, money, PLACES, RATE } from '@/data/currency'
 import { onYenGrid } from '@/data/osaka'
 /** (item 1738) a price in the books (NT$) as typed in the currency shown, and back (to the books' cent) */
@@ -78,13 +83,19 @@ type Props = {
   onReprice: (key: string, price: number) => void
   /** (item 1917) the shop open: the menu's looked at only, changed once it's shut */
   open: boolean
-  /** what a part costs to make (the food and what goes on it) */
+  /** (item 2032) the day's special, where there's one: first on the menu's list */
+  special?: DaySpecial | null
+  /** what a part costs to make (the food and what goes on it), and what it's put on the menu at */
   partCost: (p: Part) => number
+  putAt: (p: Part) => number
   /** the hired chef who can be asked (null: nobody to ask yet) */
   chef: string | null
   /** what's been said with him, and saying something to him (he answers, and cooks what he's asked) */
   talk: Talk[]
   onTalk: (text: string) => void
+  /** (item 2028) a card under his words pressed; on a full menu, what would make way for a dish */
+  onCard: (id: number, act: CardAct) => void
+  outFor: (id: string) => string | null
 }
 
 const t = (lang: Lang, zh: string, ja: string, en?: string) => (lang === 'ja' ? ja : lang === 'en' ? en ?? zh : zh)
@@ -111,7 +122,7 @@ export function MenuProgress({ dish, lang, entries }: { dish: Dish; lang: Lang; 
  * aren't on it, to put on, and the second cook to ask what's worth trying (料理研製). The first two one list between them (panels/DishList; item 1900: the
  * recipe book was a tab of its own beside this one, item 1156, the same dishes over again)
  */
-export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, onReprice, open, partCost, chef, talk, onTalk }: Props) {
+export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, onReprice, open, special, partCost, putAt, chef, talk, onTalk, onCard, outFor }: Props) {
   const [prices, setPrices] = useState<Record<string, string>>({})
   const [picked, setPicked] = useState<string[]>([])
   const [setName, setSetName] = useState('')
@@ -119,14 +130,18 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
   const recipes = recipesOf(dish, notes, partCost), off = offMenu(recipes, entries).length
   // one thing at a time: the menu, what's not on it, or the second chef (to begin with, him, once there's one and nothing's been tried; nothing on the menu
   // yet, the dishes there are to put on it)
-  const [view, setView] = useState<'menu' | 'off' | 'chef'>(() => (chef && !Object.keys(notes).length ? 'chef' : !entries.length && off ? 'off' : 'menu'))
+  // (item 2024: or the one asked for as the office was opened, or since (ui/kit/officeFocus))
+  const askedAt = useSyncExternalStore(onOfficeFocus, bookAskedAt)
+  const [at, setAt] = useState<{ view: BookView; of: number }>(() => ({ view: bookAsked() ?? (chef && !Object.keys(notes).length ? 'chef' : !entries.length && off ? 'off' : 'menu'), of: askedAt }))
+  const view = askedAt > at.of ? BOOK_AT.view : at.view, setView = (v: BookView) => setAt({ view: v, of: askedAt })
   const T = CHEF_TALK[lang]
   const [hello] = useState(() => T.hello())
   const log = useRef<HTMLOListElement>(null)
-  // (the latest line in view)
+  // (the latest line in view: by its id (item 2028), as the talk's kept to its last forty and its length then stays the same; and as the chat's opened again)
+  const latest = talk[talk.length - 1]
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: 'smooth' })
-  }, [talk.length])
+  }, [latest?.id, view])
   const send = (text: string) => {
     if (!text.trim()) return
     onTalk(text)
@@ -159,7 +174,7 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
           <nav className="nb-views" role="tablist">
             {([['menu', t(lang, '菜單', 'メニュー', 'Menu'), entries.length], ['off', t(lang, '未上架', '未掲載', 'Off menu'), off], ['chef', t(lang, '料理研製', '料理研究', 'Test kitchen'), null]] as const).map(([k, label, n]) => (
               <button key={k} type="button" role="tab" data-view={k} aria-selected={view === k} onClick={() => setView(k)}>
-                <Glyph id={k === 'menu' ? 'list' : k === 'off' ? 'book' : 'chef'} size={13} className="is-lead" />{label}{n !== null && <em>{n}</em>}
+                <Glyph id={k === 'menu' ? 'list' : k === 'off' ? 'book' : 'chef'} size={13} className="is-lead" />{label}{n !== null && <em key={n}>{n}</em>}
               </button>
             ))}
           </nav>
@@ -171,7 +186,7 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
               {entries.length === 0 ? (
                 <p className="notebook-empty">{t(lang, '菜單還是空的：到「未上架」把做過的菜上架。上架兩樣以上，就能在這裡組套餐。', 'メニューはまだ空です。「未掲載」から作った料理を載せてください。二品以上でセットも組めます。', 'The menu’s empty: put on what you’ve made from “Off menu”. With two or more on, you can make up sets here.')}</p>
               ) : (
-                <DishList shelf="on" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} open={open} />
+                <DishList shelf="on" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} putAt={putAt} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} open={open} special={special} />
               )}
               {/* make up a set from what's on the menu */}
               {!open && singles.length >= 2 && (
@@ -209,7 +224,7 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
           )}
 
           {view === 'off' && (off
-            ? <DishList shelf="off" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} open={open} />
+            ? <DishList shelf="off" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} putAt={putAt} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} open={open} />
             : <p className="notebook-empty">{recipes.length
               ? t(lang, '會做的菜都在菜單上了。想要新菜，到「料理研製」請二廚試做。', '作れる料理は全部メニューに載っています。新しい料理は「料理研究」で。', 'Everything you can make is on the menu. For something new, ask in the test kitchen.')
               : t(lang, '還沒有做過的菜。關店時在右邊的牌子點菜試做、調味、吃一口，做過的就會列在這裡；也可以請二廚試做。', 'まだ作った料理がありません。閉店中に右の札から試作して味見すると、ここに載ります。', 'Nothing made yet. While closed, take a dish from the board on the right, season it and taste it: it’s listed here. Or ask the sous chef.')}</p>)}
@@ -221,8 +236,14 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
                   <ol className="nb-chat" ref={log} aria-live="polite">
                     <li className="from-chef"><b>{chef}</b>{hello}</li>
                     {talk.map((m) => (
-                      <li key={m.id} className={`from-${m.from}`}>{m.from === 'chef' && <b>{chef}</b>}{m.text}</li>
+                      <li key={m.id} className={`from-${m.from}${m.card ? ' has-card' : ''}${m.trial ? ' is-trial' : ''}`}>{m.from === 'chef' && <b>{chef}</b>}{m.trial ? <TrialLine at={m.trial} dish={dish} lang={lang} /> : m.text}
+                        {/* (item 2028: the dish he's made, to put on the menu from here; what he's to be told, a press away) */}
+                        {m.card && <ChefCard id={m.id} card={m.card} dish={dish} lang={lang} entries={entries} open={open} partCost={partCost} onCard={onCard} outFor={outFor} />}
+                        {m.chips && <span className="nb-say">{m.chips.map((c) => <button key={c} type="button" disabled={m !== latest} onClick={() => send(c)}>{c}</button>)}</span>}
+                      </li>
                     ))}
+                    {/* (item 2028: he's heard, at once: three dots till he's answered) */}
+                    {latest?.from === 'me' && <li className="from-chef is-thinking" aria-hidden="true"><b>{chef}</b><i /><i /><i /></li>}
                   </ol>
                   <form className="nb-chat-form" onSubmit={(e) => {
                     e.preventDefault()
@@ -233,7 +254,8 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
                   </form>
                   {/* (things often said, one tap away; the cooking uses up the food) */}
                   <div className="nb-chef-acts">
-                    {T.chips.map((c) => <button key={c} type="button" onClick={() => send(c)}><Glyph id="chat" size={12} className="is-lead" />{c}</button>)}
+                    {/* (item 2024: and while any of the house's new dishes hasn't been tried, that next to a menu made up) */}
+                    {chefChips(T, houseLeft(notes).length > 0).map((c) => <button key={c} type="button" onClick={() => send(c)}><Glyph id="chat" size={12} className="is-lead" />{c}</button>)}
                   </div>
                 </>
               ) : (

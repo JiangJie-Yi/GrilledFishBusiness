@@ -26,7 +26,7 @@ export const TURN_EARLY = 0.28
 
 /** how far he stays bent over what he's at (radians: eased into and out of, platerActing's platerLeans): well down to the low rack's plates, bending to them as he comes up to
  * it, `near` s to go; at the fryer hardly at all, its basket's handle right before him */
-const BENDS: Record<string, number> = { cookStation: 0.12, prepCut: 0.05, scoopRaw: 0.2, put: 0.12, dishPut: 0.12, shape: 0.12, caseUp: 0.12, caseShut: 0.12, stir: 0.14, grate: 0.16, pourSake: 0.06, pulpPack: 0.06 }
+const BENDS: Record<string, number> = { cookStation: 0.12, prepCut: 0.05, scoopRaw: 0.2, put: 0.12, dishPut: 0.12, left: 0.14, shape: 0.12, caseUp: 0.12, caseShut: 0.12, stir: 0.14, grate: 0.16, pourSake: 0.06, pulpPack: 0.06 }
 export function platerBends(phase: string, near: number, src: 'low' | 'rack' | undefined, fryer: boolean): number {
   if (phase === 'putLow' || (phase === 'take' && src === 'low') || (near < TURN_EARLY && (phase === 'toLow' || (phase === 'toRack' && src === 'low')))) return 0.3
   return phase === 'cookStation' && fryer ? 0.04 : BENDS[phase] ?? 0

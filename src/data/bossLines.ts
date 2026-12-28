@@ -15,7 +15,7 @@ type Line = { zh: string; ja: string; en: string }
  * (item 1234) what's to be so for a line to be said (all of a line's `when`): `lit` the fire's lit; `food` something's on it; `fanning` his
  * fan in his hand; `guests` customers in; `empty` the shop open and no one in; `noneYet` open and no one in yet tonight; `lanterns` the door's
  * lanterns lit, `unlit` not; `cat` a cat calling at the door; `till` the till still to be taken up tonight; `worked` the shop open tonight;
- * `justOpened` its doors opened a moment ago; `dark` not light yet (night or dawn); `dusk` falling dark (dusk or night)
+ * `justOpened` its doors opened a moment ago; `nearDawn` the sky about to lighten (from 04:15, item 2008: the shop shuts at half past two now); `dusk` falling dark (dusk or night)
  * (item 1516, the owner's 「老闆說的話要能對的上」 to 「門口有人在看菜單呢。」 said with no one at the board out front: item 1234 had gone
  * through what he says of his fire, his fan, the customers, the lanterns, the cat and the till, and not what he says of the street, the
  * weather and the night that was. A line that tells of what's to be seen or heard just then is said only while it's so; one of what isn't in
@@ -43,7 +43,7 @@ type Line = { zh: string; ja: string; en: string }
  * float are taken up, `red` in the red even so
  */
 export type BossCue = 'lit' | 'food' | 'fanning' | 'guests' | 'empty' | 'noneYet' | 'lanterns' | 'unlit' | 'cat' | 'till' | 'worked' | 'justOpened'
-  | 'dark' | 'dusk' | 'menu' | 'riceBalls' | 'served' | 'dry' | 'company' | 'busy' | 'crew' | 'crews'
+  | 'nearDawn' | 'dusk' | 'menu' | 'riceBalls' | 'served' | 'dry' | 'company' | 'busy' | 'crew' | 'crews'
   | 'soldLast' | 'mackerelOn' | 'sauryTime' | 'rainTomorrow' | 'fineTomorrow' | 'typhoonTomorrow' | 'riceDue'
   | 'madeLast' | 'lostLast' | 'lostRun' | 'black' | 'tillBlack' | 'red'
 /** what's so just now, for what he says (Boss works it out as he's about to say something) */
@@ -54,12 +54,12 @@ export type BossDoes = 'rice'
 export type BossLine = Line & { when?: BossCue[]; does?: BossDoes }
 
 export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
-  // (04:30-08:00, just shut: tidying up, tired, the day summed up, the dawn coming)
+  // (02:30-08:00, just shut: tidying up, tired, the day summed up, the dawn coming)
   closedDawn: [
     { zh: '呼……今天也辛苦了。', ja: 'ふう……今日もお疲れさん。', en: 'Phew… another day done.', when: ['worked'] },
     { zh: '收銀機的帳對一下……', ja: 'レジの締め、合わせとくか……', en: 'Better square the till…', when: ['till'] },
     { zh: '炭火要確實熄掉才能上樓。', ja: '火の始末だけはしっかりな。', en: "Make sure the fire's out before bed.", when: ['lit'] },
-    { zh: '天都快亮了……', ja: 'もうすぐ夜が明けるな……', en: 'Nearly dawn already…', when: ['dark'] },
+    { zh: '天都快亮了……', ja: 'もうすぐ夜が明けるな……', en: 'Nearly dawn already…', when: ['nearDawn'] },
     { zh: '肩膀好痠喔……', ja: '肩が凝ったなあ……', en: 'My shoulders ache…' },
     { zh: '收工的一杯最好喝。', ja: '仕事上がりの一杯が一番うまい。', en: 'The drink after closing is the best one.', when: ['worked'] },
     { zh: '今天那位客人笑得真開心。', ja: '今日のあのお客さん、いい顔してたな。', en: 'That customer today really smiled.', when: ['served'] },
@@ -101,7 +101,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
     { zh: '炭都燒好了，就等開門。', ja: '炭はできてる、あとは開けるだけ。', en: 'The coals are ready; just open up.', when: ['lit'] },
     { zh: '外面這時候正熱鬧吧。', ja: '外は今ごろ賑わってるんだろうな。', en: "It'll be lively out there about now." },
   ],
-  // (23:00-04:30 and shut: too late to open)
+  // (23:00-02:30 and shut: too late to open)
   closedLate: [
     { zh: '這麼晚了，今天就休息吧。', ja: 'こんな時間か、今日は休みだな。', en: 'This late? A day off, then.' },
     { zh: '外面好安靜啊。', ja: '外は静かだねえ。', en: 'So quiet outside.', when: ['dry'] },
@@ -152,7 +152,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
     { zh: '魚還剩幾條……', ja: '魚、あと何尾だ……', en: 'How many fish left…' },
     { zh: '今晚有點冷清啊。', ja: '今夜はちょっと静かだな。', en: 'Quiet night tonight.', when: ['empty'] },
   ],
-  // (00:00-03:30: the deep night)
+  // (00:00-01:30: the deep night)
   openLate: [
     { zh: '夜深了，火別太大。', ja: '夜も更けた、火は控えめに。', en: 'Late now, easy on the fire.', when: ['lit'] },
     { zh: '末班車都走了，還有客人呢。', ja: '終電も行ったのに、まだ客がいる。', en: "The last train's gone and they're still here.", when: ['guests'] },
@@ -164,7 +164,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
     { zh: '再撐幾個小時。', ja: 'あと何時間か、踏ん張ろう。', en: 'A few more hours.' },
     { zh: '沒客人了，等下一位吧。', ja: '客が引けたな、次を待とう。', en: 'No one in. Wait for the next.', when: ['empty'] },
   ],
-  // (03:30 on: the last orders, the shop shutting)
+  // (01:30 on: the last orders, the shop shutting)
   openLast: [
     { zh: '最後點餐囉。', ja: 'ラストオーダーだ。', en: 'Last orders now.' },
     { zh: '今天的最後一條魚！', ja: '今日最後の一尾だ！', en: 'Last fish of the day!', when: ['food'] },
@@ -405,18 +405,18 @@ export function charcoalLine(sticks: number, perSack: number): BossLine & { face
   return { zh: `備長炭還剩${zhCount(k)}袋${more ? '多' : ''}，記一下。`, ja: `備長炭はあと${k}袋${more ? 'ちょっと' : ''}、メモしとこう。`,
     en: `${more ? 'Just over ' : ''}${k} sack${k === 1 ? '' : 's'} of binchotan left. Noting that.`, face: 'focused' }
 }
-/** (item 1656) a store room this many sacks full of rice or more: 「好幾袋」 */
-export const RICE_PLENTY = 3
-/** (item 1656) the rice counted in his book, as the charcoal is: `portions` of it, `perSack` to a sack (a 5 kg one, game/money/economy's
- * PACK). Item 1516 had kept 「米還有好幾袋，這個月夠了。」 as one of his book's lines whatever there was: the owner's shot (item 1655) had the
- * rice cooker saying the sack was empty, and him saying that over it */
-export function riceLine(portions: number, perSack: number): BossLine & { face: BookFace } {
-  if (portions <= 0) return { zh: '米桶空了，今天得先叫米。', ja: '米びつが空だ、今日はまず米を頼まないと。', en: "The rice bin's empty. Rice first today.", face: 'half' }
-  if (portions < perSack) return { zh: '米剩不到一袋了，記得叫。', ja: '米はもう一袋もないな、頼んでおこう。', en: 'Less than a sack of rice left. Must order.', face: 'focused' }
-  const k = Math.floor(portions / perSack), more = portions % perSack > 0
-  if (k >= RICE_PLENTY) return { zh: '米還有好幾袋，這幾天夠了。', ja: '米はまだ何袋もある、しばらくは足りるな。', en: 'Plenty of sacks of rice. Enough for a while.', face: 'happy' }
-  return { zh: `米還剩${zhCount(k)}袋${more ? '多' : ''}，記一下。`, ja: `米はあと${k}袋${more ? 'ちょっと' : ''}、メモしとこう。`,
-    en: `${more ? 'Just over ' : ''}${k} sack${k === 1 ? '' : 's'} of rice left. Noting that.`, face: 'focused' }
+/** (item 1656) this much rice in the store room or more (kg), and it's enough for days; less than this, more's to be ordered */
+export const RICE_PLENTY = 15, RICE_SHORT = 5
+/** (item 1656) the rice counted in his book, as the charcoal is. Item 1516 had kept 「米還有好幾袋，這個月夠了。」 as one of his book's lines whatever there was: the owner's shot (item 1655) had the
+ * rice cooker saying the sack was empty, and him saying that over it. (Item 2021: by the kilo, `kg` of it: it was by the sack, and a sack's 2 kg, 5 or 10 now) */
+export function riceLine(kg: number): BossLine & { face: BookFace } {
+  if (kg <= 0) return { zh: '米桶空了，今天得先叫米。', ja: '米びつが空だ、今日はまず米を頼まないと。', en: "The rice bin's empty. Rice first today.", face: 'half' }
+  const k = Math.floor(kg + 1e-6), more = kg - k > 0.05
+  if (k < 1) return { zh: '米剩不到一公斤了，記得叫。', ja: '米はもう1キロもないな、頼んでおこう。', en: 'Less than a kilo of rice left. Must order.', face: 'focused' }
+  if (k < RICE_SHORT) return { zh: `米只剩${zhCount(k)}公斤${more ? '多' : ''}，記得叫。`, ja: `米はあと${k}キロ${more ? 'ちょっと' : ''}か、頼んでおこう。`, en: `Only ${more ? 'just over ' : ''}${k} kg of rice left. Must order.`, face: 'focused' }
+  if (k >= RICE_PLENTY) return { zh: `米還有${zhCount(k)}公斤，這幾天夠了。`, ja: `米はまだ${k}キロある、しばらくは足りるな。`, en: `${k} kg of rice. Enough for a while.`, face: 'happy' }
+  return { zh: `米還剩${zhCount(k)}公斤${more ? '多' : ''}，記一下。`, ja: `米はあと${k}キロ${more ? 'ちょっと' : ''}、メモしとこう。`,
+    en: `${more ? 'Just over ' : ''}${k} kg of rice left. Noting that.`, face: 'focused' }
 }
 export const lineIn = (l: Line, lang: Lang) => (lang === 'ja' ? l.ja : lang === 'en' ? l.en : l.zh)
 /** what the owner says, worn out, as he sets off to lay his futon down by the stair instead of going up it (item 444) */
@@ -452,11 +452,26 @@ export const cashLineText = (r: number, lang: Lang, red = false) => {
 export const CAT_GO_LINES: Line[] = [
   { zh: '來了來了，別叫了。', ja: 'はいはい、今行くよ。', en: 'Coming, coming. Hush now.' },
   { zh: '又是你啊？等一下喔。', ja: 'またお前か？ちょっと待ってな。', en: 'You again? Hang on a moment.' },
-  { zh: '肚子餓啦？給你留了一條。', ja: '腹減ったか？一匹取っといたぞ。', en: 'Hungry? I kept one back for you.' },
+  { zh: '肚子餓啦？等等，烤一條給你。', ja: '腹減ったか？待ってな、一匹焼いてやる。', en: "Hungry? Hold on, I'll grill you one." },
+]
+/** (item 1995) no fish left in the freezer for it (staff/Boss, once a visit) */
+export const CAT_NONE_LINES: Line[] = [
+  { zh: '今天沒有魚了，明天再來啊。', ja: '今日は魚がないんだ、また明日おいで。', en: 'No fish left today. Come back tomorrow.' },
+  { zh: '抱歉啊，冷凍庫空了。', ja: 'ごめんな、冷凍庫が空っぽなんだ。', en: "Sorry, the freezer's empty." },
+]
+/** (item 1995) its fish done and on its plate, on his way out with it: hot off the fire, for a cat */
+export const CAT_DONE_LINES: Line[] = [
+  { zh: '烤好了。貓舌頭怕燙，吹涼一點。', ja: '焼けたぞ。猫舌だからな、少し冷ましてやろう。', en: "It's done. Cats can't take it hot, so I'll let it cool a bit." },
+  { zh: '沒加鹽的，專門烤給你。', ja: '塩なしだ、お前用だぞ。', en: 'No salt on this one. Made just for you.' },
+  { zh: '剛烤好的，小心燙喔。', ja: '焼きたてだ、熱いから気をつけな。', en: 'Straight off the grill. Mind, it is hot.' },
+]
+/** (item 1995) it's gone off before its fish was done: his own now */
+export const CAT_LEFT_LINES: Line[] = [
+  { zh: '走掉啦？那這條我吃了。', ja: '行っちゃったか。じゃあ俺が食うか。', en: "Gone already? I'll have this one myself, then." },
 ]
 export const CAT_FEED_LINES: Line[] = [
   { zh: '慢慢吃，沒人跟你搶。', ja: 'ゆっくり食え、誰も取らんよ。', en: "Take your time. No one's taking it." },
-  { zh: '今天的沙丁魚很新鮮喔。', ja: '今日のイワシは新鮮だぞ。', en: "Today's sardines are fresh, you know." },
+  { zh: '現烤的比較香吧。', ja: '焼きたてはうまいだろ。', en: 'Better fresh off the grill, eh?' },
   { zh: '乖，吃飽了就回家吧。', ja: 'よしよし、食ったら帰りな。', en: "Good cat. Off home once you're full." },
   { zh: '吃得真香，好可愛。', ja: 'うまそうに食うなあ、かわいい。', en: 'Look at you tuck in. So cute.' },
 ]
@@ -494,6 +509,9 @@ export const catTalkText = (kind: keyof typeof CAT_TALK, r: number, lang: Lang) 
   return lineIn(ls[Math.floor(r * ls.length) % ls.length], lang)
 }
 export const catGoLineText = (r: number, lang: Lang) => lineIn(CAT_GO_LINES[Math.floor(r * CAT_GO_LINES.length) % CAT_GO_LINES.length], lang)
+/** (item 1995) his word on its fish: none left, done, or the cat gone before it was */
+const CAT_MEAL_TALK = { none: CAT_NONE_LINES, done: CAT_DONE_LINES, left: CAT_LEFT_LINES }
+export const catMealText = (what: keyof typeof CAT_MEAL_TALK, r: number, lang: Lang) => { const ls = CAT_MEAL_TALK[what]; return lineIn(ls[Math.floor(r * ls.length) % ls.length], lang) }
 /** (item 1354, the owner's 「這句話要等老闆有外出餵食或看到貓咪時才說。」) what he says seeing a stray sat by the door looking in, the shop
  * shut and he free at his place (staff/Boss, once a visit: game/world/catFeed's catSeenDue); off his phone it was said with no cat about */
 export const CAT_SEEN_LINES: Line[] = [

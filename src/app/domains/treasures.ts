@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { kindOf } from '@/data/guests'
 import { tl } from '@/data/i18n'
-import { GIFT_THANKS, TREASURE_BY, type TreasureId } from '@/data/treasures'
-import { PATIENCE } from '@/game/guests/parcel'
+import { GIFT_THANKS, GIFT_THANKS_CREW, TREASURE_BY, type TreasureId } from '@/data/treasures'
+import { PATIENCE, thanksFrom } from '@/game/guests/parcel'
 import { visitStars, type Visit } from '@/game/guests/reputation'
 import { lookInCat } from '@/game/play/catLock'
 import { giftOf, turnsUp } from '@/game/play/treasures'
@@ -14,9 +14,10 @@ import { businessDay } from '@/game/world/weather'
 import { getClock } from '@/ui/kit/clockStore'
 import { onStampUp } from '@/ui/kit/stampStore'
 import { fullHouseTreasure, gainTreasure, showTreasure, tellTreasures, touristDay, touristIn, treasuresGot, useTreasureOpen } from '@/ui/kit/treasureStore'
-import { SAKE_TASTED } from '@/shops/grill/bar'
+import { atHisFire, SAKE_TASTED } from '@/shops/grill/bar'
 import { CAT_KEY } from '@/shops/grill/guestbar/catKeyRun'
 import { bringParcel, onParcel, PARCEL } from '@/shops/grill/guestbar/parcelGift'
+import { SIGNING } from '@/shops/grill/guestbar/signGift'
 import type { ChatCore } from '@/app/core/chat'
 import type { MoneyCore } from '@/app/core/money'
 import type { ShopCore } from '@/app/core/shop'
@@ -92,7 +93,7 @@ export function useTreasures(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       const line = tl(langRef.current, ...TREASURE_BY[p.thing].say!)
       talk('guest', line, p.id)
       window.clearTimeout(thanks)
-      thanks = window.setTimeout(() => STAFF_SAY.say('owner', GIFT_THANKS), echoAfter(line) + 700)
+      thanks = window.setTimeout(() => { const who = thanksFrom(atHisFire(), SIGNING.by); if (who) STAFF_SAY.say(who, who === 'owner' ? GIFT_THANKS : GIFT_THANKS_CREW) }, echoAfter(line) + 700)
     })
     return () => { off(); window.clearTimeout(thanks) }
   }, [talk, langRef, tell])

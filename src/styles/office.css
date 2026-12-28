@@ -93,6 +93,7 @@
 .ofc-role.is-cashier { --role: #7aa070; }
 .ofc-role.is-stock { --role: #a08a5c; }
 .ofc-role.is-manager { --role: #8a6aa0; }
+.ofc-role.is-part { --role: #9cc63f; }
 .ofc-person,
 .ofc-person.is-hired {
   background: rgba(255, 255, 255, 0.78);
@@ -168,6 +169,9 @@
 .ofc-person .ofc-hire button:not(:disabled):hover {
   background: #a8352a;
 }
+/* (item 2029: with a place upstairs or without: the one without the quiet one, both as wide) */
+.ofc-person .ofc-hire button.is-plain:not(:disabled) { border-color: color-mix(in srgb, currentColor 34%, transparent); background: none; color: inherit; }
+.ofc-person .ofc-hire button.is-plain:not(:disabled):hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 /* (the job full: taken on in place of the weakest there, 替換: the deep wood amber of the shift switch, not the hire's red) */
 .ofc-person .ofc-hire button.is-swap:not(:disabled) {
   border-color: #6b4423;
@@ -183,46 +187,67 @@
   color: #8a7462;
   cursor: default;
 }
-/* (a hand's feeling for the owner, and the word of praise (item 323): a little heart, a bar, its number, the button) */
-.ofc-person .ofc-bond { display: inline-flex; align-items: center; gap: 5px; margin: 0 6px 0 8px; color: #c0503a; font-size: 12px; white-space: nowrap; }
-.ofc-person .ofc-bond i { display: block; width: 56px; height: 5px; border-radius: 3px; background: rgb(59 42 32 / 0.12); overflow: hidden; }
-.ofc-person .ofc-bond i b { display: block; height: 100%; background: #e07a5f; }
+/* (item 2007, the owner's 「人事介面有些壅擠優化一下」) one of the staff, between their name and their nights: two lines of the same four columns on every card, what it is, what it stands at, where
+   they live, and what's pressed, those down the right edge as wide as each other: their feeling for the owner (item 323) and a word of praise; their pay and where they live */
+.ofc-facts { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 6px 8px; margin-top: 6px; font-size: 13px; white-space: nowrap; }
+.ofc-facts small { color: #7a6250; font-size: 12px; }
+.ofc-facts :is(.ofc-bond, .ofc-pay) { display: grid; grid-template-columns: subgrid; align-items: center; }
+.ofc-facts :is(.ofc-bond, .ofc-pay) > span { display: flex; align-items: center; gap: 7px; }
+.ofc-facts .ofc-bond { grid-column: 1 / 4; }
+.ofc-facts .ofc-bond > span { grid-column: 2 / -1; }
+.ofc-facts .ofc-pay { grid-column: 1 / 3; margin-right: 4px; }
+.ofc-bond i { display: block; flex: 0 1 150px; height: 6px; border-radius: 3px; background: color-mix(in srgb, currentColor 14%, transparent); overflow: hidden; }
+.ofc-bond i b { display: block; height: 100%; background: #e07a5f; }
 /* (each band of the bond its own colour (item 359): cold grey-blue, so-so sand, friendly coral, close rose; its name after the number) */
-.ofc-person .ofc-bond.is-st0 i b { background: #8a9ab0; }
-.ofc-person .ofc-bond.is-st1 i b { background: #d8b070; }
-.ofc-person .ofc-bond.is-st3 i b { background: #d4506a; }
-.ofc-person .ofc-stage { padding: 0 5px; border-radius: 7px; background: rgb(59 42 32 / 0.07); color: #6a5040; font-size: 11px; font-weight: 700; white-space: nowrap; }
-.ofc-person .ofc-bond.is-st0 .ofc-stage { background: #e4eaf2; color: #4a5a72; }
-.ofc-person .ofc-bond.is-st3 .ofc-stage { background: #fbe3e6; color: #b23a54; }
-.ofc-person .ofc-bond-acts, .ofc-person .ofc-pay-row { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.ofc-person .ofc-pay { color: #6a5040; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ofc-person .ofc-pay em { margin-left: 3px; font-style: normal; font-weight: 700; font-size: 11px; }
-.ofc-person .ofc-pay em.is-up { color: #2f8a4a; }
-.ofc-person .ofc-pay em.is-down { color: #b23a3a; }
-.ofc-person .ofc-lodge { padding: 0 6px; border-radius: 8px; font-size: 11px; font-style: normal; font-weight: 700; white-space: nowrap; }
-.ofc-person .ofc-lodge.is-in { background: #e6efe0; color: #3a6a3a; }
-.ofc-person .ofc-lodge.is-ask { background: #fff1d2; color: #946010; }
-.ofc-person .ofc-bond em { min-width: 18px; color: #6b5645; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ofc-person .ofc-praise {
-  padding: 3px 8px;
-  border: 1px solid rgb(224 122 95 / 0.5);
-  border-radius: 6px;
-  background: rgb(224 122 95 / 0.1);
-  color: #a8351f;
+.ofc-bond.is-st0 i b { background: #8a9ab0; }
+.ofc-bond.is-st1 i b { background: #d8b070; }
+.ofc-bond.is-st3 i b { background: #d4506a; }
+.ofc-bond em { min-width: 3ch; font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.ofc-stage { padding: 0 6px; border-radius: 7px; background: rgb(59 42 32 / 0.07); color: #6a5040; font-size: 11px; font-weight: 700; line-height: 1.6; }
+.ofc-bond.is-st0 .ofc-stage { background: #e4eaf2; color: #4a5a72; }
+.ofc-bond.is-st3 .ofc-stage { background: #fbe3e6; color: #b23a54; }
+/* (their pay between the two that move it, all one piece; how far it's been moved, after it) */
+.ofc-stepper { display: inline-flex; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 7px; overflow: hidden; }
+.ofc-stepper b { min-width: 60px; padding: 1px 5px; text-align: center; font-variant-numeric: tabular-nums; }
+.ofc-person .ofc-stepper button { display: grid; place-items: center; width: 26px; padding: 0; border: 0; border-radius: 0; background: color-mix(in srgb, currentColor 8%, transparent); }
+.ofc-person .ofc-stepper button:not(:disabled):hover { background: color-mix(in srgb, currentColor 20%, transparent); }
+.ofc-person .ofc-stepper button:disabled { opacity: 0.35; cursor: default; }
+.ofc-pay em { font-size: 12px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ofc-pay em.is-up { color: #2f8a4a; }
+.ofc-pay em.is-down { color: #b23a3a; }
+.ofc-room { font-weight: 400; }
+/* (one asking to live in (item 1158): what they ask and the answers to it together, up to the right edge) */
+.ofc-room.is-ask { display: flex; grid-column: 3 / -1; align-items: center; justify-content: flex-end; gap: 6px; }
+:is(.ofc-person, .ofc-pick) .ofc-lodge { padding: 0 6px; border-radius: 8px; font-size: 11px; font-style: normal; font-weight: 700; line-height: 1.7; white-space: nowrap; }
+:is(.ofc-person, .ofc-pick) .ofc-lodge.is-ask { background: #fff1d2; color: #946010; }
+.ofc-person .ofc-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  color: #5a4030;
   font-weight: 700;
   white-space: nowrap;
-  cursor: pointer;
 }
-.ofc-person .ofc-praise:disabled { opacity: 0.5; cursor: default; }
-/* (seeing the owner (game/romance, item 340): a small rose tag by her feeling) */
-.ofc-person .ofc-praise:not(:disabled):hover { background: rgb(224 122 95 / 0.2); }
+.ofc-person .ofc-act:not(:disabled):hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+/* (the one pressed most, every day: the warm one) */
+.ofc-person .ofc-act.is-praise { border-color: rgb(224 122 95 / 0.55); background: rgb(224 122 95 / 0.12); color: #a8351f; }
+.ofc-person .ofc-act.is-praise:not(:disabled):hover { background: rgb(224 122 95 / 0.24); }
+.ofc-person .ofc-act:disabled { opacity: 0.5; cursor: default; }
+/* (under a rule, their nights; and in the far corner letting them go, a word and no button to look at till the pointer's on it: away from what's pressed every day) */
+.ofc-nights { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 5px; border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
 .ofc-person .ofc-fire {
-  padding: 4px 10px;
-  border: 1px solid rgb(224 82 82 / 0.4);
-  border-radius: 6px;
-  background: rgb(224 82 82 / 0.08);
-  color: #e05252;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  color: #cf4a44;
+  font-size: 13px;
   white-space: nowrap;
   transition: background 0.12s, border-color 0.12s;
 }
@@ -279,7 +304,7 @@
   :root:not([data-theme='light']) .office {
     color: var(--text);
   }
-  :root:not([data-theme='light']) .office *:not(button, input, .ofc-cash, .money, .rcp, .rcp *) {
+  :root:not([data-theme='light']) .office *:not(button, input, .ofc-cash, .money, .rcp, .rcp *, .chef-card, .chef-card *) {
     color: inherit;
   }
   :root:not([data-theme='light']) .office small,
@@ -315,7 +340,7 @@
     background: rgb(255 255 255 / 0.04);
     border-color: rgb(246 236 216 / 0.14);
   }
-  :root:not([data-theme='light']) .office button:not(.ofc-fire):not([aria-selected='true']):not(.nb-chat-form button) {
+  :root:not([data-theme='light']) .office button:not(.ofc-fire):not([aria-selected='true']):not(.nb-chat-form button, .chef-card button) {
     color: var(--text);
   }
   :root:not([data-theme='light']) .office .nb-chef-acts button {
@@ -336,8 +361,8 @@
 :root[data-theme='dark'] .office {
   color: var(--text);
 }
-/* (the recipe book's own colours by night are its own: recipes.css) */
-:root[data-theme='dark'] .office *:not(button, input, .ofc-cash, .money, .rcp, .rcp *) {
+/* (the recipe book's own colours by night are its own: recipes.css; the second cook's cards' too: chef-card.css) */
+:root[data-theme='dark'] .office *:not(button, input, .ofc-cash, .money, .rcp, .rcp *, .chef-card, .chef-card *) {
   color: inherit;
 }
 :root[data-theme='dark'] .office small,
@@ -373,7 +398,7 @@
   background: rgb(255 255 255 / 0.04);
   border-color: rgb(246 236 216 / 0.14);
 }
-:root[data-theme='dark'] .office button:not(.ofc-fire):not([aria-selected='true']):not(.nb-chat-form button) {
+:root[data-theme='dark'] .office button:not(.ofc-fire):not([aria-selected='true']):not(.nb-chat-form button, .chef-card button) {
   color: var(--text);
 }
 :root[data-theme='dark'] .office .nb-chef-acts button {
@@ -599,7 +624,6 @@
   :root:not([data-theme='light']) .office .rel-log li em.is-up { color: #8fdca6 !important; }
   :root:not([data-theme='light']) .office .rel-log li em.is-down { color: #ff8f78 !important; }
   :root:not([data-theme='light']) .office .rel-face small { background: rgb(30 26 22 / 0.92); }
-  :root:not([data-theme='light']) .office .ofc-lodge.is-in { background: rgb(120 190 120 / 0.2); color: #a9dba4; }
   :root:not([data-theme='light']) .office .ofc-lodge.is-ask { background: rgb(217 164 65 / 0.24); color: #f2c46b; }
   :root:not([data-theme='light']) .office .ofc-bond .ofc-stage { background: rgb(255 240 215 / 0.12); color: #e6d6bf; }
   :root:not([data-theme='light']) .office .ofc-bond.is-st0 .ofc-stage { background: rgb(138 154 176 / 0.28); color: #c3d2e8; }
@@ -637,7 +661,6 @@
 :root[data-theme='dark'] .office .rel-log li em.is-up { color: #8fdca6 !important; }
 :root[data-theme='dark'] .office .rel-log li em.is-down { color: #ff8f78 !important; }
 :root[data-theme='dark'] .office .rel-face small { background: rgb(30 26 22 / 0.92); }
-:root[data-theme='dark'] .office .ofc-lodge.is-in { background: rgb(120 190 120 / 0.2); color: #a9dba4; }
 :root[data-theme='dark'] .office .ofc-lodge.is-ask { background: rgb(217 164 65 / 0.24); color: #f2c46b; }
 :root[data-theme='dark'] .office .ofc-bond .ofc-stage { background: rgb(255 240 215 / 0.12); color: #e6d6bf; }
 :root[data-theme='dark'] .office .ofc-bond.is-st0 .ofc-stage { background: rgb(138 154 176 / 0.28); color: #c3d2e8; }
@@ -683,19 +706,14 @@
   margin-bottom: 0;
 }
 /* applicants: sex and age by the name, their own words under the note; starting over at the foot */
+/* (item 2007: words, not a lozenge of their own: the marks after them are what stands out) */
 .ofc-tag-who {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgb(90 122 154 / 0.14);
   color: #3d5f80;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
 }
-.ofc-tag-who.is-f {
-  background: rgb(196 68 47 / 0.12);
-  color: #a8352a;
-}
+.ofc-tag-who.is-f { color: #a8352a; }
 .ofc-intro {
   display: block;
   margin-top: 2px;

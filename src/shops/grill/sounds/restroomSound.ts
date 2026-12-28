@@ -184,42 +184,6 @@ export function slideDoorSound(opening: boolean, near = 1, seconds = 0.55) {
 }
 
 /**
- * (item 1968, the owner's 「滑輪統一改在地板」) A door on wheels (戸車) run along a rail in the floor: the staff's, the toilets', the way in's. No wood
- * drawn over wood: the wheels' low roll (ゴロゴロ), beating as they turn, quicker as the door gets going and slower as it comes up; the brass
- * rail singing faintly under them; a light tick as they're set going; and at the end the panel against its stop or its post, a soft knock and a
- * smaller one as it rocks back on its wheels (duller and firmer shutting). `seconds` how long it runs, `near` how loud (0..1) for how near the
- * view is.
- */
-export function wheelDoorSound(opening: boolean, near = 1, seconds = 0.55) {
-  const a = ctx()
-  // (not twice within 0.3 s for one door, as slideDoorSound)
-  if (!a || near < 0.02 || !gate(`wheel${opening}${near.toFixed(2)}`)) return
-  const t = a.currentTime
-  // (how fast it goes at x through its run, 1 at its quickest; how far it has gone, in its wheels' turns: some eleven, 1.1 cm wheels over 0.75)
-  const pace = (x: number) => 4 * x * (1 - x), gone = (x: number) => 11 * x * x * (3 - 2 * x)
-  const roll = noise(a, seconds, (x) => pace(x) * (0.62 + 0.38 * Math.sin(2 * Math.PI * gone(x))), 0.9, { key: `wheel-roll-${seconds}`, ways: 4 })
-  const lo = a.createBiquadFilter(); lo.type = 'bandpass'; lo.frequency.value = 165; lo.Q.value = 0.8
-  roll.connect(lo).connect(out(a, 0.62 * near))
-  roll.start(t)
-  const sing = noise(a, seconds, (x) => pace(x) ** 1.4 * (0.8 + 0.2 * Math.sin(4 * Math.PI * gone(x))), 0.15, { key: `wheel-sing-${seconds}`, ways: 4 })
-  const hi = a.createBiquadFilter(); hi.type = 'bandpass'; hi.frequency.value = 2350; hi.Q.value = 5
-  sing.connect(hi).connect(out(a, 0.05 * near))
-  sing.start(t)
-  ping(a, t + 0.012, 980, 0.03 * near, 0.045, a.destination, 'triangle')
-  const knock = (at: number, f0: number, f1: number, gain: number) => {
-    const o = a.createOscillator(), g = a.createGain()
-    o.type = 'triangle'
-    o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + 0.08)
-    g.gain.setValueAtTime(gain * near, at); g.gain.exponentialRampToValueAtTime(0.0005, at + 0.12)
-    o.connect(g).connect(a.destination)
-    o.start(at); o.stop(at + 0.13)
-  }
-  const end = t + seconds * 0.95
-  knock(end, opening ? 190 : 140, opening ? 125 : 82, opening ? 0.16 : 0.34)
-  knock(end + 0.07, opening ? 230 : 170, opening ? 150 : 105, opening ? 0.05 : 0.09)
-}
-
-/**
  * A hanging shoji (掛障子) lifted off its two nails and hung on the two beside them, or back (item 1176, the stock room's window): the paper's
  * light rustle as it's taken up and carried across, and as it's let down, its two iron eyes settling on the nails (a light double tick) and
  * its frame's soft tap. `seconds` how long the move takes, `near` how loud (0..1) for how near the view is
@@ -781,6 +745,19 @@ export function latchSound(at: THREE.Vector3) {
   ping(a, t, 1900, 0.18, 0.07, o)
 }
 
+/** (item 2013) the safe's dial spun to its number and back, heard at `at`: the wheel's ticks close together, slower onto each number */
+export function safeDialSound(at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('safe-dial', 200)) return
+  const t = a.currentTime, o = out(a, 0.16 * near, pan)
+  for (const dt of [0.03, 0.07, 0.1, 0.13, 0.165, 0.21, 0.28, 0.35, 0.39, 0.43, 0.48]) {
+    const k = noise(a, 0.005, (x) => 1 - x, 0.1)
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 4100; bp.Q.value = 3
+    k.connect(bp).connect(o); k.start(t + dt)
+  }
+}
+
 /** (item 1201) a clap of the hands before the shrine (柏手): a sharp slap of noise, its body low under it, the room's answer a moment on */
 export function clapSound(at: THREE.Vector3) {
   const a = ctx()
@@ -882,6 +859,16 @@ export function plateDownSound(at: THREE.Vector3) {
   ping(a, t, 2650, 0.22, 0.09, o)
   ping(a, t, 4100, 0.08, 0.05, o)
   ping(a, t, 210, 0.3, 0.06, o)
+}
+/** (item 1991) landing from a jump on the boards: a soft low thump, both feet */
+export function landSound(at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate(`land${at.x.toFixed(1)}${at.z.toFixed(1)}`)) return
+  const t = a.currentTime, o = out(a, 0.3 * near, pan)
+  ping(a, t, 92, 0.5, 0.1, o)
+  ping(a, t + 0.018, 118, 0.3, 0.07, o)
+  ping(a, t, 240, 0.08, 0.035, o)
 }
 /** a bar stool pulled out over the boards: a short wooden scrape, low, its feet's rub dying away */
 export function stoolSound(at: THREE.Vector3) {
@@ -1430,6 +1417,17 @@ export function bagRustle(at: THREE.Vector3, k = 1) {
   const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = seen ? 1800 + Math.random() * 600 : 700
   const pk = a.createBiquadFilter(); pk.type = seen ? 'peaking' : 'lowpass'; pk.frequency.value = seen ? 4200 : 1600; if (seen) pk.gain.value = 6
   n.connect(hp).connect(pk).connect(o); n.start(t)
+}
+/** (item 2015) a piece of washing heard at `at`: shaken out (`k` 1, one snap of it), over the pole or off it (under a half): a short slap of air in wet cotton */
+export function clothFlap(at: THREE.Vector3, k = 1) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('clothFlap', 90)) return
+  const t = a.currentTime, o = out(a, 0.26 * near * k, pan)
+  const n = noise(a, 0.17, (x) => Math.min(1, x * 16) * (1 - x) ** 2.8 * (0.75 + 0.25 * Math.sin(x * 40)), 0.32, { key: 'cloth-flap', ways: 4 })
+  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.7; bp.frequency.value = 480 + 460 * k + Math.random() * 130
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1300 + 1700 * k
+  n.connect(bp).connect(lp).connect(o); n.start(t)
 }
 /** (item 1466) how near (the shop's units) a bin bag's rustle is heard with the one handling it out of the view, and how loud then */
 const UNSEEN_REACH = 5, UNSEEN_GAIN = 0.45

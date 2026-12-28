@@ -6,23 +6,27 @@ import { buyerIn, keeperIn } from '@/game/stock/stocker'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { setCharmPull } from '@/game/staff/charm'
 import { nerveOf, STRAIN } from '@/game/staff/nerve'
-import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK, NIGHT_OFF, SENT_HOME } from '@/game/world/shopState'
+import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK, NIGHT_OFF, SENT_HOME, STOCK_TILL } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { LINES } from '@/data/lines'
 import { BUYING } from '@/shops/grill/till/paying'
-import { keeperEvery, keepsDry, restockOrder } from '@/game/money/economy'
+import { costOf, keeperEvery, keepsDry, restockOrder } from '@/game/money/economy'
+import { money as sumSaid } from '@/data/currency'
 import { marketDay, pricesOn } from '@/game/money/market'
 import { isSupply, supplyName } from '@/game/stock/supplies'
 import { UI } from '@/data/i18n'
 import { ingredientName } from '@/data/storage'
 import { personName } from '@/data/people'
 import { ALL_ITEMS } from '@/app/dishes'
-import { isLate, AUTO_CALL_MIN, LAST_CALL_MIN, lastCall, hoursEndBy, crewPay, tallyPay } from '@/game/world/hours'
-import { getClock, advanceClock } from '@/ui/kit/clockStore'
+import { isLate, lastCall, takesAway, hoursEndBy, crewPay, tallyPay } from '@/game/world/hours'
+import { getClock, advanceClock, minutesNow } from '@/ui/kit/clockStore'
 import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } from '@/data/staff'
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
+import { restGain } from '@/game/staff/dormRest'
+import { REST_UP } from '@/game/world/dormNow'
 import { atItFor, dutyOf, wantsAt, worksOn } from '@/game/staff/shifts'
 import { seatHours } from '@/game/staff/rotaPlan'
+import { PART_ENDS } from '@/game/staff/partWords'
 import { rotaDay } from '@/app/core/rotaDay'
 import { BREAKS, backFromBreak, breakPlan, breaksNow, onBreak, paidAgain, resting, staysTill, type Seen } from '@/game/staff/mealBreak'
 import { TILL_STATE, UTILITY, METER_LIVE, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, FETCHER, GRILL_SEATS, HELPER_OUT, PLATER_OUT, tissuesAt, setTissues } from '@/shops/grill/bar'
@@ -32,11 +36,13 @@ import { KINDLED } from '@/shops/grill/kitchen/kindled'
 import { GAS, soupFlame, soupWants } from '@/shops/grill/kitchen/gasState'
 import { FRYER, STOVE } from '@/shops/grill/kitchen/Stove'
 import { CARE } from '@/shops/grill/kitchen/counterStore'
+import { onTheRoad } from '@/shops/grill/stock/marketNow'
 import { fryerOn, GAS_KW, gasOver, mainOpen, OIL_SET, oilStep } from '@/game/kitchen/gas'
 import { crewChatTick } from '@/shops/grill/staff/crewTalk'
 import { goingHome } from '@/shops/grill/staff/commuteWalk'
 import { closedArrive, closedTick } from '@/shops/grill/staff/closedTalk'
 import { arrivalsOf, talkersOf } from '@/game/staff/commute'
+import { portersOf } from '@/game/staff/partTime'
 import { readiesKitchen } from '@/game/kitchen/kitchenCrew'
 import { atCounter, chairFirst, counterOrder } from '@/game/staff/counterCrew'
 import { COUNTER_CREW, PAYING } from '@/shops/grill/till/paying'
@@ -46,13 +52,18 @@ import { lastCrew } from '@/game/guests/lastOrders'
 import { businessDay } from '@/game/world/weather'
 import { buyPlan } from '@/game/stock/usePace'
 import { deliverySays } from '@/data/deliveryText'
-import { dueSaid, foodComing, ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
+import { bagsSaid, dueSaid, foodComing, goodsName, ON_ORDER, orderIn, riceBuy, withOrders } from '@/shops/grill/stock/onOrder'
+import { riceGoodIn } from '@/game/kitchen/riceKinds'
+import { crewAtMeal, SPECIAL } from '@/shops/grill/stock/specialNow'
+import { tiredBy } from '@/game/staff/bossVigor'
 import { BREAK_BACK, BREAK_GO, FEW_OFF, FEW_TIDY, LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, SHIFT_IN, STAND_IN_OFF, TAKES_OVER, owedLines } from '@/data/commuteLines'
 import { crowdPart } from '@/data/guests'
 import { pour } from '@/game/world/drain'
 import { meterAdd, energyOver, hourLog, nextDay, USES, type Use } from '@/game/money/utilities'
 import { AIR } from '@/game/world/air'
 import { FAN } from '@/game/world/wallFan'
+import { BLESS } from '@/game/world/shopState'
+import { blessBuffs } from '@/game/play/blessing'
 import { getLights } from '@/scene/render/lightsStore'
 import { getBgmOff } from '@/ui/kit/bgmStore'
 import { FREEZER_TEMP, FREEZER } from '@/shops/grill/decor/Decor'
@@ -115,7 +126,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         const now = Date.now()
         // (item 1977: at the last call, or as the shop shuts up early, tomorrow's put through, once a night whenever their last round was: the vans bring it before the next
         // opening; the rest of the night only what won't last till one could come (game/stock/usePace's buyPlan))
-        const clock = getClock(), plan = buyPlan(clock.minute, SHOP.closing), tonight = businessDay(clock.day, clock.minute)
+        const clock = getClock(), plan = buyPlan(clock.minute, SHOP.closing, STOCK_TILL.at), tonight = businessDay(clock.day, clock.minute)
         const tomorrows = plan?.phase === 'close' && closingOrder.current !== tonight
         // (their pace in the shop's own time (item 630: by the clock on the wall, at x2 one round in an hour and a half of the shop's))
         if (!tomorrows && now - (lastRound.current[d.id] ?? 0) < keeperEvery(buyer.speed, fatigue, GAME_SPEED.value) * 1000) continue
@@ -126,11 +137,12 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         if (tossed.length && DISHES[active].id === d.id) talk('stock', UI[lang].tossed(personName(keeper ?? buyer, lang), tossed.map(([k, n]) => {
           const it = ALL_ITEMS.get(k) ?? d.bases.find((b) => b.id === k)
           return `${(it ? ingredientName(it, lang) : null) ?? k} ${n}`
-        }).join('、')))
+          // (item 2024: and what they'd cost: a kinki gone off unsold is as much as a night's wages)
+        }).join('、'), sumSaid(tossed.reduce((n, [k, q]) => n + costOf(ALL_ITEMS.get(k) ?? { price: 0 }) * q, 0))))
         // (item 787: nothing bought from six in the morning on, half gone by the opening and out the morning after; item 1977: what's ordered comes in a van: by how
         // fast each good goes, with what's on its way counted in)
         const { buy, cost, fuel } = plan
-          ? restockOrder(d, menuBy[d.id] ?? [], withOrders(stockRef.current), money, effective(buyer, fatigue, LATE.on) * 100, undefined, pricesOn(marketDay(clock)), { ...plan, pace: ON_ORDER.pace })
+          ? restockOrder(d, menuBy[d.id] ?? [], withOrders(stockRef.current), money, effective(buyer, fatigue, LATE.on) * 100, undefined, pricesOn(marketDay(clock)), { ...plan, pace: ON_ORDER.pace }, riceBuy())
           : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
         if (!cost && !fuel) continue
         money -= cost + fuel
@@ -141,6 +153,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         if (DISHES[active].id === d.id) {
           // (item 1665: what's ordered in, as the stock's cards name it: the ingredient, 鮮蝦 not 蝦串)
           const names = Object.entries(buy).map(([k, n]) => {
+            // (item 2021: the rice by the bag, which one it is)
+            if (riceGoodIn(k)) return `${goodsName(k, lang)} ${bagsSaid(n, lang)}`
             const it = ALL_ITEMS.get(k) ?? d.bases.find((b) => b.id === k)
             return `${(it ? ingredientName(it, lang) : null) ?? supplyName(k, lang) ?? k} ${n}`
           })
@@ -163,7 +177,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   // power booked to the ledger every fifth, as five seconds' worth: each of those is a redraw of the whole page, and at one a second, with the
   // payments and the talk, the page was drawn three times a second, each one 30-50 ms in the dev build: the stutter at closing time, item 24)
   const slowTick = useRef({ n: 0, wage: 0, utility: 0, overtime: 0, night: 0 })
-  /** (item 1791) the clock's minute as the last tick left it (game/world/hours' hoursEndBy): set on past 04:30 between two ticks, the shop shuts */
+  /** (item 1791) the clock's minute as the last tick left it (game/world/hours' hoursEndBy): set on past 02:30 between two ticks, the shop shuts */
   const clockSeen = useRef<number | null>(null)
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -173,9 +187,12 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       // (the owner too (item 444): at his fire with the shop open, tiring, busy while someone's waiting for their food; with it shut, resting,
       // faster asleep on his futon down here (game/bossStamina))
       if (fifth) {
-        const hours = GAME_SPEED.value * 5 / 60
+        // (item 2027: with Ebisu's blessing on the shop, less of the same hours is felt)
+        const hours = GAME_SPEED.value * 5 / 60 * (aiRef.current.ai ? blessBuffs(BLESS.on).tire : 1)
         const busy = (guestsRef.current[aiRef.current.shop] ?? []).some((g) => g.state === 'waiting')
-        const f = aiRef.current.ai ? bossTire(BOSS_BODY.fatigue, hours, busy, LATE.on) : bossRest(BOSS_BODY.fatigue, hours, BOSS_BODY.bed === 'asleep')
+        // (item 2032: having eaten well, there's more of him to tire: the same work takes less out of him)
+        const was = BOSS_BODY.fatigue
+        const f = aiRef.current.ai ? was + tiredBy(bossTire(was, hours, busy, LATE.on) - was, SPECIAL.kept.vigor) : bossRest(was, hours, BOSS_BODY.bed === 'asleep')
         // (item 1671: kept at the save points with the rest of the game (device's), not as it changes)
         if (Math.abs(f - BOSS_BODY.fatigue) > 1e-6) {
           BOSS_BODY.fatigue = f
@@ -194,13 +211,14 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
             // opening on, one for the early part till the shutting)
             const working = aiRef.current.ai && aiRef.current.shop === shop && worksOn(st, rotaDay(true)) && ON_DUTY.in.has(wid) && !ON_DUTY.out.has(wid)
             // (by the game's clock: a minute of it a second, sped up with the game)
-            // (faster in the deep night, and as their special skills make it (the owner's); resting, not below what a run of days leaves)
+            // (faster in the deep night, and as their special skills make it (the owner's); resting, not below what a run of days leaves; item 2031: quicker a while after a mug of tea, a bath with
+            // salts in it or a lie-down upstairs)
             // (at work, as they're about (the owner's): busy, tiring; standing by, hardly; slacking, getting a little back (data/staff's
             // workFatigue); the cashier idle while no one's paying)
             // (item 1409: with two there, while it isn't theirs)
             if (working && atCounter(w.role)) idleTick(wid, TILL_STATE.k < 0 || PAYING.seat !== (COUNTER_CREW.get(wid) ?? 'chair'), GAME_SPEED.value * 5)
-            const fatigue = working ? workFatigue(st.fatigue, tireNow(w, LATE.on), activityOf(STAFF_IDLE.get(wid)), GAME_SPEED.value * 5 / 60)
-              : Math.max(Math.min(st.fatigue, st.floor ?? 0), st.fatigue - restPerHour / 60 * GAME_SPEED.value * 5)
+            const fatigue = working ? workFatigue(st.fatigue, tireNow(w, LATE.on) * blessBuffs(BLESS.on).tire, activityOf(STAFF_IDLE.get(wid)), GAME_SPEED.value * 5 / 60)
+              : Math.max(Math.min(st.fatigue, st.floor ?? 0), st.fatigue - restPerHour / 60 * GAME_SPEED.value * 5 * restGain(REST_UP.get(wid), minutesNow()))
             if (w.skills?.length) STAFF_SKILLS.set(wid, w.skills)
             else STAFF_SKILLS.delete(wid)
             STRAIN.nerve.set(wid, nerveOf(w))
@@ -238,12 +256,15 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         // the rest off home the same way)
         const few = opened && SHOP.few ? lastCrew((crewDayRef.current ?? []).filter((p) => !p.off).map((p) => ({ id: p.m.id, role: p.m.role, place: p.place }))) : null
         // (item 1858: each by what they're down for on the rota, the shop run by hand or by itself; item 1975: their shift's eight hours, there being a place for them (game/staff/rotaPlan's
-        // seatHours: the early shift's off home at 00:30, the middle one's in from 18:00, the late one's from 20:30), the auto-run's own hours for each job gone)
+        // seatHours: the early shift's off home at 00:30, the middle one's in from 17:30, the late one's from 18:30 (item 2008)), the auto-run's own hours for each job gone)
         const rota = restockRef.current.hired[aiRef.current.shop] ?? {}, night = rotaDay(opened), tonight = businessDay(c.day, c.minute)
         const down = wantedRef.current.filter((w) => rota[w.id]).map((w) => ({ id: w.id, role: w.role, duty: dutyOf(rota[w.id], night) })), hours = seatHours(down)
+        for (const h of down) if (h.role === 'part' && hours.has(h.id)) PART_ENDS.set(h.id, hours.get(h.id)![1])
         // (those sent home early on a quiet night, off for the rest of it; and out on their break, one after another once the busiest's over, someone in to stand in for them
         // (game/staff/mealBreak): off the list for as long as it is, so they walk out and in again as anyone does whose hours begin or end in the night)
         const on = down.filter((h) => hours.has(h.id) && SENT_HOME.get(h.id) !== tonight)
+        // (item 1999: till when the stock keeper's at it: the evening's last van to have come by then (game/stock/usePace's buyPhase))
+        STOCK_TILL.at = on.reduce<number | null>((till, h) => (h.role === 'stock' ? Math.max(till ?? 0, atItFor(h.role, hours.get(h.id))![1]) : till), null)
         const whereNow = (id: string): Seen => (ON_DUTY.out.has(id) ? 'out' : !ON_DUTY.in.has(id) ? PREP_CREW.came.has(id) ? 'coming' : 'else' : SHOP.walking.has(id) ? 'going' : 'in')
         if (opened && !SHOP.closing && !SHOP.leaving) breaksNow(BREAKS, on, hours, breakPlan(on, hours), nowM, tonight, whereNow)
         else if (BREAKS.out.size || BREAKS.ends?.size) { BREAKS.out.clear(); BREAKS.ends?.clear() }
@@ -253,8 +274,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         const wanted = few ? (crewDayRef.current ?? []).map((p) => p.m).filter((w) => few.includes(w.id)) : dutyList(wantedRef.current.filter((w) => inNow.has(w.id)), HOUSE_SERVER, HOUSE_CHEF)
         const shiftDone = (id: string) => ON_DUTY.in.has(id) && wantedRef.current.some((w) => w.id === id) && !wanted.some((w) => w.id === id)
         const coming = !opened && businessDay(c.day, c.minute) > lastOpenDay.current
-        // (item 1409: the counter's two, the one in the chair first; item 1549: its cashiers and the manager, as their places are given them; item 1977: before anyone, with the manager on)
-        const times = () => chairFirst(new Map([...arrivalsOf(wanted.map((w) => w.id), dutyDay(false), new Set(wanted.filter((w) => w.role === 'server').map((w) => w.id)), readiesKitchen(wanted), wanted.some((w) => w.role === 'manager') ? counterOrder(wanted) : [])].map(([id, m]) => [id, c.day * 1440 + m])),
+        // (item 1999: the stock keeper before everyone, what the vans have brought that afternoon stood by the front door)
+        // (item 1409: the counter's two, the one in the chair first; item 1549: its cashiers and the manager, as their places are given them; item 1977: with the manager on, between the kitchen's cook and the stock keeper, time to order in before the doors open)
+        const times = () => chairFirst(new Map([...arrivalsOf(wanted.map((w) => w.id), dutyDay(false), new Set(wanted.filter((w) => w.role === 'server' || w.role === 'part').map((w) => w.id)), readiesKitchen(wanted), new Set(portersOf(wanted)), wanted.some((w) => w.role === 'manager') ? counterOrder(wanted) : [])].map(([id, m]) => [id, c.day * 1440 + m])),
           counterOrder(wanted))
         if (coming && c.minute >= 12 * 60 && PREP_CREW.day !== dutyDay(false)) {
           PREP_CREW.day = dutyDay(false)
@@ -321,7 +343,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
           }
           const hired = restockRef.current.hired[aiRef.current.shop] ?? {}, say = over || few ? talkersOf(next.off.map((m) => m.id), PREP_CREW.day) : null
           // (item 1975: one off for their break says so as they set off, what they were at done)
-          for (const m of next.off) if (!onBreak(m.id) && (!say || say.includes(m.id))) offWords.current.push({ id: m.id, pool: over ? NOT_OPENED : few ? (m.role === 'server' ? FEW_TIDY : FEW_OFF) : m.id.startsWith('house-') ? STAND_IN_OFF : shiftDone(m.id) ? SHIFT_DONE : hired[m.id] ? ROTA_OFF : LET_GO })
+          for (const m of next.off) if (!onBreak(m.id) && (!say || say.includes(m.id))) offWords.current.push({ id: m.id, pool: over ? NOT_OPENED : few ? (m.role === 'server' || m.role === 'part' ? FEW_TIDY : FEW_OFF) : m.id.startsWith('house-') ? STAND_IN_OFF : shiftDone(m.id) ? SHIFT_DONE : hired[m.id] ? ROTA_OFF : LET_GO })
           for (const [id, b] of BREAKS.out) if (b.left !== undefined && !b.said) { b.said = true; offWords.current.push({ id, pool: BREAK_GO }) }
         }
         if (crew !== was) { crewDayRef.current = crew; setCrewDay(crew) }
@@ -355,7 +377,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
           // (item 1975: the shifts come in hours apart, each one of them says so as they do; of those in for the getting ready, one after another, the first two)
           const said = (opened || before < 2) && !id.startsWith('house-')
           // (item 1645, the owner's 「然後薪水發不出來員工還會來嗎?? 會不會影響好感度?」: they still come in, their pay owed or not, and say so)
-          const owed = owedLines(restockRef.current.hired[aiRef.current.shop]?.[id]?.unpaid)
+          // (item 2032: to him; him at the market, not to an empty shop)
+          const owed = onTheRoad() ? null : owedLines(restockRef.current.hired[aiRef.current.shop]?.[id]?.unpaid)
           if (said) sayStaff.current(id, first ? NEW_HERE : owed ?? (opened ? SHIFT_IN : OPEN_HOME), PREP_CREW.day, before)
           if (readying) closedArrive(id, said, talkIn)
         }
@@ -367,16 +390,18 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       // (the deep night, past midnight till the sky lightens (game/hours): the staff tire faster, a different crowd comes in, the night
       // owls at their best)
       LATE.on = isLate(getClock().minute)
-      // (the last half hour: takeaways only (game/hours' lastCall); said once as it starts)
-      const lastNow = lastCall(getClock().minute, autoOn.current ? AUTO_CALL_MIN : LAST_CALL_MIN)
+      // (the last hour: takeaways only (game/hours' lastCall); said once as it starts; item 2008: and once more as the last half hour does, nothing more taken to go either)
+      const lastNow = lastCall(getClock().minute), noneNow = lastNow && !takesAway(getClock().minute)
       if (lastNow && !LAST_CALL.on && aiRef.current.ai) lastCallSay.current()
+      if (noneNow && !LAST_CALL.take && LAST_CALL.on && aiRef.current.ai) lastCallSay.current(true)
       LAST_CALL.on = lastNow
+      LAST_CALL.take = noneNow
       // (a new part of the night, and so another crowd (item 377): said as it begins, while the shop's open (not at its opening: its first
       // part's said then too, once))
       const partNow = crowdPart(getClock().minute)
       if (!aiRef.current.ai) crowdWas.current = null
       else if (partNow !== crowdWas.current) { crowdWas.current = partNow; if (!lastNow) crowdSay.current(partNow) }
-      // (the hours over (04:30, the owner's): shut up as by hand, last orders and all)
+      // (the hours over (02:30, the owner's): shut up as by hand, last orders and all)
       if (aiRef.current.ai && hoursEndBy(seen, was, getClock().minute)) hoursOver.current()
       // (and the staff's wages while the shop's open, by the game's clock: each tick is GAME_SPEED of its minutes, and an hour of it is an
       // hour's pay (item 210: a minute was paid as a second, a sixtieth of the wage); in the same tick, so the two are one redraw of the page)
@@ -390,7 +415,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         const now = getClock(), sofar = PAID.day === SHOP.day ? PAID.each : null, m = now.day * 1440 + now.minute
         const p = crewPay(aiRef.current.crew.map((w) => {
           const owed = paidAgain(w.id, m)
-          return { wage: w.wage, since: owed ?? ON_DUTY.in.get(w.id), gone: owed === undefined && (ON_DUTY.out.has(w.id) || resting(w.id) || goingHome(w.id)), paid: sofar?.get(w.id)?.min }
+          // (item 2032: nor their supper round the owner's fish after closing)
+          return { wage: w.wage, since: owed ?? ON_DUTY.in.get(w.id), gone: owed === undefined && (ON_DUTY.out.has(w.id) || resting(w.id) || goingHome(w.id) || crewAtMeal()), paid: sofar?.get(w.id)?.min }
         }), GAME_SPEED.value, m)
         st5.wage += p.pay
         st5.overtime += p.over
@@ -415,7 +441,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       const drawn = energyOver(k * 60, on)
       // (item 1970: the gas: the main cock open or shut, the fryer's oil kept hot by its thermostat, and what the soup's burner, the fryer's and the pan stove have burnt over the tick)
       const early = prepRef.current && PREP_CREW.came.size > 0
-      GAS.main = mainOpen({ open: aiRef.current.ai, leaving: SHOP.leaving, crew: early, used: soupWants() || STOVE.on })
+      GAS.main = mainOpen({ open: aiRef.current.ai, leaving: SHOP.leaving, crew: early, used: (GAS.tap && soupWants()) || STOVE.on })
       GAS.fryer = GAS.main && (fryerOn({ open: aiRef.current.ai, closing: SHOP.closing, minute: getClock().minute, crew: early, covered: CARE.covered }) || FRYER.down > 0.05)
       // (come back to a game with the shop open already: the oil hot, as it would be)
       if (!gasSeen.current) { gasSeen.current = true; if (aiRef.current.ai && !SHOP.closing) GAS.oil = { at: OIL_SET, lit: false } }

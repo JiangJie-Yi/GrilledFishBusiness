@@ -51,6 +51,7 @@ feature('住宿：員工申請、老闆邀請，最多 3 人（第 361 項）', 
     and('不想住的人：不會申請', () => { expect(asksToday(homebody, { bond: 90 }, 10)).toBe(false) })
     and('好感不到 40：還不好意思開口', () => { expect(asksToday(wanter, { bond: 30 }, 10)).toBe(false) })
     and('已經住了、或申請還沒回覆：不會再申請', () => { expect(asksToday(wanter, { bond: 60, lives: true }, 10)).toBe(false); expect(asksToday(wanter, { bond: 60, lodgeAsk: 9 }, 10)).toBe(false) })
+    and('申請了三天老闆都沒回：再問一次（第 1993 項）', () => { expect(asksToday(wanter, { bond: 60, lodgeAsk: 7 }, 10)).toBe(true) })
     and('被拒絕 7 天內不再提，7 天後會再提', () => {
       expect(asksToday(wanter, { bond: 60, lodgeNo: 10 }, 10 + ASK_AGAIN - 1)).toBe(false)
       expect(asksToday(wanter, { bond: 60, lodgeNo: 10 }, 10 + ASK_AGAIN)).toBe(true)
