@@ -1,5 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
+import { CHEF_TALK, chefChips } from '@/data/chefTalk'
 import { STOCKED_KINDS, cardAside, dotOf, guideLight, guideStep, type GuideMark, type GuideState } from '@/game/play/firstDay'
 
 const fresh = (): GuideState => ({ introSeen: false, outroSeen: false, kinds: 0, cooks: 0, menu: 0, menuMin: 10, open: false, inHours: false, sold: false })
@@ -44,6 +45,11 @@ feature('第一天的引導', () => {
     when('什麼都點不到（對話框蓋著）', (w) => { w.on = [] })
     then('不亮也不壓暗', (w) => { expect(lit(w, 'open')).toBe('none') })
     and('歡迎、等開店只亮卡片；看客人上門、結語不壓暗', (w) => { expect((['intro', 'wait', 'firstSale', 'outro', 'done'] as const).map((s) => lit(w, s))).toEqual(['card', 'card', 'none', 'none', 'none']) })
+  })
+  scenario('引導亮的「一鍵生成菜單」永遠是料理研製的第一顆', ({ given, then, and }) => {
+    given('新店，五道新菜都還沒試過', (w) => { w.fresh = true })
+    then('三種語言的第一顆都是生成菜單，「試做新菜」排第二', (w) => { for (const l of ['zh', 'ja', 'en'] as const) { const T = CHEF_TALK[l]; expect(chefChips(T, w.fresh as boolean).slice(0, 2)).toEqual([T.chips[0], T.newChip]) } })
+    and('都試過了，就是平常那四顆', () => { expect(chefChips(CHEF_TALK.zh, false)).toEqual(CHEF_TALK.zh.chips) })
   })
   scenario('卡片不擋住亮著的東西', ({ given, then, and }) => {
     given('卡片在畫面下方中間', (w) => { w.foot = { left: 725, right: 1195, top: 770, bottom: 893 } })
