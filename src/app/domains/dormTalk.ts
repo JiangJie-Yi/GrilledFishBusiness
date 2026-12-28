@@ -11,7 +11,7 @@ import type { GameId } from '@/data/dormGames'
 import { HEART_LANG, type HeartLine } from '@/data/heartTalk'
 import { PHONE_MUTTER, type Say3 } from '@/data/idleTalk'
 import { CALL_MORE } from '@/data/phoneCalls'
-import { DORM_LATE, HOME_ALONE, HOME_BOSS, HOME_LAUGH, HOME_RAIN, HOME_TALK, type BossTopic, type HomeLine } from '@/data/homeTalk'
+import { DORM_LATE, HOME_ALONE, HOME_BOSS, HOME_LAUGH, HOME_RAIN, HOME_TALK, ROOM_WORDS, type BossTopic, type HomeLine } from '@/data/homeTalk'
 import type { Lang } from '@/data/i18n'
 import { callAt, newPhoneSpan, phoneAt } from '@/game/people/phoneActs'
 import { pairKey, pairNow, WORN_AT } from '@/game/staff/affinity'
@@ -28,7 +28,7 @@ import { CANDIDATES } from '@/game/staff/hiring'
 import type { Rota } from '@/game/staff/shifts'
 import { DORM_SAT, TIES_NOW } from '@/game/world/dormNow'
 import { SMALL } from '@/game/staff/moodCues'
-import { moodFor, SHOP, STAFF_TALK } from '@/game/world/shopState'
+import { CREW_ROLES, moodFor, SHOP, STAFF_TALK } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import type { Visit } from '@/game/guests/reputation'
@@ -135,11 +135,14 @@ export function useDormTalk(chatCore: ChatCore, hiredNow: { current: Record<stri
     const over = (w: HomeSay): boolean => {
       if (w.topic === 'private') return false
       if (w.a === OWNER_AT_HOME || w.b === OWNER_AT_HOME) return withBoss(w.topic, w.a === OWNER_AT_HOME ? w.b : w.a, w.topic === 'won' ? (w.a === OWNER_AT_HOME ? 'owner' : 'them') : null, w.game)
-      const pool = HOME_TALK[w.topic], ok = pool.map((_, i) => i).filter((i) => fits(pool[i], w.game))
+      // (item 2029: a line that's a part-timer's, only with one of them in it, and said by them)
+      const parts = [w.a, w.b].filter((id) => CREW_ROLES.get(id) === 'part')
+      const pool = HOME_TALK[w.topic], ok = pool.map((_, i) => i).filter((i) => fits(pool[i], w.game) && (!pool[i].by || parts.length > 0))
       if (!ok.length) return false
       const lang = langRef.current, nameOf = AT_HOME.nameOf!
       // (at the housework it's the one not at it who speaks first; else either)
-      const [a, b] = w.topic === 'chore' || w.topic === 'won' || Math.random() < 0.5 ? [w.a, w.b] : [w.b, w.a], [said, answer] = pool[fresh(w.topic, ok)][lang]
+      const l = pool[fresh(w.topic, ok)], [said, answer] = l[lang], first = l.by ? parts[Math.floor(Math.random() * parts.length)] : null
+      const [a, b] = first ? [first, first === w.a ? w.b : w.a] : w.topic === 'chore' || w.topic === 'won' || Math.random() < 0.5 ? [w.a, w.b] : [w.b, w.a]
       exchange(a, b, w.topic, said.replaceAll('{n}', nameOf(b)), answer.replaceAll('{n}', nameOf(a)), w.topic === 'won' || w.topic === 'both' ? 'happy' : null)
       return true
     }
@@ -201,6 +204,8 @@ export function useDormTalk(chatCore: ChatCore, hiredNow: { current: Record<stri
       const boss = AT_HOME.h.who.has(OWNER_AT_HOME), near = [...DORM_SAT.keys()].find((id) => id !== OWNER_AT_HOME)
       if (!boss) s.boss = s.bye = false
       else if (near && now > s.roomAt + 300) {
+        // (item 2015: up only for the washing: he's not there to see them)
+        if (HOME_VISIT.errand) s.boss = s.bye = true
         if (!s.boss) { s.boss = true; if (HOME_VISIT.t < 30) { withBoss('comes', near, null); return } }
         if (HOME_VISIT.leave && !s.bye) { s.bye = true; withBoss('goes', near, null); return }
       }
@@ -218,13 +223,15 @@ export function useDormTalk(chatCore: ChatCore, hiredNow: { current: Record<stri
       const up = [...DORM_SAT.keys()]
       if (up.length > 1) inPrivate(up[0], up[1], true)
     }
-    AT_HOME.nameOf = (id) => { const lang = langRef.current; return id === OWNER_AT_HOME ? (lang === 'ja' ? '店長' : lang === 'en' ? 'Boss' : '老闆') : callName(personName(someone(id)?.w ?? ({ id } as Worker), lang), lang) }
+    AT_HOME.nameOf = (id) => { const lang = langRef.current, w = someone(id)?.w; return id === OWNER_AT_HOME ? (lang === 'ja' ? '店長' : lang === 'en' ? 'Boss' : '老闆') : w ? callName(personName(w, lang), lang) : '' }
     AT_HOME.ended = (id, won) => { const l = HOME_ALONE[won ? 'won' : 'lost'][langRef.current]; if (performance.now() > st.current.roomAt) sayOver(id, l[Math.floor(Math.random() * l.length)], 500, 1800) }
     AT_HOME.laughed = (id) => { const l = HOME_LAUGH[langRef.current]; if (Math.random() < 0.55 && performance.now() > st.current.roomAt) sayOver(id, l[Math.floor(Math.random() * l.length)], 0, 1200) }
     // (item 2015: said whoever's speaking: it won't wait)
     AT_HOME.rained = (id) => { const l = HOME_RAIN[langRef.current]; sayOver(id, l[Math.floor(Math.random() * l.length)], 150, 1700) }
+    // (item 2031: over one of the room's things, as they've just seen to it)
+    AT_HOME.said = (id, w) => { const l = ROOM_WORDS[w][langRef.current]; if (performance.now() > st.current.roomAt) sayOver(id, l[Math.floor(Math.random() * l.length)], 200, 1900) }
     const t = window.setInterval(() => tick(), 500)
     if (import.meta.env.DEV) Object.assign(window, { __dormTalk: () => LOG, __dormTalkNow: () => tick(true) })
-    return () => { window.clearInterval(t); AT_HOME.laughed = AT_HOME.ended = AT_HOME.nameOf = AT_HOME.rained = null; for (const x of timers) window.clearTimeout(x); timers.clear() }
+    return () => { window.clearInterval(t); AT_HOME.laughed = AT_HOME.ended = AT_HOME.nameOf = AT_HOME.rained = AT_HOME.said = null; for (const x of timers) window.clearTimeout(x); timers.clear() }
   }, [hiredNow, pairsNow, tiesNow, visitsNow, langRef, talk])
 }

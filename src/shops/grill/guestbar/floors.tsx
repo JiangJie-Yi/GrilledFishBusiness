@@ -8,6 +8,7 @@ import { FloorPiece } from '@/scene/props/FloorPiece'
 import { inkModel } from '@/scene/render/inkHull'
 import { WC_W, WC_ROOM, roomEnd, kitchenOf, kitchenGatesOf, FLOOR_FAR, FLOOR_NEAR, GENKAN, storeOf, STORE, toiletsOf, roomOf, RICE_MAT, WALL_OUT, BACK_TOP, farOf, doorAt, DOOR_LANE, type Counter } from '@/shops/grill/bar'
 import { WC_BACK_LINE, WC_CAP } from '@/shops/grill/dining/wc'
+import { RiceScreen } from '@/shops/grill/dining/riceScreen'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { setShell } from '@/shops/grill/edit'
 import type { CutGround } from '@/game/world/groundCut'
@@ -19,6 +20,7 @@ import { GROUND_WET, STREET_PLAN, ShopGround, streetGround, type GroundMore } fr
 import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
 import { GroundCut } from './groundCut'
 import { PAPER, ROAD_FROM, ROAD_Y, SIDE_PLOT, SLAB_Y, backWay, parking, roofOver, yardPlan, type YardPlan } from '@/game/world/yard'
+import { BIKE, STAND_AT } from '@/game/stock/scooterRide'
 import { YARD_PLACE } from './yardPlace'
 import { Paving, ROAD_LID } from './paving'
 import { Backyard, FrontGarden, SideGarden, yardFeet } from './backyard'
@@ -839,16 +841,20 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     const { bed: gravel, sq } = ground
     const curbZ = gravel[3] + P.curbW, edgeZ = sq[3]
     const x0 = sq[0], x1 = sq[2]
+    /** how far along the front something in the way in's own frame is */
+    const alongFront = (x: number) => doorAt(counters, x, 0).sub(c.at).dot(new THREE.Vector3(c.along.z, 0, -c.along.x).normalize())
     const street: CatStreet = { laneZ: (curbZ + edgeZ) / 2, curbZ, sideX: [x0 + 0.13, Math.max(x1 - 0.13, gravel[2] + P.curbW + 0.07)], backZ: a1 - 1.3, round: 0.2,
       door: [-gl, -l0], bins: [gravel[0] + 0.1, gravel[0] + 0.85], sniffZ: curbZ + 0.14,
-      lid: null, front: a1, doorWay: doorAt(counters, DOOR_LANE.x, 0).sub(c.at).dot(new THREE.Vector3(c.along.z, 0, -c.along.x).normalize()) }
+      lid: null, front: a1, doorWay: alongFront(DOOR_LANE.x) }
     const { gTop, rise } = genkanLevels(D, baseDrop)
     const steps: CatSteps = { x: [-gl + 0.002, -l0 - 0.002], back: a1 + 0.0135, mid: a1 + STEP_GO, foot: a1 + 2 * STEP_GO,
       top: [gTop - rise, gTop - 2 * rise], ground: GRAVEL_Y }
     // (`from`: as far along as it was past the recycling bins' end when they stood there)
     const front: CatFront = { wall: a1 + PLINTH_OUT, from: -gl - 2.62,
       board: { x: -gl - 0.8876, z: a1 + 0.4565, turn: 0.35, feet: [0.219, 0.216], foot: 0.022 },
-      lantern: { x: [-gl - 0.375, -gl - 0.046], z: [a1 + 0.1355, a1 + 0.4645] }, pot: { x: [-l0 + 0.118, -l0 + 0.365], z: [a1 + 0.05, a1 + 0.343] } }
+      lantern: { x: [-gl - 0.375, -gl - 0.046], z: [a1 + 0.1355, a1 + 0.4645] }, pot: { x: [-l0 + 0.118, -l0 + 0.365], z: [a1 + 0.05, a1 + 0.343] },
+      // (item 2032: the owner's scooter on its stand before the board, its tail)
+      bike: alongFront(STAND_AT[0] + BIKE.low) }
     street.steps = steps
     street.dry = dryWays(street, steps, front)
     // (item 1974, the owner's 「貓咪除了會在階梯以外也會在菜單勘板下避雨」: and under the menu board)
@@ -937,6 +943,8 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       </Movable>}
       {/* (the rush mat under the rice by the sake (item 717)) */}
       <Movable id="ricemat" label="草蓆" ground={0}><RiceMat slid={c.slid ?? 0} /></Movable>
+      {/* (item 2019: and the low screen along it, the back of a little store) */}
+      <Movable id="ricescreen" label="和式小隔板" ground={0}><Suspense fallback={null}><RiceScreen slid={c.slid ?? 0} /></Suspense></Movable>
       {/* (the recycling bins: item 853's cart, wheelie bins for it since item 1114 (ours since 1125); in the yard behind since item 1976) */}
       {cartAt && <Movable id="recyclecart" label="分類回收桶" ground={SLAB_Y} baseScale={RECYCLE_CART.scale}>
         <group position={cartAt} rotation-y={Math.PI}><RecycleCart /></group>

@@ -2,7 +2,8 @@
 as such a wall gathers them over the years, not another card in the same hand: a wrestler's palm in vermilion, a rubbing of the sea bream the owner landed, a
 ball player's felt pen and number, a cartoonist's quick portrait of the owner, a page of a magazine laminated, a food programme's sticker, a beer mat a
 visitor from Napoli wrote on, a full-house envelope. All made up. One sheet, public/textures/wall/visitors.webp (decor/wallPics.ts's VISITORS says where each
-is), two pixels a millimetre, painted at six and brought down. Its writing's blender/wallflow.py's; the printed type is set by scripts/wall-print.ps1
+is), two pixels a millimetre, painted at eight and brought down. Item 2036, the owner's 「簽名要正式、好看!」: the names on it signed and the characters written as
+blender/wallpieces.py's (blender/wallsign.py), nothing on it dated; the printed type is set by scripts/wall-print.ps1
 (<work>/print-*.png), the page's two photographs are blender/wallphotos.py's (<photos>/raw_night.png, raw_fish.png).
 
     "<Blender>/5.2/python/bin/python.exe" blender/wallvisitors.py <project> <work folder> <photos folder> [pieces to paint again, or all]
@@ -14,9 +15,10 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from wallflow import BLACK, Nib, Scribe, ball, brush, marker, ring, sign, swing  # noqa: E402
+from wallflow import BLACK, Nib, Scribe, ball, brush, marker, ring  # noqa: E402
 from wallhand import Sheet, fbm, noise, ss  # noqa: E402
-from wallpieces import FISH, K, down, edged, fibres, film, gold, grid, hexc, mix, paper, read, save_webp, seal, smoked  # noqa: E402
+from wallpieces import K, address, down, edged, fibres, film, grid, hexc, mix, paper, read, save_webp, seal  # noqa: E402
+from wallsign import RIKY, SEVENTEEN, SQUID, autograph, line, running, way  # noqa: E402
 
 WORK = PHOTOS = ''
 
@@ -73,7 +75,7 @@ FINGERS = [((-27.5, 97.5), (-36, 150), 10.6, 8.9, (.36, .66)), ((-5.2, 101), (-7
 def tegata():
     """鯖ノ海, a wrestler from the stable up the road: his right palm in vermilion, his name down beside it with a full brush"""
     w, h = 190, 214
-    img = paper(w, h, 101, base='#f2ead8', old=.6)
+    img = paper(w, h, 101, base='#f8f2e4', old=.12)
     X, Y = grid(w, h)
     # the hand's own frame: x across it, y up from the wrist, a little turned
     cx, cy, t, k = 124, 199, math.radians(4), .97
@@ -84,10 +86,13 @@ def tegata():
 
     def bare(P, wd, a=1.0, thin=True):
         """a crease: the paper bare along it, drawn out to nothing at its ends"""
-        nonlocal cut
-        d, s = aimed(eased(P), x, y)
-        r = wd * (.35 + .65 * np.clip(np.sin(s * math.pi), 0, 1) ** .6 if thin else 1) + .5 * (noise(X * .8, Y * .8, 11) - .5)
-        cut = cut * (1 - a * ss(r + .35, r - .35, d))
+        # (worked out only round about it)
+        lo, hi = np.min(P, 0) - 5, np.max(P, 0) + 5
+        at = np.nonzero((x > lo[0]) & (x < hi[0]) & (y > lo[1]) & (y < hi[1]))
+        at = np.s_[at[0].min():at[0].max() + 1, at[1].min():at[1].max() + 1]
+        d, s = aimed(eased(P), x[at], y[at])
+        r = wd * (.35 + .65 * np.clip(np.sin(s * math.pi), 0, 1) ** .6 if thin else 1) + .5 * (noise(X[at] * .8, Y[at] * .8, 11) - .5)
+        cut[at] *= 1 - a * ss(r + .35, r - .35, d)
     for (ax, ay), (bx, by), r0, r1, cuts in FINGERS:
         L = math.hypot(bx - ax, by - ay)
         ux, uy = (bx - ax) / L, (by - ay) / L
@@ -125,11 +130,11 @@ def tegata():
     mix(img, hexc('#c2351c'), a)
     mix(img, hexc('#861a10'), np.clip(cov * (1 - bald) * .40 * pads * ss(.42, .72, grain), 0, 1))
     S = Sheet(img)
-    Scribe(41, haste=.5, join=.25, slant=.05, rise=.08, loose=.02).write(S, '鯖ノ海', 32 * K, 36 * K, 41 * K, brush(6.2, dry=.5), vertical=True, gap=.92, drift=.05)
-    Scribe(42, haste=.55, join=.3).write(S, '炭火部屋', 60 * K, 17 * K, 9.4 * K, brush(1.35, dry=.25), vertical=True)
-    seal(img, '海', 31, 192, 13, 6)
-    smoked(img, w, h, 7, .9)
-    edged(img, w, h, 31, 3.0)
+    # (as thick as a ranking sheet's characters, next to no paper left between their strokes)
+    line(S, '鯖ノ海', 31 * K, 40 * K, 47 * K, brush(6.5, dry=.22, thin=.16, hairs=15), seed=41, gap=.93, sizes=[1.06, .80, 1.0], rise=.04, alpha=1.06)
+    line(S, '炭火部屋', 63 * K, 19 * K, 9.6 * K, brush(1.45, dry=.15), seed=42, gap=1.03, rise=.05, alpha=1.05)
+    seal(img, '海', 34, 184, 15, 6)
+    edged(img, w, h, 31, 2.4)
     return img
 
 
@@ -139,7 +144,7 @@ BACK, BELLY = [.02, .2, .46, .72, .92, 1.0, .97, .82, .54, .3, .2, .19], [.02, .
 
 
 def gyotaku():
-    """the sea bream the owner landed at Keelung, inked and rubbed on a strip of paper the day he did, its length and the day down the side"""
+    """the sea bream the owner landed at Akashi, inked and rubbed on a strip of paper the day he did, what it was, how long and where down the side"""
     w, h = 300, 130
     img = paper(w, h, 131, base='#ece7da', old=.35)
     X, Y = grid(w, h)
@@ -180,46 +185,50 @@ def gyotaku():
     head = .70 + .75 * (fbm(X * .2, Y * .2, 15) - .45)
     ink = body * ink_ * cloth * (skin * sc + head * (1 - sc))
 
-    def line(P, wd, k=1.0, soft=.5):
+    def drawn(P, wd, k=1.0, soft=.5):
         d, s = aimed(eased(P, 40, 8), p, q)
         return k * ss(wd + soft, wd - soft, d + .6 * (noise(X * .7, Y * .7, 3) - .5))
-    ink = np.maximum(ink, body * .8 * line([(L * .27, -20), (L * .45, -21), (L * .7, -12), (L * .98, -1)], .55) * (.5 + .7 * noise(X * .5, Y * .5, 71)))
-    bare = np.maximum.reduce([line([(44, -29), (50, -10), (48, 12), (36, 24)], .9), line([(33, -20), (38, -4), (35, 12), (27, 18)], .5, .8), line([(1, 1), (9, 5), (13, 9)], .8), line([(24, 21), (40, 27)], .5, .7), line([(8, -18), (15, -24)], .4, .6)])
+    ink = np.maximum(ink, body * .8 * drawn([(L * .27, -20), (L * .45, -21), (L * .7, -12), (L * .98, -1)], .55) * (.5 + .7 * noise(X * .5, Y * .5, 71)))
+    bare = np.maximum.reduce([drawn([(44, -29), (50, -10), (48, 12), (36, 24)], .9), drawn([(33, -20), (38, -4), (35, 12), (27, 18)], .5, .8), drawn([(1, 1), (9, 5), (13, 9)], .8), drawn([(24, 21), (40, 27)], .5, .7), drawn([(8, -18), (15, -24)], .4, .6)])
     ink = ink * (1 - .9 * bare)
-    ink = np.maximum(ink, np.maximum(line([(46, -30), (53, -9), (50, 14), (37, 26)], .5, .8), line([(0, 0), (9, 4), (14, 8)], .35, .8)) * (.5 + .7 * noise(X * .8, Y * .8, 6)))
+    ink = np.maximum(ink, np.maximum(drawn([(46, -30), (53, -9), (50, 14), (37, 26)], .5, .8), drawn([(0, 0), (9, 4), (14, 8)], .35, .8)) * (.5 + .7 * noise(X * .8, Y * .8, 6)))
     # fins: their spines and rays, the skin between only just there
     rnd = np.random.default_rng(8)
 
     def fin(roots, tips, n, wd, skin_=.2, jag=2.0):
-        nonlocal ink
         R, Q = np.array(roots, float), np.array(tips, float)
 
         def lerp(P, u):
             f = u * (len(P) - 1)
             i = min(len(P) - 2, int(f))
             return P[i] + (P[i + 1] - P[i]) * (f - i)
-        d = np.full(X.shape, 99.0, np.float32)
-        web = np.zeros(X.shape, np.float32)
+        # (worked out only round about it)
+        lo, hi = np.minimum(R.min(0), Q.min(0)) - 5, np.maximum(R.max(0), Q.max(0)) + 5
+        at = np.nonzero((p > lo[0]) & (p < hi[0]) & (q > lo[1]) & (q < hi[1]))
+        at = np.s_[at[0].min():at[0].max() + 1, at[1].min():at[1].max() + 1]
+        pp, qq, XX, YY = p[at], q[at], X[at], Y[at]
+        d = np.full(XX.shape, 99.0, np.float32)
+        web = np.zeros(XX.shape, np.float32)
         last = None
         for i in range(n):
             u = i / (n - 1)
             r0, r1 = lerp(R, u), lerp(Q, u) + (rnd.random(2) - .5) * jag
             ex, ey = r1 - r0
-            tt = np.clip(((p - r0[0]) * ex + (q - r0[1]) * ey) / (ex * ex + ey * ey + 1e-9), 0, 1)
-            d = np.minimum(d, np.hypot(p - r0[0] - tt * ex, q - r0[1] - tt * ey) + wd * .5 * tt + .5 * (rnd.random() < .16))
+            tt = np.clip(((pp - r0[0]) * ex + (qq - r0[1]) * ey) / (ex * ex + ey * ey + 1e-9), 0, 1)
+            d = np.minimum(d, np.hypot(pp - r0[0] - tt * ex, qq - r0[1] - tt * ey) + wd * .5 * tt + .5 * (rnd.random() < .16))
             if last is not None:
                 a0, a1 = last
-                quad = np.ones(X.shape, bool)
+                quad = np.ones(XX.shape, bool)
                 e = .80 + .12 * rnd.random()
                 poly = [a0, a1 * e + a0 * (1 - e), r1 * e + r0 * (1 - e), r0]
                 s = np.sign((poly[1][0] - poly[0][0]) * (poly[2][1] - poly[0][1]) - (poly[1][1] - poly[0][1]) * (poly[2][0] - poly[0][0]))
                 for j in range(4):
                     (x0, y0), (x1, y1) = poly[j], poly[(j + 1) % 4]
-                    quad &= ((x1 - x0) * (q - y0) - (y1 - y0) * (p - x0)) * s >= -.2
+                    quad &= ((x1 - x0) * (qq - y0) - (y1 - y0) * (pp - x0)) * s >= -.2
                 web = np.maximum(web, quad)
             last = (r0, r1)
-        g = ss(wd * .5 + .35, wd * .5 - .35, d + .5 * (noise(X * .8, Y * .8, 31) - .5)) * (.45 + .8 * noise(X * .5, Y * .5, 32))
-        ink = np.maximum(ink, np.maximum(g, web * skin_ * (.1 + 1.7 * fbm(X * .16, Y * .16, 33))))
+        g = ss(wd * .5 + .35, wd * .5 - .35, d + .5 * (noise(XX * .8, YY * .8, 31) - .5)) * (.45 + .8 * noise(XX * .5, YY * .5, 32))
+        ink[at] = np.maximum(ink[at], np.maximum(g, web * skin_ * (.1 + 1.7 * fbm(XX * .16, YY * .16, 33))))
     tp = lambda u: -np.interp(u, ALONG, BACK) * HD
     bt = lambda u: np.interp(u, ALONG, BELLY) * HD
     us = np.linspace(.25, .86, 9)
@@ -242,12 +251,12 @@ def gyotaku():
     mix(img, hexc('#16171a'), np.maximum(ss(3.0, 2.6, e), .8 * np.exp(-((e - 5.3) / .4) ** 2)))
     mix(img, hexc('#f6f2e8'), ss(1.0, .7, np.hypot(p - 20.4, q + 13.7)))
     S = Sheet(img)
-    Scribe(51, haste=.55, join=.25, slant=.04).write(S, '真鯛', 283 * K, 25 * K, 24 * K, brush(3.1, dry=.35), vertical=True)
-    Scribe(52, haste=.55, join=.35, slant=.05).write(S, '一尺七寸', 260 * K, 17 * K, 12.5 * K, brush(1.6, dry=.25), vertical=True, drift=.05)
-    Scribe(52, haste=.55, join=.35, slant=.05).write(S, '令和七年十月 基隆', 245 * K, 15 * K, 9.2 * K, brush(1.15, dry=.2), vertical=True, drift=.05)
-    Scribe(53, haste=.55, join=.3, slant=.05).write(S, '釣人 聞野', 283 * K, 75 * K, 10 * K, brush(1.3, dry=.2), vertical=True, drift=.05)
-    seal(img, '野', 283, 119, 9, 4, white=False)
-    smoked(img, w, h, 17, .55)
+    k = dict(rise=.06, slant=.03, alpha=1.05)
+    line(S, '真鯛', 279 * K, 26 * K, 29 * K, brush(3.5, dry=.3), seed=51, gap=.97, **k)
+    line(S, '一尺七寸', 254 * K, 21 * K, 14 * K, brush(1.75, dry=.2), seed=52, gap=.98, sizes=[.8, 1, .95, .95], **k)
+    line(S, '明石', 237.5 * K, 24 * K, 12 * K, brush(1.5, dry=.2), seed=53, gap=.98, **k)
+    line(S, '釣人聞野', 281.5 * K, 78 * K, 9.6 * K, brush(1.25, dry=.15), seed=54, gap=1.0, **k)
+    seal(img, '野', 267, 113, 9.5, 4)
     # (folded in four to be carried home; a strip torn from a roll, its ends uneven)
     for at in (75.4, 150, 224.8):
         d = X - at - .6 * (fbm(Y * .05, Y * 0 + at, 3) - .5)
@@ -257,98 +266,98 @@ def gyotaku():
 
 
 # ---- the ball player's card
-PLAYER = [([(18, 84), (36, 14, -.3), (31, 98, .22), (26, 62, .2), (78, 8, -.2), (40, 54, .3), (86, 96, .15), (100, 58, -.4), (107, 82, .3), (121, 55, -.4), (128, 82, .3), (142, 50, -.4), (149, 78, .3), (204, 34, -.15)], .5),
-          ([(6, 118), (96, 100, .06), (212, 92, .05), (164, 107, .22), (70, 124, .05)], .58)]
-FELT = (0.09, 0.085, 0.1)
+FELT = (0.075, 0.07, 0.085)
 
 
 def player():
-    """a shortstop who comes by after home games: a fat felt pen, as fast as he signs a ball, and his number"""
+    """17, a pitcher, in after a night game he'd won: a fat felt pen, his name in the one line he signs a ball with, his number on the end of it"""
     w, h = 170, 190
-    img = paper(w, h, 151, base='#f6f3ec', old=.25)
+    img = paper(w, h, 151, base='#faf8f2', old=.06)
     S = Sheet(img)
-    Scribe(61, haste=.6, join=.15, slant=.1, rise=.04, kana=.9).write(S, '火鉢さんへ', 20 * K, 25 * K, 12.5 * K, marker(1.9, col=FELT), drift=.06)
-    sign(S, PLAYER, 12, 42, .69, marker(4.6, col=FELT, dry=.42), seed=5, tilt=-.10, ky=.74)
-    Scribe(62, haste=.5, slant=.16, rise=.03).write(S, '#17', 97 * K, 151 * K, 32 * K, marker(4.0, col=FELT, dry=.4), gap=.92)
-    Scribe(63, haste=.6, join=.1, slant=.14).write(S, '2026.7.12', 17 * K, 172 * K, 9.5 * K, marker(1.5, col=FELT), drift=.05)
-    smoked(img, w, h, 27, .35, 2)
-    edged(img, w, h, 41, 2.8)
+    pen = marker(4.3, col=FELT, thin=.34, dry=.30, swell=0)
+    autograph(S, RIKY, 27, 104, .615, pen, K, seed=5, tilt=-.12, slant=.22, unit=24, lean=.25)
+    autograph(S, SEVENTEEN, 109, 135, .86, pen, K, seed=8, tilt=-.10, slant=.14, unit=26, lean=.12)
+    address(S, 154, 18, 8.2, marker(1.25, col=FELT, thin=.2, dry=.1, swell=0), seed=61)
+    edged(img, w, h, 41, 2.4)
     return img
 
 
-# ---- the cartoonist's portrait of the owner
-MINNOW = [([(4, 22), (30, 6, .35), (66, 17, .2), (86, 4, -.1), (80, 22, .1), (88, 42, -.1), (64, 27, .15), (30, 40, .25), (5, 23, .3)], .5), ([(24, 13), (29, 23, -.3), (24, 32, -.2)], .6), ([(15, 19), (17, 20)], .7)]
+# ---- the cartoonist's portrait of the owner: what's coloured first, each a closed line of its own; then his lines over it, a brush pen's, thick where he leans on it (all in mm)
+CAP = '27,63! 29,43 47,24 72,17 97,23 113,41 116,59! 94,52 71,50 48,53 27,63'
+FACE = '29,68! 48,59 71,56 94,58 114,66! 115,92 105,112 88,122 72,125 55,122 39,113 28,94 29,68'
+MOUTH = '53,106! 63,111 73,112 84,110 95,104! 90,117 75,123 60,118 53,106'
+TACHE = '72,97 60,95 47,100 37,110 50,109 62,108 72,104 83,107 94,107 107,107 97,98 84,94 72,97'
+LINES = [
+    # the cap: its crown in one go, its band's two edges; a fold
+    ('25,63*.7 28,42*1.2 47,23*1.1 72,15 98,22*1.1 115,40*1.25 119,62*.7', dict(w=1.35)), ('25,64*.8 47,54*1.1 71,51 95,53*1.1 119,62*.7', dict(w=1.25)), ('28,73*.8 48,63 71,60 94,62 116,71*.7', {}),
+    # the face, from under the band round and up again; the ears
+    ('29,72*.8 27,94*1.1 38,114*1.3 55,124*1.35 72,127*1.2 89,124*1.3 106,114*1.25 117,93 115,70*.6', dict(w=1.2)), ('28,84*.8 19,82*1.1 18,93*1.2 28,99*.7', {}), ('116,83*.8 125,80*1.1 127,91*1.2 116,98*.7', {}),
+    # the glasses, each round in one go and past its start; the bridge, the arms
+    ('62,77*.9 52,72*1.1 41,79*1.2 41,93*1.2 53,99*1.1 65,92*1.1 65,80 57,73*.6', dict(w=1.35)), ('100,75*.9 90,70*1.1 79,77*1.2 79,91*1.2 91,97*1.1 103,90*1.1 103,78 95,71*.6', dict(w=1.35)),
+    ('66,83 72,79 78,82', dict(w=1.1)), ('40,84 29,81*.6', dict(w=.9)), ('104,81 116,78*.6', dict(w=.9)),
+    # eyes shut with laughing, the brows up
+    ('45,88*.8 53,80*1.35 61,87*.8', dict(w=1.25)), ('83,86*.8 91,78*1.35 99,85*.8', dict(w=1.25)), ('40,69.5*.7 50,65*1.5 61,68*.6', dict(w=1.4)), ('82,66*.6 92,62.5*1.5 103,67*.7', dict(w=1.4)),
+    # nose; the mouth; a crease either side of it
+    ('68,91*.7 66,96*1.1 72,98*1.2 76,94*.7', {}), ('52,106*.8 62,112 73,113 85,111 96,103*.7', dict(w=.9)), ('54,108*.8 60,119*1.2 75,124*1.35 90,118*1.1 95,105*.7', dict(w=1.1)), ('46,103*.5 43,108 45,113*.4', dict(w=.7)), ('101,101*.5 105,106 103,112*.4', dict(w=.7)),
+    # his shoulders, the collar's edges
+    ('49,124*.7 35,133 23,143*1.2 15,163*.8', dict(w=1.3)), ('96,122*.7 112,130 125,140*1.2 134,161*.8', dict(w=1.3)), ('54,126*.8 63,145 80,167*.8', {}), ('44,128*.8 53,149 68,167*.8', {}), ('91,125*.8 84,139 73,154*.6', {}), ('101,126*.8 93,146 80,163*.6', {}),
+]
+
+
+def closed(text, X, Y):
+    """how far inside a closed line each point is (mm; negative inside): worked out every fourth pixel and eased between"""
+    n = 4
+    x, y = X[::n, ::n], Y[::n, ::n]
+    d = within(way(text, per=8)[0][:-1], x, y)
+    d = np.stack([np.interp(X[0], x[0], r) for r in d])
+    j = np.clip((Y[:, 0] - y[0, 0]) / (y[1, 0] - y[0, 0]), 0, len(d) - 1)
+    i = np.minimum(j.astype(int), len(d) - 2)
+    f = (j - i)[:, None]
+    return d[i] * (1 - f) + d[i + 1] * f
 
 
 def cartoon():
-    """墨魚, who draws a strip for the evening paper: the owner in a dozen lines of a brush pen while his mackerel was on, coloured in with two markers"""
+    """墨魚, who draws a strip for the evening paper: the owner laughing, a brush pen over flat colour laid a hair off its lines, as a strip's printed; his name, with his squid"""
     w, h = 150, 168
-    img = paper(w, h, 171, base='#faf8f1', old=.2)
+    img = paper(w, h, 171, base='#fbfaf5', old=.05)
     X, Y = grid(w, h)
     S = Sheet(img)
-    # the colour first: broad strokes side by side, over and under the lines he'll draw
-    blue, skin, cheek, brown = (.30, .40, .68), (.975, .82, .67), (.95, .58, .50), (.44, .29, .20)
+    g = 1 + .05 * (fbm(X * .05, Y * .05, 3) - .5) + .035 * (noise(X * 1.4, Y * 1.4, 4) - .5)
 
-    def fill(col, bands, wd):
-        for i, (p0, p1) in enumerate(bands):
-            C, v, _ = swing([(p0[0] * K, p0[1] * K), (p1[0] * K, p1[1] * K, .04)], .8, seed=i + 5)
-            Nib(wd * K, col, 'dye', flat=.55, lean=1.2, dry=.18, thin=.06, hairs=8, pool=.08).lay(S, C, v, seed=i + 60, alpha=.86)
-    fill(skin, [((33, 81), (108, 73)), ((32, 89), (110, 81)), ((33, 97), (109, 89)), ((38, 105), (106, 98)), ((47, 112), (98, 106)), ((58, 118), (88, 114))], 13)
-    fill(blue, [((33, 61), (109, 48)), ((35, 52), (106, 40)), ((42, 43), (99, 33)), ((54, 34), (88, 28)), ((30, 69), (112, 57))], 13)
-    fill(blue, [((46, 134), (31, 161)), ((55, 136), (42, 166)), ((62, 145), (54, 167)), ((98, 130), (113, 158)), ((90, 135), (103, 166)), ((84, 146), (92, 167))], 13)
-    for cx in (39, 104):
-        mix(img, cheek, .5 * ss(8.5, 4, np.hypot(X - cx, (Y - 101) * 1.25) + 1.2 * (noise(X * .7, Y * .7, 4) - .5)))
-    pen = Nib(1.75 * K, BLACK, 'ink', flat=.62, lean=.8, thin=.62, dry=.12, hairs=6, soft=1.1)
-    fat = Nib(6.8 * K, brown, 'dye', dry=.22, thin=.1, hairs=10, pool=.1)
-
-    def ln(aims, haste=.55, nib=pen, wd=None, lift=.18, seed=0):
-        C, v, _ = swing([(a[0] * K, a[1] * K) + tuple(a[2:]) for a in aims], haste, seed=seed + int(aims[0][0] * 3))
-        L = float(np.hypot(*np.diff(C, axis=0).T).sum())
-        nib.lay(S, C, v, seed=int(aims[0][1] * 7), width=None if wd is None else wd * K, taper=(L * .05, L * lift))
-    # the moustache: colour, then hairs
-    ln([(71, 101), (58, 101, -.3), (44, 110, -.2)], nib=fat, lift=.3)
-    ln([(71, 101), (84, 99, .3), (99, 106, .2)], nib=fat, lift=.3)
-    # the cap: its crown, its band
-    ln([(27, 66), (33, 38, -.25), (70, 21, -.3), (106, 33, -.3), (115, 60, -.25)], .5)
-    ln([(24, 68), (70, 55, -.18), (118, 60, -.14)], .6, wd=2.1)
-    ln([(26, 75), (71, 62, -.18), (117, 67, -.14)], .6)
-    ln([(24, 67), (26, 76)], .8)
-    ln([(118, 59), (117, 68)], .8)
-    # the face, not quite closed; the ears
-    ln([(30, 74), (28, 96, .2), (44, 117, .25), (72, 124, .2), (100, 114, .25), (114, 91, .2), (113, 68, .1)], .5, wd=1.9)
-    ln([(28, 82), (20, 80, .4), (19, 93, .5), (29, 97, .4)], .5)
-    ln([(114, 76), (122, 73, -.4), (124, 86, -.5), (115, 91, -.4)], .5)
-    # the glasses, thick, each in one go; happy eyes in them
-    ring(S, 52, 86, 13.4, 12.8, pen, seed=4, off=.035, width=2.7 * K)
-    ring(S, 91.5, 82, 13.0, 13.4, pen, seed=9, off=.03, start=-1.4, width=2.7 * K)
-    ln([(65, 83), (71, 79, -.4), (78, 81, -.4)], .6, wd=2.3)
-    ln([(39, 84), (28, 82)], .8)
-    ln([(104, 79), (114, 77)], .8)
-    ln([(44, 88), (52, 81, -.5), (60, 87, -.5)], .5, wd=2.3)
-    ln([(83, 84), (91, 77, -.5), (99, 83, -.5)], .5, wd=2.3)
-    # brows, nose, smile
-    ln([(38, 71), (50, 66, -.2), (61, 69, -.2)], .6, wd=3.6, lift=.4)
-    ln([(80, 66), (92, 62, -.2), (103, 66, -.2)], .6, wd=3.6, lift=.4)
-    ln([(68, 92), (66, 98, .6), (73, 99, .7), (75, 94, .4)], .5)
-    for i, (x0, y0, x1, y1) in enumerate(((68, 100, 50, 103), (68, 102, 46, 109), (66, 104, 50, 112), (75, 99, 94, 101), (75, 101, 98, 107), (76, 103, 93, 110))):
-        ln([(x0, y0), ((x0 + x1) / 2, (y0 + y1) / 2 - 1.5, 0), (x1, y1)], .7, wd=1.3, lift=.6, seed=i)
-    ln([(58, 112), (72, 119, .35), (87, 109, .35)], .55, wd=2.2)
-    ln([(63, 114), (72, 124, .5), (83, 112, .4)], .5)
-    # his collar, his shoulders, a sprig of steam
-    ln([(50, 123), (34, 134, .1), (25, 162, .2)], .6)
-    ln([(95, 120), (112, 131, -.1), (122, 160, -.2)], .6)
-    ln([(56, 124), (66, 142, .1), (82, 166, .05)], .6, wd=2.2)
-    ln([(90, 120), (80, 136, -.1), (72, 148, -.05)], .6, wd=2.2)
-    # the fish on his cap, in white-out
-    sign(S, MINNOW, 54, 35, .40, Nib(1.5 * K, (.985, .98, .96), 'ink', dry=.08, thin=.15, hairs=5, soft=1.0, pool=0), seed=15, tilt=-.12)
-    for x0, y0 in ((131, 58), (139, 52)):
-        ln([(x0, y0), (x0 - 4, y0 - 8, .5), (x0 + 1, y0 - 16, -.6), (x0 - 3, y0 - 25, .5)], .5, wd=1.1, lift=.5)
-    # what he always says; the pen name and the day
-    Scribe(71, haste=.55, join=.3, slant=.02, kana=.96).write(S, 'いらっしゃい！', 137 * K, 74 * K, 11.4 * K, Nib(1.9 * K, BLACK, 'ink', flat=.6, lean=.8, thin=.4, dry=.14, hairs=7), vertical=True, gap=.94, drift=.08)
-    Scribe(72, haste=.55, join=.2, slant=.06).write(S, '聞野さんへ', 13 * K, 13 * K, 8.4 * K, Nib(1.2 * K, BLACK, 'ink', flat=.7, lean=.8, thin=.3, dry=.1, hairs=5), drift=.06)
-    Scribe(73, haste=.5, join=.6, slant=.08).write(S, '墨魚', 10 * K, 128 * K, 12 * K, Nib(1.7 * K, BLACK, 'ink', flat=.6, lean=.8, thin=.4, dry=.14, hairs=6), vertical=True)
-    smoked(img, w, h, 37, .25, 2)
-    edged(img, w, h, 51, 2.4)
+    def tone(text, col, a=.96, dx=.9, dy=.7):
+        mix(img, np.clip(hexc(col) * g[..., None], 0, 1), a * ss(.12, -.12, closed(text, X - dx, Y - dy)))
+    tone('91,125! 101,126! 93,146 80,164! 72,155! 84,139 91,125', '#2f4f8f', dx=.5, dy=.3)
+    tone('44,128! 54,126! 63,145 81,168! 68,168! 53,149 44,128', '#2f4f8f', dx=.5, dy=.3)
+    tone('19,83 28,83 28,98 21,95 19,83', '#f2bf96')
+    tone('117,82 125,81 126,91 117,97 117,82', '#f2bf96')
+    tone(FACE, '#f8cfa8')
+    tone(CAP, '#2f5da8')
+    tone('26,64! 48,54 71,51 95,53 118,62! 116,71! 94,62 71,60 48,63 28,73! 26,64', '#234a8c')
+    # (his cheeks; the light on the cap left out, on the glasses put back)
+    for cx, cy in ((38, 101), (108, 98)):
+        mix(img, hexc('#f09a86'), .78 * ss(7.2, 6.6, np.hypot(X - cx, (Y - cy) * 1.35)))
+    mix(img, hexc('#dbe7f5'), .55 * ss(.3, -.3, closed('37,43 45,32 56,25 50,34 42,46 37,43', X, Y)))
+    for cx, cy in ((53, 86), (91, 84)):
+        mix(img, hexc('#ffffff'), .40 * ss(12.4, 12.0, np.hypot(X - cx, (Y - cy) * .96)))
+    tone(MOUTH, '#9c2a24', dx=.3, dy=.3)
+    mix(img, hexc('#e8776a'), ss(.2, -.2, np.maximum(closed(MOUTH, X, Y) + 1.2, np.hypot(X - 75, (Y - 125) * 1.2) - 9)))
+    mix(img, hexc('#ffffff'), ss(.2, -.2, np.maximum(closed(MOUTH, X, Y) + .7, Y - 116.2 + .017 * (X - 73) ** 2)))
+    tone(TACHE, '#2a2320', dx=0, dy=0, a=1.0)
+    # the fish on his cap
+    fish = '55,37! 64,30.5 76,29.5 86,34! 96,28! 93,36.5 97,44! 86,40! 76,43 64,42 55,37'
+    mix(img, hexc('#fbfaf5'), ss(.12, -.12, closed(fish, X, Y)))
+    mix(img, hexc('#234a8c'), ss(1.25, .95, np.hypot(X - 63.5, Y - 35.5)))
+    pen = Nib(1.75 * K, BLACK, 'ink', flat=.72, lean=.8, thin=.40, dry=.10, hairs=7, soft=1.2)
+    autograph(S, LINES, 0, 0, 1, pen, K, seed=11, unit=26, ends=(2.2, 3.4), alpha=1.05)
+    autograph(S, ['68,31.5*.7 71,36 68,41*.5'], 0, 0, 1, pen, K, seed=12, unit=26, w=.5, ends=(1, 1), col=(.14, .29, .55))
+    # (his moustache's hairs, past its edge)
+    autograph(S, ['60,96*.8 46,101 35,111*.5', '58,99*.8 48,105 40,110*.5', '85,95*.8 98,99 109,108*.5', '87,98*.8 97,103 104,107*.5'], 0, 0, 1, pen, K, seed=13, unit=26, w=.7, ends=(1, 5), alpha=1.05)
+    # what he always says; who it's for; the name and its squid
+    line(S, 'いらっしゃい！', 138 * K, 22 * K, 11.6 * K, brush(1.65, dry=.12), seed=71, gap=.90, sizes=[1, .95, .72, 1, .74, 1, .95], alpha=1.05)
+    line(S, '聞野さん江', 11.5 * K, 15 * K, 7.4 * K, brush(1.0, dry=.1), seed=72, gap=1.04, rise=.05, alpha=1.05)
+    line(S, '墨魚', 138 * K, 130 * K, 13 * K, brush(1.75, dry=.15), seed=73, gap=1.07, rise=.09, slant=.06, alpha=1.05)
+    autograph(S, SQUID, 138, 110.5, .46, brush(.85, dry=0, flat=.9), K, seed=74, unit=12, ends=(.8, 1.5), alpha=1.05)
+    edged(img, w, h, 51, 2.2)
     return img
 
 
@@ -370,7 +379,7 @@ def photo(name, w, h, up=.5, **k):
 
 
 def page():
-    """巷食, a monthly of back-street eating places: the September number's page on the shop, cut out and laminated, two lines of it marked by whoever put it up"""
+    """巷食, a monthly of back-street eating places: a number's page on the shop, cut out and laminated, two lines of it marked by whoever put it up"""
     w, h, m = 136, 176, 3
     X, Y = grid(130, 170)
     img = np.ones(X.shape + (3,), np.float32) * hexc('#f5f2ea')
@@ -448,33 +457,37 @@ def sticker():
     return np.clip(img, 0, 1)
 
 
+# Marco's own, off the end of what he'd to say
+MARCO = [('0,2*.9 9,-30 18,-46!*.9 20,-14*1.1 24,2! 36,-28 48,-46!*.9 48,-14*1.1 53,1 61,-4*.7 '
+          '76,-17*.8 67,-21*.9 60,-9*1.1 65,2 75,-7*.7 80,-19!*.85 77,-4*1.1 83,2*.8 91,-8*.6 98,-20!*.8 95,-8*1.1 93,1!*1 97,-11*.7 105,-20*.8 112,-18.5*1.15', dict(ends=(.8, .8))),
+         ('135,-15*1.15 127.5,-21*.85 118,-9*1.15 124.5,1.5 137,-5*.6', dict(ends=(.6, 2))),
+         ('152,-20*.8 146,-20.5*.85 139,-9*1.15 145.5,1.5 156,-9*.9 151,-20*.8 162,-18.5*.7 218,-31*.4', dict(ends=(.8, 8)))]
+
+
 def mat():
-    """a beer mat of the shop's own: Marco, over from Napoli, wrote on it what he'd have said if anyone had understood him"""
+    """the back of one of the shop's beer mats, its mark small at the top: Marco, over from Napoli, wrote on it what he'd have said if anyone had understood him"""
     R = 47.5
     X, Y = grid(95, 95)
     e = R - np.hypot(X - R, Y - R)
-    img = np.ones(X.shape + (3,), np.float32) * hexc('#dccaa6')
-    img *= (1 + .07 * (noise(X * 1.6, Y * 1.6, 3) - .5) + .07 * (noise(X * 4.5, Y * 4.5, 4) - .5) + .05 * (fbm(X * .08, Y * .08, 5) - .5))[..., None]
-    fibres(img, 95, 95, 9, 110, (.55, .42, .25), .25, 4)
-    ink = np.maximum(np.maximum(mask('mat', 95, 95), ss(.35, .15, np.abs(e - 4.2))), ss(.7, .5, np.abs(e - 2.7)))
+    img = np.ones(X.shape + (3,), np.float32) * hexc('#e6d8ba')
+    img *= (1 + .06 * (noise(X * 1.6, Y * 1.6, 3) - .5) + .06 * (noise(X * 4.5, Y * 4.5, 4) - .5) + .05 * (fbm(X * .08, Y * .08, 5) - .5))[..., None]
+    fibres(img, 95, 95, 9, 110, (.55, .42, .25), .22, 4)
+    ink = np.maximum(ss(.35, .15, np.abs(e - 4.2)), ss(.7, .5, np.abs(e - 2.7)))
+    small = mask('mat', 34, 34)
+    ink[int(7.5 * K):int(7.5 * K) + small.shape[0], int(30.5 * K):int(30.5 * K) + small.shape[1]] = small
     # (printed thin on soft board: the ink sunk in, broken over its fibres)
-    mix(img, hexc('#6a2a1c'), ink * .72 * ss(.18, .5, .6 * noise(X * 1.3, Y * 1.3, 8) + .5 * fbm(X * .2, Y * .2, 9)))
-    # a glass has stood on it
-    d = np.hypot(X - 53, Y - 43) + .8 * (fbm(X * .1, Y * .1, 14) - .5)
-    img *= (1 - (.13 * np.exp(-((d - 31) / .9) ** 2) + .05 * ss(32, 28, d)) * (.5 + .8 * fbm(X * .06, Y * .06, 15)))[..., None]
+    mix(img, hexc('#6a2a1c'), ink * .84 * ss(.14, .42, .6 * noise(X * 1.3, Y * 1.3, 8) + .5 * fbm(X * .2, Y * .2, 9)))
     S = Sheet(img)
-    pen = ball(.95, col=(.10, .14, .44))
-    H = Scribe(91, haste=.55, join=.1, slant=.22, rise=.10, loose=.03)
-    H.write(S, 'Best saba', 17 * K, 32 * K, 14.4 * K, pen, drift=.05)
-    H.write(S, 'in town！', 25 * K, 49 * K, 14.4 * K, pen, drift=.05)
-    H.write(S, 'Marco, Napoli', 21 * K, 76 * K, 8.4 * K, pen, drift=.05)
-    sign(S, [([(4, 10), (90, 2, .1), (170, 6, .06), (120, 14, .3)], .6)], 24, 82, .28, pen, seed=6)
+    pen = ball(1.15, col=(.07, .11, .40), thin=.3)
+    for i, (t, x, y) in enumerate((('Best sab|a', 15.5, 51), ('in tow|n!', 22.5, 65.5))):
+        autograph(S, running(t), x, y, .325, pen, K, seed=91 + i, tilt=-.06, slant=.26, unit=20, lean=.2, ends=(.5, 1.5))
+    autograph(S, MARCO, 24.5, 81.5, .25, ball(1.3, col=(.07, .11, .40), thin=.34), K, seed=6, tilt=-.07, slant=.24, unit=22, lean=.22)
     img *= (1 - .2 * np.exp(-np.maximum(e, 0) / .7))[..., None]
     return np.clip(img, 0, 1)
 
 
 def pouch():
-    """a full-house envelope: handed round the night all eight seats were taken twice over"""
+    """a full-house envelope: handed round the night all ten seats were taken twice over"""
     w, h = 66, 112
     X, Y = grid(w, h)
     img = np.ones(X.shape + (3,), np.float32) * hexc('#c4271f')

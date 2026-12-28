@@ -4,6 +4,7 @@
 import type { Lang } from './i18n'
 import { CONSOLE_NAME, GAMES, GAME_NAMES } from './dormGames'
 import { TV_LIST } from './tvChannels'
+import { RICE_KINDS } from './rice'
 
 /** (item 2010, the owner's 「有6成比例的活動地點都在後院」) the cats that live in the yard behind, each of the four by its coat, and what one's at as it's pointed at: at home there, round at the
  * front (items 1192, 1204, 1281, 1974), two of them at it (item 1208) */
@@ -33,9 +34,6 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '老闆中午十二點半用它們整理爐子': ['昼の十二時半、店主がこれで炉を整える', 'The owner makes the hearth ready with them at half past twelve'],
   '2F 員工休息室／倉庫': ['2F 休憩室／倉庫', '2F staff room / store'],
   '【下駄箱】': ['【下駄箱】', '[Shoe cupboard]'],
-  // (item 1952: the rice bin and the sacks by it)
-  '【常溫食材】白米桶': ['【常温食材】米びつ', '[Larder] Rice bin'],
-  '【常溫食材】白米袋': ['【常温食材】米袋', '[Larder] Rice sacks'],
   '【廊燈】神前廊燈': ['【灯籠】神前灯籠', '[Lantern] Shrine lantern'],
   // (item 1260: the stone lantern before the way in, its paper lit with the door's lanterns)
   '【門口】石燈籠': ['【入口】石灯籠', '[Entrance] Stone lantern'],
@@ -160,6 +158,9 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下收到櫃檯保管: ['クリックでレジに預かる', 'Click to keep it at the till'],
   魚骨: ['魚の骨', 'Fish bones'],
   吃剩的魚骨: ['食べ終えた魚の骨', 'All that’s left of the fish'],
+  // (item 2024: a lobster's, in the tasting bowl)
+  蝦殼: ['海老の殻', 'Lobster shell'],
+  吃剩的蝦殼: ['食べ終えた海老の殻', 'All that’s left of the lobster'],
   點一下丟進廚餘桶: ['クリックで生ゴミ入れへ', 'Click to put them in the food waste bin'],
   候位長凳: ['待合ベンチ', 'Waiting bench'],
   // (item 1180: the step stool before the sink, named when pointed at)
@@ -171,7 +172,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
     'Once full it’s shut and tied, and a server takes it to the till for the customer'],
   // (items 1870, 1967: the soy, the wasabi and the seven spice two places share)
   醬料盤: ['薬味の盆', 'Condiment tray'],
-  '擺在隔板上緣的小漆盤，醬油、山葵、七味兩個座位共用': ['付け台に置いた小さな塗り盆、醤油・わさび・七味を二席で共用', 'A little lacquer tray on the ledge: soy, wasabi and seven spice, shared by two seats'],
+  '擺在兩個座位中間的小漆盤，醬油、山葵、七味一起用': ['二席のあいだに置いた小さな塗り盆、醤油・わさび・七味を二人で', 'A little lacquer tray between two seats: soy, wasabi and seven spice, shared by two seats'],
   醬油壺: ['醤油差し', 'Soy sauce pitcher'],
   '染付的醬油差し，客人拿去倒在醬油碟或淋在烤物上': ['染付の醤油差し、醤油皿に注いだり焼き物にかけたり', 'Blue and white; customers pour it in their dish or over their food'],
   七味罐: ['七味入れ', 'Seven-spice gourd'],
@@ -259,43 +260,48 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '點一下拉開・裡面是頭盔的收納盒': ['クリックで引き開ける・中は兜の収納箱', 'Click to slide it open · the helmet’s box is inside'],
   '【照片】員工旅遊合照': ['【写真】社員旅行の記念写真', '[Photo] Staff trip'],
   '老闆與店裡的大家一起出遊，在湖邊與富士山合影': ['大将と店のみんなで旅行、湖のほとりで富士山を背に', 'The owner and everyone from the shop on a trip, by a lake under Fuji'],
-  '【簽名牆】美食家的簽名與留言': ['【サイン】食通のサインと伝言', '[Signatures] Food critics and guests'],
-  '來過的客人留下的簽名卡、留言板與合照': ['訪れたお客さんのサインカード、伝言板と写真', 'Cards signed by visiting guests, the guests’ notes and photos'],
+  // (item 2034: the signed wall and the cork board bare yet, or with something on them; and the big frame's opening photo, till the first trip)
+  '【簽名牆】': ['【サインの壁】', '[Signed wall]'],
+  '名人簽的、客人送的，一件一件掛上來': ['有名人のサインに、お客さんの贈り物。ひとつずつ', 'Signed by names, given by guests, one at a time'],
+  '還沒有人簽，名人來過會留下一張': ['まだサインはない。有名人が来たら一枚', 'No one’s signed yet; a famous guest will'],
+  '還沒有人留言，吃得開心的客人會留一張': ['まだ伝言はない。満足したお客さんが一枚', 'No notes yet; a happy guest will leave one'],
+  '【照片】開店紀念': ['【写真】開店記念', '[Photo] Opening day'],
+  '開店第一天，老闆在店門口拍的': ['開店初日、店の前の大将', 'The owner at his own door, day one'],
   // (item 1925: each thing on the signed wall its own name and a line on it (wallPhotos' WALL_PIECES))
-  '【合照】名人來店': ['【写真】有名人の来店', '[Photo] A famous guest'],
-  '歌手唱完來吃宵夜，簽在照片上': ['歌手がライブのあとに。写真にサイン', 'A singer after the show, signed on the print'],
+  '【合照】歌手 Shiro': ['【写真】歌手 Shiro', '[Photo] Shiro, the singer'],
+  '唱完來吃宵夜，簽在照片上': ['ライブのあとに来て、写真にサイン', 'Came after the show, signed on the print'],
   '【合照】開店紀念': ['【写真】開店記念', '[Photo] Opening day'],
-  '開店那天，第一張全員合照': ['開店の日、みんなで撮った最初の一枚', 'The shop’s first picture together'],
+  '老闆開店那天，在店門口拍的': ['大将、開店の日に店の前で', 'The owner at his door on opening day'],
   '【色紙】黒川': ['【色紙】黒川', '[Signed board] Kurokawa'],
-  '專寫烤魚的作家，只寫了四個字': ['焼き魚ばかり書く作家。書いたのは四文字だけ', 'Writes about grilled fish; left four characters'],
+  '專寫烤魚的作家，吃完當場寫的': ['焼き魚ばかり書く作家。食べてその場で', 'Writes about grilled fish; signed on the spot'],
   '【圓色紙】さくら': ['【丸色紙】さくら', '[Round board] Sakura'],
-  '吃遍烤魚店，這裡是第一百家': ['焼き魚の店めぐり、ここが百軒目', 'Number one hundred on a tour of grills'],
+  '美食家，這裡是她吃的第一百家': ['食通。焼き魚めぐり、ここが百軒目', 'A food critic; this was her hundredth grill'],
   '【黑卡】健與結衣': ['【黒カード】健と結衣', '[Black card] Ken & Yui'],
-  '開店一周年那天送來的': ['一周年の日に届いた', 'Sent on the shop’s first birthday'],
+  '做美食節目的夫妻，開店百日那天送來的': ['食べ歩き番組のご夫婦から、開店百日に', 'TV’s food couple; sent for the 100th day'],
   '【拍立得】林小雨': ['【チェキ】林小雨', '[Instant photo] Xiaoyu'],
-  '好吃到想哭的那一晚': ['泣くほどおいしかった夜', 'The night it was good enough to cry'],
-  '【木牌】阿翔': ['【木札】阿翔', '[Wooden board] Ahsiang'],
-  '常客，木板也是自己刨的': ['常連さん。板も自分で削った', 'A regular, who planed the board too'],
+  '客人送的，好吃到想哭的那一晚': ['お客さんから。泣くほどおいしかった夜', 'A guest’s, from a night good enough to cry'],
+  '【木札】阿翔': ['【木札】阿翔', '[Wooden tag] Ahsiang'],
+  '常客送的，木板也是自己刨的': ['常連さんから。板も自分で削った', 'From a regular, who planed the board too'],
   '【金箔色紙】美咲': ['【金箔色紙】美咲', '[Gold-leaf board] Misaki'],
-  '從大阪來，說會再來': ['大阪から。また来ますって', 'From Osaka, and coming back'],
+  '大阪出身的女演員，說會再來': ['大阪出身の女優さん。また来ますって', 'An actress from Osaka, and coming back'],
   '【短冊】青嵐': ['【短冊】青嵐', '[Haiku slip] Seiran'],
-  '等烤串時寫下的一句': ['串を待つ間に詠んだ一句', 'Written while the skewers grilled'],
+  '俳人，等烤串時寫下的一句': ['俳人。串を待つ間に詠んだ一句', 'A haiku poet, while the skewers grilled'],
   '【手形】鯖ノ海': ['【手形】鯖ノ海', '[Handprint] Sabanoumi'],
-  '力士的手，比菜單還大': ['力士の手形。品書きより大きい', 'A sumo wrestler’s hand, bigger than the menu'],
-  '【色紙】17 號': ['【色紙】背番号 17', '[Signed board] Number 17'],
+  '相撲力士的手，比菜單還大': ['お相撲さんの手形。品書きより大きい', 'A sumo wrestler’s hand, bigger than the menu'],
+  '【色紙】Riky（17 號）': ['【色紙】Riky（背番号 17）', '[Signed board] Riky, number 17'],
   '投手，贏球那晚來的': ['投手。勝った夜に来た', 'A pitcher, the night of a win'],
   '【貼紙】飢情大探索': ['【ステッカー】飢情大探索', '[Sticker] Hunger Hunters'],
-  '電視節目來拍過': ['テレビの取材が来た', 'From the TV crew’s visit'],
+  '電視節目播出後，寄來的推薦貼紙': ['番組の放送後に届いた、おすすめ店の証', 'A TV show’s pick, sent once it had aired'],
   '【魚拓】真鯛': ['【魚拓】真鯛', '[Fish print] Sea bream'],
-  '老闆在基隆釣的，一尺七寸': ['大将が基隆で釣った、一尺七寸', 'The owner’s own catch at Keelung, 51 cm'],
+  '老闆在明石釣的，一尺七寸': ['大将が明石で釣った、一尺七寸', 'The owner’s own catch at Akashi, 51 cm'],
   '【雜誌】巷食': ['【雑誌】巷食', '[Magazine] Alley Eats'],
-  '九月號，介紹這間店的一頁': ['九月号、この店の載ったページ', 'The September page on this shop'],
+  '雜誌社寄來的，有一頁介紹這間店': ['雑誌社から。この店の載ったページ', 'From the magazine: its page on this shop'],
   '【杯墊】Marco': ['【コースター】Marco', '[Beer mat] Marco'],
-  '拿坡里來的客人，原子筆寫的': ['ナポリからのお客さん、ボールペンで', 'From Naples, in ballpoint'],
+  '拿坡里的客人送的，原子筆寫的': ['ナポリのお客さんから、ボールペンで', 'From a guest from Naples, in ballpoint'],
   '【漫畫像】老闆': ['【似顔絵】大将', '[Cartoon] The owner'],
   '漫畫家墨魚，喝到一半畫的': ['漫画家の墨魚さんが飲みながら描いた', 'By the cartoonist Moyu, halfway through a beer'],
   '【大入袋】': ['【大入袋】', '[Full-house envelope]'],
-  '客滿那天，老闆發給大家的': ['満席の日に大将がみんなへ', 'Given to all on a full night'],
+  '第一次客滿那晚，老闆發給大家的': ['初めて満席の夜、大将がみんなへ', 'From the owner to all, the first full night'],
   // (its second step: the cork board's notes, each its own (wallPhotos' CORK_NOTES))
   '【便利貼】謝謝招待': ['【付箋】ごちそうさま', '[Sticky note] Thank you'],
   '每個星期五都來的上班族': ['毎週金曜に来る会社員から', 'From an office worker, here every Friday'],
@@ -305,7 +311,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '上桌先拍，再動筷子': ['箸をつける前に、まず一枚', 'Taken before the first bite'],
   '【拍立得】同事聚餐': ['【チェキ】会社の飲み会', '[Instant photo] After work'],
   '加班後的第一杯': ['残業のあとの一杯目', 'The first round after overtime'],
-  '【照片】秋夜': ['【写真】秋の夜', '[Photo] Autumn night'],
+  '【照片】夜裡的店': ['【写真】夜の店', '[Photo] The shop at night'],
   '住對面的鄰居拍的': ['向かいのご近所さんが撮った', 'By the neighbour across the lane'],
   '【蠟筆畫】老闆與魚': ['【クレヨン画】大将と魚', '[Crayons] The owner and a fish'],
   '小晴畫的，五歲': ['はるなちゃん、五歳の作', 'By Haruna, aged five'],
@@ -356,7 +362,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   放開就掛回鑰匙圈: ['放すとキーリングに戻る', 'Let go and it’s back on the ring'],
   就是這個鎖: ['この錠だ', 'This is the one'],
   機車的鑰匙: ['バイクの鍵', 'Motorbike key'],
-  '車還沒牽回來，先掛著': ['バイクはまだ来ていない、掛けておく', 'No bike yet. It hangs here till then'],
+  老闆去市集時帶著它: ['市場へ行くときに持って出る', 'He takes it when he rides to the market'],
   店門的鑰匙: ['店の表戸の鍵', 'Front door key'],
   '開店、打烊時老闆用的': ['開店と閉店に店主が使う', 'The owner’s, to open and close up'],
   儲藏室的鑰匙: ['倉庫の鍵', 'Store room key'],
@@ -619,8 +625,10 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   空的玻璃瓶丟這裡: ['空きびんはここへ', 'Empty glass bottles go in here'],
   點一下打開蓋子: ['クリックでふたを開ける', 'Click to open the lid'],
   '閒人勿進・禁止進入': ['関係者以外立入禁止', 'Staff only · no entry'],
+  保溫中: ['保温中', 'Keeping warm'],
   '衛生紙與清潔用品・點一下看耗材': ['ティッシュと掃除用品・クリックで消耗品を見る', 'Tissues and cleaning supplies · click for supplies'],
-  點一下供清酒: ['クリックで御神酒を供える', 'Click to offer sake'],
+  '清酒沒有了，點一下去補貨': ['日本酒が切れています。クリックで補充へ', 'Out of sake: click to restock'],
+  '已經供上了，祝福還在': ['お供え済み、ご加護が続いています', 'Already offered: the blessing is on'],
   點一下看常溫區的庫存: ['クリックで常温の在庫', 'Click for the larder'],
   點一下看常溫區的清酒: ['クリックで常温の日本酒', 'Click for the sake in the larder'],
   麻袋空了: ['麻袋は空', 'The sack’s empty'],
@@ -629,12 +637,6 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下看庫存: ['クリックで在庫', 'Click for the stock'],
   做飯糰的主食: ['おにぎりのご飯', 'The rice for the rice balls'],
   煮飯的米: ['ご飯を炊く米', 'The rice for the cooker'],
-  煮飯從這裡量米: ['ご飯の米はここから量る', 'The rice for the cooker is measured out here'],
-  桶裡沒有米了: ['米びつは空', 'The bin’s empty'],
-  旁邊沒有米袋了: ['そばに米袋はない', 'no sacks by it'],
-  '煮飯從這裡量米，快沒了就再開一袋倒進來': ['ご飯の米はここから量り、減ったら次の袋を開けて移す', 'Measured out here for the cooker; low, the next sack’s opened and poured in'],
-  米桶快沒了就剪開倒進去: ['米びつが減ったら袋を開けて移す', 'Opened and poured into the bin as it runs low'],
-  都倒進米桶了: ['全部米びつに移した', 'All poured into the bin'],
   點一下開常溫區補貨: ['クリックで常温を補充', 'Click to restock in the larder'],
   白米已耗盡: ['白米が切れた', 'Out of rice'],
   點一下開常溫區進貨: ['クリックで常温から仕入れ', 'Click to buy in the larder'],
@@ -746,10 +748,17 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下請人出來吹吹風: ['クリックで誰かに涼みに出てもらう', 'Click to ask someone out for some air'],
   有人要出來吹風了: ['誰かが涼みに出てくる', "Someone's coming out"],
   現在沒有人有空出來: ['今は誰も手が空いていない', 'Nobody is free just now'],
+  '有人正要走過去，等一下': ['人が通るところ。少し待って', 'Someone is going through'],
   曬著的衣服: ['干してある洗濯物', 'The washing'],
   點一下請人收進來: ['クリックで取り込んでもらう', 'Click to have it taken in'],
   有人要去收了: ['誰かが取り込みに行く', "Someone's on their way"],
   現在沒有人在樓上: ['今は二階に誰もいない', 'Nobody is upstairs just now'],
+  老闆這就上來收: ['店長がすぐ取り込みに来る', 'The boss is coming up for it'],
+  老闆一有空就上來收: ['店長が手すきになったら来る', "The boss will be up when he's free"],
+  老闆這就上來曬: ['店長がすぐ干しに来る', 'The boss is coming up to hang it out'],
+  老闆一有空就上來曬: ['店長が手すきになったら干しに来る', "The boss will hang it out when he's free"],
+  老闆正在曬: ['店長が干している', 'The boss is hanging it out'],
+  老闆正在收: ['店長が取り込み中', 'The boss is at it now'],
   // (item 1244: someone in the bath upstairs, its door shut on them: knocked on, not slid open)
   點一下敲敲門: ['クリックでノック', 'Click to knock'],
   電視: ['テレビ', 'TV'],
@@ -868,6 +877,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '【掛鐘】黑貓掛鐘': ['【掛け時計】黒猫の時計', '[Clock] Black cat'],
   '尾巴當鐘擺左右搖，指針跟著店裡的時間走': ['しっぽが振り子、針は店の時間', 'Its tail is the pendulum; its hands keep the shop’s time'],
   '【電子鐘】現在的時間': ['【デジタル時計】今の時刻', '[Digital clock] The time now'],
+  // (item 2032: the day's special's strip on the wall)
+  '【牆上】本日限定': ['【壁】本日限定', "[Wall] Today's special"],
   '時間跟你的電腦一樣；綠色是店裡的溫度，藍色是濕度': ['時刻はパソコンと同じ。緑は店の温度、青は湿度', 'Your computer’s time. Green: the room’s temperature, blue: its humidity'],
   // ---- the shrine
   供花: ['供花', 'Altar flowers'],
@@ -1016,6 +1027,8 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   // (item 1960: the game console's: what's on it, what a right click puts on next)
   [/^正在玩：(.+)$/, (m) => `プレイ中：${gameIn(m[1], 'ja')}`, (m) => `Now playing: ${gameIn(m[1], 'en')}`],
   [/^右鍵：換成(.+)$/, (m) => `右クリック：${gameIn(m[1], 'ja')}に替える`, (m) => `Right-click: ${gameIn(m[1], 'en')}`],
+  // (item 2034: the day a thing on the signed wall came)
+  [/^第 (\d+) 天$/, (m) => `${m[1]} 日目`, (m) => `Day ${m[1]}`],
   [/^第 (\d+) 台：(.+)$/, (m) => `${m[1]}：${TV_LIST[Number(m[1]) - 1]?.name.ja ?? m[2]}`, (m) => `Channel ${m[1]}: ${TV_LIST[Number(m[1]) - 1]?.name.en ?? m[2]}`],
   [/^點一下抽一張$/, () => 'クリックで1枚取る', () => 'Click to take one'],
   // (item 1388: the stone lantern's candle; item 1811: how much of it's burnt, after 點著・ or 熄著・; item 1652: the matches left in its box)
@@ -1033,9 +1046,12 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^一般垃圾滿了 (\d+)%，等倉儲來倒$/, (m) => `燃えるゴミが一杯 ${m[1]}%、倉庫係を待つ`, (m) => `Rubbish full ${m[1]}%: waiting for the stock keeper`],
   [/^資源回收 (\d+)%（寶特瓶 (\d+)、空罐 (\d+)、玻璃瓶 (\d+)）$/, (m) => `資源ごみ ${m[1]}%（ペット ${m[2]}・缶 ${m[3]}・びん ${m[4]}）`, (m) => `Recycling ${m[1]}% (${m[2]} PET, ${m[3]} cans, ${m[4]} glass)`],
   [/^資源回收滿了 (\d+)%，等倉儲來倒$/, (m) => `びん・かんが一杯 ${m[1]}%、倉庫係を待つ`, (m) => `Recycling full ${m[1]}%: waiting for the stock keeper`],
+  // (the shrine's flask (item 2027): how many bottles of sake there are to offer)
+  [/^點一下供清酒（用 1 瓶，剩 (\d+) 瓶）$/, (m) => `クリックで日本酒を供える（1本使用、残り ${m[1]} 本）`, (m) => `Click to offer sake (uses 1 bottle, ${m[1]} left)`],
   [/^點抽屜推回去$/, () => '引き出しをクリックで戻す', () => 'Click the drawer to push it in'],
   [/^煮飯中⋯⋯還要 (\d+) 秒$/, (m) => `炊飯中……あと ${m[1]} 秒`, (m) => `Cooking… ${m[1]} s to go`],
-  [/^保溫中，還有 (\d+)\/(\d+) 份飯$/, (m) => `保温中、残り ${m[1]}/${m[2]} 人前`, (m) => `Keeping warm: ${m[1]} of ${m[2]} portions left`],
+  // (item 2021: which rice is in it, and how much, by the weight it went in raw: it was in portions)
+  [/^([^\s・]+)飯剩 ([\d.]+ k?g)（生米重）$/, (m) => `${riceBy(m[1])?.ja ?? m[1]} 残り ${m[2]}（生米）`, (m) => `${riceBy(m[1])?.en ?? m[1]}, ${m[2]} left (dry weight)`],
   // (the miso pot, as the rice cooker (item 260))
   [/^加熱中⋯⋯還要 (\d+) 秒$/, (m) => `温め中……あと ${m[1]} 秒`, (m) => `Heating… ${m[1]} s to go`],
   [/^熱騰騰的，還有 (\d+)\/(\d+) 碗$/, (m) => `熱々、残り ${m[1]}/${m[2]} 杯`, (m) => `Piping hot: ${m[1]} of ${m[2]} bowls left`],
@@ -1114,12 +1130,11 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^洗碗機滿了（(\d+) 個）$/, (m) => `食洗機は満杯（${m[1]} 枚）`, (m) => `The washer’s full (${m[1]})`],
   [/^放進去了（裡面 (\d+) 個）$/, (m) => `入れた（中に ${m[1]} 枚）`, (m) => `In it goes (${m[1]} inside)`],
   [/^還有 (\d+) 個髒盤，拖下一個到水裡$/, (m) => `汚れた皿はあと ${m[1]} 枚、次を水へ`, (m) => `${m[1]} dirty left: drag the next one into the water`],
-  // (item 1952: the warm bag's packed takeaways; the rice in its bin (in 合: a rice cooker's cup) and the sacks still sewn up)
+  // (item 1952: the warm bag's packed takeaways. Item 2021: the bin's and the sacks' own words are data/riceText's, said in the page's language)
   [/^裡面有 (\d+) 袋打包好的外帶$/, (m) => `包んだお持ち帰り ${m[1]} 袋`, (m) => `${m[1]} packed takeaway${m[1] === '1' ? '' : 's'} in it`],
-  [/^桶裡還有 (\d+) 合$/, (m) => `残り ${m[1]} 合`, (m) => `${m[1]} cups left in the bin`],
-  [/^旁邊 (\d+) 袋沒開$/, (m) => `未開封 ${m[1]} 袋`, (m) => `${m[1]} unopened sack${m[1] === '1' ? '' : 's'} by it`],
-  [/^還有 (\d+) 袋沒開（一袋 5 公斤，(\d+) 合）$/, (m) => `未開封 ${m[1]} 袋（1 袋 5 kg、${m[2]} 合）`, (m) => `${m[1]} unopened (5 kg, ${m[2]} cups each)`],
 ]
+/** (item 2021) a rice by its Chinese name */
+function riceBy(zh: string) { return Object.values(RICE_KINDS).find((r) => r.zh === zh) }
 
 /** the bowls and chopsticks waiting for the washer, as the sink says them (game/service/ware's sinkWareSays in Chinese: 「飯碗 3、筷子 2」), in
  * Japanese or English (item 1059) */

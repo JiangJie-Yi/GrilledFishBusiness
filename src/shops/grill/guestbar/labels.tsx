@@ -1,16 +1,14 @@
-import { memo, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { memo, Suspense, useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { useSaid } from '@/ui/kit/speechStore'
 import { Typed } from '@/ui/kit/Typed'
 import { guestBreath, guestPace } from '@/game/world/speechPace'
-import { CALM, calmLeft, canCalm, type CalmKind } from '@/game/guests/calm'
 import { useFrame } from '@react-three/fiber'
 import { Html } from '@/scene/interact/Html'
 import * as THREE from 'three'
 import { MoodFace } from '@/ui/art/MoodFace'
 import type { Face } from '@/game/guests/guestFace'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
-import { joySound, usePanelSound } from '@/ui/kit/uiSound'
-import { useEsc } from '@/ui/kit/useEsc'
+import { joySound } from '@/ui/kit/uiSound'
 import { FolkFigure, folkSpec, GRIP_SIDE, GULPS_AS, type DashHand } from '@/scene/people/FolkFigure'
 import { chewHeard } from '@/shops/grill/sounds/chewSound'
 import { feelOf } from '@/game/guests/chew'
@@ -20,10 +18,7 @@ import type { Lang } from '@/data/i18n'
 import { DrinkBottle, DrinkCap } from '@/shops/grill/dining/bottles'
 import { DrinkCup } from '@/shops/grill/dining/cups'
 import { cupped, sipWayOf } from '@/shops/grill/dining/drinkKinds'
-import { CALM_ASK, DRINKS, FUMING, EAT_FEEL, FED, KITCHEN, RICE_SEATS, PAY_REACH, WASH_SPOT, WATER_DISP, kidTreat, type DrinkId } from '@/shops/grill/bar'
-import { isChild } from '@/data/guests'
-import { unitCost } from '@/game/stock/drinkStock'
-import { tl } from '@/data/i18n'
+import { EAT_FEEL, FED, FUMING, KITCHEN, RICE_SEATS, PAY_REACH, WASH_SPOT, WATER_DISP, type DrinkId } from '@/shops/grill/bar'
 import { PEOPLE_SCALE, STAFF_SCALE } from './fixedSizes'
 import { LABEL_STYLE, LABEL_Z } from './labelStyle'
 import { FOLK_FIT } from './decorTex'
@@ -35,7 +30,9 @@ import { dashHand } from './condiments'
 import { OPENING, capOff, nearOf, openHands, placeOpening } from './uncapping'
 import { capIs, opensAtPlace } from '@/game/guests/uncap'
 import { parcelHand } from './parcelGift'
+import { signHand } from './signGift'
 import { menuHand } from './barMenus'
+import { CalmButton } from './calmStrip'
 import { qrHand } from './qrScan'
 import type { PlaceAt } from './seatTrays'
 import { HELD_CUP_R, HeldCup, PulledCup } from '@/shops/grill/decor/cupTube'
@@ -44,8 +41,6 @@ import { waterLeft } from '@/game/service/waterCups'
 import { toastK, toastSipK } from '@/game/guests/motionCues'
 import { GULPER, sipShare } from '@/game/guests/gulp'
 import { useTvWatching } from '@/shops/grill/roasting/tvRound'
-import type { GlyphId } from '@/ui/art/glyphs'
-import { money } from '@/data/currency'
 
 /** (item 1933) where the one chewing's mouth is, worked out as each beat's heard */
 const MOUTH_AT = new THREE.Vector3()
@@ -56,8 +51,8 @@ const feelNow = (m: Meal, id: number) => (m.of === 'rice' ? 'soft' : m.of === 's
  * whole and said a character at a time at their `pace`, stopping `breath` as long after a mark (item 1088, ui/kit/Typed; item 1099: their
  * own way of speaking, by their age and temper) */
 // (faded out over its last 0.3 s: `ms`, how long it's up)
-function Say({ text, who, heart, ms, pace, breath, low }: { text: string; who: string; heart?: boolean; ms: number; pace: number; breath: number; low?: boolean }) {
-  return <span className={low ? 'g3-bubble g3-say is-mutter' : 'g3-bubble g3-say'} style={{ '--out': `${Math.max(0, ms - 300)}ms` } as CSSProperties}><b className="say-who">{heart && <i className="say-heart"><Glyph id="heart" size="0.9em" /></i>}{who}</b><Typed text={text} pace={pace} breath={breath} /></span>
+function Say({ text, who, heart, ms, pace, breath, low, rare }: { text: string; who: string; heart?: boolean; ms: number; pace: number; breath: number; low?: boolean; rare?: boolean }) {
+  return <span className={`g3-bubble g3-say${low ? ' is-mutter' : ''}${rare ? ' is-rare' : ''}`} style={{ '--out': `${Math.max(0, ms - 300)}ms` } as CSSProperties}><b className="say-who">{heart && <i className="say-heart"><Glyph id="heart" size="0.9em" /></i>}{who}</b><Typed text={text} pace={pace} breath={breath} /></span>
 }
 
 /** what bursts out of their face as they love it (item 209; game/guests/guestFace's 'love') */
@@ -83,10 +78,10 @@ export const GuestLabel = memo(function GuestLabel({ id, y, dots, rating, angry,
       <div className="g3-label" data-who={`g${id}`} ref={(el) => onEl(id, el)}>
         {/* (a bubble only while there's something to say (the owner's): a line, or the dots of waiting to order; their kind over it in
             yellow, no number; nothing at all over someone just sitting there, not even their name) */}
-        {say ? <Say key={say.key} text={say.text} who={name} heart={partner} ms={say.ms} low={say.low} pace={guestPace(id)} breath={guestBreath(id)} />
+        {say ? <Say key={say.key} text={say.text} who={name} heart={partner} ms={say.ms} low={say.low} rare={say.rare} pace={guestPace(id)} breath={guestBreath(id)} />
           : dots && !atTv && <span className="g3-bubble"><b className="say-who">{partner && <i className="say-heart"><Glyph id="heart" size="0.9em" /></i>}{name}</b>…</span>}
         {face && <MoodFace key={face} face={face} />}
-        {rating === null && !angry && <CalmButton id={id} lang={lang} />}
+        <CalmButton id={id} lang={lang} waiting={rating === null && !angry} />
         {loved && (
           <span className="boss-joy guest-joy" aria-hidden="true">
             {JOY_BITS.map((c, i) => <i key={i} className={`is-${c}`} style={{ '--i': i } as CSSProperties}>{c === 'star' ? <StarIcon size={17} /> : <Glyph id="heart" size={17} />}</i>)}
@@ -110,69 +105,6 @@ export const BenchSay = memo(function BenchSay({ id, y, name }: { id: number; y:
         <Say key={say.key} text={say.text} who={name} ms={say.ms} low={say.low} pace={guestPace(id)} breath={guestBreath(id)} />
       </div>
     </Html>
-  )
-})
-
-/**
- * (item 348) a customer kept waiting, getting cross (game/calm's canCalm: a third and more of their patience gone): a button by their label
- * to see to them, opening its ways (a word, an apology, a dish on the house), each once; asked of the kitchen (bar's CALM_ASK), done there.
- * Its own little clock (FUMING, what they've been given), so only it is drawn again as those change. A child (item 1293): a drink from the
- * fridge in the dish's place, its price what the one they'd take cost the shop; none of the children's in the fridges, not to be had
- */
-// (item 374: drawn again only as its own props or state change: it was with every redraw of the label it's in)
-/** (item 1610) the ways to calm a customer, each its picture before its word: a word said, a bubble; an apology, a face with a bead of sweat;
- * a dish on the house, a bowl; a drink, a bottle */
-const CALM_ICON: Record<CalmKind, GlyphId> = { greet: 'chat', sorry: 'sorry', side: 'bowl', drink: 'bottle' }
-const CalmButton = memo(function CalmButton({ id, lang }: { id: number; lang: Lang }) {
-  const [st, setSt] = useState<{ f: number; used: CalmKind[] }>({ f: 0, used: [] })
-  const [open, setOpen] = useState(false)
-  const kid = isChild(id)
-  useEffect(() => {
-    const t = window.setInterval(() => {
-      const f = FUMING.get(id) ?? 0, used = CALM_ASK.used.get(id) ?? []
-      setSt((s) => (Math.abs(s.f - f) < 0.02 && s.used.length === used.length ? s : { f, used }))
-    }, 300)
-    return () => window.clearInterval(t)
-  }, [id])
-  const shown = canCalm(st.f, st.used, kid)
-  usePanelSound(open && shown)
-  useEsc(open && shown, () => setOpen(false))
-  if (!shown) return null
-  const t3 = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
-  const pct = (k: CalmKind) => Math.round(CALM[k].back * 100)
-  // (item 1293: the drink a child'd take, as the fridges stand as the ways are opened)
-  const treat = kid && open ? kidTreat(id) : null
-  const td = treat ? DRINKS.find((d) => d.id === treat) : undefined, tc = treat ? unitCost(treat) : 0
-  // (item 1582: the dish a grown-up'd be given, off tonight's menu as the stock stands as the ways are opened (App's, game/calmSide): which,
-  // what it's on the menu for and what it costs the shop; none in stock, greyed and said why. It was edamame at a flat NT$30, not on the menu)
-  const side = !kid && open ? CALM_ASK.sideNow?.() ?? null : null
-  const label: Record<CalmKind, string> = { greet: t3('招呼', '声かけ', 'A word'), sorry: t3('道歉', 'お詫び', 'Apologise'),
-    side: side ? t3(`送${side.names.zh}（成本 ${money(side.cost)}）`, `${side.names.ja}をサービス（原価 ${money(side.cost)}）`, `Give ${side.names.en} (cost ${money(side.cost)})`)
-      : t3('送小菜（缺貨）', 'サービス（品切れ）', 'A dish (out of stock)'),
-    drink: treat ? t3(`給飲料（成本 ${money(tc)}）`, `ジュース（原価 ${money(tc)}）`, `A drink (cost ${money(tc)})`) : t3('給飲料', 'ジュース', 'A drink') }
-  const tip: Record<CalmKind, string> = {
-    greet: t3(`跟他說馬上就好：可以多等 ${pct('greet')}%`, `すぐですと声をかける：${pct('greet')}% 長く待てる`, `Tell them it's nearly done: ${pct('greet')}% more patience`),
-    sorry: t3(`跟他道歉：可以多等 ${pct('sorry')}%`, `お詫びする：${pct('sorry')}% 長く待てる`, `Apologise: ${pct('sorry')}% more patience`),
-    side: side ? t3(`招待一份${side.names.zh}（菜單價 ${money(side.price)}，成本 ${money(side.cost)}）：可以多等 ${pct('side')}%`,
-      `${side.names.ja}を一皿サービス（メニュー価格 ${money(side.price)}、原価 ${money(side.cost)}）：${pct('side')}% 長く待てる`,
-      `${side.names.en} on the house (menu ${money(side.price)}, cost ${money(side.cost)}): ${pct('side')}% more patience`)
-      : t3('今晚菜單上的菜都沒有庫存了，沒有小菜可以送', '今夜のメニューの料理はどれも在庫切れで、サービスできる一品がありません',
-        "Nothing on tonight's menu is in stock to give"),
-    drink: td ? t3(`請他去冰箱拿一瓶${td.zh}，店裡招待（售價 ${money(td.price)}，成本 ${money(tc)}）：可以多等 ${pct('drink')}%`,
-      `冷蔵庫の${td.ja}を一本サービス（売価 ${money(td.price)}、原価 ${money(tc)}）：${pct('drink')}% 長く待てる`,
-      `A ${td.en.toLowerCase()} from the fridge on the house (sells for ${money(td.price)}, cost ${money(tc)}): ${pct('drink')}% more patience`)
-      : t3('冰箱裡沒有小孩喝的飲料了', '冷蔵庫に子ども向けの飲み物がありません', "There's nothing in the fridges for a child to drink"),
-  }
-  return (
-    <span className="calm">
-      <button type="button" className="calm-btn" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o) }}
-        title={t3('客人等太久了：安撫他', 'お待たせしすぎ：なだめる', 'Kept waiting too long: calm them')}><Glyph id="heart" size={11} className="is-lead" />{t3('安撫', 'なだめる', 'Calm')}</button>
-      {open && calmLeft(st.used, kid).map((k) => (
-        <button key={k} type="button" className="calm-opt" title={tip[k]} disabled={(k === 'drink' && !treat) || (k === 'side' && !side)}
-          onClick={(e) => { e.stopPropagation(); CALM_ASK.q.push({ id, kind: k }); setOpen(false) }}>
-          <Glyph id={CALM_ICON[k]} size={11} className="is-lead" />{label[k]}</button>
-      ))}
-    </span>
   )
 })
 
@@ -302,8 +234,8 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
     feel={() => { const m = MEALS.get(s.id); return m ? feelNow(m, s.id) : FED.has(s.id) ? EAT_FEEL.get(s.id) ?? 'tender' : RICE_SEATS.has(s.seat) ? 'soft' : feelOf(KITCHEN.seats.get(s.seat)?.[0] ?? '') }}
     chew={(beat, feel, head) => chewHeard(s.id, beat, feel, head.getWorldPosition(MOUTH_AT), GULPER[GULPS_AS[folkSpec(s.id).face]].low)}
     // (item 1979: or both hands on their present for the owner; item 1947: or on their bottle, opening it)
-    // (item 1957: or their phone, held to the card at their place; item 1964: or the menu before them)
-    dash={() => (s.phase === 'sit' ? parcelHand(s.id, clock.current) ?? openHands(s, clock.current, folkSpec(s.id).size) ?? qrHand(s.id, clock.current, dashOut) ?? (s.menu ? menuHand(s.seat, () => place?.(s.seat) ?? null, clock.current, dashOut) : null) ?? dashHand(s.id, clock.current, dashOut) : null)}
+    // (item 1957: or their phone, held to the card at their place; item 1964: or the menu before them; item 2034: or on what they're writing for the wall, and the pen)
+    dash={() => (s.phase === 'sit' ? parcelHand(s.id, clock.current) ?? signHand(s.id, clock.current) ?? openHands(s, clock.current, folkSpec(s.id).size) ?? qrHand(s.id, clock.current, dashOut) ?? (s.menu ? menuHand(s.seat, () => place?.(s.seat) ?? null, clock.current, dashOut) : null) ?? dashHand(s.id, clock.current, dashOut) : null)}
     soup={() => (s.phase === 'sit' && s.soupSipAt !== undefined ? (clock.current - s.soupSipAt) / SOUP_SIP_S : -1)} soupAt={() => soupOf?.(s.seat) ?? null}
     soupKey={s.phase === 'sit' ? `soup:${s.seat}` : undefined} fume={() => FUMING.get(s.id) ?? 0}
     // (item 1565: the chopsticks to what they're eating: the plate off the grill; else their rice or a dish from the stove; and taken up off

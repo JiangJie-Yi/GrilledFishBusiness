@@ -4,11 +4,14 @@ import { BANKRUPT_AT, warningsDue, bankrupt, restockOrder, autoOpeningOrder, fai
 import { marketDay, pricesOn } from '@/game/money/market'
 import { tl, UI, type Lang } from '@/data/i18n'
 import { rotaDay } from '@/app/core/rotaDay'
-import { dutyDay, SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW, SENT_HOME, workedToday } from '@/game/world/shopState'
+import { dutyDay, SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW, SENT_HOME, STOCK_TILL, workedToday } from '@/game/world/shopState'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { buyPlan } from '@/game/stock/usePace'
 import { deliverySays } from '@/data/deliveryText'
-import { dueSaid, foodComing, ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
+import { dueSaid, foodComing, ON_ORDER, orderIn, riceBuy, withOrders } from '@/shops/grill/stock/onOrder'
+import { riceNow } from '@/shops/grill/kitchen/riceStore'
+import { atMarket, callBack } from '@/shops/grill/stock/marketNow'
+import { atMeal, mealAfter } from '@/shops/grill/stock/specialNow'
 import { LAST_ORDER, CLOSE_HOME, CLOSE_DORM, NIGHT_OFF_CALL } from '@/data/commuteLines'
 import { gameMinutes, CLOSE_HURRY } from '@/app/timing'
 import { staysOn } from '@/game/guests/lastOrders'
@@ -161,6 +164,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       const stay = staysOn({ eating, diners: SHOP.inRoom - SHOP.callers, callers: SHOP.callers, toGo: SHOP.owed + SHOP.toFetch, late, seen })
       if (stay === 'few') SHOP.few = true
       if (stay !== 'none') return
+      // (item 2032: the last of them gone, a rare fish kept for after closing's grilled now; the crew wait for theirs)
+      if (mealAfter()) return
       window.clearInterval(wait)
       setLeaving(true)
     }, 300)
@@ -195,6 +200,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     let setOff = gameMinutes(), awayFrom = setOff, bareFrom = setOff
     const poll = window.setInterval(() => {
       const nowM = gameMinutes(), seen = seenNow(performance.now(), SHOP.drawnAt)
+      // (item 2032: the owner at a rare fish of his own: the night's not over till he's had it)
+      if (atMeal()) { bare.again(); away.again(); setOff = awayFrom = bareFrom = nowM; return }
       if (SHOP.walking.size > 0 || (seen && SHOP.inRoom > 0)) { bare.again(); bareFrom = nowM }
       // (item 1300: one of them at a drink of their own before they go (GuestBar3D's sipStart, half a minute and more): the cut-offs below
       // counted from when they're done, the walk home after it not cut short (they vanished on the way, the shop shut behind them))
@@ -468,8 +475,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       if (!buyer) {
         // (item 1645: past nought, on the suppliers' credit down to the line where it closes)
         // (item 1977: put down with the suppliers, by how fast each good goes: only what won't last till a van could come, or at the last call tomorrow's)
-        const plan = buyPlan(c.minute)
-        const { buy, cost, fuel } = plan ? restockOrder(d, entriesOf(d.id), withOrders(stock), stockBudget(savings), 60, undefined, pricesOn(marketDay(c)), { ...plan, pace: ON_ORDER.pace })
+        const plan = buyPlan(c.minute, false, STOCK_TILL.at)
+        const { buy, cost, fuel } = plan ? restockOrder(d, entriesOf(d.id), withOrders(stock), stockBudget(savings), 60, undefined, pricesOn(marketDay(c)), { ...plan, pace: ON_ORDER.pace }, riceBuy())
           : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
         if (cost || fuel) {
           book('bought', cost)
@@ -513,7 +520,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       pricedOn.current = today
       const menu = entriesOf(d.id), { at, day } = priceLevel(menu), turn = day === today ? null : priceTurn(dayLogNow.current, at)
       if (turn?.why && !SHOP.open) {
-        const next = repriced(menu, fairPrice, turn.to, today)
+        // (item 2021: with the rice that's in the pot)
+        const rice = riceNow(), next = repriced(menu, (e) => fairPrice(e, rice), turn.to, today)
         if (next.moved) {
           setMenuBy((m) => ({ ...m, [d.id]: next.menu }))
           say(T.autoPriced(turn.why, Math.round((turn.to - 1) * 100), next.kept, who))
@@ -535,7 +543,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     // (item 1977: put down with the suppliers from after lunch, what's wanting for the night (most of it ordered as it closed, last night), in at three; with what's on
     // its way counted, so nothing's ordered twice while it waits)
     const budget = stockBudget(savings), plan = buyPlan(clk.minute), due = withOrders(stock)
-    const order = plan ? autoOpeningOrder(d, entriesOf(d.id), due, budget, mix.ok, pricesOn(marketDay(clk)), { ...plan, phase: 'day', pace: ON_ORDER.pace })
+    const order = plan ? autoOpeningOrder(d, entriesOf(d.id), due, budget, mix.ok, pricesOn(marketDay(clk)), { ...plan, phase: 'day', pace: ON_ORDER.pace }, riceBuy())
       : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
     if (order.cost + order.fuel > 0) {
       book('bought', order.cost)
@@ -576,6 +584,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     }
     // (opened only in the shop's hours (16:30 to 02:30, the owner's): ready before, it waits for them)
     if (mix.ok && sellable(d) && inHours(getClock().minute)) {
+      // (item 2032: the owner on his way home from the market: once he's in)
+      if (atMarket()) { callBack(); return }
       // (item 1187: with the customers' order table empty, as by hand)
       openFresh()
       setAi(true)

@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { DISHES } from '@/data/menu'
-import { LEAN_PAR, NEW_SHOP_FROZEN, PAR, autoOpeningOrder, inPacks, keeperEvery, type Stock } from '@/game/money/economy'
+import { LEAN_PAR, NEW_SHOP_FROZEN, PAR, autoOpeningOrder, dearGood, inPacks, keeperEvery, type Stock } from '@/game/money/economy'
 import { BUY_AHEAD, OPEN_AT, buyingNow } from '@/game/world/hours'
 import { storageOf } from '@/data/storage'
 import type { Entry } from '@/data/recipes'
@@ -33,7 +33,7 @@ feature('自動營運開店前，菜單還沒做好（新開局）', () => {
     then(`冷凍的鯖魚也只買 ${NEW_SHOP_FROZEN} 份（湊整包）：菜單做好以後，菜單上的才補到標準量`, (w) => { expect(w.o.buy.Mackerel).toBe(inPacks('Mackerel', NEW_SHOP_FROZEN)) })
     and(`冷藏的雞肉串只買 ${LEAN_PAR.chilled} 份（湊整包）`, (w) => { expect(w.o.buy.Yakitori).toBe(inPacks('Yakitori', LEAN_PAR.chilled)) })
     and(`常溫的馬鈴薯只買 ${LEAN_PAR.ambient} 份（湊整包）`, (w) => { expect(w.o.buy.Potato).toBe(inPacks('Potato', LEAN_PAR.ambient)) })
-    and('店裡賣的每樣食材都有買到（薯條、天婦羅用馬鈴薯、蝦串與地瓜做，不另外買）', (w) => { for (const g of grill.items.filter((g) => !g.madeOf)) expect(w.o.buy[g.id] ?? 0).toBeGreaterThan(0) })
+    and('店裡賣的每樣食材都有買到（薯條、天婦羅用馬鈴薯、蝦串與地瓜做，不另外買；龍蝦、喜知次等上了菜單才買，第 2024 項）', (w) => { for (const g of grill.items.filter((g) => !g.madeOf && !dearGood(g.id))) expect(w.o.buy[g.id] ?? 0).toBeGreaterThan(0) })
   })
   scenario('已經有一點的不再買', ({ when, then }) => {
     when('雞肉串已經有 5 份', (w) => { w.o = autoOpeningOrder(grill, [], { Yakitori: 5 } as Stock, 1e9, false) })

@@ -19,6 +19,7 @@ import { OUT_RAIN } from '@/game/staff/rainTrip'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
 import { BOSS_LINES, bedLineText, doesLineDue, bossLineText, cashLineText, grillLineText, catFightLineText, catGoLineText, catMealText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
+import { nodDip } from '@/game/staff/romance'
 import { bossSituation } from '@/game/staff/talkTime'
 import { staffIn } from '@/game/staff/hearers'
 import { BOSS_MOVED } from '@/data/bossMoved'
@@ -26,6 +27,7 @@ import { TO_SIGHT } from '@/data/moodActs'
 import { MOVED_QUIET_S, movedKey, movedLine, movedRun, type MovedFrom } from '@/game/staff/bossMoved'
 import { CARRY_HOLD, carriedTo, heldUp, mayGoOver } from '@/game/staff/bossCarry'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
+import { wallHolds } from '@/ui/kit/wallFameStore'
 import { OWNER_BATH, bathOf, bathedTonight, bookBath, rebookBath } from '@/game/staff/dormBath'
 import { dateAt, skyAt } from '@/game/world/clock'
 import { getLights } from '@/scene/render/lightsStore'
@@ -33,19 +35,20 @@ import { BOARD_CLEAN_S, boardDirt, fireAct, shutAct } from '@/game/staff/bossCho
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { atStair, carryTiltAt, drawnInTurn, heelLiftAt, onStair, shadowsCast, staffDoorOf, stairTurn, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
-import { STAIR_GAIT, STAIR_LOAD, bounceLeft, type StairGait } from '@/game/staff/stairWay'
+import { STAIR_GAIT, STAIR_LOAD, bounceLeft, newStairActs, stairActs, type StairGait } from '@/game/staff/stairWay'
+import type { Said } from '@/game/staff/crewActs'
 import { STEPS_BOB, overTread, shadeSize } from '@/game/staff/doorSteps'
 import { notchStepY, type NotchStep } from '@/game/staff/notchStep'
 import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff'
 import { LEANT, RUN_FROM, WALK_SPEED, bobOf, footLift, gaitStep, handSwing, newGait, rockOf, squashOf, type Gait } from '@/game/staff/bossGait'
 import { OnTread } from '@/scene/people/tread'
-import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
+import { CHEST_BY_BREATH, HANDS, LAP, OVER_OWNER, PASSES, QUILT_UNDER, SHAKE, coverSat, crestOf, edgeShort, handOn, holdsAfter, newQuilt, quiltAs, shoulderRock, slipOf, stirOf, type QuiltPose } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { chewFace, emptyMouth, jawAt, TASTE_S, type ChewFace, type Jaw } from '@/game/guests/chew'
 import { gulpAt, GULPER, gulpsDown, SIP_BACK, SIP_TIP } from '@/game/guests/gulp'
 import { sipWayOf } from '@/shops/grill/dining/drinkKinds'
 import { shelfTall } from '@/shops/grill/dining/shelves'
-import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_MEAL, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SEEN, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
+import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_MEAL, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SEEN, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, UP_WITH, aisleOf, gateOf,
   inKitchen, kitchenOf, BOSS_AWAY, OWNER_DUE, seenLately, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, restockSpare, SAFE_TRIP, HOME_VISIT, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/benchMarks'
 import { DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
@@ -56,7 +59,7 @@ import { dropTip, FIGURE_CURSOR, type Tip } from '@/scene/interact/hoverTip'
 import { TILL_MIND, counterSeat, overTill, seatTaken, tillMindOver, tillSeatFor, type TillSeat } from '@/game/money/ownerTill'
 import { chairBody, chairHop, chairOffYaw, newChairBody, sideOver, sideUp, STOOL_PULL_S, STOOL_TUCK, stoolPullK, type CounterSeat } from '@/game/staff/counterCrew'
 import { PEOPLE_SCALE } from '@/shops/grill/guestbar/fixedSizes'
-import { dormDoing } from '@/game/staff/dormLife'
+import { CLIMB_S, dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
 import { RICE_GO_AFTER_MS, riceErrandDue, riceSayNow } from '@/game/kitchen/rice'
 import { livingUpstairs, upFutonOf } from '@/game/staff/bossBedUp'
@@ -70,7 +73,7 @@ import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, sh
   behindDoorS, liftPose, LAY_S, type MorningBeat } from '@/game/staff/bossStamina'
 import { FOLD_BACK, FOLD_BOW, bowLift, bowOver, foldBowStep, layBowStep, unlayBowStep, type Ahead } from '@/game/staff/futonBow'
 import { bandOf } from '@/game/staff/bossBand'
-import { WAKE_SIT, WAKE_SPECS, WAKE_STRETCH, gather as wakeGather, quiltBack, sitUp, stretchUp as wakeStretchUp, wakeBeat, wakeFace, wakeTotal, WAKE_RUSH_S } from '@/game/staff/bossWake'
+import { WAKE_SIT, WAKE_SPECS, WAKE_STRETCH, gather as wakeGather, quiltBack, sitUp, stretchUp as wakeStretchUp, wakeBeat, wakeFace, wakeTotal, WAKE_RUSH_S, WAKE_S } from '@/game/staff/bossWake'
 import { SLEEP_TALK, TOSS, faceTurn, heaveAt, rollAt, talkOn, tossOn, tossStart, type TossNow } from '@/game/staff/sleepTurn'
 import { typeTimes } from '@/game/world/speechPace'
 import { BOSS_RESTLESS, RESTLESS_TOSS, SIGH, WORRY, debtWorry, elbowsPose, nervousLine, restlessFace, restlessOn, restlessStart, sighBreath,
@@ -91,10 +94,14 @@ import { cashNow, coinsShape, dressCash, notesShape } from '@/shops/grill/till/c
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
 import { bagToSafe, intoBag, intoSafe } from '@/game/money/safeBox'
 import { safeWatch } from '@/shops/grill/rooms/safeWatch'
+import { WASH_S, fireFirst } from '@/game/staff/dormWash'
+import { WASH, livedIn, washForHim, washTrip } from '@/shops/grill/rooms/dorm/washNow'
 import { VISIT_ASKED_S, VISIT_ASK_MS, visitDue, visitLen, visitSeen } from '@/game/staff/ownerVisit'
 import { safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStartS, safeTripS, safeTurnBack } from '@/game/staff/safeTrip'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { CUFF_PART, reachArm, sleeveCuff } from '@/scene/people/sleeves'
+import { applyReach, newFigureReach, undoReach, type FigureReach } from '@/scene/people/bodyReach'
+import { AT_THE_DOOR, AT_THE_FIRE, AT_WORK, CARRYING, HIS_NOTCH, LEAN, OVER_THE_LEDGE, POSED, SAT } from '@/game/staff/shortArm'
 import { strokeHand } from '@/game/world/catPet'
 import { LAY_TIP, layTurn } from '@/scene/people/layHand'
 import { hugAt } from '@/shops/grill/guestbar/catMoves'
@@ -111,19 +118,22 @@ const heardRush = (now: number, m: THREE.Object3D | null) => {
   const p = m.getWorldPosition(HEARD_AT), t = now - heardAt(RUSH, p.x, p.z)
   return t >= 0 && t < 2500
 }
-import { CREW_BONDS, LODGERS, ON_DUTY, OWNER_AT, OWNER_CHAT, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
+import { CREW_BONDS, LODGERS, ON_DUTY, OWNER_AT, OWNER_CHAT, OWNER_HEED, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
 import { askedBy, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, PAYING, STOOL_HANDS, holdChair, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { FAN, FAN_DUTY, fanHolds } from '@/game/world/wallFan'
 import { careHolds } from '@/shops/grill/kitchen/counterStore'
 import { LIDS_LIE, lidsDue, lidsGo, lidsGoing, lidsHands, lidsHold, lidsLie, lidsReach } from '@/shops/grill/kitchen/lidsStore'
-import { HOOD_DUTY, PULL_CLICK, PULL_D, PULL_LET, hoodHolds, hoodJob, newPullPose, pullPose, type HoodNow } from '@/game/kitchen/hoodDuty'
+import { HOOD_DUTY, PULL_CLICK, PULL_D, PULL_LET, hoodHolds, hoodJob, newPullPose, pullActs, pullPose, type HoodNow } from '@/game/kitchen/hoodDuty'
 import { AIR } from '@/game/world/air'
 import { HOOD_ON_LINES } from '@/data/hoodLines'
 import { HOOD_CORD } from '@/shops/grill/decor/hoodCord'
 import { switchHood } from '@/shops/grill/decor/hearthLamp'
 import { onPhone } from '@/shops/grill/till/phoneState'
 import { ownerLook } from './closedTalk'
+import { OWNER_TURN_S, ownerCalmT } from '@/shops/grill/guestbar/calmRun'
+import { BOW_LEN } from '@/game/staff/bow'
+import { bowBody, bowHands, bowsFace, bowStep, hailHand, hailHead, toThem } from './ownerBow'
 import { keepBook, LEDGER, nibAt, PEN_LEN } from './bossLedger'
 import { makeBossPhone, paintBossPhone, showBossPhone } from './bossPhone'
 import { cellHands, cellHead, cellPlace, cellUndo, newBossCell } from './bossCell'
@@ -159,6 +169,9 @@ export function counterRoll(v: THREE.Vector3, hang: THREE.Vector3, a: number) {
 const UP_LEAVE_S = 3
 /** (item 1960) ... and from a visit up there, the longest he's waited for while it's looked at (s): what he had put by, across and down its stair */
 const VISIT_LEAVE_S = 24
+/** (item 2015) up there for the washing, the longest he's at it while it's looked at (s); and the shop opened, or the player at his fire, with it not all in yet: he takes the rest of it in first, no longer
+ * than this (s) */
+const WASH_MOST_S = 110, WASH_LATE_S = 13
 /** (item 1635) up there alone, how long after he's come up before he's lying under its quilt (s): walked from the stair's head (or the
  * bath's door) to its foot, turned, lain back, the quilt drawn up (DormRoom's OwnerAlone); lying awake is worked out from then */
 const UP_ABED_S = 8
@@ -170,7 +183,7 @@ const WORRY_RECENT = 4, SIGH_RECENT = 3
 const remember = (list: number[], i: number, n: number) => { list.push(i); if (list.length > n) list.shift() }
 /** (item 1635) his face worn with a worry of the money a while after it's said (s); his words lying awake as he says them (scene's Typed: a
  * little slower than by day, a breath between, not as slow as in his sleep: 0.6, 1.6); how far down the quilt's slipped, up on his elbows
- * (BOSS_BED.futon.cover: his chest up out of it, its end at his belly; between the stir's top, 0.72, and sat up, COVER_SIT) */
+ * (BOSS_BED.futon.cover: his chest up out of it, turned back at his belly; between drawn up over him, 1, and sat up, COVER_SIT) */
 const WORRY_FACE_AFTER = 1.2
 export const AWAKE_SAY = { pace: 0.8, breath: 1.3 }
 const ELBOWS_COVER = 0.5
@@ -341,9 +354,11 @@ import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
 import { GATE_SQUEEZE, steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
-import { FIRST_LINE, atGates, doorLane, drawIn, firstGateLane, firstLineIn, sideGateLane, waitLag } from './ownerHands'
+import { atGate, backOnWay, byLine, facesGate, standsAt, type AtGate, type OffWay } from './gateWay'
+import { FIRST_LINE, SECOND_LINE, atGates, doorLane, drawIn, firstGateLane, firstLineIn, secondLineIn, sideGateLane, waitLag } from './ownerHands'
 import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, SIDE_SQUEEZE, alongWay, doorIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, throughIn, turnPace, turnedAlong } from '@/game/staff/firstGate'
 import { GATE_LINES, GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
+import { comesUp, newNearing } from '@/game/staff/gateShove'
 import { ownerWay, sideLine } from './ownerWay'
 import { fromBar, toBar } from '@/shops/grill/roasting/kitchen'
 import { OWNER_BOTTOM, daisNeed, overDais, type Dais, type Stance } from '@/game/world/daisEdge'
@@ -356,10 +371,14 @@ import { tapped } from '@/scene/interact/orbitGuard'
 import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
 import { capShare } from '@/game/staff/armReach'
 import { keep } from '@/game/system/hotKeep'
+import { KINDLED } from '@/shops/grill/kitchen/kindled'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { HEARTH } from '@/shops/grill/kitchen/hearthStore'
-import { TONGS_AIM, TONGS_HAND, TONGS_OFF, TONGS_TIP, handFor, holdTongs, openOn, lieAt, restTongs, turnTongs } from './bossTongs'
+import { TONGS_AIM, TONGS_HAND, TONGS_OFF, TONGS_TIP, handFor, holdTongs, tongsTo, openOn, lieAt, restTongs, turnTongs } from './bossTongs'
 import { bossActs, bossLooks, newBossActing, type BossActing, type FireNow } from './bossActing'
+import { DOOR_FROM, doneAtDoor, doorPlace, doorYaw, goThrough, leaveDoor, unbent, type DoorWalk, type How } from './doorRun'
+import { SHOP_ME } from '@/game/world/doorHands'
+import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 import { money } from '@/data/currency'
 import { hookRender } from '@/scene/kit/sceneHook'
 
@@ -660,13 +679,12 @@ const stretchUp = (t: number) => THREE.MathUtils.smoothstep(t, STRETCH.up[0], ST
  * have been at the bath 50 of its minutes before his turn, and soaked an hour) */
 const walkMinutes = (len: number) => len / WALK_SPEED
 /** (item 1287) the staff's door on a way through it, by the way's first leg (down from behind it: bossBed's doorIn → doorFront) or its last
- * (up to it: doorFront → doorIn): its plane's 0.25 of that leg's 0.7 from doorIn. Held open for him from two of the leg's lengths off; before
- * it, he waits till it's slid this far open (StaffDoor's `k`: its slide takes real time, not the game's) */
-const DOOR_BACK = 0.25 / 0.7, DOOR_WAIT = 0.3 / 0.7, DOOR_OPEN = 0.9
-const doorFirst = (pts: THREE.Vector3[]) => { const leg = pts.length > 1 ? pts[0].distanceTo(pts[1]) : 0; return { pts, at: leg * DOOR_BACK, leg, since: -1 } }
+ * (up to it: doorFront → doorIn): its plane's 0.25 of that leg's 0.7 from doorIn. (Item 2026: opened and shut by his own hand: staff/doorRun) */
+const DOOR_BACK = 0.25 / 0.7
+const doorFirst = (pts: THREE.Vector3[]) => { const leg = pts.length > 1 ? pts[0].distanceTo(pts[1]) : 0; return { pts, at: leg * DOOR_BACK, leg } }
 const doorLast = (pts: THREE.Vector3[], len: number) => {
   const leg = pts.length > 1 ? pts[pts.length - 1].distanceTo(pts[pts.length - 2]) : 0
-  return { pts, at: len - leg * DOOR_BACK, leg, since: -1 }
+  return { pts, at: len - leg * DOOR_BACK, leg }
 }
 /** (item 1366) the staff's door on a way that goes on up the stair behind it (`up`: its leg through the door ends at `pts[ix]`, the point
  * behind it) or comes down the stair first (its leg through the door starts at `pts[ix]`): its plane as far along as it is */
@@ -674,12 +692,12 @@ const doorAt = (pts: THREE.Vector3[], ix: number, up: boolean) => {
   let to = 0
   for (let k = 1; k <= ix; k++) to += pts[k].distanceTo(pts[k - 1])
   const leg = up ? pts[ix].distanceTo(pts[ix - 1]) : pts[ix + 1].distanceTo(pts[ix])
-  return { pts, at: up ? to - leg * DOOR_BACK : to + leg * DOOR_BACK, leg, since: -1, stair: up ? 'up' as const : 'down' as const, ix }
+  return { pts, at: up ? to - leg * DOOR_BACK : to + leg * DOOR_BACK, leg, stair: up ? 'up' as const : 'down' as const, ix }
 }
 /** (item 1391) the staff's door on his way turned back (`pts`: the way he came on, reversed, `len` long): as far from its other end, and the
  * stair behind it the other way about (up it on the way he came, down it first now) */
 const doorBack = (dr: NonNullable<BedTrip['door']>, pts: THREE.Vector3[], len: number): NonNullable<BedTrip['door']> =>
-  dr.stair && dr.ix !== undefined ? doorAt(pts, pts.length - 1 - dr.ix, dr.stair !== 'up') : { pts, at: len - dr.at, leg: dr.leg, since: -1 }
+  dr.stair && dr.ix !== undefined ? doorAt(pts, pts.length - 1 - dr.ix, dr.stair !== 'up') : { pts, at: len - dr.at, leg: dr.leg }
 /** (item 1366) from how far before the staff door's pane he's drawn in turn with the stair behind it (its units: his front, his futon out
  * before him), and from how far behind it he's wholly through (his back's half, a margin; leant back with his futon up the stair, his head's
  * back so much more): drawn then only where its doorway's seen */
@@ -731,13 +749,16 @@ type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'waking' | 'rise' | 'aw
   /** (item 1287) the staff's door on the way he's on (`pts`, that way): how far along it its plane is, the length of the way's leg through
    * it, and since when he's waited before it for it to slide open (performance.now(); not yet: -1); (item 1366) whether the way goes on up
    * the stair behind it past its plane, or comes down it first, and the point behind the door on it (its index) */
-  door?: { pts: THREE.Vector3[]; at: number; leg: number; since: number; stair?: 'up' | 'down'; ix?: number }
+  door?: { pts: THREE.Vector3[]; at: number; leg: number; stair?: 'up' | 'down'; ix?: number }
   foot: THREE.Vector3; feet: THREE.Vector3; off: THREE.Vector3; head: THREE.Vector3; bar: number; lie: number
   /** (item 624) shaken awake with nothing to get up for: till when he stirs, sits up a little and lies down again; till when he's shaken */
   stir?: number; shake?: number
   /** (item 750) his face screwed up till when (shaken in his sleep); the shakes so far and when the last was; shaken enough to sit up (the
    * frame's to do); sat up only (not to get up); sat up awake since when */
   struggle?: number; shakes?: number; shakeAt?: number; wake?: boolean; sitOnly?: boolean; awakeAt?: number
+  /** (item 2030) when each of the last three shakes was, the oldest first (performance.now()); how far the quilt's slipped down off his face for them; how far
+   * his hands are to it (0 at his sides under it .. 1 on it), to draw it up or put it back */
+  shook?: number[]; slip?: number; hold?: number
   /** (item 1568) waking at the quick pace (wanted as he woke, or since): no stretch */
   wakeRush?: boolean
   /** (item 1569) his turning over and his words asleep (game/staff/sleepTurn), this night's; how far over he was as he woke (eased back
@@ -875,9 +896,62 @@ function shrineStand(scene: THREE.Object3D): { at: THREE.Vector3; face: THREE.Ve
   const off = c.clone().sub(o).setY(0).dot(out)
   return { at: c.addScaledVector(out, PRAY_OFF - off), face: out.negate() }
 }
-/** (item 624) how far he lifts, stirring (0 lying .. STIR_LIFT: a stir under the quilt, not a sit up through it, item 631): and down over STIR_MS */
+/** (item 624) how far he lifts, stirring (0 lying .. STIR_LIFT: a stir under the quilt, not a sit up through it, item 631): up as he's shaken, down again as he pulls
+ * the quilt up over himself (item 2030: game/staff/sleepQuilt's stirOf; it was one slow rise and fall over STIR_MS, begun again from lying at each shake) */
 const STIR_LIFT = 0.08
-const stirUp = (bd: BedTrip) => { const left = (bd.stir ?? 0) - performance.now(); if (left <= 0) return 0; const k = 1 - left / STIR_MS; return STIR_LIFT * Math.sin(Math.PI * k) }
+const stirUp = (bd: BedTrip) => (performance.now() < (bd.stir ?? 0) ? STIR_LIFT * stirOf(shookOf(bd)) : 0)
+/** (item 2030) how long ago each of the last three shakes of him was (s, the oldest first; none: Infinity), into SHOOK */
+const SHOOK = [Infinity, Infinity, Infinity]
+function shookOf(bd: BedTrip) {
+  const now = performance.now()
+  for (let i = 0; i < SHOOK.length; i++) SHOOK[i] = bd.shook ? (now - bd.shook[i]) / 1000 : Infinity
+  return SHOOK
+}
+/** (item 2030) his head behind his shoulders as he's rocked: so long (s), so much of their roll */
+const HEAD_LAG = { s: 0.055, of: 0.8 }
+/** (item 2030) the quilt as it lies over him this frame (as roasting/bossBed draws it), for his hands on it and for how much of his face it leaves bare; a hand's place
+ * on it, the world's */
+const QUILT_NOW = newQuilt(), QUILT_W = new THREE.Vector3()
+/** (item 2030) are his hands to be on it just now: drawing it up over himself, once its edge has come up past them; pulling it up again after he's shaken; putting it back
+ * as he sits up out of it; resting on it at his lap */
+function holdsQuilt(bd: BedTrip, cover: number) {
+  const ph = bd.phase
+  if (ph === 'lay') return cover > PASSES
+  if (ph === 'sleep') return holdsAfter(SHOOK[SHOOK.length - 1])
+  if (ph === 'waking') { const wb = wakeBeat(bd.t, !!bd.wakeRush); return wb.phase === 'open' ? (1 - wb.k) * (bd.wakeRush ? WAKE_RUSH_S : WAKE_S).open < HANDS.reach : wb.phase !== 'done' }
+  return ph === 'awake' || ph === 'relie' || (ph === 'rise' && riseBeat(bd.t).phase === 'sit')
+}
+/** (item 2030) a palm of his put to its place on the quilt (`p`, as it lies on the futon `on`): `side` 1 toward the futon's +x (his left hand's: he lies on his back, his head at
+ * its far end), `k` of the way out to it from under it; what its bone's to be at into `out`, `w` of the way there from what it's at */
+export function palmOnQuilt(on: THREE.Object3D | null, p: QuiltPose, hand: THREE.Object3D, palm: THREE.Vector3, side: 1 | -1, k: number, w: number, out: THREE.Vector3) {
+  if (!on) return
+  const h = handOn(p, OVER_OWNER, k, side)
+  palmAt(hand, palm, on.localToWorld(QUILT_W.set(h.x, h.y, h.z)), QUILT_P)
+  out.lerp(QUILT_P, w)
+}
+/** (item 2030) how far his hands are to resting at his lap, by how far the quilt's drawn up (turned back there: 1), and how much of the way there they're put as they're `hold` of
+ * the way to it */
+export const lapOf = (cover: number) => 1 - THREE.MathUtils.smoothstep(cover, 0.34, 0.66)
+export const holdW = (k: number, lap: number) => THREE.MathUtils.lerp(THREE.MathUtils.smoothstep(k, 0, 0.3), k, lap)
+const QUILT_P = new THREE.Vector3()
+/**
+ * (item 2030, the owner's 「棉被會蓋到鬍子以上一點，會比較有可愛感。」) his moustache under the quilt pressed down to `press` of its size, `down` toward his chin and `into` his face
+ * (his model's units: its ends turn up either side of his nose, past the quilt's edge; all of it in out of sight, a shake's slip of the quilt off it: a dark speck of it on his
+ * cheek otherwise), out at its own again as the quilt slips off it: sprung (`stiff`, `damp` a second), a
+ * touch past it and back. Its bone where it rests to begin with (put there each frame), before his head's turned. `short`, how far short of under his nose the quilt is (sleepQuilt's edgeShort; Infinity: none
+ * over him); `at`, its own (0 .. 1 and past it, and how fast)
+ */
+const TACHE = { press: 0.45, down: 0.035, into: 0.045, from: 0.045, to: 0.07, stiff: 260, damp: 17 }
+export const newTache = () => ({ k: 1, v: 0 })
+export function pressTache(tache: THREE.Object3D | undefined, at: { k: number; v: number }, short: number, dt: number) {
+  const to = TACHE.press + (1 - TACHE.press) * THREE.MathUtils.smoothstep(short, TACHE.from, TACHE.to)
+  if (!tache || (to === 1 && at.k === 1 && at.v === 0)) return
+  // (in steps short enough for it to settle, however long the frame)
+  for (let left = Math.min(0.1, dt); left > 1e-6; left -= 0.012) { const d = Math.min(0.012, left); at.v += ((to - at.k) * TACHE.stiff - at.v * TACHE.damp) * d; at.k += at.v * d }
+  if (to === 1 && Math.abs(at.k - 1) < 1e-3 && Math.abs(at.v) < 1e-2) { at.k = 1; at.v = 0 }
+  const k = (1 - at.k) / (1 - TACHE.press)
+  tache.scale.setScalar(Math.max(0.2, at.k)); tache.position.y -= TACHE.down * k; tache.position.z -= TACHE.into * k
+}
 /** scratch for his tongs in his hand (item 1732): where the old pair was held, in their parent's frame */
 const TONGS_POS = new THREE.Vector3(), TONGS_ROT = new THREE.Euler(), TONGS_Q = new THREE.Quaternion(),
   TONGS_ONE = new THREE.Vector3(1, 1, 1), TONGS_M = new THREE.Matrix4(),
@@ -917,7 +991,12 @@ const DAB_W = 34
 const DAB_REACH = 0.95, DAB_OVER = { pinch: 0.14, brush: -0.16, spoon: 0.1 } as const, DAB_UP = [0.45, 1.14, 1.27] as const, DAB_LYING = 0.25, DAB_LOW = 0.24
 /** (item 1829) scratch: where what he's seasoning is, in his own frame; the feeling's and the acting's, as his head has them together; what
  * staff/bossActing's to know of him this frame */
+/** (item 2026) what he does over the cat's bowl, talking on his phone, looking at it (game/staff/crewMotions'), by its own time; on the stair, a tread at a time */
+const FEEDS: Said = { id: 'feed', t: NaN, amp: 0.6, free: 0 }, CALLS: Said = { id: 'call', t: NaN, free: 0 }, SWIPES: Said = { id: 'swipe', t: NaN, free: 0 }, HIS_TREADS = newStairActs()
 const DAB_V = new THREE.Vector3(), HEAD_SUM = restPose(), ACTS_NOW: FireNow = { him: null!, duty: false, tongs: false, feels: false, fanning: false, clock: 0 }
+/** (item 2026) how he comes to the stair's door this frame, and his hand on it; and scratch */
+const DOOR_HOW: How = { hands: 'free' }, DOOR_PIN: Pin = { side: 1, at: new THREE.Vector3(), k: 0, palm: null, arm: true }
+const DOOR_ON = new THREE.Vector3(), DOOR_AT = new THREE.Vector3()
 /** scratch for carrying him (item 635): the pointer on the screen, its ray, the floor's plane, where it meets */
 const RAY_NDC = new THREE.Vector2(), CARRY_RAY = new THREE.Raycaster(), CARRY_PLANE = new THREE.Plane(), CARRY_AT = new THREE.Vector3(), CARRY_OVER = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 /** how far in from the futon's foot his feet go as he lies down, so his head comes to the pillow (the bar's units) */
@@ -932,6 +1011,9 @@ const LIE_LIFT = 0.07 + 0.11
  * rest of him by 1.5, 28 cm over the mattress (tests/e2e/_lay1475.mjs outside git: HANDSWEEP)
  */
 export const HAND_LIE = { back: 0.14, out: 0.02 }
+/** (item 2030) how far out from his sides his hands are, lain back so far (0 stood or sat .. 1): out past them on his way down, in at them again once he's lain (his breath
+ * widens him: left out there, they came 4 cm up through the quilt's side at the top of it) */
+export const handsOut = (lie: number) => HAND_LIE.out * (THREE.MathUtils.smoothstep(lie, 0, 0.5) - THREE.MathUtils.smoothstep(lie, 0.8, 1))
 /** (item 1475) laid out from its head, how far from its foot (the bar's units) he's to be for the pillow to be put down behind him at its head
  * (his back as he stands 0.45 m behind his feet, the pillow 2.0 to 2.36 m from its foot, coming down from half a metre over it); and how
  * long it takes coming down (s: its beat of laying it down, item 1378's, before he stepped on) */
@@ -1013,19 +1095,14 @@ const CARRY_LEAN = 0.04, CARRY_RUN_LEAN = 0.1, CARRY_ROCK = 0.5
  * (item 1364) how far out before him it reaches (the world's: its far end and his mittens on it), so: where he first tries stopping to turn
  * square to the staff's doorway, clear of the wall either side of it (past the floor before the door CARRY_TURN of the doorway's leg again,
  * its leg's own line on into the room; carryPlanOf looks further out, and round an arc to it, where the stack's way there isn't clear), and
- * from how far off he waits for the door: right open (its edge left in the doorway is 3 cm further into it at DOOR_OPEN than open, and the
+ * from how far off he has the door open, right open (nine tenths of it, its edge left in the doorway is 3 cm further into it than open, and the
  * stack is all but as wide as what's clear)
  */
-const CARRY_REACH = 1.5, CARRY_TURN = 0.75, CARRY_DOOR_OPEN = 0.99
+const CARRY_REACH = 1.5, CARRY_TURN = 0.75
 /** (item 1366) his folded futon's stack (the world's): how thick, and how long out from him (0.673 with the pillow on it, 0.833 measured:
  * tests/e2e/_held1366.mjs outside git): tipped up about its near top edge going up the stair, and how far the stair rises under it
  * (stairTrip's carryTiltAt) */
 const HELD_THICK = 0.67, HELD_LONG = 0.84
-/** (item 1364) where he stands waiting for the door with his futon, should it not be right open as he comes up: his feet CARRY_REACH and
- * this much more off the door's plane (the world's: 1.67 m), his mittens' tips 17 cm short of it (12 as he stops at a run, still leant
- * in), its panel's face 9 cm before it, in the room; the stack's far end 31 to 35 cm. At 0.1, and on a frame's step past there at a run,
- * they were 1 cm short of the plane: into the panel, still across that side of the doorway at 69% open */
-const CARRY_DOOR_WAIT = 0.17
 /** (item 1343) his morning's beat (game/staff/bossStamina's MorningBeat) at a phase of his: getting up off his futon, to the staff's door, behind
  * it, out of it, tying his tenugui; none: not his morning's */
 function morningBeatOf(bd: BedTrip): MorningBeat | null {
@@ -1037,9 +1114,9 @@ function morningBeatOf(bd: BedTrip): MorningBeat | null {
 /** (items 1110, 1111) sat up in his futon: how far back he leans (of lying flat, 0.38 it was, stood up about his feet), and how far up him the
  * quilt is (of pulled up to his chin: pushed down to his lap, his legs under it). (items 1352, 1357, the owner's 「避免棉被穿過身體」: at 0.5
  * its head end stood up through his belly and its swell was as high as his chest, as he sat and as he lay back down; this far down it's
- * over his legs to his lap, its swell lowered to his waist (bossBed.tsx's BossFuton lowers it pulled down under a fifth), and nothing of
- * him through it sat up or lying back: tests/e2e/_quiltsit1357.mjs) */
-const SIT_LIE = 0.1, COVER_SIT = 0.18
+ * over his legs to his lap, and nothing of him through it sat up or lying back: tests/e2e/_quiltsit1357.mjs; item 2030: turned back over itself
+ * there, its lining up: sleepQuilt's LAP) */
+const SIT_LIE = 0.1, COVER_SIT = LAP.up
 /** (dev) sent to bed now, however tired */
 const TO_BED = { now: false }
 /** (dev: `__bossAway.on = false`, as it was before item 659a's second follow-up: put down away from his place (or carried, or on his way
@@ -1728,6 +1805,8 @@ const tasteFace = (): CrewFace => TASTE_FACES[chewFace(BOSS_TASTE.mouth, BOSS_TA
 /** a taste he's been asked for (Roasting, as the owner clicks something in the tasting bowl): where it is (world), and whether he's there
  * to eat it yet; cleared when it's eaten */
 export const BOSS_TASTE = { at: null as THREE.Vector3 | null, arrived: false, since: 0,
+  /** (item 2028) brought to him, by whoever's stood there with it (roasting/trialKitchen): he only turns round to it, at his place */
+  brought: false,
   /** he's biting into it now (Roasting, from the first bite): he says so, munching */
   chewing: false,
   /** (item 1933) what's in his mouth, and how far up to it from his bowl his chopsticks are (0..1): told on by Roasting with the dish's bites (game/guests/chew) */
@@ -1924,6 +2003,8 @@ const BOWL_IN_PALM = new THREE.Vector3(0, -0.03, 0.02)
 const CHOPS_IN_PALM = new THREE.Vector3(0, 0.035, 0)
 const HAND_AT = new THREE.Vector3()
 /** (item 1951) his phone's his own to put away: his acts say when; how long a call's each line comes to (s: heard, nodded to, answered); how far his head goes to it */
+/** (item 2002) how far round his head goes to somebody come by him (OWNER_HEED) */
+const HEED_MOST = 0.8
 const HIS_OWN_TIME = { idle: true, free: true, owner: 99, wanted: false, awake: true }, CELL_HEAD = { nod: 0, tip: 0 }
 const PALM_A = new THREE.Vector3()
 /** where to put a hand's bone, up and down in its own parent's frame, for its palm (drawn some way off it: drawnCentre) to come to `wy` in
@@ -1996,6 +2077,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossFx?: typeof BOSS_FX }).__bossFx = BOSS_FX
 /** the parts of him that move on their own (his bones, after his body): his hands, what they hold, his moustache (bobbing as he talks
  * and breathes); his face is a painted patch, its expression a frame of its sheet (scene/faceSheet) */
+/** (item 2012) what he does with his hands at nothing: his arms are as long as they are, his body's not after them */
+const OWN_POSES = new Set(['', 'idle', 'walk', 'run', 'look', 'stretch', 'phone', 'drink', 'book', 'nod', 'sleep'])
 const BOSS_BONES = ['BossHandL', 'BossHandR', 'BossTongs', 'BossFan', 'BossMoustache', 'BossHeadBone', 'BossGlasses', 'BossHips', 'BossBand', 'BossNightHair',
   ...SPECS_FOLDS, ...ARM_PARTS]
 /** (items 1110, 1111, the owner's 「起來的樣子也很像不倒翁」) where his body bends at his waist (his hips' part, BossHips), of his body's height
@@ -2464,13 +2547,14 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, join
       if (tread) obj.rotation.z += rockOf(g)
     }
     // (item 1568: his tenugui off in his nightwear (upstairs after his bath, asleep up there), his hair over his crown then)
-    const hw = obj.userData.headWear as { band?: THREE.Object3D; hair?: THREE.Object3D } | undefined
-    if (hw?.band) hw.band.scale.setScalar(DRESS.yukata ? 0 : 1)
-    if (hw?.hair) hw.hair.scale.setScalar(DRESS.yukata ? 1 : 0)
+    // (and lying in a futon, whatever he's dressed in: beside her up there he had it on (item 1674's 「在二樓也得一樣」))
+    const hw = obj.userData.headWear as { band?: THREE.Object3D; hair?: THREE.Object3D } | undefined, night = DRESS.yukata || !!bedOf?.()
+    if (hw?.band) hw.band.scale.setScalar(night ? 0 : 1)
+    if (hw?.hair) hw.hair.scale.setScalar(night ? 1 : 0)
     // (item 1561: his fan at his waist as his own is (staff/bossFanPose), not in his nightwear)
     const fn = obj.userData.fanNode as THREE.Object3D | undefined
     if (fn) {
-      const on = (waistFan ?? FAN_WORN.on) && !DRESS.yukata
+      const on = (waistFan ?? FAN_WORN.on) && !night
       fn.visible = on
       fn.scale.setScalar(on ? 1 : 0)
       if (on) { fn.position.copy(WAIST_P); fn.quaternion.copy(WAIST_Q) }
@@ -2665,6 +2749,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   // (item 1843: one of those he's drawn by, the others the floor's (guestbar/ownerWalker): what's drawn goes from one to the next with nothing jumping)
   useEffect(() => joinFigures('owner', root, () => mover.current), [root])
   const body = useRef<THREE.Group>(null)
+  const shortReach = useRef<FigureReach | null>(null)
   const parts = useMemo(() => ({
     handR: root.getObjectByName('BossHandR'),
     handL: root.getObjectByName('BossHandL'),
@@ -2699,6 +2784,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   useEffect(() => () => bossSpecs('shop', null), [])
   // (his moustache at rest, to bob from)
   const tache = useMemo(() => parts.moustache?.position.clone() ?? new THREE.Vector3(), [parts])
+  const tacheAt = useRef(newTache())
   // (item 771, the owner's 「第一人稱看的到手」: through his own eyes the camera's at his eyes (app/Scene's BOSS_EYE), and his head (with his
   // moustache) folded to nothing for that view's own draw: the shadows drawn in it go without it; a washroom's mirror drawn within it (three's
   // Reflector draws the scene again, from its own camera, in the middle of the view's) has it back for its own picture, folded again after
@@ -2963,6 +3049,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   const nightGone = useRef(-1)
   /** (item 1452) how far his hands are drawn in through the bar's gates */
   const gateHold = useRef(gateHands())
+  /** (item 2026) the door to the stair, opened and shut by his own hand as he goes through it (staff/doorRun) */
+  const doorWalk = useRef<DoorWalk | null>(null)
   /** (item 1493) how far he's drawn in through the first gate just now (0 to 1, the spring's), and how fast that's changing */
   const suck = useRef({ at: 0, vel: 0 })
   // (item 1687: how far he's holding himself in as he goes by one stood aside for him by the first gate, his hands in and his waddle held: its
@@ -2971,6 +3059,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   /** (item 1493) walked by the keys: the side of the first gate he took his turn at it from (+1 the kitchen's, -1 the floor's; 0 none); whether
    * he was on a turn at it the frame before (his own way through it, or the keys) */
   const keysTurn = useRef({ side: 0 }), turnHeld = useRef(false)
+  /** (item 2026) the second gate drawn open by his own hand as he comes in by it from the floor (staff/gateWay): how far off his way he's stood for it; and walked by the keys, how
+   * he's coming at it, how far short of its line and where along it he was as he began, when (performance.now(): 0, not at it) */
+  const gateOff = useRef<OffWay>({ x: 0, z: 0 }), keysDraw = useRef({ near: newNearing(0, 0), to: 0, along: 0, at: 0, x: 0, z: 0 })
   /** (item 1950) walked by the keys at what he can't get by, held still at it */
   const keysHeld = useRef(notHeld())
   /** (item 1244) his turn in the bath booked, waited for at his round: where he goes after it, and how long his way up to it takes (the
@@ -2978,6 +3069,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   const bathWait = useRef<{ then: 'bed' | 'her' | 'up'; travel: number; since: number } | null>(null)
   // (item 1358) his night as the editor opened on him in his futon (when he fell asleep, whether in his nightwear): back in it as it shuts
   const editSlept = useRef<{ since: number; nightwear: boolean } | null>(null)
+  /** (item 1999) the last next day he's been put at his place for (BOSS_BODY.dayOn) */
+  const dayOnSeen = useRef(BOSS_BODY.dayOn)
   /** (item 770) whether tonight's hour together at the bar was still to come last frame: just over, he's off to his futon if worn out */
   const hourWasDue = useRef(false)
   /** (item 635, the owner's 「老闆可以用滑鼠左鍵拖曳」) him carried by the pointer: where it is, where he was taken from (his parent's frame);
@@ -3301,6 +3394,17 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (leant in as far as his right hand's out from him: his left holds the bag down out to his left, no reaching in)
     const out = Math.hypot(r.x - feet.x, r.z - feet.z)
     return TILL_LEAN * THREE.MathUtils.clamp((out - TILL_REACH_FROM) / (TILL_REACH_FULL - TILL_REACH_FROM), 0, 1)
+  }
+  /** where his hands are, for what he carries: between his two palms as they're drawn (the hands' bones aren't on them: drawnCentre); and what he seasons with, in the right one */
+  const carriedAt = () => {
+    if (!parts.handR || !parts.handL) return
+    parts.handR.updateWorldMatrix(true, false); parts.handL.updateWorldMatrix(true, false)
+    palm.current ??= drawnCentre(root, parts.handR)
+    palmL.current ??= drawnCentre(root, parts.handL)
+    parts.handR.localToWorld(OWNER_GRILL.hand.copy(palm.current))
+    OWNER_GRILL.fingers.copy(OWNER_GRILL.hand)
+    OWNER_GRILL.holdTool?.()
+    OWNER_GRILL.hand.add(parts.handL.localToWorld(HAND_AT.copy(palmL.current))).multiplyScalar(0.5)
   }
   /**
    * (item 1213) his bank bag and the money in his hand at the till, where his palms are drawn: the bag in his left hand as it comes out of
@@ -3684,6 +3788,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (sleepSayUntil.current && performance.now() > sleepSayUntil.current) { sleepSayUntil.current = 0; setSleepSay(null) }
     const m = mover.current, b = body.current
     if (!m || !b) return
+    // (item 2012: his arms short, his body after his hands (scene/people/bodyReach): the last frame's off first)
+    const short = (shortReach.current ??= newFigureReach(b, [parts.handL, parts.handR], [root.getObjectByName('BossUpperL'), root.getObjectByName('BossUpperR')], [[() => parts.fan, 1]]))
+    undoReach(short)
     // (item 1949: his account book's pages, written out afresh as there's something new for them)
     keepBook(langNow())
     // (item 1493: on a turn at the first gate this frame, on his way through it or walked to it by the keys)
@@ -3711,6 +3818,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         for (let i = 0; i < 16; i++) if (Math.abs(was[i] - now[i]) > 1e-5) { edit = true; break }
       }
     }
+    // (item 1999: the clock set on to the next day's getting ready: up for hours by then, at his place, dressed, his futon away: this one frame as out of the editor with his place moved)
+    const nextDay = dayOnSeen.current !== BOSS_BODY.dayOn
+    if (nextDay) { dayOnSeen.current = BOSS_BODY.dayOn; edit = true }
     DAIS_ON.on = false
     // (the shop opening or shutting: he starts his round over, from his place)
     const shutting = SHOP_WAS.open && !open
@@ -3757,9 +3867,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     HOOD_NOW.out = OWNER_OUT.on || bd.phase !== 'off'; HOOD_NOW.pulling = !!cordPull.current
     const hoodDo = hoodJob(HOOD_DUTY, HOOD_NOW, dt)
     if (hoodDo === 'late') switchHood(false)
-    const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW) || fanHolds(FAN_DUTY, FAN.speed) || careHolds() || lidsHold(), handsIn = fanIn && !cordPull.current && !OWNER_OUT.on, offIn = handsIn && !hoodWaits
+    const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW) || fanHolds(FAN_DUTY, FAN.speed) || careHolds() || lidsHold() || wallHolds(OWNER_OUT.on && OWNER_OUT.by !== 'wall' ? 0 : dt), handsIn = fanIn && !cordPull.current && !OWNER_OUT.on, offIn = handsIn && !hoodWaits
     // (item 1366: how far back behind the staff door's pane he is on his way up the stair behind it or down it (its units); not on it: none)
     let stairBack = -Infinity
+    let stairSaid: Said | null = null
     // (item 1366: and his futon in his arms up it: how far into the stair's lean and tip he is (stairWay's carryTilt), none off it)
     let stairCarry = 0
     // (item 1440: and how he hops up it or down it, a hop a tread (stairWay's STAIR_GAIT); leant back with his futon, a heave a tread)
@@ -3786,13 +3897,14 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       editSlept.current = null
       if (bd.phase === 'off' && m.parent) {
         const hd = Math.atan2(bd.head.x - bd.foot.x, bd.head.z - bd.foot.z)
-        bd.phase = 'sleep'; bd.toss = undefined; bd.wakeRoll = 0; bd.t = 0; bd.lie = 1; bd.legs = 1; bd.lean = 0; bd.specs = true; bd.sitOnly = false; bd.wake = false; bd.stir = 0
-        ff.on = true; ff.unroll = 1; ff.pillow = 1; ff.cover = 1; ff.fold = 0; ff.held = 0; ff.hug = 0; ff.head = false
+        bd.phase = 'sleep'; bd.toss = undefined; bd.wakeRoll = 0; bd.t = 0; bd.lie = 1; bd.legs = 1; bd.lean = 0; bd.specs = true; bd.sitOnly = false; bd.wake = false; bd.stir = 0; bd.shook = undefined; bd.hold = 0
+        ff.on = true; ff.unroll = 1; ff.pillow = 1; ff.cover = 1; ff.turned = 1; ff.fold = 0; ff.held = 0; ff.hug = 0; ff.head = false
         s.x = bd.feet.x; s.z = bd.feet.z; s.y = bd.off.y + FUTON.top * bd.bar; s.yaw = hd + Math.PI; s.vy = 0
         bd.nightwear = was.nightwear; setBossYukata(was.nightwear)
         BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = was.since; setAsleep(true)
       }
     }
+    if (nextDay) { editSlept.current = null; DORM_FUTONS.on = false; DORM_FUTONS.wake = 0; bd.upAlone = false }
     // (item 1244: the editor: none of his bath kept, back in his clothes; and in them whenever the shop's open)
     if (edit && (BOSS_BATH.up || bathWait.current)) { BOSS_BATH.up = false; bathWait.current = null }
     if ((edit || open) && bd.phase === 'off') setBossYukata(false)
@@ -4136,7 +4248,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       bd.phase = 'go'
       TO_BED.now = false
       BOSS_BODY.bed = 'going'; BOSS_BODY.since = performance.now()
-      STAFF_DOOR_HOLD.until = performance.now() + 1500
       const dir = w.head.clone().sub(w.foot)
       ff.foot.copy(w.foot); ff.yaw = Math.atan2(dir.x, dir.z)
       ff.on = false; ff.unroll = 0; ff.pillow = 0; ff.cover = 0; ff.fold = 0; ff.held = 0; ff.hug = 0
@@ -4160,15 +4271,20 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       return true
     }
     // (item 1960: up to see those living in, by the same way)
-    const startVisit = (key: string, asked: boolean) => {
+    // (item 2015: or for the washing out on the balcony there, his own or theirs (`wash`: to be hung out, or taken in, in the rain: `wet`))
+    const startVisit = (key: string, asked: boolean, wash: 'air' | 'bringIn' | null = null, wet = false) => {
       const frame = BOSS_BED.frame, par = m.parent, w = frame && par && BOSS_BED.way ? BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3()))) : null
       if (!frame || !par || !w) return false
       const { pts, len, door: upDoor } = upTheStair(w.up.map((p) => par.worldToLocal(frame.localToWorld(p.clone()))))
       Object.assign(bd, { pts, len, d: 0, t: 0, lie: 0, door: upDoor, phase: 'visitUp', safeBack: false, home: false })
-      Object.assign(HOME_VISIT, { done: asked ? HOME_VISIT.done : key, asked: -1e9, at: performance.now(), last: ckNow.day * 1440 + ckNow.minute, len: asked ? VISIT_ASKED_S : visitLen(ckNow.day, ckNow.minute + walkMinutes(len), key) })
+      Object.assign(HOME_VISIT, { done: asked || wash ? HOME_VISIT.done : key, asked: -1e9, at: performance.now(), last: ckNow.day * 1440 + ckNow.minute, errand: wash, late: 0,
+        len: wash ? WASH_MOST_S : asked ? VISIT_ASKED_S : visitLen(ckNow.day, ckNow.minute + walkMinutes(len), key) })
       if (!asked) { HOME_VISIT.game = false; HOME_VISIT.talk = null }
       BOSS_BED.wayW = pts.map((p) => par.localToWorld(p.clone()))
-      setSay({ text: asked && HOME_VISIT.talk ? pick3('又吵起來了？我上去看看。', 'またけんかか？ちょっと見てくる。', "At it again? I'll go up and see.")
+      setSay({ text: wash === 'air' ? pick3('天氣不錯，上去把衣服晾一晾。', 'いい天気だ。上で洗濯物を干してくるか。', "Fine day. I'll go up and hang the washing out.")
+        : wash && wet ? pick3('下雨了！衣服還在外面！', '雨だ！洗濯物が出しっぱなしだ！', "Rain! The washing's still out!")
+        : wash ? pick3('衣服該乾了，上去收一收。', '洗濯物、もう乾いたな。取り込んでくるか。', "The washing must be dry. I'll go up and take it in.")
+        : asked && HOME_VISIT.talk ? pick3('又吵起來了？我上去看看。', 'またけんかか？ちょっと見てくる。', "At it again? I'll go up and see.")
         : asked ? pick3('好，上去陪他們玩一下。', 'よし、上でちょっと遊んでくるか。', "All right, up for a game with them.")
         : pick3('上去看看他們在做什麼。', '上の様子でも見てくるか。', "Let's see what they're up to upstairs."), key: Date.now() })
       return true
@@ -4311,7 +4427,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         bd.phase = 'up'; bd.door = up.door; bd.upAlone = true
         bd.dressAt = { door: mine(w.door), front: mine(w.doorFront) }
         BOSS_BODY.bed = 'going'; BOSS_BODY.since = performance.now()
-        STAFF_DOOR_HOLD.until = performance.now() + 1500
         BOSS_BED.wayW = up.pts.map((p) => m.parent!.localToWorld(p.clone()))
         setSay({ text: bedLineText(Math.random(), lang), key: Date.now() })
       } else if (w) {
@@ -4374,11 +4489,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     }
     // ---- (item 1960) up to see those living in: some days before the getting ready, most evenings the shop's shut, or asked up by the player; free as for a cat, the money put by,
     // one of them awake up there to see
+    const wash = washForHim(open)
     HOME_VISIT.can = catFree && offIn && bd.phase === 'off' && !bagUp && !CAT_FEED.call && !catTrip.current && !tillTrip.current && !!BOSS_BED.way
+    // (item 2015: the evening's fire lit first, the torch out of his hands)
+    WASH.free = HOME_VISIT.can && !TORCH.light && TORCH.who !== 'owner' && !fireFirst({ minute: ckNow.minute, laid: KINDLED.laid, red: KINDLED.red, wet: WASH.wet })
     if (HOME_VISIT.can) {
       const asked = performance.now() - HOME_VISIT.asked < VISIT_ASK_MS, watched = performance.now() - HOME_VISIT.eyes < 600 ? (performance.now() - HOME_VISIT.since) / 1000 : 0
       const key = asked ? 'asked' : visitDue(ckNow.day, ckNow.minute, HOME_VISIT.done) ?? visitSeen(ckNow.day, ckNow.minute, watched, HOME_VISIT.last)
-      if (key && !safeClear(safeWatch(open)) && putBy()) startVisit(key, asked)
+      // (item 2015: the washing up there first, there to be hung out or taken in with nobody of theirs to; and nobody to go up and see with nobody living in)
+      if (wash) { if (WASH.free && putBy()) startVisit('wash', false, wash, WASH.wet) } else if (key && livedIn() && !safeClear(safeWatch(open)) && putBy()) startVisit(key, asked)
     }
     const bedOn = bd.phase !== 'off' && !edit
     const tr = tillTrip.current
@@ -4516,27 +4635,30 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // (the staff's door slid open for him as he comes to it, going up or coming down (DiningRoom's StaffDoor); item 1287, the owner's
         // 「老闆下班後去 洗澡->睡覺 檢查一下這流程，目前看起來有點怪。然後記得走路動線也得留意，別亂走。」: from two of its doorway's legs off, so it's
         // open before he's there (it was 0.9 off: 95% open as he came to it), and till he's a leg past it)
+        // (item 2026, the owner's 「老闆下來前門就開了，很不合邏輯，請製作開門的動作」: and slid open by itself so, no one there yet, and shut by itself after him. He opens it now and shuts it
+        // behind him, by hand (staff/doorRun): stopped half a step before it, his hand on its pull (from inside, on its edge), drawn, let go of; through it, turned back round and drawn to. His
+        // futon in his arms, its front end put to it and swung along; in through it, an elbow back to its edge)
         const dr = bd.door && bd.door.pts === bd.pts ? bd.door : null
-        const doorAhead = dr ? dr.at - bd.d : NaN
-        // (item 1364: his futon in his arms, from as much further off as it's out before him: at a run the door was 69% open as he came up)
         const futonOn = bd.phase === 'toDress' && ff.on && ff.held >= 1, wsc = m.parent ? m.parent.getWorldScale(CAT_WS).x || 1 : 1
-        const doorFrom = 2 * (dr?.leg ?? 0) + (futonOn ? CARRY_REACH / wsc : 0)
-        // (item 1366: and all the while he's on the stair behind it, up it or down it: it's open as long as he's to be seen there)
-        const onTheStair = !!dr?.stair && (dr.stair === 'up' ? doorAhead < 0 : doorAhead > 0)
-        if ((dr && doorAhead > -dr.leg && doorAhead < doorFrom) || onTheStair || (bd.phase === 'back' && NIGHT_WITH.day === nightGone.current && bd.d < 0.6 && !tr && !ct && !bd.morning)) STAFF_DOOR_HOLD.until = performance.now() + 900
+        const doorMe = GRILL_SCALE * SHOP_ME, doorPer = wsc / doorMe, toPane = dr?.stair ? (dr.at - bd.d) * doorPer : NaN
+        let atDoor: DoorWalk | null = null
+        if (dr?.stair && Math.abs(toPane) < DOOR_FROM + (futonOn ? CARRY_REACH / doorMe : 0)) {
+          DOOR_HOW.hands = futonOn ? 'full' : 'free'; DOOR_HOW.load = futonOn ? CARRY_REACH / doorMe : 0
+          DOOR_HOW.left = (bd.len - bd.d) * doorPer
+          DOOR_HOW.on = null
+          if (dr.stair === 'down' && toPane < 0 && m.parent) {
+            // (where he's off to from there, to turn that way from it)
+            alongPts(bd.pts, Math.min(bd.len, bd.d + 0.5 / doorPer), DOOR_ON).sub(alongPts(bd.pts, bd.d, DOOR_AT))
+            if (DOOR_ON.lengthSq() > 1e-4) DOOR_HOW.on = DOOR_ON.transformDirection(m.parent.matrixWorld).setY(0)
+          }
+          atDoor = doorWalk.current = goThrough(doorWalk.current, 'stair', dr.stair === 'up', m, toPane, wdt, DOOR_HOW)
+        } else if (doorWalk.current) { leaveDoor(doorWalk.current); doorWalk.current = null }
         // (his own pace there; back at a run if the shop's opening without him)
         // (item 1343: and to the staff's door to change and out again, wanted)
         if (bd.phase === 'toDress' && (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since)) bd.rush = true
         bedSpeed = (bd.phase === 'back' && open) || ((bd.phase === 'toDress' || bd.phase === 'fromDress') && bd.rush) ? RUN_SPEED * 0.8 : WALK_SPEED
-        // (item 1287: before it while it's still sliding open, he waits for it (a moment and a half at most: its door not there): down from his
-        // bath he set off from behind it as it began to slide, and went through it a half to four fifths open, its edge across his way)
-        // (item 1364: his futon in his arms, where he waits for it (`carryWait`, on his way: CARRY_DOOR_WAIT), till it's right open; not on
-        // past there, below)
-        const carryWait = futonOn && dr ? dr.at - (CARRY_REACH + CARRY_DOOR_WAIT) / wsc : null
-        if (dr && doorAhead > 0 && (carryWait !== null ? bd.d >= carryWait - 1e-4 && STAFF_DOOR_HOLD.k < CARRY_DOOR_OPEN : doorAhead < dr.leg * DOOR_WAIT && STAFF_DOOR_HOLD.k < DOOR_OPEN)) {
-          if (dr.since < 0) dr.since = performance.now()
-          if (performance.now() - dr.since < 1500) bedSpeed = 0
-        }
+        // (stood at it while he's at it: no further than it lets him, below)
+        if (atDoor && atDoor.hold < 1e-4) bedSpeed = 0
         // (item 1364: and stopped where his way turns in to the doorway, turned square to it there (its leg on to the floor before the door),
         // then on straight in)
         const turnAt = futonOn ? bd.turnAt : undefined
@@ -4639,6 +4761,12 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             turnHold = bd.d + (to - FIRST_GATE.hold) / wsc
           }
         }
+        // (item 2026: the second swings out only: in by it from the floor he stands off its swing, draws it open by hand, a step up to it for that and back again along with it; out by it he eases off for it)
+        let atLeaf: AtGate | null = null
+        if (m.parent && secondLineIn(m.parent, wsc) && crossingAhead(bd.pts, null, SECOND_LINE, bd.d, wsc, TURN_CROSS)) {
+          const at = atGate(1, m, TURN_CROSS.to / GRILL_SCALE, TURN_CROSS.side, wdt, TURN_CROSS.side < 0 ? byLine(s, s.yaw, SECOND_LINE[0], GRILL_SCALE / wsc) : undefined)
+          if (at.hold) { turnHold = Math.min(turnHold, bd.d); atLeaf = at } else if (bedSpeed > 0) bedSpeed *= 1 - at.ease
+        }
         const d0 = bd.d
         // (item 1476: under 0, backing along it to let one by, nowhere to step aside to)
         bd.d = Math.max(0, Math.min(bd.len, bd.d + bedSpeed * wdt))
@@ -4651,11 +4779,14 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         if (futonOn && bd.turnAt !== undefined) bd.d = Math.min(bd.d, bd.turnAt)
         // (item 1733: not on past where he stops before the door, nor past where he turns back to shut it, till he's done there)
         if (gateNow && d0 <= gateNow.dMax + 1e-6) bd.d = Math.min(bd.d, gateNow.dMax)
-        // (item 1364: nor past where he waits for the door with his futon while it's not right open (a moment and a half at most, as above): at
-        // a run a frame's step had taken him 8 cm on past it, his mittens' tips 1 cm short of the door's plane, into its panel still across
-        // that side of the doorway. Only from before there: not held where he is, past it)
-        if (carryWait !== null && dr && d0 <= carryWait + 1e-4 && STAFF_DOOR_HOLD.k < CARRY_DOOR_OPEN && (dr.since < 0 || performance.now() - dr.since < 1500)) bd.d = Math.max(d0, Math.min(bd.d, carryWait))
+        // (item 2026: nor past where he stops before the stair's door, his futon's front end short of it, nor where he turns back to it, till he's done there)
+        if (atDoor) bd.d = Math.min(bd.d, Math.max(d0, d0 + atDoor.hold / doorPer))
         const p = keptThrough(alongPts(bd.pts, bd.d, new THREE.Vector3()), m.parent)
+        const off = gateOff.current, offX = off.x, offZ = off.z
+        if (atLeaf) {
+          standsAt(off, p, SECOND_LINE[0], GRILL_SCALE / wsc, atLeaf)
+          bedSpeed = Math.hypot(off.x - offX, off.z - offZ) / Math.max(dt, 1e-4)
+        } else backOnWay(off, p, GRILL_SCALE / wsc, wdt)
         // (item 1366: on the stair behind the staff's door: as high as he stands there, a hop a tread (his round foot on each), his waddle's
         // steps as far as he goes along, not up)
         if (dr?.stair && m.parent) {
@@ -4665,6 +4796,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             if (loaded) stairGait = STAIR_GAIT.load
             onStair(door, m.parent, p, ON_STAIR, stairGait); stairBack = ON_STAIR.back
             if (stairBack > 0) { p.y = ON_STAIR.y; was.y = p.y }
+            // (item 2026: up it or down it with all of him, a tread at a time; not leant back with his futon)
+            stairSaid = loaded ? null : stairActs(HIS_TREADS, stairBack, dr.stair === 'up', stairGait)
             // (his futon in his arms up it: leant back, it tipped up, as the stair rises under it)
             if (loaded) stairCarry = carryTiltAt(door, stairBack, HELD.near, HELD_LONG)
           }
@@ -4676,7 +4809,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // into the edge as he came up to it, his back as he stepped down off it, 2 to 4.7 cm, as far out as a little over his foot's width)
         const fw = BOSS_BED.frame && m.parent && !(stairBack > 0) ? (daisIn(BOSS_BED.frame, m.parent), floorWay(bd.pts, bd.d)) : -1
         if (fw >= 0) { DAIS_ON.on = true; DAIS_ON.up = fw; DAIS_ON.keys = false }
-        s.x = p.x; s.z = p.z; s.y = Math.max(fw >= 0 ? daisGround(p.x, p.z, 1, fw) : p.y, onHisStep(aisle, p.x, p.z, wsc))
+        // (item 2026: stood to it for its pull, and along with it as he draws it)
+        const stood = atDoor && m.parent ? doorPlace(atDoor, m.parent, DOOR_AT.copy(p)) : p
+        if (atDoor) s.stride += atDoor.slid / wsc
+        s.x = stood.x; s.z = stood.z; s.y = Math.max(fw >= 0 ? daisGround(p.x, p.z, 1, fw) : p.y, onHisStep(aisle, p.x, p.z, wsc))
         // (and stepped off his way for one coming at him, his feet going with it)
         const sidled = m.parent ? stepAsideNow(m.parent, p, giving.current, s, dt) : 0
         if (sidled > 0) { s.stride += sidled; bedSpeed = Math.max(bedSpeed, sidled / Math.max(dt, 1e-4)) }
@@ -4705,6 +4841,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           const ahead = keptThrough(reachAlong(bd.pts, bd.d, bd.turnAt, p, (HELD.near + FUTON.L / 6 * GRILL_SCALE) / wsc, CAT_AHEAD), m.parent)
           if (Math.hypot(ahead.x - p.x, ahead.z - p.z) > 1e-3) onWay(Math.atan2(ahead.x - p.x, ahead.z - p.z), 8)
         }
+        // (item 2026: at the second gate, drawing it open: square to it)
+        else if (atLeaf) turnOn(facesGate(SECOND_LINE[0]))
         // (item 1456: through his own eyes, turned no faster than he's got up to (game/staff/setOff's OWN_EYES: from still to 3.5 a second over a
         // quarter of one), not at 6 from the first frame of it: the view, his eyes out before him, swung 7 cm round a frame with him. And turned
         // to his way a little on ahead of him (OWN_EYES.lead), not where this frame's step took him: into a bend as he comes to it, as one looks
@@ -4718,7 +4856,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         }
         // (item 1733: turned to the door's pull at it, as his hand goes out; turned back to it past it to shut it)
         if (gateNow?.face != null) s.yaw = gateNow.face
-        if (bd.d >= bd.len - 1e-6) {
+        const doorFace = atDoor && m.parent ? doorYaw(atDoor, m.parent) : null
+        if (doorFace !== null) turnOn(doorFace)
+        if (bd.d >= bd.len - 1e-6 && !(atDoor && !doneAtDoor(atDoor))) {
           // (item 1352: up to her with his bath had tonight, in his day's clothes still: into his nightwear on the stair, out of sight, before
           // the room upstairs has him by her (OwnerBeside's figure dressed as he is))
           if (bd.phase === 'up' && !DRESS.yukata && bathedTonight(BATH_NIGHT, OWNER_BATH, minutesNow())) setBossYukata(true)
@@ -4726,7 +4866,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           if (bd.phase === 'up' && bd.upAlone) {
             const k = upFutonOf(livingUpstairs(LODGERS.size))
             if (k >= 0) { bd.phase = 'upstairs'; bd.t = 0; DORM_FUTONS.k = k; DORM_FUTONS.on = true; DORM_FUTONS.at = performance.now(); BOSS_BODY.bed = lieAwake() ? 'laying' : 'asleep'; BOSS_BODY.since = performance.now() }
-            else { bd.upAlone = false; backDown(); TO_BED.now = true; STAFF_DOOR_HOLD.until = performance.now() + 900 }
+            else { bd.upAlone = false; backDown(); TO_BED.now = true }
           } else if (bd.phase === 'up') { bd.phase = 'upstairs'; bd.t = 0; NIGHT_WITH.up = true; NIGHT_WITH.at = performance.now(); BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now() }
           // (item 1244: through the staff's door, up the stair to his bath: the room upstairs has him from here)
           else if (bd.phase === 'bathUp') { bd.phase = 'bathing'; bd.t = 0; BOSS_BATH.up = true; BOSS_BATH.upMin = minutesNow() }
@@ -4747,7 +4887,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           else if (bd.phase === 'go' || bd.phase === 'fromPray') {
             bd.phase = 'lay'; bd.t = 0; bd.bow = 0; bd.goPts = undefined; BOSS_BODY.bed = 'laying'; BOSS_BODY.since = performance.now(); ff.on = true
             // (item 1475: from its head)
-            ff.head = true; bd.onIt = false; bd.unlay = false; bd.pillowAt = undefined; bd.riseFrom = undefined; bd.bowFrom = undefined
+            ff.head = true; ff.turned = 0; bd.onIt = false; bd.unlay = false; bd.pillowAt = undefined; bd.riseFrom = undefined; bd.bowFrom = undefined
           }
           else if (bd.phase === 'toPray') { bd.phase = 'pray'; bd.t = 0; bd.claps = 0; bd.prayHold = undefined }
           // (item 1213: at the cashier's place behind the chair: up onto it)
@@ -4989,7 +5129,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           s.x = bd.pts[0].x; s.z = bd.pts[0].z; s.y = bd.pts[0].y; s.yaw = Math.atan2(bd.pts[1].x - bd.pts[0].x, bd.pts[1].z - bd.pts[0].z)
           bd.phase = 'fromDress'
           if (m.parent) BOSS_BED.wayW = bd.pts.map((p) => m.parent!.localToWorld(p.clone()))
-          STAFF_DOOR_HOLD.until = performance.now() + 1500
         } else if (!at) { bd.nightwear = false; bd.rush = false; bd.stow = false; offUp() }
       } else if (bd.phase === 'undressing') {
         // (item 1352: behind the staff's door (item 1391: up the stair behind it, past the opening at its top), out of his clothes and into his nightwear, his
@@ -4999,7 +5138,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         const w = bd.bathW
         if (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since || open || !w) {
           backDown()
-          STAFF_DOOR_HOLD.until = performance.now() + 900
         } else if (bd.t >= changeS(false) && bd.upAlone && upFutonOf(livingUpstairs(LODGERS.size)) >= 0) {
           // (item 1557: changed up the stair behind it: on up to the room's free futon (the room upstairs has him from its head))
           setBossYukata(true)
@@ -5034,19 +5172,26 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           if (!st.put && !st.back) { st.put = true; TILL_CASH.box = intoSafe(TILL_CASH.box, SHOP_PURSE.cash()) }
           SAFE_TRIP.on = false
           backDown(); bd.safeBack = true
-          STAFF_DOOR_HOLD.until = performance.now() + 900
+        } else if (wash && st.put && !BOSS_BED.wanted && st.t >= safeStartS('down', st.walk)) {
+          // (item 2015: the washing's hour come by the time he's back at the stair's head: on to it first, he's up there as it is (the clock put on to four with last night's money in his bag still))
+          SAFE_TRIP.on = false
+          bd.phase = 'visiting'; bd.t = 0; bd.safeBack = true
+          Object.assign(HOME_VISIT, { on: true, t: CLIMB_S, leave: false, left: 0, gone: false, errand: wash, late: 0, len: WASH_MOST_S, asked: -1e9, at: performance.now(), last: ckNow.day * 1440 + ckNow.minute, game: false, talk: null })
         }
       } else if (bd.phase === 'visiting') {
         // (item 1960: up with those living in, at something with them (rooms/dorm/OwnerVisit draws him: he's one of the room's people); his time up, or wanted down here (the shop
         // opening, the player at his fire), what he has put by, across and down the stair as the room shows it; not looked at, a moment later)
         const V = HOME_VISIT
         V.t += dt
-        if (V.t > V.len || BOSS_BED.wanted || BOSS_BED.callAt > V.at) V.leave = true
+        const called = BOSS_BED.wanted || BOSS_BED.callAt > V.at
+        // (item 2015: at the washing as long as it takes: looked at, the room says when he's done; the last of it in before he's down, called for in the middle of it)
+        if (V.errand && called) V.late += dt
+        if (V.t > V.len || (V.errand ? (called && (V.errand === 'air' || V.late > WASH_LATE_S)) || (performance.now() - V.seen > 400 && V.t > WASH_S[V.errand]) : called)) V.leave = true
         if (V.leave) V.left += dt
         if (V.gone || (V.leave && V.left > (performance.now() - V.seen < 400 ? VISIT_LEAVE_S : UP_LEAVE_S))) {
           V.on = false
+          if (V.errand) washTrip(V.errand, V.t - V.left)
           backDown()
-          STAFF_DOOR_HOLD.until = performance.now() + 900
         }
       } else if (bd.phase === 'bathing') {
         // (item 1244: up in the bath (the room upstairs draws him: in, undressed, his soak, his yukata on, out); his turn over, down the stair
@@ -5059,7 +5204,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           BOSS_BATH.up = false; setBossYukata(false)
           if (slot && slot.to > nowB) BATH_NIGHT.slots.delete(OWNER_BATH)
           backDown()
-          STAFF_DOOR_HOLD.until = performance.now() + 900
         } else if (!slot || nowB >= slot.to) {
           if (BOSS_BATH.then === 'her') {
             // (with her for the night: the room upstairs walks him across to her futon from the bath's door)
@@ -5076,7 +5220,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             // (item 1287: from the door's mouth round all that's there to where he stands at its foot (bossBed's `down`), in his yukata)
             downToFuton(w)
             setSay({ text: pick3('啊～洗完澡真舒服。', 'ああ～、いい湯だった。', 'Ahh, that was a good soak.'), key: Date.now() })
-          } else { BOSS_BATH.up = false; backDown(); STAFF_DOOR_HOLD.until = performance.now() + 900 }
+          } else { BOSS_BATH.up = false; backDown() }
         }
       } else if (bd.phase === 'upstairs') {
         // (up there with her: rested as if asleep (App's bossRest); down the stair as she wakes, or wanted, and back the way he came)
@@ -5090,7 +5234,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           // (item 1244: out of his yukata up there before he's down)
           BOSS_BATH.up = false; setBossYukata(false)
           backDown()
-          STAFF_DOOR_HOLD.until = performance.now() + 900
         }
         const futonStays = DORM_FUTONS.on && upFutonOf(livingUpstairs(LODGERS.size)) === DORM_FUTONS.k
         // (item 1635: lying awake up there alone (lieAwake), from when he'd be under its quilt (UP_ABED_S): worked out here whether the room's
@@ -5192,7 +5335,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           if (bd.lie > 0.3) bd.specs = true
         } else {
           ff.unroll = 1; ff.pillow = 1; bd.lie = 1; bd.legs = 1; bd.specs = true
-          ff.cover = beat.phase === 'cover' ? beat.k : 1
+          ff.cover = beat.phase === 'cover' ? easeIO(beat.k) : 1
           // (item 1287: asleep, the night's work behind him: none of its lines once he's up (bossLines' `worked`: 「收工的一杯最好喝。」 he said on his
           // way home to his fire woken at dawn, off his futon)
           if (beat.phase === 'asleep') {
@@ -5206,26 +5349,26 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       } else if (bd.phase === 'sleep') {
         // (item 624: shaken with nothing to get up for: he lifts a little and settles again, the quilt left over him (item 631: sat up
         // half way with it slid down, he came up through it))
-        // (item 1398, the owner's 「睡覺棉被可蓋住下巴」: the quilt over his chin, slipped down off it as he lifts stirring (game/staff/
-        // sleepQuilt), his chin up through it else)
-        bd.lie = 1; bd.legs = 1; ff.cover = stirCover(stirUp(bd) / STIR_LIFT)
+        // (item 2030, the owner's 「棉被會蓋到鬍子以上一點」: the quilt up to just under his nose; each shake slips it a little further down off his face, and he
+        // pulls it up there again (game/staff/sleepQuilt's slipOf). From here on turned back over itself as he comes up out of it)
+        bd.lie = 1; bd.legs = 1; ff.cover = 1; ff.turned = 1; bd.slip = slipOf(shookOf(bd))
         let wasOver = 0
         const lyingUp = !!BOSS_RESTLESS.now
         if (lyingUp) {
           // (item 1635, the owner's 「……且睡覺容易失眠。」: lying awake (game/staff/bossWorry, restlessTick): over onto his side and back far
           // more often than asleep, a sigh or a word of it where his Zz would rise, up on his elbows a while (the quilt slipped down off his
           // chest with him) and back down; asleep at last, on his back, his Zz from then)
-          const beat = restlessTick(dt, TOSS_DEV.off || stirUp(bd) > 0 || performance.now() < (bd.shake ?? 0))
+          const beat = restlessTick(dt, TOSS_DEV.off || performance.now() < Math.max(bd.stir ?? 0, bd.shake ?? 0))
           if (beat === 'sigh') { setSleepSay({ text: BOSS_RESTLESS.said.text, key: BOSS_RESTLESS.said.key }); sleepSayUntil.current = BOSS_RESTLESS.said.until }
           else if (beat === 'asleep') { BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now(); setLyingAwake(false); setAsleep(true); bd.toss = undefined }
-          if (BOSS_RESTLESS.now) ff.cover = Math.min(ff.cover, 1 - (1 - ELBOWS_COVER) * Math.min(1, elbowsPose(BOSS_RESTLESS.now, EL_POSE).up))
+          if (BOSS_RESTLESS.now) ff.cover = 1 - (1 - ELBOWS_COVER) * Math.min(1, elbowsPose(BOSS_RESTLESS.now, EL_POSE).up)
           const rt = BOSS_RESTLESS.toss
           if (rt) wasOver = rollAt(rt.from, rt.to, rt.t, RESTLESS_TOSS)
         } else {
           // (item 1569, the owner's 「然後老闆睡眠時，會翻身說夢話。」: now and then over onto his side and back, and a few words in his sleep
           // (game/staff/sleepTurn); not as he's shaken or stirs, nor a word as he's turning)
           const ts = bd.toss ??= tossStart(Math.random(), Math.random(), Math.random())
-          const still = !TOSS_DEV.off && stirUp(bd) === 0 && performance.now() >= (bd.shake ?? 0)
+          const still = !TOSS_DEV.off && performance.now() >= Math.max(bd.stir ?? 0, bd.shake ?? 0)
           if (TOSS_DEV.talk) { TOSS_DEV.talk = 0; ts.talk = 0; ts.t = Math.max(ts.t, TOSS.move) }
           tossOn(ts, dt, still, Math.random())
           const words = talkOn(ts, dt, still && ts.t >= TOSS.move, Math.random(), Math.random(), langNow())
@@ -5249,7 +5392,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       } else if (bd.phase === 'awake') {
         // (item 750: sat up, the quilt back, rubbing his eyes: asked (a click on him, the shop wanting him), up he gets and on with the rise
         // from its stand; asked nothing for AWAKE_WAIT_MS, he lies back down)
-        bd.lie = SIT_LIE; bd.legs = 1; ff.cover = COVER_SIT
+        bd.lie = SIT_LIE; bd.legs = 1; ff.cover = COVER_SIT; bd.slip = 0
         const nowA = performance.now(), asked = BOSS_BED.wanted || BOSS_BED.callAt > (bd.awakeAt ?? 0)
         if (asked) { bd.phase = 'rise'; bd.t = RISE_S.sit; bd.sitOnly = false }
         else if (sleepsAgain(bd.awakeAt ?? nowA, nowA, false)) {
@@ -5258,11 +5401,13 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         }
       } else if (bd.phase === 'relie') {
         // (item 750: back down onto his back, the quilt pulled up over him, and asleep again; wanted on the way down, up he sits again)
+        // (item 2030: with the quilt's fold in his hands all the way, as he sat up out of it (coverSat): left at his lap till he'd lain down, his arms were drawn out to it half as
+        // long again)
         bd.t += dt
         const beat = relieBeat(bd.t)
         if (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since) { bd.phase = 'rise'; bd.t = 0; bd.sitOnly = false }
-        else if (beat.phase === 'lie') { ff.cover = COVER_SIT; bd.legs = 1; bd.lie = SIT_LIE + (1 - SIT_LIE) * easeIO(beat.k) }
-        else if (beat.phase === 'cover') { bd.lie = 1; bd.legs = 1; ff.cover = COVER_SIT + (1 - COVER_SIT) * easeIO(beat.k) }
+        else if (beat.phase === 'lie') { const down = easeIO(beat.k); ff.cover = coverSat(1, 1 - down); bd.legs = 1; bd.lie = SIT_LIE + (1 - SIT_LIE) * down }
+        else if (beat.phase === 'cover') { bd.lie = 1; bd.legs = 1; ff.cover = coverSat(1 - easeIO(beat.k), 0) }
         else { bd.lie = 1; bd.legs = 1; ff.cover = 1; bd.phase = 'sleep'; bd.toss = undefined; bd.wakeRoll = 0; BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now(); setAsleep(true) }
       } else if (bd.phase === 'waking') {
         // (item 1568, the owner's 「起床瞬間要有合適的動畫」: woken of a morning (it was the quilt thrown back and up he sat in 0.9 s, his eyes open
@@ -5277,10 +5422,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         }
         const wb = wakeBeat(bd.t, !!bd.wakeRush)
         bd.legs = 1; bd.lean = 0; bd.bow = 0
-        const slept = stirCover(stirUp(bd) / STIR_LIFT)
-        if (wb.phase === 'open') { bd.lie = 1; ff.cover = slept }
+        if (wb.phase === 'open') { bd.lie = 1; ff.cover = 1 }
         else if (wb.phase === 'sit') {
-          ff.cover = Math.min(1 - (1 - COVER_SIT) * quiltBack(wb.k), slept)
+          // (item 2030: turned back off his face to his chest, and falling to his lap as he comes up out of it)
+          ff.cover = coverSat(quiltBack(wb.k), sitUp(wb.k))
           bd.lie = 1 - (1 - SIT_LIE) * sitUp(wb.k)
         } else if (wb.phase === 'stretch') {
           bd.lie = SIT_LIE; ff.cover = COVER_SIT
@@ -5299,10 +5444,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           // (the quilt thrown back off him first, as he lies, then up he sits (item 631, the owner's 「睡覺動畫有破綻」: he sat up as it was
           // thrown back, through it, his arms and his shirt out through its top))
           // (items 1110, 1111: the quilt pushed down to his lap, then up he sits about his middle, his legs along the futon under it)
-          // (item 1398: up from his stir's top as he wakes (wakesUp leaves it be), the quilt not back up over his chin first)
-          ff.cover = Math.min(1 - (1 - COVER_SIT) * easeIO(Math.min(1, beat.k / 0.45)), stirCover(stirUp(bd) / STIR_LIFT))
+          // (item 2030: from as far down off his face as it had slipped (bd.slip, below), turned back to his chest, falling to his lap as he comes up)
+          const up = easeIO(Math.max(0, (beat.k - 0.45) / 0.55))
+          ff.cover = coverSat(easeIO(Math.min(1, beat.k / 0.45)), up)
           bd.legs = 1
-          bd.lie = 1 - (1 - SIT_LIE) * easeIO(Math.max(0, (beat.k - 0.45) / 0.55))
+          bd.lie = 1 - (1 - SIT_LIE) * up
         } else if (beat.phase === 'stand') {
           // (items 1110, 1111: the quilt thrown back, leant forward, his legs drawn in under him as he comes up off it, his glasses on again)
           // (item 1475: wanted as he got onto it, from where he was and as he was: `riseFrom`)
@@ -5420,7 +5566,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       setSay({ text: grillLineText(SELF_GRILL.say, SELF_GRILL.fish, Math.random(), lang), key: Date.now() })
       SELF_GRILL.say = null
     }
-    let act: Phase['act'] | 'taste' | 'drink' | 'hold' | 'dab' | 'pierce' | 'wipe' | 'book' | 'look' | 'stretch' | 'cord' | 'lids' = ph.act
+    let act: Phase['act'] | 'taste' | 'drink' | 'hold' | 'dab' | 'pierce' | 'wipe' | 'book' | 'look' | 'stretch' | 'cord' | 'lids' | 'bow' = ph.act
     // (item 652: stood where he was put, not at his fire: no tongs, no fan, no walk of his round from there; he looks about, waves, or has his
     // phone out as his round comes to it)
     if (away.current && (act === 'tongs' || act === 'fan' || act === 'walk' || act === 'run')) act = 'idle'
@@ -5517,6 +5663,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     kk.was = driving
     // (item 1836: at his place by the hood's cord with nothing else of his on; he sets out for it once his fan's not in his hand nor on its way)
     const cordFree = !edit && !bedOn && !asideTo && !carry.current && !sit.current && !away.current && !OWNER_OUT.on && Math.hypot(s.x, s.z) < 0.05
+    // (item 2023: a customer kept waiting seen to from where he stands (guestbar/calmRun): a bow to them, how far into it he is, his round held meanwhile; or a word, a hand up to them)
+    const facesThem = !edit && !bedOn && !asideTo && !carry.current && !sit.current && !driving && !ask && !OWNER_OUT.on, bows = facesThem ? ownerCalmT('sorry') : -1, hails = facesThem ? ownerCalmT('greet') : -1
     // (no longer walked by the keys: the gates no longer swing for him (item 802))
     // (item 1204: but out to a cat at the door and back in, the first counter's gate swings for him as he comes to it; and where he is, for the
     // cat (guestbar/strayCat: it sees him coming, and he's not one of those passing it))
@@ -5606,6 +5754,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         if (want !== null && g.k > 0) want += alongWay(want, g.way) * g.k * headingThrough(want, g.way)
       }
       const r = eyes ? driveStep(kk, s.yaw, dt) : driveToward(want, s.yaw, dg, dt)
+      const faced = s.yaw
       s.yaw = r.yaw
       const here = kitchenDeep(m, s.x, s.z)
       const may = (x: number, z: number) => onRound(x, z) || onGate(m, x, z, here) || !!BOSS_BED.clear?.(par.localToWorld(DRIVE_V.set(x, 0, z)))
@@ -5651,6 +5800,23 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           if (!GATE_TURNS[0].by.has(BOSS_TURN_ID) && !GATE_TURNS[0].waits.has(BOSS_TURN_ID)) kt.side = 0
         }
       }
+      // (item 2026: and at the second, which swings out only, come at from the floor: drawn open by his own hand, a step up to it for that and back again along with it, the keys waiting on it meanwhile)
+      const L1 = GATE_LINES[1], kd = keysDraw.current
+      if (L1) {
+        const b = par.localToWorld(SUCK_B.set(nx, 0, nz)), out = -((b.x - L1.x) * L1.lx + (b.z - L1.z) * L1.lz) / GRILL_SCALE, u = ((b.x - L1.x) * L1.ax + (b.z - L1.z) * L1.az) / GRILL_SCALE
+        const now = performance.now(), on = kd.at > 0 && now - kd.at < 250, coming = comesUp(kd.near, -out, u, dt) && out > 0 && Math.abs(u) * GRILL_SCALE <= L1.half
+        // (how far round from square to it he is; through his own eyes he looks where he will)
+        const square = facesGate(L1), parYaw = Math.atan2(par.matrixWorld.elements[8], par.matrixWorld.elements[10])
+        const at = on || coming ? atGate(1, m, on ? kd.to : out, -1, dt, byLine(b, eyes ? square : faced + parYaw, L1, GRILL_SCALE)) : null
+        if (at?.hold) {
+          if (!on) { kd.to = out; kd.along = u }
+          kd.at = now
+          standsAt(kd, b.set(L1.x + (L1.ax * kd.along - L1.lx * kd.to) * GRILL_SCALE, 0, L1.z + (L1.az * kd.along - L1.lz * kd.to) * GRILL_SCALE), L1, GRILL_SCALE, at)
+          par.worldToLocal(b)
+          nx = b.x; nz = b.z
+          if (!eyes) s.yaw = turnEase(faced, square - parYaw, dt, 8)
+        } else kd.at = 0
+      }
       // (item 1950: at what he can't get by, stood still at it)
       if (heldStill(stopped, nx, nz, r.dx || r.dz ? Math.atan2(r.dx, r.dz) : NaN, dt) || still) { nx = stopped.x; nz = stopped.z }
       if (still) { s.x = stopped.x; s.z = stopped.z }
@@ -5666,7 +5832,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     } else if (ask) {
       // (the nearest he can come to it: on the aisle, by way of the notch's mouth; with no aisle given, along his walk's line, not behind it)
       let goal: [number, number]
-      if (aisle) {
+      if (BOSS_TASTE.brought && !drinking) goal = [0, 0]
+      else if (aisle) {
         const [mx, mz] = aisle.mouth, [ax, az] = aisle.dir
         const k = Math.max(aisle.range[0], Math.min(aisle.range[1], (ask.x - mx) * ax + (ask.z - mz) * az))
         goal = [mx + ax * k, mz + az * k]
@@ -5711,6 +5878,12 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (and when he's done, he runs back to his place and starts his round again from there)
       const runIx = ROUNDS.findIndex((x) => x.act === 'run')
       s.phase = runIx >= 0 ? runIx : 0
+    } else if (bows >= 0) {
+      // (item 2023: round to them and half a step back, then the bow (below); round and in to his fire again after)
+      turnTo(s, bows < BOW_LEN + OWNER_TURN_S - 0.25 ? toThem(m, s.x, s.z) : 0, dt, 8)
+      if (aisle) bowStep(s, aisle.mouth, bows, dt)
+      s.t = Math.max(0, s.t - dt)
+      act = 'bow'
     } else if (grill && OWNER_GRILL.on && m.parent) {
       // (a piece in his hands, the board to the fire or the fire to the plating place: stood where the carry has him in the notch, turned to
       // it, leaning in as he reaches and sets it)
@@ -5750,7 +5923,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       pullPose(p.t, PULL_NOW)
       if (p.cut > 0) {
         const k = 1 - THREE.MathUtils.smoothstep(p.cut, 0, CORD_CUT_S)
-        PULL_NOW.up *= k; PULL_NOW.drawn *= k; PULL_NOW.tall *= k; PULL_NOW.turn *= k; PULL_NOW.look *= k
+        PULL_NOW.up *= k; PULL_NOW.drawn *= k; PULL_NOW.turn *= k; PULL_NOW.look *= k
         PULL_NOW.held = false; PULL_NOW.done = p.cut >= CORD_CUT_S
       } else if (!p.clicked && p.t >= PULL_CLICK) {
         p.clicked = true
@@ -5968,7 +6141,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1264: where he is (last frame's, as drawn), and whether he's in the shop and his own just now, for a word with his staff with the
     // shop shut (staff/closedTalk's): not at his futon, the bath, the shrine or the till's seat on his way, not out to a cat, not carried, not
     // out on a job (another figure of him walks it), not in the editor)
-    OWNER_AT.x = m.matrixWorld.elements[12]; OWNER_AT.y = m.matrixWorld.elements[13]; OWNER_AT.z = m.matrixWorld.elements[14]; OWNER_AT.act = act
+    OWNER_AT.x = m.matrixWorld.elements[12]; OWNER_AT.y = m.matrixWorld.elements[13]; OWNER_AT.z = m.matrixWorld.elements[14]; OWNER_AT.act = act; OWNER_AT.yaw = Math.atan2(m.matrixWorld.elements[8], m.matrixWorld.elements[10])
     // (item 1347, the owner's 「老闆在閒置時一直在擦桌子?」: the board wants wiping once it's been used, something on it or the shop open (his
     // second cook at it); his wiping (what he's doing in the end, at the board: not taken off it to his futon, a carry, a word) sees it clean,
     // three rounds of his cloth, and it's left be till it's used again)
@@ -6051,8 +6224,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const futonIn = bedOn && ff.on && ff.held > 0
     const [jw, jh] = futonIn ? [1, 1] : jelly((performance.now() - BOSS_FACE.at) / 1000), wide = (2 - squash) * (1 + (jw - 1) * (1 - firm) * loose)
     b.scale.set(wide, squash * (1 + (jh - 1) * (1 - firm)), wide)
-    // (item 1836: a dip at the knees, up on his toes to the hood's cord, and down with it as he draws it)
-    if (act === 'cord') { b.scale.y *= 1 + PULL_NOW.tall; b.scale.x = b.scale.z = wide * (1 - PULL_NOW.tall * 0.5) }
     // (item 1225: bent a little to his cook table reaching out over it for the plate or putting it back; walked with upright; item 1430: and
     // over the door's steps as upright without it, called in before he's got to it: leant in, his front's in the step before him)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && ((!!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) || onSteps > 0)
@@ -6063,7 +6234,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // the more so hurrying)
     const leanUp = futonIn ? -STAIR_LOAD.lean * stairCarry : 0
     // (item 1972: bent over the ledge a little at the seasonings' lids)
-    const lean = act === 'lids' ? 0.14 : leanUp ? lean0 * (1 - stairCarry) : lean0
+    // (item 2012: and at the fire no further than he may be in all)
+    const lean = act === 'lids' ? 0.14 : leanUp ? lean0 * (1 - stairCarry) : grill && !bedOn ? Math.min(lean0, LEAN.hearth) : lean0
     // (item 1827: nor what he's acting out leant him last frame)
     b.rotation.x -= stairLeant.current + actLeant.current
     actLeant.current = 0
@@ -6102,7 +6274,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1569: rolled about his length only as he's turned over asleep (below))
     b.rotation.y = 0
     // (item 1475: none of him under the quilt to lift it, but as he lies there (below))
-    QUILT_UNDER.breath = 0; QUILT_UNDER.stir = 0
+    const Q = QUILT_UNDER
+    Q.sit = 0; Q.heave = 0; Q.face = 0; Q.roll = 0; Q.slip = 0; Q.shakes.fill(Infinity)
     // (item 1616: bare-headed in his nightwear (item 1568), lain flatter and lower (layFromHead's LIE_BARE))
     const bare = DRESS.yukata, tilt = lieTiltOf(bare)
     // (item 1475: his breath asleep (below), eased in as he falls asleep and out as he wakes, 3 a second: put straight in and out, as he woke
@@ -6139,12 +6312,23 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // (back on it by then: none left over for a rise later, from its start)
         if (bd.wakeRoll && bd.t >= 0.6 && (bd.phase === 'waking' || bd.phase === 'rise')) bd.wakeRoll = 0
         tossRoll = side * over * TOSS.roll * flat
-        b.rotation.y = tossRoll
+        // (item 2030, the owner's 「在搖醒老闆的時候，棉被被拉動的樣子很怪」: shaken, his shoulders rock over and back and settle (game/staff/sleepQuilt's
+        // shoulderRock), his head a moment behind them, the quilt after them; it was a tremble of all of him, 7 a second, on and off)
+        shookOf(bd)
+        let rocked = 0, behind = 0
+        for (const t of SHOOK) { rocked += shoulderRock(t); behind += shoulderRock(t - HEAD_LAG.s) }
+        b.rotation.y = tossRoll - SHAKE.roll * rocked
         turn = side * faceTurn(over, SLEEP_TURN) * flat - tossRoll
+        Q.sit = Math.max(0, Math.min(LAP.sat, Math.PI / 2 - lieTiltOf(true) - th))
+        Q.face = -(turn + tossRoll); Q.roll = -tossRoll
+        for (let i = 0; i < SHOOK.length; i++) Q.shakes[i] = SHOOK[i]
+        // (slipped down off his face, it's back with the rest of it as it's put back to his lap)
+        Q.slip = (bd.slip ?? 0) * THREE.MathUtils.clamp((ff.cover - COVER_SIT) / (1 - COVER_SIT), 0, 1)
+        turn += SHAKE.roll * HEAD_LAG.of * (rocked - behind)
         if (parts.hips) parts.hips.rotation.x = -(Math.PI / 2 - th) * legs
         const c = Math.cos(th), sn = Math.sin(th)
         b.position.z = legs * (-hipJ.y - (-hipJ.y * sn + hipJ.z * c))
-        b.rotation.z = performance.now() < (bd.shake ?? 0) ? Math.sin(T * 42) * 0.08 : 0
+        b.rotation.z = SHAKE.sway * rocked
         // (item 1475: and up off the futon by as much as has none of him in it, sitting down and lying back (layFromHead's lieLift); asleep,
         // by as much again as his breath swells him down into it)
         // (item 1569: and heaved up a little as he goes over, the quilt with him)
@@ -6181,8 +6365,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           b.scale.z *= 1 + WAKE_SIT.squash * 0.5 * g
           nod = WAKE_SIT.tuck * elbows.gather
         }
-        // (item 1475: what's under the quilt, for its middle to go up and down with (game/staff/sleepQuilt's quiltRiseBy))
-        QUILT_UNDER.breath = br; QUILT_UNDER.stir = bd.phase === 'sleep' ? stirUp(bd) / STIR_LIFT : 0
+        // (item 1475: what's under the quilt, for its middle to go up and down with)
+        Q.heave = CHEST_BY_BREATH * br
+        quiltAs(QUILT_NOW, ff.cover, ff.turned, ff.fold, Q)
       } else if (bend) {
         // (item 1455, the owner's 「不准穿模」: up on the front of his round foot as he's bowed, by as much as has it on the floor (bossGait's
         // footLift, as leant into his run, item 1441), his bob's if that's more: bowed about its middle, its front went 5.6 to 5.9 cm into the
@@ -6219,6 +6404,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         turn = -HEAD_TO * Math.atan2(Math.sin(s.yaw - ct.yaw), Math.cos(s.yaw - ct.yaw)) * c
       }
     }
+    // (item 2023: bowing to a customer kept waiting; or his head round to one as he says a word to them, a nod with it)
+    if (act === 'bow') nod = bowBody(b, parts.hips, hipJ, bows, Math.hypot(s.x, s.z))
+    else if (hails >= 0 && !moving) { const h = hailHead(hails, toThem(m, s.x, s.z) - s.yaw); nod += h.nod; turn += h.turn }
     // (item 1827, the owner's 「3D 人物，表情變化不太明顯，請做得活潑一點」: what's come over him acted out (game/staff/moodCues' bossCue,
     // data/moodActs), the whole of him with his face, as his staff's is: glad of the money in, cross telling one of them off, in a flurry as a customer
     // near him complains, in tears over the debt, jumping at the thunder. Over whatever he's at, as far as that leaves him room (his hands stay at
@@ -6234,7 +6422,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (on the waiting bench the wall's right behind him, as those waiting)
       ACT_ROOM.near = BOSS_BENCH.k >= 0 ? 0 : sat ? BESIDE : 1
       ACT_ROOM.wide = moving ? 0 : 1
-      ACT_ROOM.body = bedOn || act === 'stretch' || act === 'cord' ? 0 : work || sat ? 0.35 : moving ? 0.7 : easy ? 0.8 : 1
+      ACT_ROOM.body = bedOn || act === 'stretch' || act === 'cord' || act === 'bow' ? 0 : work || sat ? 0.35 : moving ? 0.7 : easy ? 0.8 : 1
       ACT_ROOM.up = ACT_ROOM.body < 0.7 || loose < 0.9 ? 0 : ACT_ROOM.body
       ACT_ROOM.r = ACT_ROOM.l = handsFree.current && !sat && loose > 0.9 ? 1 : 0
       ACT_ROOM.spin = ACT_ROOM.body === 1 && ACT_ROOM.r ? TO_SIGHT.stand : 0
@@ -6308,7 +6496,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       const own = parts.tongs?.parent, F = REST_FOR
       const far = own && lieAt(own, REST_AT, REST_Q) ? Math.hypot(REST_AT.x, REST_AT.z) : Infinity
       REST_IS.near = far < (ts.move ? REST_HAND.on : REST_HAND.reach)
-      F.at = act === 'idle' && waits ? waits : act
+      F.at = act === 'idle' && waits ? waits : act === 'bow' ? 'idle' : act
       F.duty = onDuty; F.closing = closing
       F.has = ts.at === 'hand'; F.takes = ts.move === 'up'
       F.other = TORCH.who === 'owner' || OWNER_OUT.on
@@ -6332,7 +6520,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         rh.turn = Math.atan2(REST_AT.x - s.x, REST_AT.z - s.z) * REST_HAND.turn
       }
       // (what the floor's jobs wait for as they ask for him: his hands empty, or he's not to be seen here)
-      OWNER_DUE.clear = !REST_IS.seen || (tongsDone(ts) && !OWNER_GRILL.toDo && !fs.move && fs.at !== 'hand' && !cordPull.current && act !== 'lids')
+      OWNER_DUE.clear = !REST_IS.seen || (tongsDone(ts) && !OWNER_GRILL.toDo && !fs.move && fs.at !== 'hand' && !cordPull.current && act !== 'lids' && act !== 'bow')
     }
 
     // ---- (item 1829, the owner's 「目前的動作太過拘束、死板，尤其是正在燒烤的時候」) what he acts out over it (staff/bossActing): the whole of him first, before
@@ -6344,7 +6532,12 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     ACTS_NOW.tongs = ts.at === 'hand' && !ts.move
     ACTS_NOW.feels = showing
     ACTS_NOW.fanning = fs.at === 'hand' && !fs.move
+    // (item 2026: at a door, his hand on it; up the stair and down it; over the cat with its supper; up to the hood's cord; at his phone)
+    ACTS_NOW.said = bedOn ? doorWalk.current?.act ?? stairSaid ?? (bd.phase === 'cat' && catTrip.current && crouchOf(catTrip.current.t, catTrip.current.order) > 0.6 ? FEEDS : null)
+      : act === 'cord' && cordPull.current && !cordPull.current.cut ? pullActs(cordPull.current.t)
+        : act === 'phone' && cell.k > 0.5 && !cell.laid ? (cell.does.ear > 0.5 ? CALLS : SWIPES) : null
     const a = bossActs(acts, act, ACTS_NOW, edit ? 0 : dt), rest = acts.rest.id, acted = !atEase(acts.player)
+    if (bedOn) unbent(ACTS_NOW.said?.id, a)
     if (acted && !ownEyes()) {
       layBodyActing(a, b, null)
       actLeant.current += a.nod + a.bend * 0.6
@@ -6583,6 +6776,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       palm.current ??= drawnCentre(root, parts.handR)
       palmL.current ??= drawnCentre(root, parts.handL)
       lidsLie()
+    } else if (act === 'bow') {
+      bowHands(R, L, bows)
     } else if (act === 'wave') {
       const w = Math.sin(s.t * 9)
       R.set(0.02 + w * 0.04, 0.32, 0.06)
@@ -6599,7 +6794,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (item 1475: lying back, down at his sides toward the mattress as he goes (his own frame's back) and out from them first (HAND_LIE):
       // as they hung, at his sides under the quilt's slope, they came up through its top; let straight down, into his round sides)
       if (bedOn && bd.lie > 0) {
-        const out = HAND_LIE.out * THREE.MathUtils.smoothstep(bd.lie, 0, 0.5), back = HAND_LIE.back * bd.lie
+        const out = handsOut(bd.lie), back = HAND_LIE.back * bd.lie
         R.x += out; L.x -= out; R.z -= back; L.z -= back
       }
       // (item 1568: waking, his hands pressed down by his hips as he comes up (propped on them), and up over his head as he stretches,
@@ -6625,6 +6820,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       if (bedOn && tossRoll) { counterRoll(R, HAND_HANG_R, tossRoll); counterRoll(L, HAND_HANG_L, tossRoll) }
       hang = true
     }
+    // (item 2023: the hand without the tongs up to a customer kept waiting as he says a word to them)
+    if (hails >= 0 && !moving && act !== 'bow' && hailHand(hails, L)) { wantL = NaN; hang = false }
     // (item 1204: out with the cat, his hands where his beats have them (catPalms); item 1225: the plate in both of them, from taking it off his
     // table till he's put it down before the cat, and from taking it up again till it's down on his table again (walking with nothing in his
     // hands, they're his walk's own); aimed in the world, the bones put for them (palmAt))
@@ -6636,8 +6833,14 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     PLATE_HELD.on = false
     // (item 1851: down by the cat, his arms reach all the way to his hands: scene/people/sleeves)
     // (item 1954: and at the till's phone, on its marble)
-    const armsOut = bedOn && trip && bd.phase === 'cat' ? easeIO(crouchOf(trip.t, trip.order)) : atCounter?.arm ?? 0
-    reachArm(parts.handR, act === 'lids' ? LIDS_LIE.R.k : armsOut); reachArm(parts.handL, act === 'lids' ? LIDS_LIE.L.k : armsOut)
+    // (item 2030: his hands to the quilt, and to it at his lap as he sits in it: his arms out to them there, under it as he lies)
+    const onQuilt = bd.hold = bedOn && ff.on ? THREE.MathUtils.clamp((bd.hold ?? 0) + (holdsQuilt(bd, ff.cover) ? dt / HANDS.reach : -dt / HANDS.let), 0, 1) : 0
+    const atLap = onQuilt > 0 && ff.turned ? lapOf(ff.cover) : 0
+    if (onQuilt > 0) { palm.current ??= drawnCentre(root, parts.handR!); palmL.current ??= drawnCentre(root, parts.handL!) }
+    const armsOut = bedOn && trip && bd.phase === 'cat' ? easeIO(crouchOf(trip.t, trip.order)) : onQuilt > 0 ? onQuilt * crestOf(ff.cover, ff.turned ? 1 : 0) : atCounter?.arm ?? 0
+    // (item 2012: and his right on the front door's leaf, a short arm to it as well)
+    const doorArm = bedOn ? easeIO(trip?.gate?.hand ?? 0) : 0
+    reachArm(parts.handR, act === 'lids' ? LIDS_LIE.R.k : Math.max(armsOut, doorArm)); reachArm(parts.handL, act === 'lids' ? LIDS_LIE.L.k : armsOut)
     if (bd.phase !== 'cat') CAT_FEED.rubbing = false
     if (bedOn && trip && parts.handR && parts.handL && (bd.phase === 'toCat' || bd.phase === 'cat' || bd.phase === 'back')) {
       palm.current ??= drawnCentre(root, parts.handR)
@@ -6657,11 +6860,18 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (item 1364: his futon taken up and carried: his palms on its far end low down either side, on their way out to it round its side as
       // he takes it up (futonHeld), the bones put for them; nothing of his walk's swing, his hands are full)
       if (futonHands) { palmAt(parts.handR, palm.current, FH_R, R); palmAt(parts.handL, palmL.current, FH_L, L) }
+      // (item 2030: his hands on the quilt (holdsQuilt): out from under it round its edge and hold of it there, on its fold as it's turned back off him; up
+      // off it as he stretches)
+      if (onQuilt > 0) {
+        const k = onQuilt * onQuilt * (3 - 2 * onQuilt), wb = bd.phase === 'waking' ? wakeBeat(bd.t, !!bd.wakeRush) : null
+        const w = holdW(k, atLap) * (wb?.phase === 'stretch' ? 1 - wakeStretchUp(wb.k) : 1), on = BOSS_BED.futon.obj
+        palmOnQuilt(on, QUILT_NOW, parts.handR, palm.current, -1, k, w, R); palmOnQuilt(on, QUILT_NOW, parts.handL, palmL.current, 1, k, w, L)
+      }
     }
     // (item 1452: through the bar's gates, and by what stands at them, his empty hands drawn in round his belly to before it (staff/ownerHands);
     // the plate, his futon, the till's bag: where those have them. Where he is this frame, and his right hand's side, the world's)
     const gh = gateHold.current, pw = m.parent?.matrixWorld.elements
-    if (catHands || futonHands) hang = false
+    if (catHands || futonHands || onQuilt > 0) hang = false
     if (pw) {
       const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), rx = pw[0] * cy - pw[8] * sy, rz = pw[2] * cy - pw[10] * sy, rl = Math.hypot(rx, rz) || 1
       // (item 1458: going over to his cook table for the cat's plate isn't on his way yet: drawn in before him, his hands were in it)
@@ -6710,12 +6920,12 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       overTo(R, reachFrom.current.r, reachT.current / reachS)
       overTo(L, reachFrom.current.l, reachT.current / reachS)
     }
-    const handRate = atCounter || reaching || act === 'lids' ? 1e3 : futonHands ? 1e3 : tieing ? (bd.t < 0.12 ? 20 : 1e3) : atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : catHands && PLATE_HELD.on ? 1e3 : tillHands || catHands ? 22 : 12
+    const handRate = atCounter || reaching || act === 'lids' ? 1e3 : futonHands || onQuilt > 0 ? 1e3 : tieing ? (bd.t < 0.12 ? 20 : 1e3) : atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : catHands && PLATE_HELD.on ? 1e3 : tillHands || catHands ? 22 : 12
     // (item 1452: a hand coming in, close on its way round his belly: eased after it at 12 it cut in through his side)
     const inR = hang ? 24 * closeOn(gh, true) : 0, inL = hang ? 24 * closeOn(gh, false) : 0
     // (item 1561: from where his act had it last frame, not from where his fan took it: kept apart (fanHand.own) while the fan has it)
     // (item 1829: at his fire off gently and settling from one thing to the next (fireActs' sprung): at their quickest in the first frame of it before)
-    const settling = grill && handRate === 12 && (act === 'hold' || act === 'dab' || act === 'pierce' || act === 'fan' || act === 'tongs' || act === 'idle')
+    const settling = grill && handRate === 12 && (act === 'hold' || act === 'dab' || act === 'pierce' || act === 'fan' || act === 'tongs' || act === 'idle' || act === 'bow')
     if (parts.handR) {
       // (item 1829: and as the fan's done with it, on from where it left it: with his hands wanted that's as soon as it's out of it, by its holder or his waist)
       // (item 1843: and as it's done at his tongs' rest)
@@ -6761,6 +6971,18 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       k.r.subVectors(parts.handR.position, k.r); k.l.subVectors(parts.handL.position, k.l)
       k.on = true
     }
+    // (item 2026: his hand on the stair's door, where it has it this frame: his own right hangs at his -x)
+    const onDoor = bedOn ? doorWalk.current : null
+    if (onDoor && onDoor.grip > 0 && parts.handR && parts.handL) {
+      palm.current ??= drawnCentre(root, parts.handR)
+      palmL.current ??= drawnCentre(root, parts.handL)
+      const his = (REST.R.x < 0) === (onDoor.side > 0)
+      DOOR_PIN.at.copy(onDoor.at); DOOR_PIN.k = onDoor.grip; DOOR_PIN.palm = his ? palm.current : palmL.current; DOOR_PIN.into = onDoor.into
+      pinHand(his ? parts.handR : parts.handL, DOOR_PIN)
+    }
+    // (and on the second gate's leaf as he draws it open: roasting/barGate has where)
+    const leafPin = onDoor ? undefined : (m.userData.pin as Pin | undefined)
+    if (leafPin && leafPin.k > 0) pinHand((leafPin.side > 0) === (REST.R.x > 0) ? parts.handR : parts.handL, leafPin)
     // (item 1233: the cloth on the board under his hand as he wipes it down (where his rounds have his hand going), its long side along the
     // board's, turned a little to and fro as it goes round; left lying there folded after, till the shop opens or something's put on it)
     // (item 1238: wiped as the shop's shut up too, the night's leaving (`open` true all through it): it was taken away with the shop open, his
@@ -6784,20 +7006,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         if (act === 'wipe') { const k = Math.sin(wc.a * 2) * WIPE_WORK; cl.scale.x *= 1 + k; cl.scale.z *= 1 - k * 0.6 }
       }
     }
-    // (item 1213: his bag and the money in his hand at the till, where his palms now are)
-    tillHeld(tr, tillHands, s.yaw)
     // (item 1225: the plate in his hands, the fish on it; or put back on his table)
     catPlateHeld(camera, open)
-    // (where his hands are, for what he carries: between his two palms as they're drawn (the hands' bones aren't on them: drawnCentre))
-    if (grill && parts.handR && parts.handL) {
-      parts.handR.updateWorldMatrix(true, false); parts.handL.updateWorldMatrix(true, false)
-      palm.current ??= drawnCentre(root, parts.handR)
-      palmL.current ??= drawnCentre(root, parts.handL)
-      parts.handR.localToWorld(OWNER_GRILL.hand.copy(palm.current))
-      OWNER_GRILL.fingers.copy(OWNER_GRILL.hand)
-      OWNER_GRILL.holdTool?.()
-      OWNER_GRILL.hand.add(parts.handL.localToWorld(HAND_AT.copy(palmL.current))).multiplyScalar(0.5)
-    }
+    if (grill) carriedAt()
     // ---- (item 1561) his fan, at his waist, in his hand at the fire, or on its way between them and its holder, his right hand with it
     // on its way (staff/bossFanPose): after where his hands are for what he carries (OWNER_GRILL.hand) is taken, so a piece taken up off the
     // fire as he puts his fan down goes to where his hand's coming to, not off toward his waist
@@ -6877,6 +7088,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     rh.mv = ts.move; rh.mt = ts.t
     // ---- (item 1951) his phone in his right hand and his other's finger at its screen, over wherever they'd be otherwise; at his ear on a call
     if (phoning && parts.handR && parts.handL) cellHands(cell, cell.laid ? 'counter' : 'stand', parts.handR, parts.handL, parts.head, (parts.head?.userData.nod as { neck: number[] } | undefined)?.neck)
+    // ---- (item 2012) his hands no further off than a short arm goes, his body after them; what's in them below, where they are now
+    // (at the fire one hand's out over it, the other as he holds it before his chest: that's no reason to stay back)
+    short.own[0] = grill && !moving && (tongsAim || act === 'dab' || act === 'tongs')
+    short.into = (onDoor?.grip ?? 0) > 0 ? onDoor!.into : leafPin?.into ?? null
+    HIS_NOTCH.x = s.x; HIS_NOTCH.z = s.z; HIS_NOTCH.yaw = s.yaw
+    applyReach(short, dt, (onDoor?.grip ?? 0) > 0 || (leafPin?.k ?? 0) > 0 ? AT_THE_DOOR : bedOn && (trip?.gate?.hand ?? 0) > 0.02 ? AT_THE_DOOR : atCounter ? SAT : (OWN_POSES.has(act) && !tillHands) || Math.abs(b.rotation.x) > 0.9 || onQuilt > 0 ? POSED : moving ? CARRYING : grill && !bedOn ? (act === 'cord' || act === 'lids' ? OVER_THE_LEDGE : AT_THE_FIRE) : AT_WORK)
+    // (item 1213: his bag and the money in his hand at the till, where his palms now are; item 2012: as what he carries and seasons with is, his arm no longer than it is)
+    tillHeld(tr, tillHands, s.yaw)
+    if (grill && !fs.move) carriedAt()
     // ---- what's in his hand: the tongs at the fire, the fan down the aisle; held at the right hand, swinging with it
     // (item 1829: its middle where its wrist, turned with what he acts out, has it)
     const hand = HAND_NOW.copy(REST.R)
@@ -7017,7 +7237,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           TONGS_POS.lerp(TONGS_G, e).setY(TONGS_POS.y + TONGS_BY.toss * Math.sin(Math.PI * e))
           TONGS_Q.slerp(WRIST_Q.setFromEuler(TONGS_ROT.set(TONGS_BY.tip, TONGS_BY.round, 0)), e)
         }
-        holdTongs(parts.tongs.parent, TONGS_M.compose(TONGS_POS, TONGS_Q, TONGS_ONE), act === 'hold' && TONGS_AIM.holding ? openOn(TONGS_AIM.rod) : acts.open, g.over <= 0)
+        // (item 2012: his arm short, his hand's back from where their teeth would have been at what he's after: held out to it from where the hand is, by their end)
+        holdTongs(parts.tongs.parent, tongsTo(parts.tongs.parent, TONGS_POS, TONGS_Q, dt, tongsAim && g.over <= 0, TONGS_M), act === 'hold' && TONGS_AIM.holding ? openOn(TONGS_AIM.rod) : acts.open, g.over <= 0)
       } else { g.held = false; restTongs() }
     }
     // (his uchiwa the one from the holder on the table, fanning with it just now (his fan drawn above, item 1561); and while it's on its way
@@ -7045,7 +7266,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (item 1347: stretched, his eyes half shut at its top, pleased after; looking round the shop, at ease, his eyes ahead of his turn (below))
       : act === 'stretch' ? (stretchUp(s.t) > 0.6 ? 'half' : s.t > STRETCH.down[1] ? 'happy' : 'idle')
       // (item 1836: intent on the hood's cord, pleased as it runs)
-      : act === 'cord' ? (cordPull.current?.clicked ? (cordPull.current.on ? 'happy' : 'idle') : 'focused') : 'idle'
+      : act === 'cord' ? (cordPull.current?.clicked ? (cordPull.current.on ? 'happy' : 'idle') : 'focused') : act === 'bow' ? bowsFace(bows) : 'idle'
     if (BOSS_FACE.face && now < BOSS_FACE.until) face = BOSS_FACE.face
     // (item 444: asleep, his eyes shut; worn out, or getting up off his futon, tired)
     const bedPhase = bed.current.phase
@@ -7113,16 +7334,23 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (parts.head && (puff || puffed.current)) { puffed.current = puff; parts.head.scale.set(1 + 0.045 * puff, 1 - 0.022 * puff, 1 + 0.018 * puff) }
     // (his moustache bobbing: with each breath, and up and down as he talks)
     if (parts.moustache) parts.moustache.position.set(tache.x, tache.y + Math.sin(T * 1.6) * 0.003 + (face === 'talk' ? 0.006 : face === 'talkWide' ? 0.012 : 0), tache.z)
+    // (item 2030: pressed down under the quilt, out again as it's off it)
+    pressTache(parts.moustache, tacheAt.current, bedOn && ff.on && bd.lie > 0.5 ? edgeShort(QUILT_NOW) : Infinity, dt)
     // (item 1274: his head nodded on his neck as he bows, his moustache with it; upright again otherwise)
     // (item 1827: thrown back, shaken and tipped with what he's acting out)
     // (item 1829: and round and down to what he's at, the most of it left out while he's acting something out; nodded and tipped with his work)
     // (item 1951: down to his phone's screen, over to it at his ear)
     const neckNow = phoning ? (parts.head?.userData.nod as { neck: number[] } | undefined)?.neck : undefined
     if (neckNow) cellHead(cell, neckNow, CELL_HEAD)
-    if (showing || acted || neckNow || Math.abs(acts.yaw) + Math.abs(acts.dip) > 1e-3) {
+    // (item 2002: up from what he's at to somebody come by him: round to them as far as it goes, and a nod)
+    const hd = OWNER_HEED, hdMs = performance.now()
+    hd.k += ((hdMs < hd.until ? 1 : 0) - hd.k) * (1 - Math.exp(-dt * 8))
+    const heeds = hd.k > 1e-3, hdA = heeds ? Math.atan2(hd.x - OWNER_AT.x, hd.z - OWNER_AT.z) - OWNER_AT.yaw : 0
+    const hdYaw = heeds ? Math.max(-HEED_MOST, Math.min(HEED_MOST, Math.atan2(Math.sin(hdA), Math.cos(hdA)))) * hd.k : 0, hdNod = heeds && hd.nod ? nodDip((hdMs - hd.at) / 1000 - 0.25) * 1.6 : 0
+    if (showing || acted || neckNow || heeds || Math.abs(acts.yaw) + Math.abs(acts.dip) > 1e-3) {
       const H = HEAD_SUM, look = showing ? 0.3 : 1
-      H.nod = (showing ? A.p.nod : 0) + (acted ? a.hn : 0) + acts.dip * look + (neckNow ? CELL_HEAD.nod : 0)
-      H.shake = (showing ? A.p.shake : 0) + (acted ? a.ht : 0) + acts.yaw * look
+      H.nod = (showing ? A.p.nod : 0) + (acted ? a.hn : 0) + acts.dip * look + (neckNow ? CELL_HEAD.nod : 0) + hdNod
+      H.shake = (showing ? A.p.shake : 0) + (acted ? a.ht : 0) + acts.yaw * look + hdYaw
       H.tip = (showing ? A.p.tip : 0) + (acted ? a.hs : 0) + (neckNow ? CELL_HEAD.tip : 0)
       nodHead(parts.head, parts.moustache, nod + H.nod, turn * (showing ? 1 - A.round : 1) + H.shake, -H.tip)
       const neck = (parts.head?.userData.nod as { neck: number[] } | undefined)?.neck
@@ -7137,6 +7365,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const bd = bed.current, now = performance.now()
     bd.shake = now + 380
     bd.struggle = now + 700
+    // (item 2030: each of the last three kept, for his shoulders and the quilt after them: shookOf)
+    bd.shook = [...(bd.shook ?? [-Infinity, -Infinity, -Infinity]).slice(1), now]
     if (BOSS_BED.wanted) { BOSS_BED.callAt = now; return }
     bd.shakes = shaken(bd.shakes ?? 0, bd.shakeAt ?? -1e9, now)
     bd.shakeAt = now

@@ -100,6 +100,8 @@ const THINGS: readonly { id: string; on: FilmKind; round?: boolean; above?: numb
   { id: 'dumpster', on: 'plastic' }, { id: 'recyclecart', on: 'plastic' }, { id: 'fooddrum', on: 'metal', round: true }, { id: 'menuboard', on: 'wood' },
   { id: 'stonelantern', on: 'stone' }, { id: 'catbox', on: 'wood' }, { id: 'yardcrates', on: 'plastic' }, { id: 'yardwall', on: 'stone' },
   { id: 'backsteps', on: 'stone' },
+  // (item 2032: the owner's scooter, beside the menu board)
+  { id: 'scooter', on: 'plastic' },
 ]
 /** (item 1976) the back door's canopy, on the map; (item 2011) and the roof over the recycling */
 const CANOPIES: readonly number[] = ['backdoor', 'yardroof'].map((id) => THINGS.findIndex((t) => t.id === id) + 1)
@@ -286,13 +288,13 @@ let CORNERS = new Float32Array(3 * 2048)
 type Stood = { m: THREE.Mesh; at: THREE.Matrix4 }
 const STOOD: Stood[][] = THINGS.map(() => [])
 /** what's solid of a piece and shown: not its ink lines, nor a box a pointer finds, nor what's see-through (item 2011: but for the yard's roof's clear sheets,
- * `userData.rainOn`: the rain comes down on them) */
+ * `userData.rainOn`: the rain comes down on them; item 2032: and a moving model's own shape as it stands, never drawn itself, is: `userData.rainShape`) */
 function solidOf(root: THREE.Object3D, each: (m: THREE.Mesh, pos: THREE.BufferAttribute) => void) {
   root.traverse((o) => {
     const m = o as THREE.Mesh
     if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || (m as THREE.InstancedMesh).isInstancedMesh || Array.isArray(m.material)) return
     const mat = m.material as THREE.Material, pos = m.geometry?.attributes.position as THREE.BufferAttribute | undefined
-    if (!pos || !mat?.visible || (mat.transparent && !m.userData.rainOn) || !mat.colorWrite || mat.side === THREE.BackSide) return
+    if (!pos || (!mat?.visible && !m.userData.rainShape) || (mat.transparent && !m.userData.rainOn) || !mat.colorWrite || mat.side === THREE.BackSide) return
     for (let a: THREE.Object3D | null = m; a && a !== root; a = a.parent) if (!a.visible) return
     each(m, pos)
   })

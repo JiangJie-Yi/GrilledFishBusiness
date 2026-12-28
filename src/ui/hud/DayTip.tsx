@@ -18,8 +18,8 @@ export function DayTip({ lang, tip, onGo, onLater }: { lang: Lang; tip: TipId
     grill: [t('自己烤一條魚', '自分で魚を焼く', 'Grill a fish yourself'),
       t('打烊時哪個視角都能動手：噴燈點炭、夾魚上火、撒鹽', '閉店中はどの視点でも：炭に火、魚をのせ、塩をふる', 'While shut, from any view: light the coals, fish on, salt'),
       t('去灶台', '炉端へ', 'To the grill')],
-    altar: [t('供一杯御神酒', '御神酒を供える', 'Offer sake at the shrine'),
-      t('神棚的供桌上點御神酒，供一杯，客人會多一些', '神棚の御神酒を押して一杯、客が少し増える', 'Click the sacred sake on the shrine: a few more customers'),
+    altar: [t('供一瓶清酒', '日本酒をお供えする', 'Offer sake at the shrine'),
+      t('點神棚的御神酒，用一瓶清酒：客人、點單、氣氛都變好', '神棚の御神酒を押して日本酒を1本、客も注文も雰囲気も上向く', 'Click its flask, one bottle: more guests, orders and cheer'),
       t('去神棚', '神棚へ', 'To the shrine')],
     rating: [t('看看客人怎麼說', 'お客さんの声', 'What customers say'),
       t('點左上角的招牌，看星數與客人的留言', '左上の看板を押すと星と口コミ', 'Click the sign top left: stars and reviews'),
@@ -33,6 +33,9 @@ export function DayTip({ lang, tip, onGo, onLater }: { lang: Lang; tip: TipId
     window: [t('看看牆上的圓窗', '丸窓を眺める', 'Look at the round window'),
       t('白天有竹影，入夜換成月光與飄浮的塵埃', '昼は竹の影、夜は月明かりと舞う塵', 'Bamboo shadows by day, moonlight and drifting dust by night'),
       t('去圓窗', '丸窓へ', 'To the window')],
+    dishes: [t('試做五道新菜', '新しい料理を五つ試す', 'Try five new dishes'),
+      t('伊勢龍蝦、喜知次先到庫存叫貨，再按「試做新菜」', '伊勢海老ときんきは在庫で仕入れ、「新しい料理を試作」へ', 'Order the lobster and kinki, then “Try the new dishes”'),
+      t('去廚房', '厨房へ', 'To the kitchen')],
   }
   const [title, hint, go] = line[tip]
   return (

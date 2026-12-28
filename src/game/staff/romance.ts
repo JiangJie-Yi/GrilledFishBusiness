@@ -16,6 +16,8 @@
  *   and soon then (DATE_ROAD). A game from before it, or a pair with nothing of it known: by chance, as above.
  * - **At work**: a couple on the same day work a little quicker (TIE_PACE.dating), a little slower while they're at odds (TIE_PACE.spat).
  */
+import { actAt, stillActing, type Acting, type Motion } from './acting'
+import { CREW_MOTIONS } from './crewMotions'
 import { ADULT } from './nightTogether'
 import { BOND_START, levelOf, pairKey, pairNow, type Like } from './affinity'
 
@@ -206,10 +208,7 @@ export const LOOK_S = 1.6
 export const WAVE_S = 0.9
 /** a nod's dip `t` seconds in (0 before and after): down and back up, eased */
 export const nodDip = (t: number) => (t <= 0 || t >= NOD_S ? 0 : Math.sin((t / NOD_S) * Math.PI) ** 2 * NOD_DIP)
-/** a little wave's lift `t` seconds in (0..1, up quick, a couple of flicks, down) and its flick (−1..1) */
-export function waveOf(t: number) {
-  if (t <= 0 || t >= WAVE_S) return { up: 0, flick: 0 }
-  const k = t / WAVE_S
-  const up = k < 0.2 ? k / 0.2 : k > 0.75 ? (1 - k) / 0.25 : 1
-  return { up: up * up * (3 - 2 * up), flick: Math.sin(k * Math.PI * 4) }
-}
+const WAVING = stillActing()
+/** a little wave `t` seconds in: how far their hand is from where it hangs (up quick, a couple of flicks, down), out to its side, up and forward, and its wrist, as the motion `m` has it
+ * (item 2026: the staff's table's own `wave`, or as it's been changed in the motion editor; its numbers were here). One of these, its numbers changed in place */
+export const waveOf = (t: number, m: Motion = CREW_MOTIONS.wave): Acting => actAt(m, t <= 0 || t >= WAVE_S ? 0 : t / WAVE_S, WAVING)

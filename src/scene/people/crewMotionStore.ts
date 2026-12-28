@@ -1,11 +1,12 @@
 // The motions in play (item 1828): the shop's own (game/staff/crewMotions), each with the changes made to it in developer mode's motion editor in
 // its place, kept in the browser, as they go with the jobs' time (game/staff/moments). And the acting put on a figure.
 import * as THREE from 'three'
-import type { Acting, Motion } from '@/game/staff/acting'
+import { sized, type Acting, type Motion } from '@/game/staff/acting'
 import { CREW_MOTIONS, type CrewMotionId } from '@/game/staff/crewMotions'
 import { DAB_BEATS } from '@/game/staff/fireActs'
 import { DAB_OF, dabBeats, keptAs, playedAs, readKept } from '@/game/staff/moments'
 import { restPose } from '@/game/staff/moodAct'
+import { TO_SELF } from '@/game/staff/player'
 import { headGive } from './moodPose'
 
 const KEY = 'jgs-motions-1'
@@ -18,7 +19,7 @@ export const DAB_AT = { ...DAB_BEATS }
 /** made ready to be played */
 function ready(id: CrewMotionId) {
   const m = changed.get(id), how = DAB_OF[id]
-  if (m) played.set(id, playedAs(id, m) ?? m)
+  if (m) played.set(id, sized(playedAs(id, m) ?? m, !TO_SELF.has(id)))
   else played.delete(id)
   if (how) DAB_AT[how] = m ? dabBeats(how, m) : DAB_BEATS[how]
 }
@@ -31,10 +32,12 @@ export const motionOf = (id: CrewMotionId): Motion => played.get(id) ?? CREW_MOT
 /** and as it's edited, its keys where they were put */
 export const editedMotion = (id: CrewMotionId): Motion => changed.get(id) ?? CREW_MOTIONS[id]
 export const motionChanged = (id: CrewMotionId) => changed.has(id)
+/** the shop's own */
+export const shopMotion = (id: CrewMotionId): Motion => CREW_MOTIONS[id]
 /** one changed before the shop's was made over, that doesn't go with the job's time any more: kept, not played (unless it's asked for: setMotion) */
 export const oldMotion = (id: CrewMotionId): Motion | null => KEPT.old.get(id) ?? null
 /** every motion that's been changed, as they'd be written in game/staff/crewMotions */
-export const changedMotions = (): Partial<Record<CrewMotionId, Motion>> => Object.fromEntries([...played].map(([id, m]) => [id, { s: m.s, ...(m.loop ? { loop: true } : {}), tracks: m.tracks }]))
+export const changedMotions = (): Partial<Record<CrewMotionId, Motion>> => Object.fromEntries([...played].map(([id, m]) => [id, { s: m.s, ...(m.loop ? { loop: true } : {}), tracks: m.tracks, ...(m.touch ? { touch: m.touch } : {}) }]))
 /** a motion changed (null: put back to the shop's own) and played from the next frame; kept in the browser, or (`keep` false: a key still being
  * dragged) not yet */
 export function setMotion(id: CrewMotionId, m: Motion | null, keep = true) {

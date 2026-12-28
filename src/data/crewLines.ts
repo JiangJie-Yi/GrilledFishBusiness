@@ -222,6 +222,12 @@ export const CREW_SELF: Record<Role, Pool> = {
     ja: ['明日は鮭、多めに頼もう。', '今日の帳簿、ぴったり。', 'また出前の注文だ。', '今月は炭が値上がりしたな。'],
     en: ['More salmon in tomorrow.', "Today's books balance.", 'Another delivery order.', 'Charcoal went up this month.'],
   },
+  // (item 2029: the part-timers, students and those on a working holiday; what they say at the sink, with a box or a broom in hand is data/partLines')
+  part: {
+    zh: ['碗盤怎麼一直來一直來。', '店裡的圍裙，尺寸有點大。', '褲管再捲高一點，好做事。', '這雙帆布鞋還真耐穿。'],
+    ja: ['お皿、次から次へと来るなあ。', '店のエプロン、ちょっと大きいな。', '裾まくって、よし。', 'このスニーカー、けっこう丈夫だな。'],
+    en: ['The plates just keep coming.', 'This apron runs a bit big.', 'Trousers rolled up, there we go.', 'These canvas shoes really hold up.'],
+  },
 }
 /** a word to themselves about the part of the night it is (item 372; game/talkTime's talkPart): the opening, the rush, the drinkers' evening,
  * the deep night, the last orders */
@@ -260,7 +266,7 @@ export const CREW_SELF_TIME: Record<TalkPart, Pool> = {
  */
 export type TalkNeeds = 'guests' | 'work'
 export const SELF_NEEDS: Partial<Record<Role, Readonly<Record<number, TalkNeeds>>>> = {
-  chef: { 0: 'work', 1: 'work' }, sous: { 0: 'work', 2: 'work' }, server: { 0: 'guests', 1: 'guests' }, manager: { 2: 'work' },
+  chef: { 0: 'work', 1: 'work' }, sous: { 0: 'work', 2: 'work' }, server: { 0: 'guests', 1: 'guests' }, manager: { 2: 'work' }, part: { 0: 'guests' },
 }
 export const SELF_TIME_NEEDS: Partial<Record<TalkPart, Readonly<Record<number, TalkNeeds>>>> = {
   early: { 2: 'guests' }, peak: { 0: 'guests', 1: 'guests', 2: 'guests' }, night: { 1: 'guests' },

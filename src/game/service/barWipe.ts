@@ -192,6 +192,9 @@ export const pairOut = (t: number) => clamp01((t / CLEAR_BEAT.lay - PAIR_FROM) /
 export const PUT = { from: 0.42, upFrom: 0.95, upBy: 0.45, over: 0.02, settle: 0.8 }
 /** how far out to its spot it is, `d` from where they stand: 0 held before them, 1 on it */
 export const putAt = (d: number) => 1 - ease(d / PUT.from)
+/** how much of that's left with its spot `turn` round from the way they face (radians): all of it before and beside them, none as they've turned from it (item 2012: it stayed on the bar
+ * behind them as they set off, out of their hands; the same as they come up to it: out to it once they've turned to it) */
+export const putFacing = (turn: number) => 1 - ease((Math.abs(turn) - 1.35) / 0.75)
 /** how far up over the bar's top: 0 as it's carried, 1 up */
 export const putUp = (d: number) => 1 - ease((d - PUT.upBy) / (PUT.upFrom - PUT.upBy))
 /** how far over the top, `k` of the way out (putAt) */

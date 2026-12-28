@@ -175,21 +175,23 @@ export const pairSpot = (k: number) => ({ s: (k % 2 === 0 ? 1 : -1) * PAIR_SIDE,
 export const homeRengeSpot = (k: number): OnObon => ({ s: 0, fw: 0.03 + 0.0365 * k })
 
 /**
- * (item 1406's tray put down on the counter beside a place as it's cleared) where its middle goes, from the place's middle on the counter's
- * line (`along` it, + the way `side` says; `lay`, + toward the cook), lying square to the counter, its long side along it. Half way between
- * this place's paper and the next one's; in the gap between them, its near edge in a little from the counter's, where that's room enough
- * for it; where it isn't, out before the papers, its far edge just short of theirs (a few centimetres of it out over the counter's edge
- * then, as a tray's put down at a crowded counter). `pitch`: how far the next place along that side is (null: none, the end of the
- * counter); `edge`: where the counter's top begins from the place's middle (lay); the papers: across `paper` (from the place's middle
- * along, its two ends) and their near edge (`paperNear`, lay)
+ * (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」) Their tray as a place is cleared or laid: on a board drawn out of the counter's edge beside them, in the gap between this place's stool and the next.
+ * Until then it went down on the counter itself, between two places' papers; the sauces' tray and what's drunk have stood there since they were put a short arm from whoever's sat at them, and came up
+ * through it. `BOARD`: how far off the counter's edge the tray is (the ends of the longest plate on it clear of the edge), how far under its top; and the board, along the counter, out from it and how
+ * thick. The tray's turned to them there, its long side across the way they stand: as wide as the gap has room for, between whoever's clearing (their body 0.22 round) and whoever's sat next
  */
-export const PUT_EDGE_IN = 0.015, PUT_CLEAR = 0.003
-export function obonDown(side: 1 | -1, pitch: number | null, edge: number, paper: readonly [number, number], paperNear: number) {
-  const mine = side > 0 ? paper[1] : -paper[0], theirs = pitch === null ? Infinity : pitch - (side > 0 ? -paper[0] : paper[1])
-  const along = pitch === null ? mine + PUT_CLEAR + OBON_OUT.w / 2 : (mine + theirs) / 2
-  const fits = theirs - mine >= OBON_OUT.w + 2 * PUT_CLEAR
-  const lay = fits ? edge + PUT_EDGE_IN + OBON_OUT.d / 2 : paperNear - PUT_CLEAR - OBON_OUT.d / 2
-  return { along: side * along, lay, over: Math.max(0, edge - (lay - OBON_OUT.d / 2)) }
+export const BOARD = { gap: 0.026, down: 0.02, w: 0.21, d: 0.3, t: 0.012, in: 0.03 } as const
+/** where the tray's middle is on it, from the place's middle: `along` the counter (+ the way `side` says), `lay` (- toward them). `pitch`: how far the next place along that side is (null: none); `edge`:
+ * where the counter's top begins from the place's middle (lay) */
+export function obonBeside(side: 1 | -1, pitch: number | null, edge: number, usual: number) {
+  return { along: (side * (pitch ?? usual)) / 2, lay: edge - BOARD.gap - OBON_OUT.w / 2 }
+}
+/** the board's middle (lay), `out` of the way out (0: in under the counter's top, 1: all of it) */
+export const boardAt = (edge: number, out: number) => edge + BOARD.in + BOARD.d / 2 - BOARD.d * out
+/** which side of a place it goes: where nobody's sat next to it, between two places sooner than past the end one, not where another's is already; `first` of two as good */
+export function besideWhich(first: 1 | -1, ends: (side: 1 | -1) => boolean, sat: (side: 1 | -1) => boolean, taken: (side: 1 | -1) => boolean): 1 | -1 {
+  const bad = (s: 1 | -1) => (taken(s) ? 4 : 0) + (ends(s) ? 2 : 0) + (sat(s) ? 1 : 0), other = -first as 1 | -1
+  return bad(other) < bad(first) ? other : first
 }
 
 /** what a server's taking out to the bar at once: each customer's set of bowls (their rice, their soup), a dish from the stove or the fryer,

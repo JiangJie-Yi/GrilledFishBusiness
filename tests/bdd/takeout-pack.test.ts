@@ -9,6 +9,7 @@ import { takeoutSize } from '@/game/guests/takeout'
 import { menuKindOf } from '@/game/kitchen/menuMix'
 import { entryPull, pickOrders } from '@/game/kitchen/orderPick'
 import { sideAllowed } from '@/game/kitchen/station'
+import { takenAway } from '@/game/service/plateSize'
 
 // (item 1780, the owner's 「做為不同種類便當的樣式，比方說玉子燒、小菜類..」)
 feature('外帶的菜裝在哪個盒子', () => {
@@ -80,7 +81,8 @@ feature('外帶的菜裝在哪個盒子', () => {
 
 // (item 1783, the owner's 「free_japanese_bento_box___3d_food_model.glb 外帶便當盒，可以拿來用」)
 /** every grilled kind on the menu, as big as its model is (takeoutPack's boxSize) */
-const KINDS = Object.keys(SERVED_SHAPES)
+// (item 2024: but what fills the great platter by itself, the lobster, the kinki and the two ayu on their skewers: only ever had at the bar)
+const KINDS = Object.keys(SERVED_SHAPES).filter((id) => takenAway([id]))
 /** every one of a box's things in its own cell, under the lid, none on another */
 const laidWell = (plan: readonly SetPlace[]) => {
   for (const p of plan) {

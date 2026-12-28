@@ -7,6 +7,7 @@
  * the shop, the shop left too messy (item 1181, game/world/pests); `smoke`: sat in a smoky room (item 1655, game/world/air), what it cost
  * them by how smoky it was (the visit's `smoke`, smokeCost), not a set amount) */
 import { yen } from '@/data/osaka'
+import { BLESS_EASE, BLESS_GRUDGE, BLESS_PRAISE, BLESS_WORTH } from '@/game/play/blessing'
 export type Gripe = 'wait' | 'tissue' | 'toilet' | 'dark' | 'sick' | 'nothing' | 'receipt' | 'dear' | 'warm' | 'pest' | 'smoke'
 /** one customer's visit, as they leave: what they thought of what they ate (0..100, none if they ate nothing), how long they waited for
  * their first piece (seconds), whether they walked out, and what put them out; the game's day it was, and whether it's a review bought
@@ -18,7 +19,13 @@ export type Visit = { id: number; taste: number | null; waited: number; walkedOu
   smoke?: number
   /** (item 1914) how they were looked after by the staff who brought them their dishes (-1 short with them .. 1 a kind word in the thick of it,
    * game/staff/nerve; none, nobody brought them a thing) */
-  care?: number }
+  care?: number
+  /** (item 2027, the owner's 「店家評價較容易拿到好評」) they ate with Ebisu's blessing on the shop (game/play/blessing; none, one kept before it was asked: it wasn't) */
+  blessed?: boolean }
+/** (item 2027) how long their wait felt: under the blessing it goes by easier */
+export const waitFelt = (v: { waited: number; blessed?: boolean }) => (v.blessed ? v.waited * (1 - BLESS_EASE) : v.waited)
+/** (item 2027) and what it's worth to them, all told and on each side of their review */
+export const blessWorth = (v: { blessed?: boolean }) => (v.blessed ? BLESS_WORTH : 0)
 /** (item 1914, the owner's 「精神抗壓性好的還會提供情緒價值，使客人對店內的評價更高」) what being looked after is worth, at the most: to how satisfied they
  * leave, and to the service's side of their review (as much as twenty-eight seconds more of a wait, forgiven or held against it) */
 export const CARE_WORTH = 8, CARE_SERVICE = 14
@@ -41,10 +48,10 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
  * quarter at most */
 export function satisfaction(v: Visit) {
   let s = v.taste ?? (v.walkedOut ? 15 : 40)
-  s -= Math.min(20, Math.max(0, v.waited - WAIT_OK) / 6)
+  s -= Math.min(20, Math.max(0, waitFelt(v) - WAIT_OK) / 6)
   for (const g of new Set(v.gripes)) s -= GRIPE_COST[g]
   s -= smokeCost(v.smoke)
-  s += CARE_WORTH * (v.care ?? 0)
+  s += CARE_WORTH * (v.care ?? 0) + blessWorth(v)
   if (v.walkedOut) s = Math.min(s, 25)
   return clamp(s, 0, 100)
 }
@@ -86,9 +93,9 @@ function weighed(food: number | null, service: number | null, place: number | nu
 const has = (v: Visit, g: Gripe) => v.gripes.includes(g)
 /** a visit's three sides (0..100): the food (what was eaten; none, nothing), the service (the wait, walking out (nothing at all), nothing to
  * be had, no receipt), the place (tissues, the toilet, the light, stomachs, the smoke in the air) */
-const foodScore = (v: Visit) => v.taste
-const serviceScore = (v: Visit) => (v.walkedOut ? 0 : clamp(100 - Math.min(60, Math.max(0, v.waited - 60) / 2) - (has(v, 'nothing') ? 30 : 0) - (has(v, 'receipt') ? 20 : 0) - (has(v, 'warm') ? 15 : 0) + CARE_SERVICE * (v.care ?? 0), 0, 100))
-const placeScore = (v: Visit) => clamp(100 - (has(v, 'tissue') ? 25 : 0) - (has(v, 'toilet') ? 30 : 0) - (has(v, 'dark') ? 35 : 0) - (has(v, 'sick') ? 40 : 0)
+const foodScore = (v: Visit) => (v.taste === null ? null : clamp(v.taste + blessWorth(v), 0, 100))
+const serviceScore = (v: Visit) => (v.walkedOut ? 0 : clamp(100 + blessWorth(v) - Math.min(60, Math.max(0, waitFelt(v) - 60) / 2) - (has(v, 'nothing') ? 30 : 0) - (has(v, 'receipt') ? 20 : 0) - (has(v, 'warm') ? 15 : 0) + CARE_SERVICE * (v.care ?? 0), 0, 100))
+const placeScore = (v: Visit) => clamp(100 + blessWorth(v) - (has(v, 'tissue') ? 25 : 0) - (has(v, 'toilet') ? 30 : 0) - (has(v, 'dark') ? 35 : 0) - (has(v, 'sick') ? 40 : 0)
   - (has(v, 'pest') ? 45 : 0) - SMOKE_PLACE * smokeCost(v.smoke), 0, 100)
 /** one visit's own stars, by the same weighing as the shop's; walked out without eating, one */
 export function visitStars(v: Visit) {
@@ -111,7 +118,7 @@ export function flowOf(stars: number | null): { more: number; patience: number }
   return { more: 0.32, patience: 0.85 }
 }
 /** what a customer says of their visit: walking out, the worst thing that put them out, or what they thought of the food */
-export type Remark = 'walkedOut' | Gripe | 'kind' | 'curt' | 'great' | 'good' | 'fine' | 'poor'
+export type Remark = 'walkedOut' | Gripe | 'kind' | 'curt' | 'lively' | 'great' | 'good' | 'fine' | 'poor'
 export function remarkOf(v: Visit): Remark {
   if (v.walkedOut) return 'walkedOut'
   // (the smoke as much as it cost them (item 1655): over a set gripe that cost them less)
@@ -122,6 +129,8 @@ export function remarkOf(v: Visit): Remark {
   // (item 1914: short with them; or, the food good too, one in three with a word for whoever looked after them)
   if ((v.care ?? 0) <= CURT) return 'curt'
   if ((v.care ?? 0) >= KIND && t >= 60 && Math.abs(v.id) % 3 === 0) return 'kind'
+  // (item 2027: the room itself, every other one of those who ate well under the blessing)
+  if (v.blessed && t >= 60 && Math.abs(v.id) % 2 === 0) return 'lively'
   return t >= 80 ? 'great' : t >= 60 ? 'good' : t >= 40 ? 'fine' : 'poor'
 }
 /** how many visits are kept (the rating needs only the latest; a few more for the list) */
@@ -196,6 +205,11 @@ export function boughtVisits(n: number, first: number, day: number): Visit[] {
 export const REVIEW_ODDS = { cross: 0.35, delighted: 0.3, middling: 0.12 } as const
 export function reviewChance(v: Visit) {
   if (v.bought) return 1
+  const odds = oddsOf(v)
+  // (item 2027: with the blessing on the shop, the put out let it go oftener, and those who ate well say so oftener)
+  return !v.blessed ? odds : odds === REVIEW_ODDS.cross ? odds * BLESS_GRUDGE : (v.taste ?? 0) >= 60 ? odds * BLESS_PRAISE : odds
+}
+function oddsOf(v: Visit) {
   if (v.walkedOut || v.gripes.some((g) => GRIPE_COST[g] >= 18)) return REVIEW_ODDS.cross
   const t = v.taste ?? 0
   // (item 1914: short with them, they're put out; well looked after over a meal they liked, as the delighted)

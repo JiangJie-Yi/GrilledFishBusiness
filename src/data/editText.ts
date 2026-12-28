@@ -20,7 +20,7 @@ export const EDIT_TEXT = {
     pathTitle: '動線', pathUsual: '常走的路', pathLive: '正在走', pathGuests: '客人的路', pathBlocks: '擋路的範圍', pathZones: '禁區', pathNone: '沒有人在走',
     pathHint: '指到一條路會加亮，點一下固定；加中途點後按 W 拖到要經過的地方，選中途點按 Delete 拿掉',
     pathAddVia: '加中途點', pathGuestsTo: (n: number) => `門口到 ${n} 個座位`, viaAdded: (n: number) => `加了中途點 ${n}：按 W 拖到要經過的地方`, viaRemoved: '拿掉中途點',
-    pathWho: { owner: '老闆', plater: '補盤', guest: '客人' } as Record<string, string>, pathServer: (n: number) => `外場 ${n}`, pathSeat: (n: number) => `座 ${n}`, pathThrough: (name: string, n: number) => `穿過：${name}${n > 1 ? `（${n} 條路）` : ''}`, pathThroughSome: (n: number) => `穿過家具${n > 1 ? `（${n} 條路）` : ''}`,
+    pathWho: { owner: '老闆', plater: '補盤', guest: '客人' } as Record<string, string>, pathServer: (n: number) => `外場 ${n}`, pathPart: (n: number) => `工讀生 ${n}`, pathSeat: (n: number) => `座 ${n}`, pathThrough: (name: string, n: number) => `穿過：${name}${n > 1 ? `（${n} 條路）` : ''}`, pathThroughSome: (n: number) => `穿過家具${n > 1 ? `（${n} 條路）` : ''}`,
     pathPlace: { sink: '水槽', 'rack-0': '碗盤架 1', 'rack-1': '碗盤架 2', 'plate-out': '取菜處', 'plate-in': '補盤處', door: '門口' } as Record<string, string>,
     shadeTips: { lit: '跟遊戲一樣的畫面', unlit: '只看顏色與貼圖，不受燈光影響', clay: '只看光影與形體，拿掉顏色', wire: '看每個模型的佈線', litwire: '著色上疊一層佈線' },
     shadeSays: (name: string, n: number, tip: string) => `${name}（${n}）：${tip}`, shadeKey: (name: string, n: number) => `${name}（${n}）`,
@@ -117,7 +117,7 @@ export const EDIT_TEXT = {
     pathTitle: '動線', pathUsual: 'いつもの道', pathLive: '移動中', pathGuests: 'お客の道', pathBlocks: '通れない範囲', pathZones: '立入禁止', pathNone: '誰も歩いていません',
     pathHint: '道を指すと強調、クリックで固定；経由点を追加したら W で通したい所へドラッグ、経由点を選んで Delete で削除',
     pathAddVia: '経由点を追加', pathGuestsTo: (n: number) => `入口から ${n} 席へ`, viaAdded: (n: number) => `経由点 ${n} を追加：W で通したい所へドラッグ`, viaRemoved: '経由点を削除',
-    pathWho: { owner: '店主', plater: '皿補充', guest: 'お客' } as Record<string, string>, pathServer: (n: number) => `ホール ${n}`, pathSeat: (n: number) => `席 ${n}`, pathThrough: (name: string, n: number) => `通り抜け：${name}${n > 1 ? `（${n}本）` : ''}`, pathThroughSome: (n: number) => `家具を通り抜け${n > 1 ? `（${n}本）` : ''}`,
+    pathWho: { owner: '店主', plater: '皿補充', guest: 'お客' } as Record<string, string>, pathServer: (n: number) => `ホール ${n}`, pathPart: (n: number) => `アルバイト ${n}`, pathSeat: (n: number) => `席 ${n}`, pathThrough: (name: string, n: number) => `通り抜け：${name}${n > 1 ? `（${n}本）` : ''}`, pathThroughSome: (n: number) => `家具を通り抜け${n > 1 ? `（${n}本）` : ''}`,
     pathPlace: { sink: 'シンク', 'rack-0': '食器棚 1', 'rack-1': '食器棚 2', 'plate-out': '受け取り', 'plate-in': '皿置き', door: '入口' } as Record<string, string>,
     shadeTips: { lit: 'ゲームと同じ表示', unlit: '色とテクスチャだけ、ライトの影響なし', clay: '光と形だけ、色なし', wire: '各モデルのトポロジー', litwire: 'シェーディングにワイヤーを重ねる' },
     shadeSays: (name: string, n: number, tip: string) => `${name}（${n}）：${tip}`, shadeKey: (name: string, n: number) => `${name}（${n}）`,
@@ -213,7 +213,7 @@ export const EDIT_TEXT = {
     pathTitle: 'Paths', pathUsual: 'Usual ways', pathLive: 'Walking now', pathGuests: 'Customer ways', pathBlocks: 'In the way', pathZones: 'Keep-clear', pathNone: 'Nobody walking',
     pathHint: 'Point at a way to light it up, click to keep it lit; add a waypoint, then W to drag it where the way should pass; Delete removes a chosen waypoint',
     pathAddVia: 'Add waypoint', pathGuestsTo: (n: number) => `Door to ${n} seats`, viaAdded: (n: number) => `Waypoint ${n} added: W to drag it where the way should pass`, viaRemoved: 'Waypoint removed',
-    pathWho: { owner: 'Owner', plater: 'Plates', guest: 'Customer' } as Record<string, string>, pathServer: (n: number) => `Server ${n}`, pathSeat: (n: number) => `Seat ${n}`, pathThrough: (name: string, n: number) => `Through: ${name}${n > 1 ? ` (${n} ways)` : ''}`, pathThroughSome: (n: number) => `Through furniture${n > 1 ? ` (${n} ways)` : ''}`,
+    pathWho: { owner: 'Owner', plater: 'Plates', guest: 'Customer' } as Record<string, string>, pathServer: (n: number) => `Server ${n}`, pathPart: (n: number) => `Part-timer ${n}`, pathSeat: (n: number) => `Seat ${n}`, pathThrough: (name: string, n: number) => `Through: ${name}${n > 1 ? ` (${n} ways)` : ''}`, pathThroughSome: (n: number) => `Through furniture${n > 1 ? ` (${n} ways)` : ''}`,
     pathPlace: { sink: 'Sink', 'rack-0': 'Rack 1', 'rack-1': 'Rack 2', 'plate-out': 'Pickup', 'plate-in': 'Plate drop', door: 'Door' } as Record<string, string>,
     shadeTips: { lit: 'as the game draws it', unlit: 'colours and textures only, no lighting', clay: 'light and form only, no colour', wire: 'the topology of every model', litwire: 'the topology over the lit scene' },
     shadeSays: (name: string, n: number, tip: string) => `${name} (${n}): ${tip}`, shadeKey: (name: string, n: number) => `${name} (${n})`,
@@ -304,7 +304,7 @@ const PIECES_JA: Record<string, string> = {
   抹布掛勾: '布巾掛け',
   瓦斯爐: 'ガスコンロ', 湯鍋瓦斯爐: '汁鍋のコンロ', 天然氣錶: 'ガスメーター',
   貓咪掛鐘: '三毛猫の掛け時計',
-  電子鐘: 'デジタル時計',
+  電子鐘: 'デジタル時計', 本日限定短冊: '本日限定の短冊', 冰盒: '氷の箱',
   高級酒吊棚: '高級酒の吊り棚',
   小判金幣: '小判', 頭盔木台: '兜の飾り台', 頭盔與木台: '兜と飾り台', 候位長凳: '待合ベンチ', 結帳踏台: 'レジ前の踏み台', '候位長凳（二）': '待合ベンチ（二）', 踏台: '踏み台',
   木台階: '踏み台', 三廚木台階: '三番手の踏み台',
@@ -335,7 +335,7 @@ const PIECES_EN: Record<string, string> = {
   抹布掛勾: 'Cloth hooks',
   瓦斯爐: 'Gas stove', 湯鍋瓦斯爐: 'Soup gas ring', 天然氣錶: 'Gas meter',
   貓咪掛鐘: 'Calico cat wall clock',
-  電子鐘: 'Digital clock',
+  電子鐘: 'Digital clock', 本日限定短冊: 'Today’s special strip', 冰盒: 'Ice box',
   高級酒吊棚: 'Premium liquor shelf',
   小判金幣: 'Koban coin', 頭盔木台: 'Helmet stand', 酒台矮櫃: 'Sake stand cabinet', 頭盔與木台: 'Helmet and stand (group)', 候位長凳: 'Waiting bench', 結帳踏台: 'Step at the till', '候位長凳（二）': 'Waiting bench (2)', 踏台: 'Step stool', 刀具組: 'Knife rack', 切魚砧板: 'Fish board', 酒台: 'Sake stand', 櫃檯尾閘門門板: 'Till-end gate', 水槽旁閘門門板: 'Sink-side gate',
   神龕旁花瓶與杯: 'Shrine vases and cups', 供桌上的供品: 'Offerings on the altar', 結帳牌: 'Pay sign', 逃生出口燈: 'Exit sign',
@@ -381,6 +381,7 @@ PIECES_EN['圓窗'] = 'Round window'
 /** (item 678, the owner's 「這甚麼?」 on 「穿過家具（4 條路）」) what stands on the floor that isn't one of the editor's pieces, by its name in the
  * scene, for the map of the ways to say what a way goes through: the skewer buckets by the cook table */
 PIECES_JA['草蓆'] = 'ござ'
+PIECES_JA['和式小隔板'] = '和風の衝立'
 // (item 1068: the stock room's noren and the toilets' door noren, pieces of their own)
 PIECES_JA['倉庫門簾'] = '倉庫ののれん'
 PIECES_EN['倉庫門簾'] = 'Stock room noren'
@@ -389,6 +390,7 @@ PIECES_JA['門口暖簾（女廁）'] = '入口ののれん（女性用）'
 PIECES_EN['門口暖簾（男廁）'] = 'Door noren (men’s)'
 PIECES_EN['門口暖簾（女廁）'] = 'Door noren (women’s)'
 PIECES_EN['草蓆'] = 'Rush mat'
+PIECES_EN['和式小隔板'] = 'Rice store screen'
 // (item 1114: the cart's bins the owner's wheelie bins)
 PIECES_JA['分類回收桶'] = '分別リサイクルごみ箱'
 PIECES_EN['分類回收桶'] = 'Recycling bins'
@@ -465,9 +467,15 @@ PIECES_EN['石燈籠'] = 'Stone lantern'
 // (item 1498: the menu board out before the door, a roofed A-frame chalkboard)
 PIECES_JA['門口菜單看板'] = '店先のメニュー看板'
 PIECES_EN['門口菜單看板'] = 'Menu board'
+// (item 2032: the owner's scooter on the gravel beside the menu board)
+PIECES_JA['機車'] = 'バイク'
+PIECES_EN['機車'] = 'Scooter'
 // (item 1786: the cardboard box on the gravel by the way in's steps, a stray kitten's to play in)
 PIECES_JA['紙箱'] = '段ボール箱'
 PIECES_EN['紙箱'] = 'Cardboard box'
+// (item 2027: the bottle of sake offered at the shrine, by its flask while the offering stands)
+PIECES_JA['供酒的清酒瓶'] = 'お供えの日本酒'
+PIECES_EN['供酒的清酒瓶'] = 'Offered sake bottle'
 /** a piece's name in the panel's language */
 export function pieceName(zh: string, lang: Lang) {
   if (lang === 'en') {

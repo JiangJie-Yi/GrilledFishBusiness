@@ -9,7 +9,9 @@ import { useEditSel } from '@/shops/grill/edit'
 import { reflectStudio } from '@/scene/render/studio'
 import { PLUM_WARE, wareGeometry } from '@/shops/grill/kitchen/ware'
 import { warmLater } from '@/scene/render/Prewarm'
+import { BOWL_IN } from '@/game/service/tray'
 import { BOWL_R, TRAY_YAW, TRAY_OFF } from './tuning'
+import { MEAL } from '@/shops/grill/kitchen/mealNow'
 import { basketScale, wareOnce } from './tools'
 
 /** (item 317) how long the bowl and the tray take to change places as the shop opens or shuts (s); and how far through that it is (0 the
@@ -70,22 +72,23 @@ export function ServeTongs() {
 }
 /**
  * The tasting bowl, or with the shop open the square iron tray in its place (item 317, the owner's: 「開店的時候老闆的碗會收起來換成方形鐵
- * 盤」): the one put away as the other's set down (a little lift and away, a little overshoot set down), back again as it shuts.
+ * 盤」): the one put away as the other's set down (a little lift and away, a little overshoot set down), back again as it shuts. Either put by too (item 2032) while a rare fish's
+ * platter has its place (MEAL.near).
  */
 export function TasteBowlImpl({ position, container, open = false }: { position: [number, number, number]; container: string; open?: boolean }) {
   const geometry = wareOnce('bowl', () => {
     const R = BOWL_R
-    return wareGeometry([[0, 0], [R * 0.4, 0], [R * 0.46, 0.012], [R * 0.7, 0.04], [R * 0.92, 0.1], [R, 0.15], [R * 0.98, 0.158],
-      [R * 0.9, 0.11], [R * 0.66, 0.05], [R * 0.4, 0.024], [0, 0.024]], R)
+    return wareGeometry([[0, 0], [R * 0.4, 0], [R * 0.46, 0.012], [R * 0.7, 0.04], [R * 0.92, 0.1], [R, 0.15], ...BOWL_IN.map(([k, y]): [number, number] => [R * k, y]).reverse()], R)
   })
   const gltf = useGLTF(KAKU_URL) as unknown as { scene: THREE.Group }
   const kaku = useMemo(() => kakuParts(gltf.scene), [gltf])
   const bowl = useRef<THREE.Group>(null), tray = useRef<THREE.Group>(null)
-  const swap = useRef(open ? 1 : 0)
+  const swap = useRef(open ? 1 : 0), by = useRef(0)
   useFrame((_, dt) => {
-    const want = open ? 1 : 0, step = tick(dt) / TRAY_SWAP_S
+    const want = open ? 1 : 0, step = tick(dt) / TRAY_SWAP_S, off = MEAL.near ? 1 : 0
     if (swap.current !== want) swap.current = want > swap.current ? Math.min(1, swap.current + step) : Math.max(0, swap.current - step)
-    const s = swap.current, bs = popIn(1 - s), ts = popIn(s)
+    if (by.current !== off) by.current = off > by.current ? Math.min(1, by.current + step) : Math.max(0, by.current - step)
+    const s = swap.current, bs = popIn(1 - Math.max(s, by.current)), ts = popIn(Math.min(s, 1 - by.current))
     TRAY_SWAP.k = s
     TRAY_SWAP.tray = ts
     if (bowl.current) { bowl.current.scale.setScalar(Math.max(1e-4, bs)); bowl.current.visible = bs > 0.002 }

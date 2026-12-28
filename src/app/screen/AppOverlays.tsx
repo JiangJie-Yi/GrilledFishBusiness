@@ -18,7 +18,9 @@ import { RedBook } from '@/ui/panels/RedBook'
 import { SafeBox } from '@/ui/panels/SafeBox'
 import { TreasureBox } from '@/ui/panels/TreasureBox'
 import { TreasureFound } from '@/ui/hud/TreasureFound'
+import { WallCard } from '@/shops/grill/decor/WallCard'
 import { MeterPanel } from '@/shops/grill/decor/MeterPanel'
+import { SackCard } from '@/shops/grill/stock/SackCard'
 import { StartOver } from '@/ui/panels/StartOver'
 import { dutyDay, ON_DUTY, SPEAKERS, URGED } from '@/game/world/shopState'
 import { canPraise, bondOf, PRAISE_AFTER_H } from '@/game/staff/affinity'
@@ -31,6 +33,10 @@ import { CANDIDATES, wageOf } from '@/game/staff/hiring'
 import { ROLES } from '@/data/staff'
 import { worksNow } from '@/app/core/worksNow'
 import { ownerCard, staffCard } from './staffCard'
+import { specialNames } from '@/game/kitchen/daySpecial'
+import { MarketCards } from '@/shops/grill/stock/MarketCards'
+import { IceBoxCard } from '@/shops/grill/stock/IceBoxCard'
+import { useSpecial } from '@/shops/grill/stock/specialNow'
 import { StaffPop } from '@/ui/panels/StaffPop'
 import { personName } from '@/data/people'
 import { urgeWait } from '@/game/staff/urge'
@@ -58,6 +64,8 @@ import type { StagePart } from '@/app/domains/stage'
 import type { AutoPilotPart } from '@/app/domains/autoPilot'
 import type { OrdersPart } from '@/app/domains/orders'
 import type { BoardPart } from '@/app/domains/board'
+import type { TastingPart } from '@/app/domains/tasting'
+import { houseLeft } from '@/data/recipes'
 import { money } from '@/data/currency'
 
 // (item 804: with the shop open the page is drawn again two or three times a second (the ledger, the talk, the customers), and the menu board
@@ -69,17 +77,18 @@ import { money } from '@/data/currency'
 // (the menu board's memo is with its chunk, in app/lazyPanels: item 800)
 const FirstDayGuideM = memo(FirstDayGuide)
 
-export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, panelsPart, guidePart, dayLogPart, shopDayPart, staffPart, ownerTillPart, menuPart, navigationPart, devicePart, stagePart, autoPilotPart, ordersPart, boardPart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; panelsPart: PanelsPart; guidePart: GuidePart; dayLogPart: DayLogPart; shopDayPart: ShopDayPart; staffPart: StaffPart; ownerTillPart: OwnerTillPart; menuPart: MenuPart; navigationPart: NavigationPart; devicePart: DevicePart; stagePart: StagePart; autoPilotPart: AutoPilotPart; ordersPart: OrdersPart; boardPart: BoardPart }) {
+export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, panelsPart, guidePart, dayLogPart, shopDayPart, staffPart, ownerTillPart, menuPart, navigationPart, devicePart, stagePart, autoPilotPart, ordersPart, boardPart, tastingPart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; panelsPart: PanelsPart; guidePart: GuidePart; dayLogPart: DayLogPart; shopDayPart: ShopDayPart; staffPart: StaffPart; ownerTillPart: OwnerTillPart; menuPart: MenuPart; navigationPart: NavigationPart; devicePart: DevicePart; stagePart: StagePart; autoPilotPart: AutoPilotPart; ordersPart: OrdersPart; boardPart: BoardPart; tastingPart: TastingPart }) {
   const { lang } = chatCore
   const { tillOpen } = viewCore
   const { cash, dayStart, ledger } = moneyCore
   const { ai, hired, hiredOf, hoursToday } = shopCore
-  const { dish } = kitchenCore
+  const { dish, stock } = kitchenCore
   const { editOn } = panelsPart
   const { guide, guideDone, tipLater, tipPut, tipsSeen } = guidePart
   const { dayLog, daySum } = dayLogPart
   const { clockDay, closing, dayDone, leaving } = shopDayPart
   const { bossFatigue, closeStaffPop, payOf, staffPop } = staffPart
+  const vigor = useSpecial((s) => s.kept.vigor)
   const { closeOutfit, closeTill, outfitOpen, owner, tillAll, tillDrawer, tillLedger, tillLocked, tillTake, tillTakings } = ownerTillPart
   const { menuByRef } = menuPart
   const { tipGo } = navigationPart
@@ -93,7 +102,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
 <Bgm />
       {bust && <ClosedDown lang={lang} day={bust.day} savings={bust.savings} why={bust.why} takings={ledger.revenue} spent={CAPITAL + ledger.revenue - bust.savings} onRestart={startOver} />}
       {daySum && <Suspense fallback={null}><DaySummary s={daySum.s} day={daySum.day} hours={[daySum.from, daySum.to]} goal={daySum.goal} goalMade={daySum.made} streak={daySum.streak} broke={daySum.broke} lang={lang} onClose={dayDone}
-        nameOf={(key) => { const e = Object.values(menuByRef.current).flat().find((x) => x.key === key); return e ? nameIn(lang, e) : key }}
+        nameOf={(key) => { const e = Object.values(menuByRef.current).flat().find((x) => x.key === key); return e ? nameIn(lang, e) : specialNames(key)?.[lang] ?? key }}
         whoOf={(id) => { const w = Object.values(CANDIDATES).flat().find((x) => x.id === id); return w ? personName(w, lang) : id }} /></Suspense>}
       <HoverTip hidden={editOn} />
       {/* (the speaker's own card: the music's switch, the songs, how loud (item 1682)) */}
@@ -103,7 +112,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
       )}
       {/* (something to try today, from the second day, while the shop's shut (ui/DayTip, item 175)) */}
       {(() => {
-        const tip = tipFor(clockDay, tipsSeen)
+        const tip = tipFor(clockDay, tipsSeen, !houseLeft(tastingPart.notes).length)
         return tip && tipShown({ tip, open: ai || closing || leaving, dismissedDay: tipPut, day: clockDay, busy: guide || !!daySum || editOn || !!bust })
           ? <DayTip lang={lang} tip={tip} onGo={tipGo} onLater={tipLater} /> : null
       })()}
@@ -111,9 +120,16 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
       <RedBook lang={lang} />
       {/* (item 1874: the electricity and the water meters', by a click on either; item 1879: the chest's under the beckoning cats) */}
       <MeterPanel lang={lang} />
+      {/* (item 2021: an opened sack of rice's, by a click on it) */}
+      <SackCard lang={lang} />
       <TreasureBox lang={lang} />
       <SafeBox lang={lang} />
+      {/* (item 2032: the scooter's card and the picture from the market; the ice box's, and the book of fish rubbings) */}
+      <MarketCards lang={lang} stock={stock} />
+      <IceBoxCard lang={lang} />
       <TreasureFound lang={lang} />
+      {/* (item 2034: something new hung by the way in) */}
+      <WallCard lang={lang} />
       {/* (另起爐灶's card (item 1588), asked from the rating drawer's own tab for it (item 1610) and the office's foot) */}
       <StartOver lang={lang} onConfirm={startOver} />
       <PhoneOrders lang={lang} />
@@ -140,7 +156,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
             : why === 'busy' ? tl(lang, '老闆今晚已經跟別人約好了', '今夜はもう先約がある', 'The owner’s evening is already spoken for')
             : why === 'bond' ? tl(lang, `再熟一點才行（好感 ${act.minBond} 以上）`, `もう少し打ち解けてから（好感度 ${act.minBond} 以上）`, `Once closer (bond ${act.minBond} or more)`) : null })) : null
         const bossName = ownerName(owner, lang)
-        const who = boss ? ownerCard(lang, bossName, bossFatigue, dayLog, ai ? dayStart.current : null)
+        const who = boss ? ownerCard(lang, bossName, bossFatigue, vigor, dayLog, ai ? dayStart.current : null)
           : w && r ? staffCard(lang, w, r, ROLES[dish.id]?.find((x) => x.role === w.role), { hour: payOf(dish.id, w), market: wageOf(w.role, w) },
             ai ? worksNow({ [w.id]: r }, dayStart.current).get(w.id) ?? null : null, ON_DUTY.out.has(w.id) && !resting, resting) : null
         return (

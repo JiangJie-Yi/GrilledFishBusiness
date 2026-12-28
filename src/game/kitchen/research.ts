@@ -1,7 +1,7 @@
 // Working out the menu: what a shop's foods could be made into, and how good each ought to come out.
 import { KITCHEN_IDS } from '@/data/kitchenDishes'
 import type { Dish } from '@/data/menu'
-import { SEASONINGS, type Seasoning } from '@/data/recipes'
+import { HOUSE_WAY, SEASONINGS, type Seasoning } from '@/data/recipes'
 import type { Lang } from '@/data/i18n'
 import type { Stage, Step } from '@/game/types'
 import { bestStage, PAIRING, PAIRING_DEFAULT, timingLoss } from '@/game/kitchen/taste'
@@ -10,13 +10,15 @@ export type Idea = { id: string; dabs: Seasoning[]; taste: number }
 
 /**
  * Every dish a cook could try at a shop, with how good it ought to come out made well: at the grill each food plain
- * and with each seasoning that suits it; anything else as it comes.
+ * and with each seasoning that suits it; anything else as it comes. (Item 2024) One named for how it's made, only
+ * that way, or with something more on it: a 大肥沙丁魚 with no salt on it isn't one.
  */
 export function trialIdeas(d: Dish): Idea[] {
   const ideas: Idea[] = []
   if (d.roast) {
     for (const it of d.items) {
       if (!(it.id in d.roast.times)) continue
+      const way = HOUSE_WAY[it.id]?.way, first = ideas.length
       ideas.push({ id: it.id, dabs: [], taste: 62 })
       const good = (SEASONINGS as (keyof typeof PAIRING)[]).map((k) => ({ k, w: PAIRING[k][it.id] ?? PAIRING_DEFAULT[k] }))
         .filter((x) => x.w > 5).sort((a, b) => b.w - a.w)
@@ -25,6 +27,7 @@ export function trialIdeas(d: Dish): Idea[] {
       for (let i = 0; i < good.length; i++) for (let j = i + 1; j < good.length; j++) {
         ideas.push({ id: it.id, dabs: [good[i].k, good[j].k], taste: Math.min(98, 62 + good[i].w + good[j].w * 0.6) })
       }
+      if (way) ideas.push(...ideas.splice(first).filter((x) => x.dabs.includes(way)))
     }
     // (and the dishes made off the fire, as they come (items 461, 469): no seasoning dabbed on them at the grill)
     for (const it of d.items) if (KITCHEN_IDS.has(it.id)) ideas.push({ id: it.id, dabs: [], taste: 72 })

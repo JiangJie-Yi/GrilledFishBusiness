@@ -74,7 +74,7 @@ export const crestNorenTexture = (mark: string) => signTexture(384 * 3, Math.rou
   g.fillStyle = BROWN
   g.font = '700 12px Georgia, serif'
   g.textAlign = 'center'; g.textBaseline = 'middle'
-  const name = 'K I K U N O   ·   Y A K I Z A K A N A'
+  const name = 'H I B A C H I   ·   I Z A K A Y A'
   g.fillText(name, CX, CY + 92)
 })
 

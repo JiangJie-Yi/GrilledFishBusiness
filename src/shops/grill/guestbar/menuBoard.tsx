@@ -9,6 +9,10 @@ import { currencyNow } from '@/data/currency'
 import { inkModel } from '@/scene/render/inkHull'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
 import { signTexture } from '@/scene/props/signFont'
+import { specialSigns } from '@/data/marketText'
+import { SPECIAL_FISH } from '@/data/specialFish'
+import type { DaySpecial } from '@/game/kitchen/daySpecial'
+import { SPECIAL, upSign } from '@/shops/grill/stock/specialNow'
 import { SHOP_MENU, tipOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { ON_LANG } from '@/shops/grill/dining/ambient'
@@ -217,14 +221,53 @@ function fishDoodle(c: CanvasRenderingContext2D, x: number, y: number, s: number
 /** the chalk's own layer (written on it, its grain rubbed out of it, then laid on the slate) */
 let LAYER: HTMLCanvasElement | null = null
 /** what was last written on it (its letters, the font's asked for them; the menu's turn it was written at, and the currency its prices were in) */
-const SAYS = { text: '', v: -1, cur: '' }
+const SAYS = { text: '', v: -1, cur: '', up: '' }
+
+/** (item 2032, the owner's 「拿來當高級料理賣(當日限定)」) the day's special over the menu, its band's height: a box drawn round it in pink chalk, its word (本日限定) rubbed out of a
+ * block of it on the left, the dish as big as it goes, its price; sold out, a line through it and 完售 in the price's place */
+const BAND_H = 88
+function paintBand(c: CanvasRenderingContext2D, up: DaySpecial, lang: BoardLang, w: number, y: number) {
+  const words = specialSigns(lang), gone = up.left <= 0, x0 = 28, x1 = w - 28, mid = y + 38, label = 92
+  c.strokeStyle = CHALK.pink
+  c.lineWidth = 3.4
+  // (drawn round by hand, its corners not quite met, a second line under it)
+  c.beginPath()
+  c.moveTo(x0 + 3, y + 2); c.quadraticCurveTo(w / 2, y - 3, x1, y + 1); c.quadraticCurveTo(x1 + 3, mid, x1 - 1, y + 76)
+  c.quadraticCurveTo(w / 2, y + 80, x0, y + 75); c.quadraticCurveTo(x0 - 3, mid, x0 + 2, y - 1)
+  c.stroke()
+  // (the block: its two words left bare, the slate showing through)
+  c.fillStyle = CHALK.pink
+  c.fillRect(x0 + 5, y + 5, label, 67)
+  const lines = lang === 'en' ? words.head.split(' ') : [words.head.slice(0, 2), words.head.slice(2)]
+  c.save()
+  c.globalCompositeOperation = 'destination-out'
+  c.fillStyle = '#000'
+  c.textAlign = 'center'
+  lines.forEach((t, i) => { fitFont(c, t, 31, label - 12); c.fillText(t, x0 + 5 + label / 2, y + 23 + i * 32) })
+  c.restore()
+  // (the dish, and its price or its being gone, at the right)
+  const price = gone ? words.out : boardPrice(up.price, false), left = x0 + label + 18
+  c.fillStyle = gone ? CHALK.pink : CHALK.yellow
+  c.textAlign = 'right'
+  const ps = fitFont(c, price, 36, 118), pw = c.measureText(price).width
+  c.fillText(price, x1 - 13, mid + 1)
+  c.fillStyle = gone ? 'rgba(244,241,230,0.5)' : CHALK.white
+  const room = x1 - 13 - pw - 16 - left, said = writeFit(c, SPECIAL_FISH[up.id].dish[lang], left, mid + 1, 42, room)
+  if (!gone) return
+  c.strokeStyle = CHALK.white
+  c.lineWidth = 3.4
+  wavy(c, left - 6, left + Math.max(said.wide, ps) + 6, mid + 2, 1.6, 46)
+}
 
 /** the slate written out: its head, the menu, the hours and the fish under it, in chalk */
 function paintBoard(g: CanvasRenderingContext2D, w: number, h: number) {
   const lang = langNow(), words = WORDS[lang], rows = boardRows(SHOP_MENU.dishes, lang)
+  const up = SPECIAL.kept.up
   SAYS.v = SHOP_MENU.v
   SAYS.cur = currencyNow()
+  SAYS.up = upSign()
   SAYS.text = words.head + words.none + words.open + rows.map((r) => r.name + (r.note ?? '')).join('') + '0123456789:.–'
+    + (up ? specialSigns(lang).head + specialSigns(lang).out + SPECIAL_FISH[up.id].dish[lang] : '')
   // (item 1938: in the currency shown, whole, as the wall's tags are: 117.6, 220.5 stood on it, the book's own NT$)
   const priced = rows.map((r) => (r.head ? '' : boardPrice(r.price, false)))
   const rnd = seeded(1498)
@@ -248,8 +291,10 @@ function paintBoard(g: CanvasRenderingContext2D, w: number, h: number) {
   c.strokeStyle = CHALK.pink
   c.lineWidth = 3.2
   wavy(c, 76, w - 76, 106, 2.6, 38)
+  // ---- the day's special, where there's one (item 2032)
+  if (up) paintBand(c, up, lang, w, 124)
   // ---- the menu: a column, two once it's too long for one
-  const top = 136, bottom = h - 124, x0 = 34, x1 = w - 34
+  const top = up ? 136 + BAND_H - 10 : 136, bottom = h - 124, x0 = 34, x1 = w - 34
   if (!rows.length) {
     c.fillStyle = CHALK.white
     fitFont(c, words.none, 42, x1 - x0)
@@ -385,7 +430,7 @@ export const MenuBoard = memo(function MenuBoard() {
   }, [gltf])
   // (the menu's changed: written out again; the page's language changed, too; and as the page's letters come in (the hand's sheet loads
   // after the page: drawn before it's there, the board was in whatever stood in for it))
-  useFrame(() => { if (SAYS.v !== SHOP_MENU.v || SAYS.cur !== currencyNow()) rewrite() })
+  useFrame(() => { if (SAYS.v !== SHOP_MENU.v || SAYS.cur !== currencyNow() || SAYS.up !== upSign()) rewrite() })
   useEffect(() => {
     const f = () => rewrite()
     ON_LANG.add(f)

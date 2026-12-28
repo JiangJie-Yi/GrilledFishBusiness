@@ -28,6 +28,8 @@ export const APPETITE: Record<GuestKind, number> = {
 }
 /** the dishes a grown man's appetite (1) eats with room to spare */
 export const FULL_AT = 3
+/** (item 2027) whether `n` dishes are all eaten up by one of a kind: past their appetite, some of it's left (pullsOf's full) */
+export const eatsUp = (kind: GuestKind, n: number) => n <= (APPETITE[kind] ?? 1) * FULL_AT
 /** however it goes, now and then someone just doesn't finish one */
 export const BASE_LEAVE = 0.03
 /** each kind's way with food, against the rest: a cook off his shift wastes none, nor much a Taiwanese grandma (惜福: what's on the plate is

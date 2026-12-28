@@ -105,6 +105,9 @@ export const SERVER_HALF = 0.22
 export const BESIDE_LEAST = 0.24, BESIDE_MOST = 0.45
 /** ... and how far in from the aisle's line toward the stools' (0..1) */
 export const BESIDE_IN = 0.25
+/** (item 2023) where one stands to bow to a customer kept waiting: as far in (0..1), and as far along from the customer's middle. Bent to thirty degrees their head comes 0.2 forward: from beside
+ * them (0.52 off their middle) it was 0.15 into the customer's side; from here (0.70) it's 4 cm clear of them, and of the next one along */
+export const BOW_IN = 0.04, BOW_ALONG = 0.52
 /** how far along the aisle one comes in toward the counter before what stands out from its wall, and goes back out after it */
 const SQUEEZE_RAMP = 0.35
 type Squeeze = { a0: number; a1: number; lay: number }
@@ -119,6 +122,9 @@ type Squeeze = { a0: number; a1: number; lay: number }
 export function aisleSqueeze(boxes: WallKeep['boxes'], line: number, stools: number, half: number): Squeeze[] {
   const out: Squeeze[] = []
   for (const b of boxes) {
+    // (item 2012: out past the stools' backs it's nothing against the aisle's wall. The cats' stand's key, back on its ring by the till, was still measured as the stand's: from there to the till the
+    // aisle was kept half way between it and the stools, which was in the bar, and once the chest had been looked into every server on the first counter's side went along inside it till closing)
+    if (b.front > stools) continue
     const clear = wallClear(b, half)
     if (clear <= line + 0.01) continue
     const lay = Math.min(clear, (b.front + stools) / 2)

@@ -40,8 +40,11 @@ feature('人潮上限：爆滿要靠增益', () => {
       near(cap, 10.5)
       expect(capRange(cap)).toEqual([10, 11])
     })
-    and('全靠玩家自己做到的，四個就剛好坐滿（評價、人手、音樂、供酒）', () => {
-      expect(crowdCap(SEATS, BENCH, crowdMask({ ...none, stars: 4.5, crewFull: true, music: true, blessed: true }))).toBe(SEATS)
+    and('全靠玩家自己做到的，四個就剛好坐滿（評價、人手、音樂、菜單）', () => {
+      expect(crowdCap(SEATS, BENCH, crowdMask({ ...none, stars: 4.5, crewFull: true, music: true, menu: 36 }))).toBe(SEATS)
+    })
+    and('供酒只是微微多一點（第 2027 項，店主：「福度是微微的」）：多半位', () => {
+      near(crowdCap(SEATS, BENCH, crowdMask({ ...none, blessed: true })), 6.5)
     })
   })
 
@@ -49,18 +52,18 @@ feature('人潮上限：爆滿要靠增益', () => {
     given('所有增益', (w) => {
       w.mask = crowdMask({ stars: 4.8, streak: 3, blessed: true, music: true, crewFull: true, menu: 36, minute: 19 * 60 + 15, rain: false, flow: 'festival' })
     })
-    then('九個增益全開，135%：13.5 位，超過吧台、進到長凳，但不超過吧台加長凳', (w) => {
+    then('九個增益全開，130%：13 位，超過吧台、進到長凳，但不超過吧台加長凳', (w) => {
       for (const b of CROWD_BUFFS) expect(crowdHas(w.mask, b.id)).toBe(true)
       const cap = crowdCap(SEATS, BENCH, w.mask)
-      near(cap, 13.5)
+      near(cap, 13)
       expect(cap).toBeGreaterThan(SEATS)
       expect(cap).toBeLessThanOrEqual(SEATS + BENCH)
     })
   })
 
   scenario('天時（玩家控制不了的）加得比玩家做得到的少', ({ then }) => {
-    then('尖峰、沒下雨、熱鬧日子各半成；其餘各一成', () => {
-      for (const b of CROWD_BUFFS) expect(b.pct).toBe(b.sky ? 5 : 10)
+    then('尖峰、沒下雨、熱鬧日子各半成；玩家做到的各一成，供酒半成', () => {
+      for (const b of CROWD_BUFFS) expect(b.pct).toBe(b.sky || b.id === 'blessed' ? 5 : 10)
       expect(CROWD_BUFFS.filter((b) => b.sky).map((b) => b.id).sort()).toEqual(['busyDay', 'dry', 'peak'])
     })
   })

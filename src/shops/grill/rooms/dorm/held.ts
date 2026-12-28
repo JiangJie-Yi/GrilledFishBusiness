@@ -28,6 +28,9 @@ const LEAF_FROM = (14 * Math.PI) / 180, LEAF_Z = 0.0126
 const leafTurn = (v: number) => LEAF_FROM + (Math.PI - 2 * LEAF_FROM) * v
 /** where a mouth is on the figure, the noodles hanging from it (their own frame) */
 const MOUTH = [-0.012, 0.632, 0.306] as const
+/** (item 2031) where the water comes out of the kettle and out of the plant's can (from the top of their handles: blender/dormlife.py), and how far it falls (a mug under the one, the leaves under the
+ * other) */
+const SPOUT = { kettle: [0, -0.085, 0.146, 0.085], can: [0, -0.012, 0.162, 0.19] } as const
 
 export type Held = { root: THREE.Group; draw: (p: HomePerson | null, pose: HomePose | null, body: THREE.Object3D | undefined, k: number) => void }
 export function makeHeld(life: Life, mat: THREE.Material): Held {
@@ -61,6 +64,12 @@ export function makeHeld(life: Life, mat: THREE.Material): Held {
     o.matrixWorldNeedsUpdate = true
     up.add(o)
   }
+  /** the water out of the kettle or the can held as `m` says: straight down, whichever way that's tipped */
+  const pours = (from: keyof typeof SPOUT, m: THREE.Matrix4) => {
+    const [x, y, z, fall] = SPOUT[from]
+    W.set(x, y, z).applyMatrix4(m)
+    show(from === 'kettle' ? 'HeldStream' : 'HeldShower', other.makeTranslation(W.x, W.y, W.z), 1, fall, 1)
+  }
   const draw: Held['draw'] = (p, pose, body, k) => {
     up.clear()
     if (p?.hold && pose && body && p.act !== 'handheld') {
@@ -80,6 +89,12 @@ export function makeHeld(life: Life, mat: THREE.Material): Held {
         case 'cloth': show('HeldCloth', at); break
         case 'chips': show('HeldChips', at); break
         case 'fish': show('HeldFish', at); break
+        // (item 2031: the room's own things)
+        case 'kettle': show('HeldKettle', at); if (pose.w > 0.02) pours('kettle', at); break
+        case 'can': show('HeldCan', at); if (pose.w > 0.02) pours('can', at); break
+        case 'pudding': show(`HeldPudding${there !== 'spoon' || pose.v < 0.34 ? 0 : pose.v < 0.96 ? 1 : 2}`, at); if (there === 'spoon') show('HeldSpoon', lieAt(pose.q, b, other)); break
+        case 'snack': if (there !== 'munch' || pose.v < 0.96) show(`HeldSnack${there === 'munch' ? Math.min(2, Math.floor(pose.v * 3)) : 0}`, at); break
+        case 'bag': show('HeldBag', at); break
         case 'pad': show('HeldPad', at); break
         case 'dango': show(`HeldDango${Math.min(3, Math.floor(pose.v * 3 + 0.02))}`, at); break
         case 'towel': show('HeldTowel', at); break
@@ -87,7 +102,9 @@ export function makeHeld(life: Life, mat: THREE.Material): Held {
         case 'onigiri': show(`HeldOnigiri${Math.min(3, Math.floor(pose.v * 3.99))}`, at); break
         case 'noodle':
           show('HeldNoodle', at)
-          show('HeldSticks', lieAt(pose.q, b, other))
+          // (item 2031: made up at the kettle first: it in the one hand, the cup in the other; no chopsticks till it's ready)
+          if (there === 'fill') { if (pose.v > 0.5) { show('HeldKettle', lieAt(pose.q, b, at)); if (pose.w > 0.02) pours('kettle', at) } break }
+          if (there !== 'steep' && there !== 'fetch' && there !== 'set') show('HeldSticks', lieAt(pose.q, b, other))
           if (pose.w > 0.02) {
             // (from the mouth down to the cup)
             other.makeTranslation(MOUTH[0], MOUTH[1], MOUTH[2]).premultiply(b)
@@ -109,7 +126,7 @@ export function makeHeld(life: Life, mat: THREE.Material): Held {
           if (p.act === 'air' || p.act === 'bringIn') {
             const n = beat?.piece ?? 0, piece = there === 'air' || there === 'bringIn' ? pose.v : 0, arms = armful(AT_HOME.h) - (piece > 0 ? 1 : 0)
             if (arms > 0) show('HeldHeap', at, 0.5 + (0.5 * arms) / WASH_ALL)
-            if (piece > 0) { lieAt(pose.q, b, other); if (piece < 1) show('HeldHeap', other, 0.5); else show(dryShape(n), other, HUNG) }
+            if (piece > 0) { lieAt(pose.q, b, other); if (piece < 1) show('HeldHeap', other, 0.5); else show(dryShape(n, AT_HOME.h.line.plan?.own), other, HUNG) }
             break
           }
           const left = there === 'towels' ? pose.w : 1

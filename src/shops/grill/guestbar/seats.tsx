@@ -26,6 +26,8 @@ import { SHOE_CUBBIES } from './genkan'
 import { shoeKey } from '@/game/guests/shoes'
 import { LABEL_STYLE, LABEL_Z } from './labelStyle'
 import { SPEED, onWay } from './walking'
+import type { AtFront } from './guestDoor'
+import type { DoorWalk } from '@/shops/grill/staff/doorRun'
 import { keepShoeWay, legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, shoeWayOut, shoeWayS, spinOf, turnOf, type ShoeWalk, type ShoeWay, type ShoeWays } from '@/game/guests/shoeWalk'
 import { SHOE_BOW, shoeCabEnds, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
 import { backFace, stepBack } from '@/game/guests/shoeHands'
@@ -35,6 +37,7 @@ import type { StoolRest } from '@/game/staff/stoolTidy'
 import type { Stuck } from '@/game/service/closing'
 import type { GuestCatRun } from './guestCat'
 import type { GuestFanRun } from './guestFan'
+import { actsOn } from '@/shops/grill/guestbar/guestActs'
 import type { WaterTap } from '@/game/service/waterCups'
 import type { WaterRun } from '@/game/guests/waterErrand'
 import type { Leaf } from '@/game/guests/fridgeHands'
@@ -69,6 +72,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** (item 1403) on their last steps up to the till: the phone ringing then waits for them, not they for it */
   goesUp?: boolean
   id: number; seat: number; phase: 'enter' | 'sit' | 'leave' | 'wcGo' | 'wcIn' | 'wcWash' | 'wcBack'; t: number
+  /** (item 2022) stood in line outside, whoever's before them at the door yet: how far along their way in (game/guests/doorLine) */
+  line?: number
   /** (item 1853) what their figure was last told of what they're doing (game/guests/figureTold) */
   told?: string
   /** (in a toilet) sat on it just now; whether they switched its light on going in (and so put it out after, if they're the last); their
@@ -111,6 +116,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** (item 1529) this sip a toast with the one they came with (paused for it as the drink's up: game/guests/motionCues), toasted already this
    * visit, its word said; when they began a stretch before getting up, done eating (-1: they don't) */
   toast?: boolean; toasted?: boolean; toastSaid?: boolean; stretchAt?: number
+  /** (item 2027) which of Ebisu's blessings they've lifted their drinks to each other again for (when it came, shopState's BLESS.at) */
+  cheeredAt?: number
   /** (a mouthful of their miso soup under way since (the bar's clock), and when the next is due (item 345)) */
   soupSipAt?: number; soupNext?: number
   /** (item 1870) what they do with the shared soy, seven spice and wasabi this meal, in turn (undefined not thought of yet), how many of them they have; since when
@@ -131,9 +138,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   fromWay?: { path: THREE.Vector3[]; len: number }
   /** their shoes in a cubby of the cupboard; welcomed in */
   shoesIn?: boolean; welcomed?: boolean
-  /** (item 1146) whether they slide the genkan's door open themselves, coming in and going out (decided as they come up to it: shut, and no
-   * one else's hand on it) */
-  doorPull?: boolean; doorPullOut?: boolean
+  /** (item 2026) at the front door, coming in or going out (guestbar/guestDoor's frontStep) */
+  front?: AtFront
   /** (leaving) how long they've stood in the queue for the till, or for the genkan's step; what's been said on the way out (getting up,
    * paying, thanks) */
   hold?: number; said?: number
@@ -180,7 +186,7 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   // cup came out of the tube, whether the taps were dry, whether it's taken back to their seat), where they stand to the tube, the taps and
   // the bin and what they face at each (the bar's frame, worked out as they come to it), and the beat they're at, told to their figure)
   // (item 1951: or their phone gone in their pocket, taken over by the wall (./callTrip))
-  wc?: { who: 'm' | 'f' | 'drink' | 'water' | 'call'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap
+  wc?: { who: 'm' | 'f' | 'drink' | 'water' | 'call'; path: THREE.Vector3[]; len: number; door?: DoorWalk | null; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap
     run?: WaterRun; spots?: WaterSpots; beat?: string
     /** (item 1931) at the drinks fridge: the leaf of its doors what they're after is behind (game/guests/fridgeHands), the very one their hand goes in to (its shelf, its
      * place along it, that from the middle; null: nothing left there for them), and whether they've had it; where they were as they got there and how they faced; and,
@@ -321,6 +327,8 @@ export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo
   'skSinkGo', 'skWash', 'skHolderGo', 'skPut', 'tillGo', 'tillAt', 'sweepGo', 'sweepLook', 'sweep', 'wipeFloor', 'prepGo', 'prepWipe', 'prepPass', 'prepLay', 'closeGo', 'closeTake',
   // (item 1693: both hands on a stool, putting it away)
   'stoolGo', 'stoolPush',
+  // (item 2023: over to a customer kept waiting, both hands together before them as they bow)
+  'sorryGo', 'sorryAt',
   // (item 1304: to the sweeping things in the stock room and back with them)
   'kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitHold', 'kitDump', 'kitPut',
   // (item 1820: and with the mop: stood back in its bucket, their tray was in their hands at once, 17 cm in the cartons as they turned to go, and their
@@ -328,6 +336,8 @@ export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo
   'mopTo', 'mopTake', 'mopGo', 'mop', 'mopTidyGo', 'mopTidy', 'wring', 'mopPut',
   // (item 1407: with the floor's cloth; and their own for the bar washed at the sink, hung up on the stock room's hooks, a dry one taken)
   'kitCloth', 'kitHang', 'clothSinkGo', 'clothWash', 'clothGo', 'clothWait', 'clothIn', 'clothHook',
+  // (item 2029: a part-timer off on the stock keeper's round; to what's by the front door, and carrying it in)
+  'stockGo', 'stockWait', 'lent', 'boxGo', 'boxOut',
   // (items 1299, 1303: to a drink lying on the floor, taken up, carried to its fridge in the right hand and put back; or, no room in either
   // fridge, into the stock room with it, item 1299)
   'strayGo', 'strayUp', 'strayCarry', 'strayPull', 'strayPut', 'strayOff', 'strayStowGo', 'strayStowWait', 'strayStowIn', 'strayStow',
@@ -720,6 +730,8 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, t: number, ent
     // (item 1463, its review: stood up straight where they stand till that's worked out, out from its handle: bowed there, their heads went into
     // its top)
     s.stoop = (deep ?? 0) * Math.sin(Math.PI * Math.min(1, Math.max(0, (f - B.open) / (B.put - B.open))))
+    // (item 2026: and the whole of them in it, a look in along it)
+    actsOn(ga, 'shoes', (f - B.open) / (B.put - B.open))
     // (its door open from the hand's pull till it's pushed shut)
     // (item 1463: then shut at once, not held open a moment more)
     if (opening) SHOE_CELLS.kick.set(cell, performance.now())

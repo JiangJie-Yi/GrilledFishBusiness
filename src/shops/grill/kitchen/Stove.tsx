@@ -499,8 +499,8 @@ export const KitchenDishes = memo(function KitchenDishes({ seat, moving }: { sea
       const s = slots[i], d = i < seat.length ? seat[i] : way[i - seat.length], shape = d && shapes[d.id]
       s.visible = !!shape
       if (!d || !shape) continue
-      // (item 1947: at a place, with what's been eaten of it gone)
-      const left = i < seat.length ? LEFT.get(d.key) ?? 1 : 1
+      // (item 1947: at a place, with what's been eaten of it gone; item 2028: or in the third cook's hands, the owner tasting it)
+      const left = i < seat.length || d.key.startsWith('plater:') ? LEFT.get(d.key) ?? 1 : 1
       s.geometry = left < 1 ? courseNow(d.id)?.left[gonOf(d.id, left)] ?? shape : shape
       s.position.copy(d.at)
       // (made with its front, the near side of its plate, at +z: `yaw` has -z that way (GuestBar3D's dishYawOf; till item 1831 they were all set

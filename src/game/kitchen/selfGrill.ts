@@ -1,5 +1,7 @@
 import type { TasteVerdict } from '@/data/bossLines'
+import { isSpecial } from '@/data/specialFish'
 import { menuKindOf } from '@/game/kitchen/menuMix'
+import { dearGood } from '@/game/money/economy'
 import { sipNight } from '@/game/service/selfDrink'
 
 /*
@@ -46,9 +48,9 @@ export const grillHad = (plan: GrillPlan, minutes: number, verdict: TasteVerdict
   ({ ...plan, had: plan.had + 1, next: minutes + GRILL_AGAIN, last: verdict })
 
 /** which fish: of the fish in the stock (`have`: the stock's counts), the one there's most of (tonight's grill is mostly that), a tie as `u`
- * has it; null with none */
+ * has it; null with none (item 2024: never one of the dear ones, a kinki's for a customer; item 2032: never the rare one up as the day's special: that's for selling) */
 export function grillFish(have: Readonly<Record<string, number>>, u: number): string | null {
-  const fish = Object.keys(have).filter((id) => menuKindOf(id) === 'fish' && (have[id] ?? 0) >= 1).sort()
+  const fish = Object.keys(have).filter((id) => menuKindOf(id) === 'fish' && !dearGood(id) && !isSpecial(id) && (have[id] ?? 0) >= 1).sort()
   if (!fish.length) return null
   const most = Math.max(...fish.map((id) => have[id]))
   const top = fish.filter((id) => have[id] === most)

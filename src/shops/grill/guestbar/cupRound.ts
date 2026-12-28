@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { TOSS_LET, TOSS_S, gapHand, gapInto } from '@/game/guests/waterErrand'
 import { cupDue, cupFate } from '@/game/service/looseCups'
 import { sweepStroke } from '@/game/service/floorCare'
+import { WALKERS } from './partTurn'
 import { LOOSE, type LooseCup } from '@/shops/grill/decor/looseCupState'
 import { PAPER_CUPS } from '@/shops/grill/decor/paperCupState'
 
@@ -27,7 +28,7 @@ const UPRIGHT = new THREE.Quaternion(), OVER = new THREE.Quaternion().setFromAxi
 const A = new THREE.Vector3(), B = new THREE.Vector3(), Q = new THREE.Quaternion(), QF = new THREE.Quaternion(), QO = new THREE.Quaternion()
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x)), ease = (x: number) => { const k = clamp01(x); return k * k * (3 - 2 * k) }
 /** each picker's hold: how it lay as it was taken hold of, how it's held now (their own frame) */
-const HELD = [0, 1, 2, 3].map(() => ({ c: null as LooseCup | null, from: new THREE.Vector3(), qFrom: new THREE.Quaternion(), at: new THREE.Vector3(), q: new THREE.Quaternion() }))
+const HELD = WALKERS.map(() => ({ c: null as LooseCup | null, from: new THREE.Vector3(), qFrom: new THREE.Quaternion(), at: new THREE.Vector3(), q: new THREE.Quaternion() }))
 
 /** the one of those lying about to be taken up next: the nearest to `from` (this module's caller measures: `far`, how far it is to where they'd stand to it; null: it can't be stood to) */
 export function cupNext(cleaning: boolean, sweeping: boolean, far: (c: LooseCup) => number | null): LooseCup | undefined {
@@ -96,7 +97,7 @@ export function cupPose(wi: number, w: { phase: string; t: number; cup?: CupJob 
   o.localToWorld(H.left.lerpVectors(c.at !== 'tray' ? KNEE : REST_L, REST_L, kl * kl * (3 - 2 * kl)))
 }
 
-const FROM = [0, 1, 2, 3].map(() => ({ key: -1, at: new THREE.Vector3(), q: new THREE.Quaternion() })), STROKE = { x: 0, y: 0, z: 0 }
+const FROM = WALKERS.map(() => ({ key: -1, at: new THREE.Vector3(), q: new THREE.Quaternion() })), STROKE = { x: 0, y: 0, z: 0 }
 /** being swept (`t` s into it, CUP_SWEEP_S of it): brushed toward the pan at the sweeper's left front a stroke at a time (floorCare's sweepStroke: on in
  * the in-strokes, rolling, lying still as the broom goes back), over the pan's lip and into it at the last */
 export function cupSwept(wi: number, c: LooseCup, t: number, o: THREE.Object3D) {

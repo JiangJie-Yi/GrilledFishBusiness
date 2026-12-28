@@ -145,4 +145,13 @@ feature('員工從大門進來，不跟客人擠在門口（第 1393 項）', ()
   scenario('客人一個接一個進來：不會一直等在門外', ({ then }) => {
     then('等滿最長的時間就進來', () => { expect(doorFree([1, 2.64, 4, 2.64], Infinity, DOOR_IN.most)).toBe(true) })
   })
+  // (item 1999: the owner out for a stack of what's by the front door, 0.01 from a server come in to work in the doorway: nobody waited for him in it)
+  scenario('有人抱著貨、或送貨員正要過門口：等他過去，比等客人久一點', ({ then, and }) => {
+    then('平常等滿的時間到了還是不進來', () => { expect(doorFree([2, 5], Infinity, DOOR_IN.most + 1, 2)).toBe(false) })
+    and('他走開了就進來', () => { expect(doorFree([], Infinity, DOOR_IN.most + 1)).toBe(true) })
+    and('他在附近，等滿最長的時間就進來；人就在門口時不從他身上穿過去', () => {
+      expect(doorFree([2, 5], Infinity, DOOR_IN.boxes, 2)).toBe(true); expect(DOOR_IN.boxes).toBeLessThanOrEqual(15)
+      expect(doorFree([0, 5], Infinity, DOOR_IN.boxes, 0)).toBe(false); expect(doorFree([0, 5], Infinity, DOOR_IN.within, 0)).toBe(true)
+    })
+  })
 })

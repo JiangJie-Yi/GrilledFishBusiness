@@ -22,7 +22,10 @@ export const PHASE_AT = 0.38
 
 /** what's one thing in one piece (a rice ball, a slice of radish) goes in this many mouthfuls; a fillet in one more, a whole fish in two, a flake at a time */
 export const CUTS = 4
-const CUTS_OF: Record<string, number> = { Salmon: 5, Buri: 5, Gindara: 5, Squid: 5, Aji: 6, ExtraFish: 6, Hokke: 6, Mackerel: 6, Nodoguro: 6, Saury: 6 }
+const CUTS_OF: Record<string, number> = { Salmon: 5, Buri: 5, Gindara: 5, Squid: 5, Aji: 6, ExtraFish: 6, Hokke: 6, Mackerel: 6, Nodoguro: 6, Saury: 6,
+  // (item 2024: the two ayu's three flakes each and their tails' end, the two opened sardines' the same; a lobster's tail, three mouthfuls out of each half of it, and its miso)
+  Kinki: 6, OdoriAyu: 7, IseEbi: 7, ToroIwashi: 7,
+  Threadfin: 6, Tachiuo: 6, Karasumi: 4, Sakuradai: 6, Amadai: 6, TunaKama: 6, Unagi: 5, Kue: 6 }
 export const cutsOf = (id: string) => CUTS_OF[id] ?? CUTS
 /** how a portion of `n` pieces goes, mouthful by mouthful: how many are gone by the end of each. A big one is two mouthfuls, its other half held in the tips
  * between them; thin ones and small go two at a time; what's all one (`n` 1) in as many as it's `cuts` */
@@ -112,11 +115,13 @@ export type Meal = {
   soupAt: number
   stuck: number
   hush: number
+  /** (item 2037) and how long for something else due of their hand (s) */
+  due: number
   /** when the last mouthful of soup that's been counted was begun (the caller's own mark) */
   supAt: number
 }
 export const newMeal = (): Meal => ({ of: null, dish: 0, no: 0, k: 0, bit: 0, row: 0, dry: 0, last: null, run: 0, piece: '', chunks: 1, cuts: CUTS, done: 0, held: false, inHand: false,
-  rice: 0, soup: 0, sides: [], ids: [], riceAt: -1, soupAt: -1, stuck: 0, hush: 0, supAt: -1 })
+  rice: 0, soup: 0, sides: [], ids: [], riceAt: -1, soupAt: -1, stuck: 0, hush: 0, due: 0, supAt: -1 })
 const NO_DISHES: readonly string[] = []
 /** what's at their place besides, as it's set down and taken away: their rice and their soup (when each was set down, or none), their dishes from the stove (in
  * the order they came) */
@@ -169,6 +174,15 @@ export const HUSH_S = 1.5
 export function hushed(m: Meal, talking: boolean, dt: number) {
   m.hush = !talking ? 0 : m.of === null ? m.hush + dt : m.hush
   return talking && m.hush < HUSH_S
+}
+
+/** (item 2037) something else due of their hand (their drink, a bottle to open, up off their stool), the next mouthful waits on it too, but not for ever (s, of the
+ * shop's): one whose drink was never taken up sat before what they'd begun on till morning */
+export const DUE_S = 10
+/** whether it does this frame (`dt` on): `due`, something is */
+export function waitsDue(m: Meal, due: boolean, dt: number) {
+  m.due = !due ? 0 : m.of === null ? m.due + dt : m.due
+  return due && m.due < DUE_S
 }
 
 const sideLeft = (m: Meal) => { for (let i = 0; i < m.sides.length; i++) if (m.sides[i] > CRUMBS) return i; return -1 }

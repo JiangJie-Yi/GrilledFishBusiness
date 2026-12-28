@@ -8,11 +8,13 @@
  * 88), as long as a card's band: see `PFin` and on.
  */
 import type { ReactNode } from 'react'
+import { SPECIAL_IDS } from '@/data/specialFish'
+import { RareFishArt } from './RareFishArt'
 
 /** an ellipse as a path */
 const ell = (cx: number, cy: number, rx: number, ry: number) => `M${cx - rx} ${cy} a${rx} ${ry} 0 1 0 ${2 * rx} 0 a${rx} ${ry} 0 1 0 ${-2 * rx} 0 Z`
 
-type Ctx = { u: string; n: number }
+export type Ctx = { u: string; n: number }
 /** a line drawn, in a colour and a width */
 const line = (d: string, color: string, w: number, key?: string | number) => <path key={key} d={d} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
 
@@ -1004,7 +1006,7 @@ function TempuraArt({ c }: { c: Ctx }) {
  * paddy, a farm's net) or a cutting board. Their shapes from a few helpers: `along` (a long form along a bowed line: a pepper, a carrot, a
  * sausage), `lump` (a round one: a potato, a piece of chicken), `PForm` (one printed)
  */
-type Along = { at: (t: number) => number[]; nrm: (t: number) => number[]; ts: number[]; side: (k: number) => number[][]; hw: (t: number) => number }
+export type Along = { at: (t: number) => number[]; nrm: (t: number) => number[]; ts: number[]; side: (k: number) => number[][]; hw: (t: number) => number }
 /** a long form along a line from (x0, y0) to (x1, y1) bowed `bow` off it at its middle (to the right of the way: down, going right), `hw(t)`
  * its half-width a way along it (0 to 1); its points closer toward the ends, where it rounds */
 function along(x0: number, y0: number, x1: number, y1: number, bow: number, hw: (t: number) => number, n = 24): Along {
@@ -1662,24 +1664,6 @@ function CornArt({ c }: { c: Ctx }) {
     </g>
   )
 }
-/** a bag of Koshihikari (item 1305): a paper sack standing, its top folded over, a red seal with 米 on it, a few grains spilled at its foot */
-function RiceBagArt({ c }: { c: Ctx }) {
-  const bag = 'M42 41 C52 39.4 76 39.4 86 41 L90 84.6 C78 87 50 87 38 84.6 Z', fold = 'M42 41 C52 39.4 76 39.4 86 41 L86.6 47.6 C76 46 52 46 41.4 47.6 Z'
-  const grains = [[26, 84], [31, 86.4], [22, 87], [98, 85.6], [104, 86.8], [33, 82.6], [101, 83.4]]
-  return (
-    <g>
-      <Rim ds={[bag, fold]} />
-      <PForm c={c} d={bag} fill="#f5eedb" on={<>
-        <path d="M74 38 L80 38 L94 90 L80 90 Z" fill="#e4dbc4" />
-        <path d="M30 70 H98 V73.4 H30 Z" fill="#3e6f8e" />
-      </>} />
-      <PForm c={c} d={fold} fill="#e9dfc6" sw={FW} />
-      <circle cx="62" cy="59.4" r="8.4" fill="#c8412c" stroke={PI} strokeWidth={FW} />
-      <text x="62" y="63.8" textAnchor="middle" fontSize="12" fontWeight="700" fill={PAPER} fontFamily="serif">米</text>
-      {grains.map(([x, y], i) => <path key={i} d={ell(x, y, 1.5, 0.95)} fill="#fbf7ee" stroke={PI} strokeWidth={0.45} transform={`rotate(${(i * 37) % 90 - 40} ${x} ${y})`} />)}
-    </g>
-  )
-}
 /** rice balls (item 1305, for the menu's): two, white, a band of nori round the foot of each, the grains in them */
 function OnigiriArt({ c }: { c: Ctx }) {
   const ball = (x: number, y: number) => smooth([[x, y - 18], [x + 7, y - 12], [x + 14, y - 1], [x + 17, y + 9], [x + 11, y + 14.6], [x, y + 15.4], [x - 11, y + 14.6], [x - 17, y + 9], [x - 14, y - 1], [x - 7, y - 12]])
@@ -2017,17 +2001,168 @@ function BatterArt({ c }: { c: Ctx }) {
     </g>
   )
 }
+/**
+ * The kinki rockfish (item 2024): red all over, its head big and armed with little spines, its eye the biggest in the freezer, ringed gold; a long spiny
+ * first dorsal, its web cut in between the spines, a black blotch at the end of it, and a small soft second; its pectoral a broad fan, its tail cut
+ * nearly straight; a red back printed with a fine net over an orange line, a blushing belly strewn with dots; its fins orange-red striped
+ */
+function KinkiArt({ c }: { c: Ctx }) {
+  const BACK = '#dd432b', NET = '#ee7358', BAND = '#f9a583', BELLY = '#fcdccb', DOTS = '#f1b39b', FIN = '#f0704f', RAY = '#b23822'
+  const top = 'M10.6 65 C11.4 60.4 15.4 54.8 22.4 51 C29.4 47.8 40 46.8 50 47.8 C63 49.2 76 53 86.4 57.2 C90.2 58.8 93.8 60 96.8 60.6'
+  const bottom = 'M96.8 67.4 C93.4 68 89.6 69.2 85.4 70.8 C75 74.6 62 78 50 78.6 C40 79 31 78.2 24.6 76 C17.6 73.6 12.8 70.4 10.6 67.4'
+  const tail = 'M95 60.2 C99.6 58.6 105 55.8 112.4 52.8 C114.2 59.8 114.2 68.2 112.4 75.2 C105 72.2 99.6 69.4 95 67.8 Z'
+  const dorsal1 = 'M31.4 49.4 L33.8 40.4 L36.4 43.4 L39 36.6 L41.8 40.4 L45 35.4 L47.6 39.6 L50.8 36 L53.2 40.6 L56.4 38.2 L58.6 42.8 L61.6 41.8 L63.4 46.4 L66 46.4 L67.2 52 Z'
+  const dorsal2 = 'M68 52 C69.2 47.8 71 45 73.6 44.2 C77.4 46.4 81 50.4 83.8 56 Z'
+  const anal = 'M62.4 76.8 L63.8 81.6 L66 80.4 C67.8 83 70 84.4 72.4 84.4 C75 81.4 77.2 78 78.8 73.4 Z'
+  const pelvic = 'M35.6 78 C37.2 81.8 39.8 84.6 43.4 85.8 C42.8 83.2 42.6 80.8 43 78.4 Z'
+  const pectoral = 'M35 65.6 C38.6 60.4 46 58.2 52.4 60.4 C54.2 64.6 53.4 70.4 49.8 74.2 C43.8 73.8 37.8 71 35 67.4 Z'
+  const split = 'M8 65 C22 62.4 38 61.6 54 62.2 C70 62.8 86 63.6 99 64.2'
+  const barb = (x: number, y: number, a: number, r = 2.1) => { const u = Math.cos(a), v = Math.sin(a)
+    return `M${f2([x - v * 0.8, y + u * 0.8])} L${f2([x + u * r, y + v * r])} L${f2([x + v * 0.8, y - u * 0.8])} Z` }
+  // (its thorns: a row over its eye, a row down the edge of its cheek, all pointing back)
+  const barbs = [barb(26.8, 51.8, 0.05), barb(30.2, 53.4, 0.15), barb(33.4, 56, 0.25), barb(33.2, 62.4, 0.2), barb(32.8, 66.6, 0.4), barb(31, 70.6, 0.6)], blot = `${c.u}pq${c.n++}`
+  return (
+    <g>
+      <Rim ds={[tail, dorsal1, dorsal2, anal, pelvic, closed(top, bottom)]} />
+      <PFin c={c} d={tail} fill={FIN} ray={RAY} rays={fanRays(96.4, 64, 118, 50, 118, 78, 9)} />
+      <PFin c={c} d={dorsal1} fill={FIN} ray={RAY} rays={combRays([32.4, 50], [66.6, 52], [33.4, 38], [66.6, 45], 9)} sw={1} />
+      {/* (the black blotch at the end of its spiny fin: what it's told by) */}
+      <defs><clipPath id={blot}><path d={dorsal1} /></clipPath></defs>
+      <path d="M53.4 44.6 C55.4 40.6 59.4 40.4 62.4 43 C64.2 44.8 64.2 48 62.8 50 C59.4 49.6 56.4 48.6 53.8 47.8 Z" fill="#2b2027" clipPath={`url(#${blot})`} />
+      <path d={dorsal1} fill="none" stroke={PI} strokeWidth={1} strokeLinejoin="round" />
+      <PFin c={c} d={dorsal2} fill={FIN} ray={RAY} rays={combRays([68.8, 52.8], [83, 55.6], [72, 42.4], [87, 54], 5)} sw={1} />
+      <PFin c={c} d={anal} fill={FIN} ray={RAY} rays={combRays([63, 76.6], [78.2, 73.8], [65.4, 86], [81, 76], 5)} sw={1} />
+      <PFin c={c} d={pelvic} fill={FIN} ray={RAY} rays={combRays([36.4, 78.4], [42.6, 78.8], [40.4, 87.4], [44.4, 87], 3)} sw={1} />
+      <PBody c={c} top={top} bottom={bottom} split={split} back={BACK} belly={BELLY}
+        onBelly={strew(20, 66, 95, 79, 2.5, 19).map(([x, y], i) => <circle key={`s${i}`} cx={x} cy={y} r={0.42} fill={DOTS} />)}
+        onBack={<path d={netLines(8, 44, 100, 66, 2.8, 1.5)} stroke={NET} strokeWidth={0.45} fill="none" />}
+        over={<>
+          <path d={split} transform="translate(0 1.4)" fill="none" stroke={BAND} strokeWidth={2.6} />
+          {dotted('M40 55 C56 53.6 76 56.4 97 62', '#96281a', 0.8, 1.9)}
+        </>} />
+      {line('M35.6 50 C41.4 55.6 41.6 68.8 35.4 76', PI, FW, 'gill')}
+      {line('M30.4 55 C33.4 59.6 33.4 66.8 30 71.8', '#a93521', 0.6, 'pre')}
+      {barbs.map((d, i) => <path key={`b${i}`} d={d} fill="#fbe2d2" stroke={PI} strokeWidth={0.45} strokeLinejoin="round" />)}
+      {line('M10.6 66.4 C14.8 68 19 68.8 22.8 68.4', PI, 1, 'mo')}
+      <PEye x={23.6} y={58.8} r={5} ring="#f3cf6c" />
+      <PFin c={c} d={pectoral} fill="#f58a69" ray={RAY} rays={fanRays(35.2, 66.6, 55, 59.6, 51, 76, 8)} sw={1} />
+    </g>
+  )
+}
+/**
+ * The spiny lobster (item 2024): from over it, as it's laid out to be looked at, its head to the left: the carapace its own shield, thorny, the groove round
+ * its neck, two horns over its stalked black eyes; its two great feelers, thick and jointed at their roots, swept back down both its sides past its tail; the
+ * thin forked ones out before it; five legs a side, banded; six plates of a tail, each with a barb at its corners and a cream line across, and the fan spread
+ * behind, dark edged orange. Wine red all over, as it's sold alive: it's the fire turns it scarlet
+ */
+function IseEbiArt({ c }: { c: Ctx }) {
+  const SHELL = '#a93a2c', DARK = '#782420', LIT = '#c9583f', CREAM = '#f6dcae', LEG = '#cf6a48', EDGE = '#ef9a62', MID = 61
+  // (each half's drawn once and mirrored over its middle line: `s` -1 the upper, 1 the lower)
+  const SIDES = [-1, 1] as const, m = (p: number[][], s: number) => p.map(([x, y]) => [x, MID + s * y])
+  const half = (ks: number[][], x0: number, x1: number, n = 16) => Array.from({ length: n + 1 }, (_, i) => { const x = x0 + ((x1 - x0) * i) / n; return [x, knots(ks, x)] })
+  const CARA = half([[29.4, 4.6], [30.6, 7.4], [34, 9.4], [40, 11.4], [47, 12.6], [54, 12.6], [60, 11.6], [63.4, 10.6]], 29.4, 63.4, 20)
+  const carapace = `M${pp(m(CARA, -1))} Q61 ${MID} ${f2([63.4, MID + 10.6])} L${pp(m([...CARA].reverse(), 1).slice(1))} Q27.4 ${MID} ${f2([29.4, MID - 4.6])} Z`
+  // (the tail's plates, each lapped over the next one back; a barb at each corner)
+  const JOIN = [62, 68.4, 74.8, 81, 86.8, 92.2, 98.4], WIDE = [10.6, 10.6, 10.2, 9.5, 8.7, 7.8, 6.6]
+  const plates = JOIN.slice(0, -1).map((x, i) => {
+    const x1 = JOIN[i + 1] + 1.4, w0 = WIDE[i], w1 = WIDE[i + 1], b = i < 5 ? 2.2 : 0.4
+    return `M${f2([x, MID - w0])} L${f2([x1 - 2.2, MID - w1 - 0.8])} L${f2([x1 + 0.8, MID - w1 - b])} L${f2([x1, MID - w1 + 0.6])} Q${x1 + 1.8} ${MID} ${f2([x1, MID + w1 - 0.6])} L${f2([x1 + 0.8, MID + w1 + b])} L${f2([x1 - 2.2, MID + w1 + 0.8])} L${f2([x, MID + w0])} Z`
+  })
+  const FANS: [number, number, number][] = [[-0.86, 17.4, 4.6], [0.86, 17.4, 4.6], [-0.42, 20, 5.2], [0.42, 20, 5.2], [0, 19.6, 4.8]], root = [98, MID]
+  const legs = SIDES.flatMap((s) => [[[37, 9.6], [32.6, 17], [26.4, 19.6]], [[42, 11.2], [39.6, 18.4], [33.8, 21.6]], [[47.6, 12], [47.8, 19], [43.8, 22.4]], [[53, 12], [56, 18.6], [57.6, 22.2]],
+    [[58.2, 11.2], [63.4, 17.2], [69.4, 20.4]]].map((p) => m(p, s)))
+  // (the great feelers: from their jointed roots forward and round, back along both sides, thick to a whip's end)
+  const whip = (s: number) => {
+    const mid = [[21.6, 13], [15.6, 16], [13.6, 20.2], [18, 24.2], [30, 26], [54, 26.6], [84, 25.8], [114, 22.4]]
+    const w = [2, 1.9, 1.75, 1.6, 1.4, 1.1, 0.75, 0.25], out: number[][] = [], back: number[][] = []
+    mid.forEach((p, i) => {
+      const a = mid[Math.max(0, i - 1)], b = mid[Math.min(mid.length - 1, i + 1)], h = Math.hypot(b[0] - a[0], b[1] - a[1])
+      const n = [-(b[1] - a[1]) / h, (b[0] - a[0]) / h]
+      out.push([p[0] + n[0] * w[i], p[1] + n[1] * w[i]]); back.push([p[0] - n[0] * w[i], p[1] - n[1] * w[i]])
+    })
+    return `${through(m(out, s))} L${f2(m([back[7]], s)[0])} ${through(m([...back].reverse(), s)).replace(/^M\S+ \S+ /, '')} Z`
+  }
+  const base = (s: number) => [[[31.4, 8.6], [27, 8], [26, 13.2], [30.8, 13.4]], [[27.6, 8.4], [22.4, 9.2], [21.8, 14.2], [26.6, 14]], [[23.4, 9.6], [19, 11], [19.6, 15.6], [23, 14.6]]].map((q) => `M${pp(m(q, s))} Z`)
+  const thin = SIDES.flatMap((s) => [m([[29, 2], [20, 3.4], [12, 7.4]], s), m([[29, 1.6], [19, 1.8], [9.4, 2.6]], s)]).map(through)
+  const horns = SIDES.map((s) => `M${pp(m([[32.6, 2.4], [30, 1.8], [23.4, 3.6], [29.4, 5.6], [32.6, 5.8]], s))} Z`)
+  const thorn = (x: number, y: number, r = 2.6) => `M${f2([x, y - 0.75])} L${f2([x - r, y])} L${f2([x, y + 0.75])} Z`
+  const thorns = SIDES.flatMap((s) => m([[38.4, 7.4], [37.2, 3.2], [43, 4.6], [45.4, 9.4], [51.4, 3.6], [52.4, 7.6], [57.6, 5], [58, 9.4]], s)).map(([x, y]) => thorn(x, y))
+  const all = [carapace, ...plates, ...SIDES.map(whip), ...SIDES.flatMap(base), ...horns, ...FANS.map(([a, l, w]) => blade(root, a, l, w))]
+  const k = `${c.u}pi${c.n++}`
+  return (
+    <g>
+      <g fill="none" stroke={PAPER} strokeLinecap="round" strokeLinejoin="round">
+        {thin.map((d, i) => <path key={`t${i}`} d={d} strokeWidth={3} />)}
+        {legs.map((p, i) => <path key={`l${i}`} d={`M${pp(p)}`} strokeWidth={5} />)}
+      </g>
+      <Rim ds={all} />
+      {thin.map((d, i) => line(d, PI, 0.75, `f${i}`))}
+      {legs.map((p, i) => (
+        <g key={`g${i}`}>
+          {line(`M${pp(p)}`, PI, 2.7)}
+          {line(`M${pp(p)}`, LEG, 1.35)}
+          {line(`M${pp([[p[0][0] * 0.45 + p[1][0] * 0.55, p[0][1] * 0.45 + p[1][1] * 0.55], [p[0][0] * 0.3 + p[1][0] * 0.7, p[0][1] * 0.3 + p[1][1] * 0.7]])}`, CREAM, 1.35)}
+        </g>
+      ))}
+      {FANS.map(([a, l, w], i) => {
+        const d = blade(root, a, l, w), f = `${c.u}pg${c.n++}`
+        return (
+          <g key={`n${i}`}>
+            <defs><clipPath id={f}><path d={d} /></clipPath></defs>
+            <g clipPath={`url(#${f})`}>
+              <circle cx={root[0]} cy={root[1]} r={l + 2} fill={EDGE} />
+              <circle cx={root[0]} cy={root[1]} r={l - 1.6} fill={DARK} />
+              <circle cx={root[0]} cy={root[1]} r={l - 6} fill={SHELL} />
+              {fanRays(root[0], root[1], root[0] + Math.cos(a - 0.3) * 30, root[1] + Math.sin(a - 0.3) * 30, root[0] + Math.cos(a + 0.3) * 30, root[1] + Math.sin(a + 0.3) * 30, 5).map(([x0, y0, x1, y1], j) =>
+                <path key={j} d={`M${x0} ${y0} L${x1.toFixed(2)} ${y1.toFixed(2)}`} stroke="#d9764f" strokeWidth={RW} opacity={0.7} />)}
+            </g>
+            <path d={d} fill="none" stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+          </g>
+        )
+      })}
+      {[...plates].reverse().map((d, r) => {
+        const i = plates.length - 1 - r, x = JOIN[i + 1], w = WIDE[i + 1]
+        return (
+          <g key={`p${i}`}>
+            <path d={d} fill={i % 2 ? SHELL : '#b34131'} stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+            {line(`M${f2([x - 1.6, MID - w + 1.4])} Q${x + 0.2} ${MID} ${f2([x - 1.6, MID + w - 1.4])}`, CREAM, 0.9)}
+            {SIDES.map((s) => <circle key={s} cx={x - 3.6} cy={MID + s * (w - 2.4)} r={0.7} fill={CREAM} />)}
+          </g>
+        )
+      })}
+      {SIDES.map((s) => <path key={`w${s}`} d={whip(s)} fill={LIT} stroke={PI} strokeWidth={0.85} strokeLinejoin="round" />)}
+      {SIDES.map((s) => dotted(through(m([[18, 24.2], [30, 26], [54, 26.6], [84, 25.8]], s)), CREAM, 0.7, 3.4, `r${s}`))}
+      {SIDES.flatMap((s) => base(s).map((d, i) => <path key={`j${s}${i}`} d={d} fill={i === 1 ? LIT : SHELL} stroke={PI} strokeWidth={0.9} strokeLinejoin="round" />))}
+      <defs><clipPath id={k}><path d={carapace} /></clipPath></defs>
+      <path d={carapace} fill={SHELL} />
+      <g clipPath={`url(#${k})`}>
+        <path d={`M28 ${MID - 3.4} C38 ${MID - 5.6} 52 ${MID - 5.8} 65 ${MID - 4.6} L65 ${MID + 4.6} C52 ${MID + 5.8} 38 ${MID + 5.6} 28 ${MID + 3.4} Z`} fill={LIT} />
+        {line(`M43.6 ${MID - 13} C39.4 ${MID - 7} 40.8 ${MID - 3} 46.6 ${MID} C40.8 ${MID + 3} 39.4 ${MID + 7} 43.6 ${MID + 13}`, DARK, 1.3)}
+        {line(`M61 ${MID - 12} Q58.8 ${MID} 61 ${MID + 12}`, CREAM, 0.9)}
+      </g>
+      {line(`M47.6 ${MID} H59`, DARK, 0.7)}
+      {thorns.map((d, i) => <path key={`h${i}`} d={d} fill={CREAM} stroke={PI} strokeWidth={0.45} strokeLinejoin="round" />)}
+      <path d={carapace} fill="none" stroke={PI} strokeWidth={OW} strokeLinejoin="round" />
+      {SIDES.map((s) => <PEye key={`e${s}`} x={28.6} y={MID + s * 6.4} r={2.2} ring="#4a3a36" />)}
+      {horns.map((d, i) => <path key={`o${i}`} d={d} fill={LIT} stroke={PI} strokeWidth={0.9} strokeLinejoin="round" />)}
+    </g>
+  )
+}
 /** (items 1284, 1286, 1290, 1305) every food, printed on its own */
 const PRINTS: Record<string, (p: { c: Ctx }) => ReactNode> = {
   ExtraFish: AyuArt, Saury: SauryArt, Mackerel: MackerelArt, Aji: AjiArt, Iwashi: IwashiArt, Shishamo: ShishamoArt, Hokke: HokkeArt,
   Nodoguro: NodoguroArt, Salmon: SalmonArt, Buri: BuriArt, Gindara: GindaraArt, ShrimpSkewer: ShrimpArt, Squid: SquidArt, Scallop: ScallopArt,
-  Fries: FriesArt, Tempura: TempuraArt,
+  Fries: FriesArt, Tempura: TempuraArt, IseEbi: IseEbiArt, Kinki: KinkiArt,
+  // (item 2024: made of what's in the freezer, so pictured as it)
+  OdoriAyu: AyuArt, ToroIwashi: IwashiArt, EbiMaki: ShrimpArt,
   GrilledShiitake: ShiitakeArt, Sausage: SausageArt, Yakitori: NegimaArt, PorkBelly: PorkBellyArt, BloodCake: BloodCakeArt, Shishito: ShishitoArt,
   KingOyster: KingOysterArt, Asparagus: AsparagusArt, Okra: OkraArt, Negi: NegiArt, Carrot: CarrotArt, Daikon: DaikonArt, NetMochi: MochiArt,
   MisoSoup: MisoArt, Tamagoyaki: DashiArt, Omurice: ChickenRiceArt, HandRoll: HandRollArt, EggDropSoup: StockPotArt, Egg: EggArt,
-  GrilledCorn: CornArt, RiceBag: RiceBagArt, Onigiri: OnigiriArt, Potato: PotatoArt, SweetPotato: SweetPotatoArt, Onion: OnionArt, Gobo: GoboArt,
+  GrilledCorn: CornArt, Onigiri: OnigiriArt, Potato: PotatoArt, SweetPotato: SweetPotatoArt, Onion: OnionArt, Gobo: GoboArt,
   Tomato: TomatoArt, Cucumber: CucumberArt, Eggplant: EggplantArt, Piman: PimanArt, Paprika: PaprikaArt, Sake: SakeArt, Nori: NoriArt,
   FryOil: FryOilArt, Shiso: ShisoArt, Batter: BatterArt, Edamame: EdamameArt, Hiyayakko: HiyayakkoArt, Tsukemono: TsukemonoArt,
+  // (item 2032: the market's rare fish)
+  ...Object.fromEntries(SPECIAL_IDS.map((id) => [id, ({ c }: { c: Ctx }) => <RareFishArt id={id} c={c} />])),
 }
 /** what each food looks like (null: not drawn) */
 function draw(id: string, c: Ctx): ReactNode {
@@ -2045,16 +2180,19 @@ export const CUTE_IDS = new Set(Object.keys(PRINTS))
  * board; drawn in src/styles/hud.css */
 export const HABITAT: Record<string, 'deep' | 'fresh' | 'farmed' | 'board' | 'field' | 'soil' | 'forest' | 'paddy'> = { ExtraFish: 'fresh',
   Saury: 'deep', Mackerel: 'deep', Aji: 'deep', Iwashi: 'deep', Shishamo: 'deep', Hokke: 'deep', Nodoguro: 'deep', Gindara: 'deep',
-  Salmon: 'farmed', Buri: 'farmed', Squid: 'deep', ShrimpSkewer: 'farmed', Scallop: 'farmed', Fries: 'board', Tempura: 'board',
+  IseEbi: 'deep', Kinki: 'deep', OdoriAyu: 'fresh', ToroIwashi: 'deep', EbiMaki: 'farmed', Salmon: 'farmed', Buri: 'farmed', Squid: 'deep', ShrimpSkewer: 'farmed', Scallop: 'farmed', Fries: 'board', Tempura: 'board',
   Shishito: 'field', Asparagus: 'field', Okra: 'field', Negi: 'field', GrilledCorn: 'field', Tomato: 'field', Cucumber: 'field', Eggplant: 'field',
   Piman: 'field', Paprika: 'field', Carrot: 'soil', Daikon: 'soil', Potato: 'soil', SweetPotato: 'soil', Onion: 'soil', Gobo: 'soil',
-  GrilledShiitake: 'forest', KingOyster: 'forest', RiceBag: 'paddy', Onigiri: 'paddy', Nori: 'farmed', Sausage: 'board', Yakitori: 'board',
+  GrilledShiitake: 'forest', KingOyster: 'forest', Onigiri: 'paddy', Nori: 'farmed', Sausage: 'board', Yakitori: 'board',
   PorkBelly: 'board', BloodCake: 'board', NetMochi: 'board', MisoSoup: 'board', Tamagoyaki: 'board', Omurice: 'board', HandRoll: 'board',
   EggDropSoup: 'board', Egg: 'board', Sake: 'board', FryOil: 'board', Shiso: 'field', Batter: 'board', Edamame: 'field', Hiyayakko: 'board',
-  Tsukemono: 'board' }
+  Tsukemono: 'board',
+  Threadfin: 'farmed', Tachiuo: 'deep', Karasumi: 'board', Sakuradai: 'deep', Amadai: 'deep', TunaKama: 'board', Unagi: 'fresh', Kue: 'deep' }
 /** (items 1286, 1290, 1305) the foods printed (all of them now), and the view of them on a card's band (long and the band wide: each filling it) */
 export const PRINTED = new Set(Object.keys(PRINTS))
 export const PRINT_VIEW = '3 31 122 60'
+// (what the rare fish are drawn with too, RareFishArt)
+export { acrossD, alongD, closed, combRays, dots, dotted, fanRays, FW, line, longD, netLines, onA, OW, PAPER, PBody, PEye, PFin, PForm, PI, pp, Rim, strew, strewOn, underD }
 /** a food's cute picture, on the 128 square (`u`: the ids of its gradients, unique to this picture) */
 export function CuteFood({ id, u }: { id: string; u: string }) {
   return <g>{draw(id, { u, n: 0 })}</g>

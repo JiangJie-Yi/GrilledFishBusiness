@@ -203,6 +203,20 @@ feature('開店前員工陸續進店（第 1117 項：「再還未營業前員�
       }
     })
   })
+  // (item 1999: one of the servers' lot, he was in at seven past four, and the last of what the vans had brought was still being carried in at six to five, the shop open)
+  scenario('有貨在門口等著搬的下午，倉儲最先到，再來是外場', ({ then, and }) => {
+    const floor = new Set(['server-d', 'server-e']), keeper = new Set(['stock-g'])
+    then('倉儲第一個到，15:50 以前', () => {
+      for (let day = 1; day < 31; day++) {
+        const t = arrivalsOf(crew, day, floor, undefined, keeper), by = [...t].sort((a, b) => a[1] - b[1])
+        expect(by[0][0], `第 ${day} 天`).toBe('stock-g'); expect(by[0][1]).toBeLessThan(15 * 60 + 50)
+        expect(new Set([by[1][0], by[2][0]])).toEqual(floor)
+      }
+    })
+    and('沒有倉儲的晚上，順序跟以前一樣', () => {
+      for (let day = 1; day < 31; day++) expect([...arrivalsOf(crew, day, floor, undefined, new Set())]).toEqual([...arrivalsOf(crew, day, floor)])
+    })
+  })
 })
 
 feature('開店前到店的員工怎麼進門（第 1117 項）', () => {

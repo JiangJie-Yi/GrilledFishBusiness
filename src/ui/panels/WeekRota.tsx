@@ -1,12 +1,12 @@
 import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { tl, type Lang } from '@/data/i18n'
 import { money, moneyFigure, SYMBOL, currencyNow } from '@/data/currency'
-import { DUTY_NAME, DUTY_WORD, WEEKDAY, type Three } from '@/data/dutyText'
+import { DUTY_NAME, DUTY_WORD, SKY_WORD, WEEKDAY, type Three } from '@/data/dutyText'
 import { personName } from '@/data/people'
 import { ROLE_EN, type Job, type Worker } from '@/data/staff'
 import type { DayRecord } from '@/game/money/daySummary'
 import { tempPay } from '@/game/staff/handover'
-import { breakEven, crewOn, expectGuests, hoursPay, lateBy, leavesEach, nightOf, tillNights } from '@/game/staff/rotaPlan'
+import { breakEven, crewOn, expectGuests, hoursPay, lateBy, leavesEach, nightOf, partsOf, tillNights } from '@/game/staff/rotaPlan'
 import { breakPlan } from '@/game/staff/mealBreak'
 import { across, hoursOn, PEAK, shortOf, SIDES, spanText, type Span } from '@/game/staff/rotaView'
 import { DUTIES, DUTY_HOURS, dutyOf, hoursFor, nextDuty, WEEK_DAYS, weekSlot, type Duty, type Rota } from '@/game/staff/shifts'
@@ -38,7 +38,6 @@ type Props = {
   onPlan: () => void
   onCopy: () => void
 }
-const SKY: Record<Sky, Three> = { clear: ['晴', '晴れ', 'Clear'], cloudy: ['陰', '曇り', 'Cloudy'], rain: ['雨', '雨', 'Rain'], thunder: ['雷雨', '雷雨', 'Thunderstorm'], typhoon: ['颱風', '台風', 'Typhoon'] }
 /** a bar's place in its cell (the busiest hours' tint is the cell's own, --peak-from and --peak-wide set on the whole table) */
 const lie = (s: Span): CSSProperties => { const { left, width } = across(s); return { left: `${left * 100}%`, width: `${width * 100}%` } }
 const PEAK_AT = { '--peak-from': `${across(PEAK).left * 100}%`, '--peak-wide': `${across(PEAK).width * 100}%` }
@@ -72,7 +71,7 @@ export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, pa
     return { ...n, come: expectGuests(days, skyOf(d), skyOf), need: breakEven(n.pay, each), on, rests: breakPlan(hands, on) }
   })
   // (item 1948: where each job's short, night by night: the crew the night's worth (the auto-run's own reckoning) against those down for it)
-  const till = tillNights(today, sums.map((n) => n.come)), first = !days.some((d) => d.guests > 0), crews = sums.map((n, k) => crewOn(nights[k], n.come, till.has(nights[k]), first && !k))
+  const till = tillNights(today, sums.map((n) => n.come)), first = !days.some((d) => d.guests > 0), crews = sums.map((n, k) => crewOn(nights[k], n.come, till.has(nights[k]), first && !k, partsOf(hands)))
   const shorts = new Map(SIDES.map((side) => [side[side.length - 1] as string, sums.map((n, k) => shortOf(side, hands.flatMap((h) => { const s = side.includes(h.role) && n.on.get(h.id); return s ? [s] : [] }), crews[k]))]))
   // (painting: pressed on a cell, what it's put down for goes on every cell the pointer passes over till it's let go)
   const brush = useRef<Duty | null>(null)
@@ -125,7 +124,7 @@ export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, pa
             <span className="rota-corner" />
             {nights.map((d) => (
               <span key={d} className={`rota-day${d === today ? ' is-today' : ''}`} role="columnheader"
-                onPointerEnter={() => setTip({ title: t3(`第 ${d} 天`, `${d} 日目`, `Day ${d}`), hint: t(SKY[skyOf(d)]) })} onPointerLeave={() => setTip(null)}>
+                onPointerEnter={() => setTip({ title: t3(`第 ${d} 天`, `${d} 日目`, `Day ${d}`), hint: t(SKY_WORD[skyOf(d)]) })} onPointerLeave={() => setTip(null)}>
                 {dayName(d)}<small>{md(d)}</small><SkyMark sky={skyOf(d)} /></span>
             ))}
             {/* (under each night: how many are likely, what they'd be paid, how many it takes; held at the top with the days as the people go by under them) */}

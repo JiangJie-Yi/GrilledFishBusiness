@@ -1,7 +1,7 @@
 // (item 1516, the owner's 「老闆說的話要能對的上」) what the owner says over his order book, the shop shut: what's in stock as it is
 import { BOOK_LINES, bossLineFits, charcoalLine, fishCountLine, riceLine, type BossNow } from '@/data/bossLines'
 import { DISHES } from '@/data/menu'
-import { PACK } from '@/game/money/economy'
+import { PORTIONS_KG, RICE_STOCK } from '@/game/kitchen/riceKinds'
 import { CHARCOAL, SACK_STICKS } from '@/game/stock/supplies'
 
 /** the fish he counts by the tail, whole, one a portion (not the salmon, yellowtail or black cod, cut into pieces) */
@@ -15,8 +15,8 @@ const FISH = DISHES.flatMap((d) => d.items).filter((i) => COUNTED_FISH.includes(
 export function bookSay(r: number, now: BossNow, stock: Readonly<Record<string, number>>, onMenu: readonly (string | undefined)[], not?: string) {
   const said = BOOK_LINES.filter((l) => bossLineFits(l, now)) as ReturnType<typeof charcoalLine>[]
   said.push(charcoalLine(stock[CHARCOAL] ?? 0, SACK_STICKS))
-  // (item 1656: the rice by the sack, as the cooker sees it)
-  said.push(riceLine(stock.Onigiri ?? 0, PACK.Onigiri))
+  // (item 1656: the rice by the kilo, as the bin has it)
+  said.push(riceLine((stock[RICE_STOCK] ?? 0) / PORTIONS_KG))
   const menuFish = FISH.filter((f) => onMenu.includes(f.id))
   const pool = menuFish.length ? menuFish : FISH.filter((f) => (stock[f.id] ?? 0) > 0)
   if (pool.length) {

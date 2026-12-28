@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createElement } from 'react'
+import { createElement, useEffect } from 'react'
 import { afterEach, expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
 
@@ -130,13 +130,16 @@ feature('店一進齊，全部的著色程式一起請編，不等店先畫過�
     const open = async (w: Record<string, any>) => {
       const { createRoot } = await import('@react-three/fiber'), { Prewarm, whenWarm } = await import('@/scene/render/Prewarm'), { Later, laterPending } = await import('@/scene/render/Later')
       const gl = w.gl = Object.assign(w.card(), { render: (s: THREE.Scene) => { w.drawn++; (s.onAfterRender as unknown as (r: unknown) => void)(gl) }, setPixelRatio: () => {}, setSize: () => {}, shadowMap: {}, xr: { addEventListener: () => {}, removeEventListener: () => {} }, domElement: {} })
+      const Here = () => { useEffect(() => { w.here = true; return () => { w.here = false } }, []); return null }
       const root = createRoot({ width: 4, height: 4, style: {} } as unknown as HTMLCanvasElement)
       await root.configure({ gl: () => gl as unknown as THREE.WebGLRenderer, frameloop: 'never', size: { width: 4, height: 4, top: 0, left: 0 } })
-      const { scene, camera } = root.render([createElement(Prewarm, { key: '暖' }), createElement(Later, { key: '最後一批', stage: 3 }, null)]).getState()
+      const { scene, camera } = root.render([createElement(Prewarm, { key: '暖' }), createElement(Later, { key: '最後一批', stage: 3 }, null), createElement(Here, { key: '在' })]).getState()
       w.warm = false; whenWarm(() => { w.warm = true })
+      for (let i = 0; i < 400 && !w.here; i++) await new Promise((r) => setTimeout(r, 5))
       const turn = async () => { gl.render(scene, camera); for (const f of w.next.splice(0)) f(); await w.link(); await new Promise((r) => setTimeout(r, 5)) }
       for (let i = 0; i < 60 && !(w.warm && laterPending() === 0); i++) await turn()
-      w.close = async () => { root.render(null); await new Promise((r) => setTimeout(r, 30)) }
+      // (gone once React's told those in it so: 30 ms was too soon now and then with the machine busy, and the nightly push skips its push when a test fails)
+      w.close = async () => { root.render(null); for (let i = 0; i < 400 && w.here; i++) await new Promise((r) => setTimeout(r, 20)); await new Promise((r) => setTimeout(r, 30)) }
     }
     given('程式碼載入時就交出一件樣品，那時還沒有立體的店', async (w) => { await shop(w); vi.stubGlobal('location', { search: '' }); vi.stubGlobal('cancelAnimationFrame', () => {}); Object.assign(window, { setInterval, clearInterval, setTimeout, clearTimeout, requestIdleCallback: () => 0, cancelIdleCallback: () => {} }) })
     when('店開了，也暖好了', async (w) => { w.wrong = vi.spyOn(console, 'error'); await open(w) })

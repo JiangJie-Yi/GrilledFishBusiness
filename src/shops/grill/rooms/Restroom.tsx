@@ -10,6 +10,7 @@ import { FLIES_AT, DIRTY_AT, newRoll, pullSheet, ROLL_USES, scrubRoom } from '@/
 import { mergeByMaterial, plainColours } from '@/scene/render/StaticBatch'
 import { toonOf } from '@/shops/grill/decor/BarFurnish'
 import { handOver, TOILETS, meterWater, SUPPLIES, scrubDose, WASH_SPOT } from '@/shops/grill/bar'
+import { doorOpen, slideDoor } from '@/shops/grill/staff/doorRun'
 import { ROLL, SOAP, SOAP_FULL, takeOne, TOWEL, TOWEL_FULL } from '@/game/guests/washroom'
 import { getEdit } from '@/shops/grill/edit'
 import { roundMirror } from '@/shops/grill/decor/mirror'
@@ -129,7 +130,8 @@ export function doorClick(who: Who, near: number) {
     setTip({ title: '廁所門', hint: '使用中：裡面有人' })
     return
   }
-  t.open = !t.open
+  // (item 2026: by the player's own hand; not out of anyone else's)
+  slideDoor(who === 'm' ? 'wcM' : 'wcF')
 }
 
 const lit = (m: THREE.Mesh | undefined, color: string) => {
@@ -178,7 +180,7 @@ export function ToiletLive({ who, at }: { who: Who; at: [number, number, number]
     // (someone's coming in, or in, or the owner's looking in, or it's being scrubbed or washing: the washlet's sensor lifts the lid)
     const scrubbing = T - t.scrubAt < 1900
     const washing = T - t.washAt < 3000
-    const want = t.inside > 0 || t.passing > 0 || t.open || scrubbing || washing ? 1 : 0
+    const want = t.inside > 0 || t.passing > 0 || doorOpen(who === 'm' ? 'wcM' : 'wcF') > 0.02 || scrubbing || washing ? 1 : 0
     s.lid += (want - s.lid) * 0.06
     parts.lid.rotation.z = -1.56 * ss(s.lid)
     // (the flush: the water dips and swirls away, then fills again)

@@ -33,6 +33,8 @@ export const SIPS = 3
 export const SOUP_TASTE = 78
 /** how a dish from the stove, the fryer or the board pleases (items 461, 469), as the soup's */
 export const DISH_TASTE = 80
+/** (item 2021) how long into a bowl, an omurice or a hand roll whoever has it says a word on its rice (ms) */
+export const RICE_WORD_MS = 4200
 // the fan (団扇): waved over the fire, how much hotter it gets per unit the fan travels, and at most; the extra heat
 // dies back (per second) once the fanning stops, and while it lasts the coals burn away faster in proportion to it
 // (per second, at the most it can add: the plain burn is about 0.0002 a second, so fanning flat out burns some 65 times
@@ -95,7 +97,24 @@ export const BOWL_R = 0.4
  * plate (game/tray's TONG_TAKE_S for the first, TONG_S each after) and to go back down (s)
  */
 /** (item 276) what drips fat onto the coals as it grills: the oily fish and the meats */
-export const FATTY = /^(Saury|saury|Mackerel|mackerel|Salmon|Buri|Gindara|Hokke|Nodoguro|Iwashi|Aji|ayu|Shishamo|ExtraFish|PorkBelly|Sausage|Yakitori)$/
+export const FATTY = /^(Saury|saury|Mackerel|mackerel|Salmon|Buri|Gindara|Hokke|Nodoguro|Iwashi|Aji|ayu|Shishamo|ExtraFish|PorkBelly|Sausage|Yakitori|Kinki|OdoriAyu|ToroIwashi|EbiMaki|Threadfin|Tachiuo|Sakuradai|Amadai|TunaKama|Unagi|Kue)$/
+/** (item 2024, 「炎と煙が立ち上る」: 強火快烤，油滴到炭上竄火) how many times as often as the others' fat flares up on the coals: the opened sardines', their skin down to a high flame; the kinki's */
+export const FLARES: Readonly<Record<string, number>> = { ToroIwashi: 5, Kinki: 3, EbiMaki: 1.5 }
+/** (item 2024) how much of its own colour what's white and lies face up on the net has there, right under the hood's lamp (a metre up, enough to light the coals and what's dark
+ * by them), and the fire's own light a hand's breadth under it, several times as strong as the lamp's: a lobster's meat was a blank white block in it, its miso as pale, none of their
+ * browning to be seen. That's by night, the fire a quarter up; less of it the higher the fire (by day too: cooked by hand before the doors open, the fire full, it was a white block
+ * again with the lamp's alone reckoned), more with the lamp half on by day and no fire yet: `lamp` and `fire`, each of its strength by night (hearthLamp's HEARTH_LAMP), `LIT` how much
+ * of its light there each is; the whole of its colour by the time it's clear of them, `off` from the net's middle on (the fire's light, so near it, falls off much sooner than the lamp's:
+ * let go of together, the piece went dark a moment on its way to its plate) */
+export const UNDER_LAMP: Readonly<Record<string, number>> = { IseEbi: 0.15 }
+export const LAMP_CLEAR = { from: 0.3, off: 1 }
+const FIRE_CLEAR = { from: 0.05, off: 0.4 }
+const LIT = { lamp: 0.5, fire: 2 }
+const near = (out: number, by: { from: number; off: number }) => 1 - THREE.MathUtils.smoothstep(out, by.from, by.off)
+export const underLamp = (id: string, out: number, lamp: number, fire: number) => {
+  const k = UNDER_LAMP[id]
+  return k === undefined ? 1 : k / (k + (1 - k) * (LIT.lamp * lamp * near(out, LAMP_CLEAR) + LIT.fire * fire * near(out, FIRE_CLEAR)))
+}
 export const TRAY_REST = 0.03 + 0.023
 export const TRAY_YAW = Math.atan2(0.59, 0.81)
 /** which way along the table the plating place is from the bowl (+1 or -1 along STACK_DIR); the tray stands 13 cm that way from the bowl's
@@ -117,6 +136,8 @@ export const TONG_QR = new THREE.Quaternion(), TONG_QU = new THREE.Quaternion(),
 /** a fish's bones (fishBones, drawn at the customers' size) at the size the fire's fish are drawn, and what pointing at them says */
 export const BONE_SCALE = 3
 export const BONES_TIP = tipOver('魚骨', '吃剩的魚骨｜點一下丟進廚餘桶')
+/** (item 2024) and a lobster's shell, left in the bowl */
+export const SHELL_TIP = { title: '蝦殼', hint: '吃剩的蝦殼｜點一下丟進廚餘桶' }
 /** how much room the bowl takes when the table's pieces are pushed clear of each other (less than it is: it sits among them) */
 export const BOWL_PUSH = 0.3
 /** the bowl's rim above its foot: what's laid across it rests at this height */

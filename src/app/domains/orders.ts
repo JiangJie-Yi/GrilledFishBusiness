@@ -3,9 +3,9 @@ import { CREW_LOAD, SPEAKERS } from '@/game/world/shopState'
 import { facedBy } from '@/game/staff/nerve'
 import { hearsCross } from '@/shops/grill/till/paying'
 import { SAVE_KEY, RESUME_KEY, GAME_KEY, SAVING } from '@/app/saved'
-import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, SUPPLIES, type DrinkId, DRINKS } from '@/shops/grill/bar'
+import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, SOUP, SUPPLIES, type DrinkId, DRINKS, ONIGIRI_TRAY } from '@/shops/grill/bar'
 import { CARE } from '@/shops/grill/kitchen/counterStore'
-import { RICE_BIN } from '@/shops/grill/kitchen/riceStore'
+import { RICE_BIN, riceNow } from '@/shops/grill/kitchen/riceStore'
 import { SOUP_DAYS } from '@/shops/grill/kitchen/soupStore'
 import { HEARTH } from '@/shops/grill/kitchen/hearthStore'
 import { HEARTH_KEY } from '@/game/kitchen/hearthKept'
@@ -19,21 +19,27 @@ import { CUPS_KEY } from '@/game/service/paperCups'
 import { FRY_PAPER, papersFor } from '@/game/stock/consumables'
 import { noteUses, USE_KEY } from '@/shops/grill/stock/inUse'
 import { TREASURES_KEY } from '@/ui/kit/treasureStore'
+import { WALL_KEY } from '@/ui/kit/wallFameStore'
 import { GAS_TAP_KEY } from '@/shops/grill/kitchen/gasState'
+import { ROOM_KEY } from '@/shops/grill/rooms/dorm/roomState'
 import { RICE_KEY } from '@/game/kitchen/riceBin'
 import { ORDERS_KEY } from '@/shops/grill/stock/onOrder'
+import { MARKET_KEY } from '@/shops/grill/stock/marketNow'
+import { specialByKey, SPECIAL_SAVE } from '@/shops/grill/stock/specialNow'
 import { startingSupplies } from '@/game/stock/supplies'
 import { useRef, useEffect, useCallback } from 'react'
 import { BOSS_FX } from '@/shops/grill/staff/Boss'
 import { tl, nameIn } from '@/data/i18n'
-import { calmSideOf } from '@/game/guests/calmSide'
+import { calmSideOf, lessOwed, treatSide, whyNoSide } from '@/game/guests/calmSide'
+import { soupReady } from '@/game/kitchen/soup'
 import { cardFee, platformCut } from '@/game/money/costs'
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
 import { drawerTotal, floatOf, refundFor } from '@/game/money/till'
 import { cashText } from '@/data/cash'
 import { ALL_ITEMS } from '@/app/dishes'
 import { type Entry, type Part, partEn, findItem } from '@/data/recipes'
-import { needOf, canServe, costOf, entryCost, evenTill, partsOf, takeNeed } from '@/game/money/economy'
+import { needOf, canServe, costOf, entryCost, evenTill, partsOf, plus, takeNeed } from '@/game/money/economy'
+import { gramsOf, mixCost, riceSaid, tidy } from '@/game/kitchen/riceKinds'
 import { RICE_SIDE } from '@/data/sides'
 import { unitCost } from '@/game/stock/drinkStock'
 import type { OwnerTillPart } from './ownerTill'
@@ -81,14 +87,21 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       localStorage.removeItem(USE_KEY)
       // (and the soup's gas cock, shut or not (item 2003))
       localStorage.removeItem(GAS_TAP_KEY)
+      // (and the things of the room upstairs: the lamp, the puddings, the bath (item 2031))
+      localStorage.removeItem(ROOM_KEY)
       // (and the treasures in the chest under the beckoning cats (item 1879))
       localStorage.removeItem(TREASURES_KEY)
+      // (and what's come to hang by the way in: the opening day's photograph alone again (item 2034))
+      localStorage.removeItem(WALL_KEY)
       // (and the rice: the sacks still sewn up by the bin (item 1952))
       localStorage.removeItem(RICE_KEY)
       // (and what was ordered and still on its way, how fast each good went (item 1977))
       localStorage.removeItem(ORDERS_KEY)
       // (and the hearth's bed: how worn it is, the day it was last made ready (item 2025))
       localStorage.removeItem(HEARTH_KEY)
+      // (and the owner's rides to the market, the rare fish, his most spirit and his book of fish rubbings (item 2032))
+      localStorage.removeItem(MARKET_KEY)
+      localStorage.removeItem(SPECIAL_SAVE)
       // (and this tab's kept progress, from a lost 3D view: never brought back over the fresh start)
       sessionStorage.removeItem(RESUME_KEY)
     } catch {
@@ -108,7 +121,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       const had = stockRef.current, left = takeNeed(had, needOf(one)), lang = langRef.current
       if (!left) return
       shiftStockRef.current(Object.fromEntries(Object.keys(left).map((k) => [k, (left[k] ?? 0) - (had[k] ?? 0)] as const).filter(([, q]) => q !== 0)))
-      const cost = entryCost(one)
+      // (item 2021: of the rice they were shaped from)
+      const cost = entryCost(one, {}, ONIGIRI_TRAY.mix)
       book('food', cost, 'leftover')
       book('selfUse', cost)
       book('selfNight', cost)
@@ -119,16 +133,17 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     }
     // (item 1952: what was left in the cooker from the night before, tipped out for the day's own pot (kitchen/riceStore's tipsPot): off the stock now, on the day's sheet with what was
     // thrown away, of an afternoon before the shop opened too (`tossedNight`); a line of the day's log says so, as of what's gone off and thrown out)
-    RICE_BIN.onTip = (left) => {
-      const n = Math.min(left, stockRef.current[RICE_SIDE.stock] ?? 0), lang = langRef.current
+    // (item 2021: so much raw rice, of whichever it was)
+    RICE_BIN.onTip = (left, mix) => {
+      const n = tidy(Math.min(left, stockRef.current[RICE_SIDE.stock] ?? 0)), lang = langRef.current
       if (n <= 0) return
-      const cost = costOf(ALL_ITEMS.get(RICE_SIDE.stock) ?? { price: 0 }) * n
+      const cost = gramsOf(n) * mixCost(mix), weighs = riceSaid(n)
       shiftStockRef.current({ [RICE_SIDE.stock]: -n })
       book('food', cost, 'tossed')
       book('tossed', cost)
       book('tossedNight', cost)
-      talk('stock', tl(lang, `昨晚飯鍋裡剩的 ${n} 份飯倒掉了，今天的重新煮（${money(cost)} 記成食材損耗）`, `昨夜の残りごはん${n}人前を処分、今日の分は炊き直す（${money(cost)}を食材の損失に）`,
-        `Last night's leftover rice thrown out, ${n} portion${n === 1 ? '' : 's'}; today's is cooked fresh (${money(cost)} as a food loss)`))
+      talk('stock', tl(lang, `昨晚飯鍋裡剩的飯倒掉了（生米 ${weighs}），今天的重新煮（${money(cost)} 記成食材損耗）`, `昨夜の残りごはん（米 ${weighs}分）を処分、今日の分は炊き直す（${money(cost)}を食材の損失に）`,
+        `Last night's leftover rice thrown out (${weighs} of rice); today's is cooked fresh (${money(cost)} as a food loss)`))
     }
     // (item 1989: and what was left of the soup, poured away as the kitchen's put away for the night (kitchen/soupStore's tipsSoup))
     SOUP_DAYS.onToss = (left) => {
@@ -175,7 +190,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       const had = stockRef.current, left = takeNeed(had, needOf(one))
       if (!left) return false
       shiftStockRef.current(Object.fromEntries(Object.keys(left).map((k) => [k, (left[k] ?? 0) - (had[k] ?? 0)] as const).filter(([, n]) => n !== 0)))
-      const cost = entryCost(one)
+      const cost = entryCost(one, {}, riceNow())
       book('food', cost, 'burnt')
       book('tossed', cost)
       return true
@@ -183,10 +198,18 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     // (a customer kept waiting given a dish on the house (item 348, game/calm); item 1582: one off tonight's menu from its stock, the cheapest
     // to make (game/calmSide): a portion of it out of stock, what it costs to make the shop's food, the log says which and what it's on the
     // menu for; it was a plate of edamame at a flat NT$30, not on the menu)
-    const sideNow = () => calmSideOf(Object.values(menuByRef.current).flat(), stockRef.current)
-    CALM_ASK.sideNow = sideNow
-    CALM_ASK.giveSide = () => {
-      const s = sideNow(), lang = langRef.current
+    // (item 2023, the owner's 「如果送小菜會真的有人料理有人端去送。」: made and carried out to them now (guestbar/calmRun), so off the fire (treatSide), and out of stock and
+    // booked as the cook takes its food up (`takeSide`: the one promised, or with none of it left by then another), not at the press of the button; those promised
+    // and not begun on yet (`owed`) counted out)
+    const menuNow = () => Object.values(menuByRef.current).flat()
+    const given = (stock: typeof stockRef.current) => (m: readonly Entry[], fit?: (e: Entry) => boolean) => calmSideOf(m, stock, riceNow(), fit)
+    const soupHot = () => soupReady(SOUP.pot, SOUP.left)
+    CALM_ASK.sideNow = (not = [], owed = []) => { const m = menuNow(); return treatSide(m, not, given(lessOwed(stockRef.current, m, owed)), soupHot()) }
+    CALM_ASK.sideWhy = (not = []) => whyNoSide(menuNow(), given(stockRef.current), soupHot(), not)
+    CALM_ASK.takeSide = (dish, not = [], only = false) => {
+      const m = menuNow(), lang = langRef.current, of = given(stockRef.current)
+      // (the soup promised is there to be ladled as it's asked for here)
+      const s = treatSide(m.filter((e) => e.parts[0].id === dish), [], of, true) ?? (only ? null : treatSide(m, not, of, soupHot()))
       if (!s) return null
       shiftStockRef.current(s.take)
       book('food', s.cost, 'calmSide')
@@ -194,6 +217,11 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
         `お待たせしたお客さんに${s.names.ja}を一皿サービス（メニュー価格 ${money(s.price)}、原価 ${money(s.cost)}）`,
         `${s.names.en} on the house for a customer kept waiting (menu ${money(s.price)}, cost ${money(s.cost)})`))
       return s
+    }
+    // (item 2023: before them: a line of their bill, at nothing (one with no bill to pay hasn't one))
+    CALM_ASK.onSide = (guest, dish) => {
+      const t = bills.current[DISHES[0].id]?.[guest]
+      if (t && !t.settled) (t.side ??= []).push({ id: `treat:${dish}`, price: 0 })
     }
     // (item 1293: a child calmed with a drink taken from the fridge on the house: what the bottle cost the shop into its food, as the dish's;
     // not on their bill; the log says what they had (item 1582: and what it sells for, beside what it was bought for))
@@ -225,7 +253,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       if (card) { setPaidTick((n) => n + 1); book('cardFee', cardFee(amount)) }
       else book('tillIn', amount)
     }
-    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.sideNow = null; CALM_ASK.giveSide = null; CALM_ASK.onTreat = null; SIDE_SALE.sell = () => false; SUPPLIES.again = () => true }
+    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.sideNow = null; CALM_ASK.sideWhy = null; CALM_ASK.takeSide = null; CALM_ASK.onSide = null; CALM_ASK.onTreat = null; SIDE_SALE.sell = () => false; SUPPLIES.again = () => true }
   }, [langRef, sellSideRef, bills, owing, setPaidTick, book, setLedger, menuByRef, stockRef, shiftStockRef])
   /** a customer walked out: take back the price of what they didn't eat */
   const refund = (ids: string[], d: DishInfo, guest?: number, why?: string) => {
@@ -258,7 +286,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     // went out with "nothing to be had"): the kitchen takes it all the same, and it waits its turn in the fridge, then on the board, till a
     // place round the fire comes free (game/fireSlots); the test grill, the shop closed, still holds to the fire's room)
     // (item 1362: what's cut, cut from a whole one as it's wanted: a sweet potato sliced for the tempura)
-    const take = (st: Record<string, number>) => takeNeed(st, need) ?? Object.fromEntries([...Object.entries(st), ...Object.entries(need).map(([k, q]) => [k, (st[k] ?? 0) - q])])
+    const take = (st: Record<string, number>) => takeNeed(st, need) ?? Object.fromEntries([...Object.entries(st), ...Object.entries(need).map(([k, q]) => [k, plus(k, st[k] ?? 0, -q)])])
     stockRef.current = take(stockRef.current)
     setStock(take)
     // (item 1973: what of it's used up (the oil, a potato's foil) in the night's book; and the paper laid under what's fried)
@@ -266,7 +294,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     const papers = papersFor(e.parts.map((pt) => pt.id))
     if (papers) SUPPLIES.use(FRY_PAPER, papers)
     book('revenue', e.price, 'dish')
-    book('food', entryCost(e, warm), 'dish')
+    book('food', entryCost(e, warm, riceNow()), 'dish')
     // (a delivery's order, placed through the platform its rider rides for: what it keeps of it (game/costs, item 210))
     if (!atTill && RIDERS.has(guest)) book('platform', platformCut(e.price))
     setOrdersBy((b) => {
@@ -310,7 +338,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
   const orderEntryRef = useRef(orderEntry)
   orderEntryRef.current = orderEntry
   const onOrderEntry = useCallback((key: string, guest: number, reuse?: Record<string, number>, atTill?: boolean, warm?: Record<string, number>) => {
-    const e = Object.values(menuByRef.current).flat().find((x) => x.key === key)
+    // (item 2032: or the day's special, not one of the menu's own)
+    const e = Object.values(menuByRef.current).flat().find((x) => x.key === key) ?? specialByKey(key, DISHES[0].id)
     return !!e && orderEntryRef.current(e, guest, reuse, atTill, warm)
   }, [menuByRef])
   // (in development, a dish on the menu ordered for a customer by its key, as Roasting's customers order: its parts out of stock, billed)

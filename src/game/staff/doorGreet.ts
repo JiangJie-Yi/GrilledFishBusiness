@@ -77,6 +77,9 @@ export function doorGreets(dir: 'in' | 'out', me: string, mates: readonly Mate[]
 
 /** each two greeted at the door just now (game/staff/affinity's pairKey → performance.now()'s): not greeted again as they pass a moment
  * after (shops/grill/staff/CrewGreet's, as near as GREET_NEAR, once in GREET_GAP) */
+/** (item 2002) which two of them have met today (`pairKey`), of the business day `day`: greeted at the door, or as they first came by each other at work (staff/CrewGreet) */
+export const MET_TODAY = keep(import.meta.hot, 'MET_TODAY', { day: -1, pairs: new Set<string>() })
+export const metOn = (day: number) => { if (MET_TODAY.day !== day) { MET_TODAY.day = day; MET_TODAY.pairs.clear() } return MET_TODAY.pairs }
 export const DOOR_GREETED = keep(import.meta.hot, 'DOOR_GREETED', new Map<string, number>())
 
 /** reserved with the owner, coming in and going: cool with him (as closedTalk has it, `bond` at most `cool`), or told off by him just now */

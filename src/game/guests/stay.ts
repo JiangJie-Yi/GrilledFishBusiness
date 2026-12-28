@@ -40,6 +40,35 @@ export const seenState = (state: GuestView['state'], ate: boolean): GuestView['s
 /** (item 1842) whether they're at their meal yet, waiting on it or eating: what comes for them after that isn't brought to them any more */
 export const atMeal = (state: GuestView['state']) => state === 'waiting' || state === 'eating'
 /**
+ * (item 2037) What's to be done with what's been made for a customer, by where they are in the shop (GuestBar3D's phases): brought to them, at their place or off it at the toilet or the
+ * fridge; kept at the counter, they're on their way in yet; put by, they've gone or are going. (Put by as well for one still in the doorway with their shoes half off: a hand roll or an
+ * omelette made sooner than they'd sat was never asked for again, and they sat four hours over nothing and went off in a huff)
+ */
+export const madeFor = (phase: string | undefined): 'bring' | 'keep' | 'putBy' =>
+  phase === 'sit' || phase?.startsWith('wc') ? 'bring' : phase === 'enter' ? 'keep' : 'putBy'
+/**
+ * (item 2037) Whether one sat at the bar has had their meal, as the kitchen tells it (`guest`, its own list): done; or not on it any more, having been (`listed`):
+ * it keeps those done only till a dozen more have come (Roasting), and one kept on their stool longer than that (a grandfather waiting on his grandchild's
+ * homework, the menu in their hands) was never told to get up: there till the shop broke up at half past six, their place gone all night
+ */
+export const mealOver = (guest: Pick<GuestView, 'state'> | undefined, listed: boolean) => (guest ? guest.state === 'done' : listed)
+/** (item 2037) and how long, their meal over, whatever's in their hands keeps them (the shop's minutes: chopsticks not laid down, the menu not put back) before they're up all the same */
+export const KEPT_MOST = 20
+/**
+ * (item 2037) What's begun on before one sat at their place, `sum` of it eaten so far (0..1 of each portion, added up), and since when it's been just that much: whether it's to be taken
+ * as had, not a bite of it gone in STALL_MOST of the shop's minutes with them there. (Something kept their hands from it for good: they sat before it, and the shop with them, all night)
+ */
+export const STALL_MOST = 30
+export type Stall = { sum: number; at: number }
+export function stalls(seen: Map<number, Stall>, id: number, sum: number, now: number, away: boolean): boolean {
+  const s = seen.get(id)
+  if (!s) { seen.set(id, { sum, at: now }); return false }
+  if (away || Math.abs(s.sum - sum) > 1e-6) { s.sum = sum; s.at = now; return false }
+  if (now - s.at < STALL_MOST) return false
+  seen.delete(id)
+  return true
+}
+/**
  * (item 1530, the owner's 「這邊有Bug，剛剛客人去拿飲料，食物卻正在被吃」) A customer eats only while they're sat on their stool: off it (gone to the
  * fridge for a drink, to the toilet) what's before them waits as it is till they're back. How far into a piece they are (`eat`, 0..1) after
  * `dt` more of a whole piece's `secs`

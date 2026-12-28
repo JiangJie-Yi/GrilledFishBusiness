@@ -8,7 +8,7 @@ import { memo, useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Lang } from '@/data/i18n'
-import { dayPart, doorGreets, DOOR_GREETED, DOOR_NEAR, type DoorAct, type Mate } from '@/game/staff/doorGreet'
+import { dayPart, doorGreets, DOOR_GREETED, DOOR_NEAR, metOn, type DoorAct, type Mate } from '@/game/staff/doorGreet'
 import { doorLines } from '@/data/doorGreetLines'
 import { pairKey, pairNow } from '@/game/staff/affinity'
 import { natureBy } from '@/game/staff/nature'
@@ -75,8 +75,8 @@ export const DoorGreet = memo(function DoorGreet() {
     // (through the door a few steps; down the stair from their room, at its foot), once; not at all if nobody's near all the way in)
     for (const id of st.seen) if (!COMMUTERS.get(id)?.trip) st.seen.delete(id)
     for (const [id, c] of COMMUTERS) {
-      // (item 1977: a supplier's driver's none of them come in to work)
-      if (!c.trip || st.seen.has(id) || isCourier(id)) continue
+      // (item 1977: a supplier's driver's none of them come in to work; item 1999: nor is one of them carrying his boxes in)
+      if (!c.trip || c.port || st.seen.has(id) || isCourier(id)) continue
       const dir: 'in' | 'out' = c.dir ?? (ON_DUTY.out.has(id) ? 'out' : 'in')
       // (not while they can't be seen: coming down the stair behind the staff's door, drawn in turn with its pane, they were greeted through the
       // wall; waited for till they're out in the room)
@@ -112,7 +112,8 @@ export const DoorGreet = memo(function DoorGreet() {
     if (!acts.length) return true
     LOG.push({ id: me, dir, acts, at: now, ...(import.meta.env?.DEV ? { p: [at.x, at.y, at.z].map((v) => Math.round(v * 100) / 100), shown: seen(me) } : {}) })
     if (LOG.length > 30) LOG.splice(0, 15)
-    for (const a of acts) if (a.who !== me) DOOR_GREETED.set(pairKey(me, a.who), now)
+    const met = metOn(businessDay(c.day, c.minute))
+    for (const a of acts) if (a.who !== me) { DOOR_GREETED.set(pairKey(me, a.who), now); met.add(pairKey(me, a.who)) }
     // (what the one at the door's saying first (to the owner) out before the rest begins: nobody talks over them)
     const lead = () => {
       const w = STAFF_TALK.find((x) => x.id === me && x.out > performance.now() - 200)

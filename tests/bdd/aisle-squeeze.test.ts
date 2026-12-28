@@ -64,6 +64,19 @@ feature('走過第一張吧台的走道時，經過招財貓台往吧台側收',
   })
 })
 
+feature('招財貓台的鑰匙掛回收銀台後，走道還是走道（第 2012 項量到的）', () => {
+  scenario('貓台量起來一直連到收銀台、比椅背還外面，外場還是走在走道上，不走進吧台裡', ({ given, when, then }) => {
+    given('看過藏寶箱以後，鑰匙掛回收銀台的鑰匙圈，貓台連著它一起量：從 −1.09 到 2.63，正面 0.461', (w) => {
+      w.boxes = [...WALL.slice(0, 3), { a0: -1.09, a1: 2.63, front: 0.461, id: 'doorcats' }, ...WALL.slice(4)]
+    })
+    when('從轉角走到貓台那段的座位旁', (w) => {
+      w.way = [at(2.0, LINE), at(-0.9, LINE), at(-0.9, -0.947)]
+      w.bent = squeezePath(w.way as THREE.Vector3[], C, LINE, aisleSqueeze(w.boxes as WallKeep['boxes'], LINE, STOOLS, SERVER_HALF))
+    })
+    then('整段路都在椅背靠牆的那一邊', (w) => { for (const p of w.bent as THREE.Vector3[]) expect(p.z).toBeLessThan(STOOLS) })
+  })
+})
+
 // (item 1462: the same keep-in for those who walk their own way with a step aside off it (customers, takeaways, the bench's))
 feature('走道的收窄只在貓台那一段（第 1462 項）', () => {
   scenario('站在門口、街上的人不會被拉到走道中線上', ({ given, when, then, and }) => {

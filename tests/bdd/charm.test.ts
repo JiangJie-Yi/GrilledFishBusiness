@@ -36,7 +36,7 @@ function nights(p: Pull, n = 40, gap = 9) {
 
 feature('每個員工有魅力', () => {
   scenario('照人固定：多數人 20 到 50，少數人 80 以上', ({ given, then, and }) => {
-    given('一批應徵者', (w) => { w.all = many(); w.c = (w.all as Worker[]).map(charmOf) })
+    given('一批應徵者（工讀生另有自己的一套，見 part-timer）', (w) => { w.all = many().filter((x) => x.role !== 'part'); w.c = (w.all as Worker[]).map(charmOf) })
     then('都在 0 到 100 之間', (w) => { for (const c of w.c as number[]) { expect(c).toBeGreaterThanOrEqual(0); expect(c).toBeLessThanOrEqual(100) } })
     and('一半以上落在 20 到 50', (w) => { expect((w.c as number[]).filter((c) => c >= 20 && c <= 50).length / w.c.length).toBeGreaterThan(0.5) })
     and('80 以上的二十個裡大約一個', (w) => {
@@ -79,7 +79,7 @@ feature('魅力把客人帶進來', () => {
     when('外場也上班了', (w) => { setCharmPull([w.chef, w.server]) })
     then('女客被他吸引，男客沒有', (w) => { expect(PULL.her).toBeGreaterThan(0.5); expect(PULL.herBy).toBe(w.server.id); expect(PULL.him).toBe(0) })
     but('他一下班就沒有了', () => { setCharmPull([]); expect(PULL.her).toBe(0) })
-    and('看得到的職位只有外場、收銀、掌櫃', () => { expect([...SEEN].sort()).toEqual((['cashier', 'manager', 'server'] as Role[]).sort()) })
+    and('看得到的職位只有外場、收銀、掌櫃、工讀生（第 2029 項）', () => { expect([...SEEN].sort()).toEqual((['cashier', 'manager', 'server', 'part'] as Role[]).sort()) })
   })
   scenario('男生讓女客變多，女生讓男客變多（抽樣四十個晚上）', ({ given, when, then, and }) => {
     given('沒有魅力高的人時的客人', (w) => { w.none = nights(NO_PULL) })

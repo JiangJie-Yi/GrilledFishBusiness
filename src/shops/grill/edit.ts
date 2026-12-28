@@ -695,6 +695,8 @@ const RELAIDS: [string, string[]][] = [
   [BINS_OUT, ['dumpster', 'recyclecart', 'fooddrum', 'crates', 'supplies', 'poster-nagisa', 'poster-kamome', 'poster-aozora']],
   // (item 1952, the owner's 「旁邊除了有米袋也有米桶」: the sacks laid out afresh round the rice bin: what was kept for the old ones dropped once)
   ['jgs-edit-relaid-1952', ['ricesacks', 'ricebin']],
+  // (item 2021, the owner's 「米袋要這樣放(圖1)」: the sacks laid out as in his picture, the bin a little nearer the kitchen for them: what was kept for either dropped once)
+  ['jgs-edit-relaid-2021', ['ricesacks', 'ricebin']],
   // (item 1965, the owner's 「座位看有沒有辦法騰出10個位置，座位要平均」: ten places where there were eight, each and the lamps between them somewhere else along the bar, the
   // side counter's numbered from 5 (from 4): what was kept for the pieces at the old places dropped once)
   ['jgs-edit-relaid-1965', ['stool', 'chopsticks', 'chopstickpair', 'soydish'].flatMap((k) => Array.from({ length: 10 }, (_, n) => `${k}${n}`))
@@ -702,6 +704,10 @@ const RELAIDS: [string, string[]][] = [
       ['barlamp', 'sidelamp'].flatMap((k) => [0, 1, 2, 3].map((j) => `${k}${j}`)))],
   // (item 1967, the owner's 「很少有用掛的」: the sauces off the hung shelves and up on their trays on the lip's rail: what was kept for the shelves dropped once)
   ['jgs-edit-relaid-1967', [0, 5].flatMap((s) => [0, 1, 2, 3].map((j) => `condiments${s}-${j}`))],
+  // (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」: those trays down before the two places, the soy dishes at their plates' ends, a short arm away: what was kept for each where it was dropped once)
+  ['jgs-edit-relaid-2012', [0, 5].flatMap((s) => [0, 1, 2, 3].map((j) => `condiments${s}-${j}`)).concat(Array.from({ length: 10 }, (_, n) => `soydish${n}`))],
+  // (and the chopsticks before their plates, from the back of the bar's top)
+  ['jgs-edit-relaid-2012-chops', ['chopsticks', 'chopstickpair', 'soydish'].flatMap((k) => Array.from({ length: 10 }, (_, n) => `${k}${n}`))],
   // (item 1964, the owner's 「元寶往左移，然後增加一疊menu，總共12份」: the ingot over by the money tree, the menus where it stood: what was kept for it there dropped once)
   ['jgs-edit-relaid-1964', ['till-ingot', 'till-menus']],
   // (item 2011, the owner's 「把側邊的紙箱與種菜區對調」: the cats' box out in the yard, the pots and the hose where it stood by the building's side: what was kept for each,
@@ -805,7 +811,9 @@ export const BASES: Record<string, V3> = {
   // bar's, the corner place's set went off the bar's end, its place 0.19 from it)
   // (and every place's set moved where the owner put one (item 282, the owner's, 2026-11-17: 「每組筷子跟筷架幫我移到這位置」, X -0.325, Z 0.325
   // from the long bar's 0.3125): across its place's middle, at the back of the bar's top before the cook's ledge, both bars alike)
-  ...Object.fromEntries(GRILL_SEATS.map((_, n) => [[`chopsticks${n}`, [-0.0125, 0, 0.325]], [`chopstickpair${n}`, [-0.0125, 0, 0.325]]]).flat()) as Record<string, V3>,
+  // (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」: back there they were a hand and a half further off than a short arm goes, a customer half over the bar for them; across the place's middle as he
+  // had them, and before the plate, where a set's laid: placeSetting's `chop`. His own place for them again: 0.325 for the 0)
+  ...Object.fromEntries(GRILL_SEATS.map((_, n) => [[`chopsticks${n}`, [-0.0125, 0, 0]], [`chopstickpair${n}`, [-0.0125, 0, 0]]]).flat()) as Record<string, V3>,
   // (the helmet's stand and the helmet on it moved along the wall from beside the staff's door to under the round window's left half, just
   // left of the lucky cats' red stand, 4 cm clear of it (item 92, the owner's, 2026-11-14, its arrow's end): 2.83 m along the wall, measured;
   // both their parents count two to one)
@@ -981,7 +989,7 @@ export const pivotOf = (id: string): V3 => state.pivots[id] ?? [0, 0, 0]
  * sat half way up each piece; a chair's, a counter's, a fridge's, a vase's, a sack's at the middle of its base, as Maya's are set): turned
  * about it, it turns where it stands; sized about it, it grows up from where it stands and doesn't sink into it. A new piece that hangs goes on here.
  */
-export const HANGS = /^(barlamp|sidelamp|hearthlamp$|hoodcord$|fishlantern|roundlantern$|noren$|storenoren$|facade$|menutags$|outingphoto$|wallfan$|wallsigns$|catclock$|digiclock$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|cork-|poster-|doorcam$|binflood$|storetv$|doortv$|clothhooks$|till-keyring$|elecmeter$|gasmeter$|cuptube$|jugrack$)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
+export const HANGS = /^(barlamp|sidelamp|hearthlamp$|hoodcord$|fishlantern|roundlantern$|noren$|storenoren$|facade$|menutags$|outingphoto$|wallfan$|wallsigns$|catclock$|digiclock$|specialstrip$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|cork-|poster-|doorcam$|binflood$|storetv$|doortv$|clothhooks$|till-keyring$|elecmeter$|gasmeter$|cuptube$|jugrack$)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
 // (each piece and each group whose pivot has been brought down to its foot, once: what was saved for it made up for then, so nothing moved)
 const KEY_FOOT = 'jgs-edit-foot-1'
 const KEY_GFOOT = 'jgs-edit-group-foot-2'
@@ -2720,11 +2728,14 @@ function panel() {
 // (the Render section follows its settings as they change)
 const offRenderPrefs = onRenderPrefs(() => { if (state.on) panel() })
 
+/** whether keys pressed there are words being written. (Item 2026: a slider's not one: the last one moved keeps the keys, and G after it, back to the game to
+ * see what it did, did nothing) */
+export const typedInto = (t: EventTarget | null) => (t instanceof HTMLInputElement && !/^(range|checkbox|radio|button|color)$/.test(t.type)) || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)
+
 // ---- the key (once, whichever pieces are mounted)
 if (typeof window !== 'undefined') {
   const onKey = (e: KeyboardEvent) => {
-    const t0 = e.target
-    const typing = t0 instanceof HTMLInputElement || t0 instanceof HTMLTextAreaElement || (t0 instanceof HTMLElement && t0.isContentEditable)
+    const typing = typedInto(e.target)
     // (Ctrl+Z / Ctrl+Y in edit mode, unless it's text being typed into a field, which has its own)
     if ((e.ctrlKey || e.metaKey) && state.on && !typing) {
       const k = e.key.toLowerCase()
@@ -2767,9 +2778,7 @@ if (typeof window !== 'undefined') {
       const sh = k.length === 1 ? '12345'.indexOf(k) : -1
       if (sh >= 0) { e.preventDefault(); setShade(SHADES[sh]); return }
     }
-    if (e.key !== 'g' && e.key !== 'G') return
-    const t = e.target
-    if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return
+    if ((e.key !== 'g' && e.key !== 'G') || typing) return
     // (G: the developer mode on and off right here, at once (item 233, the owner's 「現在按下G會載入，能否像之前那樣直接使用???」: since item 178
     // it opened the shop's editor in a tab of its own, the whole shop loaded again); Shift+G opens that editor. In the editor it's always on)
     if (TOOL_PAGE) return

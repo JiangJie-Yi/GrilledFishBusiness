@@ -44,7 +44,7 @@ feature('櫃台一班最多兩位：一位坐收銀機，一位坐平板（第 1
       expect(Object.values(arrange(mine, COUNTER_WANT)).sort()).toEqual(['A', 'B'])
     })
     and('其他工作照舊請滿兩班，掌櫃一位（第 1549 項；第 1666 項起自動經營也補他）', (w) => {
-      for (const r of ROLES.grilledfish) if (r.role !== 'cashier') expect(w.hires.filter((x: { role: string }) => x.role === r.role).length).toBe(r.role === 'manager' ? 1 : r.max * 2)
+      for (const r of ROLES.grilledfish) if (r.role !== 'cashier') expect(w.hires.filter((x: { role: string }) => x.role === r.role).length).toBe(r.role === 'manager' ? 1 : r.role === 'part' ? hireWant(r) : r.max * 2)
     })
   })
 })

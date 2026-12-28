@@ -252,6 +252,8 @@ type DishProps = ThreeElements['group'] & {
   itemIds: string[]
   /** how many portions of each menu item are ordered */
   quantities: Record<string, number>
+  /** (item 2032) another model whose pieces are taken into this one (the market's rare fish, in a file of their own), each standing as `like` does here */
+  also?: { url: string; like: string }
   /** object name prefixes to keep hidden (they don't go with the chosen set) */
   hidden?: string[]
   /** where extra portions go (see menu.ts CopyLayout); default spreads them evenly around the centre */
@@ -263,9 +265,20 @@ type DishProps = ThreeElements['group'] & {
 /** A dish exported from blender/*.py, drawn in a hand-painted toon style, with menu items that pop in and out. */
 // (item 374: drawn again only as what it's given changes, by value: the scene draws it about three times a second, its servings a new
 // object of the same counts each time)
-export const Dish = memo(function Dish({ url, itemIds, quantities, hidden, layout, instant = false,
+export const Dish = memo(function Dish({ url, itemIds, also, quantities, hidden, layout, instant = false,
   ...props }: DishProps) {
-  const { scene } = useGLTF(url)
+  const { scene } = useGLTF(url), more = useGLTF(also?.url ?? url).scene
+  // (once: both are kept across remounts; before anything's looked for in it)
+  useMemo(() => {
+    const root = scene.children[0], as = also && root.getObjectByName(also.like)
+    if (!as) return
+    for (const o of [...more.children[0].children]) {
+      root.add(o)
+      o.position.copy(as.position)
+      o.quaternion.copy(as.quaternion)
+      o.scale.copy(as.scale)
+    }
+  }, [scene, more, also?.like])
   // (the studio its real metal reflects)
   useStudio()
   const ids = useMemo(() => new Set(itemIds), [itemIds])

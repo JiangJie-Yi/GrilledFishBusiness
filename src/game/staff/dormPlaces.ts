@@ -5,8 +5,12 @@
 
 export type Pt = { x: number; z: number }
 
-/** the room: its walls' inner faces and its open front, where the mats end and the landing's boards begin, the floor's top */
-export const ROOM = { x0: -1.8, x1: 1.8, z0: -1.35, z1: 1.35, mats: 0.9, floor: 0.055 } as const
+/** the floor up there from wall to wall, its top (item 2031, the owner's 「二樓需大改造」: one rectangle, the kitchen along its left, where they sleep and the bathroom behind, boards along its front window) */
+export const ROOM = { x0: -2.6, x1: 1.8, z0: -3.25, z1: 2.5, floor: 0.055 } as const
+/** the tea room's mats in the middle of it: what the room was before */
+export const MATS = { x0: -1.8, x1: 0.9, z0: -1.35, z1: 1.35 } as const
+/** where they sleep, behind the tea room: a mat to each, a low shelf at its head (each one's own cell of it), the closet at its left, a curtain over the way in from the tea room (from `in0` to `in1`) */
+export const SLEEP = { x0: -2.12, x1: 0.3, z0: -3.25, z1: -1.45, shelf: -3.084, in0: -1.8, in1: -0.75, curtain: -1.4 } as const
 /** (item 2015, the owner's 「且要曬衣服，二樓得有個陽台吧!」) the balcony outside the landing's wall, as high as the mats: that wall's outer face, its rails' inner ones; and the way out to it, the
  * glass door's opening in the wall (its leaf slides off toward -z) */
 export const BALCONY = { x0: 1.9, x1: 3.005, z0: -1.303, z1: 1.303 } as const
@@ -18,7 +22,9 @@ export const CLOTHES = 5, TOWELS = 4, WASH_ALL = CLOTHES + TOWELS
 export const LINE = { x: 2.7, y: 0.8 } as const
 export const alongLine = (n: number) => (n < CLOTHES ? 1.06 - 0.235 * n : -0.13 - 0.27 * (n - CLOTHES))
 /** which of the model's shapes it is (blender/dormlife.py) */
-export const dryShape = (n: number) => (n < CLOTHES ? `DryShirt${n % 4}` : `DryTowel${n - CLOTHES}`)
+export const dryShape = (n: number, own = false) => (n < CLOTHES ? `DryShirt${own ? HIS[n] : n % 4}` : `DryTowel${n - CLOTHES}`)
+/** (`own`: the owner's washing, nobody living in: his happi coats, his T-shirts, an apron) */
+const HIS = [4, 0, 4, 2, 0] as const
 /** one of them as they stand: their round body's half width, and with their hands at their sides */
 export const BODY_R = 0.216
 export const HANDS_R = 0.3
@@ -29,12 +35,27 @@ export const TABLE = { x: -0.45, z: 0, r: 0.42, top: 0.34 } as const
 export const TV_AT = { x: 0.47, y: 0.73, z: -1.13 } as const
 /** the stair's head on the landing (blender/dorm.py's DormStairTop) */
 export const STAIR_TOP: Pt = { x: 1.355, z: -0.35 }
+/** (item 2031, the owner's 「紅空這節不要」) the opening in the floor the stair goes down by, toward the front: its first step down from `z0`, `rise` lower at each `go`, `n` of them to where they're gone
+ * from; the floor's own thickness, what's under it and beyond the first steps in the dark */
+export const STAIR = { x: 1.355, x0: 0.96, x1: 1.75, z0: -0.1, z1: 1.35, go: 0.22, rise: 0.2, n: 8, slab: -0.2 } as const
+const STAIR_FOOT = STAIR.z0 + STAIR.go * STAIR.n
+/** `k` of the way up it, from its foot (out of sight under the floor) to its head: where they are and how high their feet, a step at a time, each foot up before the edge it's over and down after it */
+export function onStair(k: number, out: { x: number; y: number; z: number }) {
+  const z = STAIR_FOOT + (STAIR_TOP.z - STAIR_FOOT) * Math.max(0, Math.min(1, k))
+  // (in goes down from the opening's edge; the last of each going, the rise)
+  const d = (z - STAIR.z0) / STAIR.go, step = Math.floor(d), f = d - step, e = Math.max(0, Math.min(1, (f - 0.12) / 0.5)), up = 1 - e * e * (3 - 2 * e)
+  out.x = STAIR.x; out.z = z
+  out.y = d <= 0 ? ROOM.floor : ROOM.floor - STAIR.rise * Math.min(STAIR.n, step + 1 - up)
+  return out
+}
 
 /** a cushion's half sizes and how thick it is */
 export const CUSHION = { hx: 0.27, hz: 0.29, h: 0.07 } as const
 /** the four cushions round the table: those living in have the first three, the fourth is the spare one (the owner's as he comes up to sit with them; the
- * washing's folded on it) */
+ * washing's folded on it); (item 2031) and the owner's own at his low desk, not one of those round the table */
 export const CUSHIONS: readonly Pt[] = [{ x: -1.07, z: 0.08 }, { x: 0.17, z: 0.05 }, { x: -0.43, z: -0.62 }, { x: -1.18, z: 0.74 }]
+export const DESK_CUSHION: Pt = { x: -1.44, z: 1.66 }
+const ALL_CUSHIONS: readonly Pt[] = [...CUSHIONS, DESK_CUSHION]
 
 /** sat this much further out from the table than the cushion's middle: a round body's front just clear of the table's edge */
 const SEAT_OUT = 0.03
@@ -46,40 +67,79 @@ export function seatOf(k: number): Pt & { yaw: number } {
 /** the way round from a place to a point (0 along +z, to the open front; positive turning to +x) */
 export const facing = (from: Pt, to: Pt) => Math.atan2(to.x - from.x, to.z - from.z)
 
-/** the things new in the room (blender/dormlife.py builds them here): the low shelf of books and comics under the window with the snacks, the pads and
- * the charger on it; the console beside the television; the towels' rack and the washing's basket in the front corner; the stick vacuum in its
- * dock by the closet */
-export const SHELF = { x0: -0.72, x1: 0.08, z0: -1.34, z1: -1.1, top: 0.435 } as const
+/** the things of theirs in the room (blender/dormlife.py builds them here): the low shelf of books and comics before where they sleep with the snacks, the pads and
+ * the charger on it; the console beside the television; the washing's basket at the mats' front; the stick vacuum in its dock on the left wall; (item 2031) the towels' rack
+ * along the low right wall, by the washing machine */
+export const SHELF = { x0: -0.72, x1: 0.08, z0: -1.36, z1: -1.1, top: 0.435 } as const
+/** (item 2031) the low stool at its left end, a blanket folded on it, the stuffed fish on that */
+export const STOOL = { x0: -0.94, x1: -0.735, z0: -1.325, z1: -0.995 } as const
 export const CONSOLE = { x0: -0.075, x1: 0.025, z0: -1.3, z1: -1.12, top: 0.735 } as const
-export const RACK = { x0: -1.78, x1: -1.36, z0: 1.2, z1: 1.32, bar: 0.6 } as const
+export const RACK = { x0: 1.655, x1: 1.785, z0: 1.97, z1: 2.41, bar: 0.6 } as const
 export const BASKET = { x: -0.86, z: 1.17, r: 0.15, h: 0.2 } as const
 /** where the folded washing's piled up, before whoever's folding it on the spare cushion */
 export const PILE: Pt = { x: -1.19, z: 1.18 }
-export const DOCK: Pt = { x: -1.7, z: -0.76 }
+export const DOCK: Pt = { x: -2.5, z: -0.76 }
+/** (item 2031) summer's fan, winter's stove: at the mats' back left corner, toward the table */
+export const HEARTH: Pt = { x: -1.62, z: -0.62 }
+/** the long brazier (長火鉢) by the owner's place, its iron kettle on it; his safe, before a low screen; his desk, the lattice round it */
+export const BRAZIER = { x0: -0.92, x1: -0.55, z0: 1.44, z1: 1.985 } as const
+export const SAFE = { x0: -2.56, x1: -2.14, z0: 1.3, z1: 1.67 } as const
+export const DESK = { x0: -1.81, x1: -1.07, z0: 1.98, z1: 2.24 } as const
+/** the washing machine; the plant by the window, its can by it */
+export const WASHER = { x0: 1.37, x1: 1.79, z0: 1.42, z1: 1.86 } as const
+export const PLANT: Pt = { x: 0.67, z: 2.31 }
+export const CAN: Pt = { x: 0.4, z: 2.36 }
 
 /** where the things they do are done, and which way they face there */
 export const SPOTS = {
-  /** before the shelf's right end and the console, clear of whoever's sat behind the table; and before its left end, by the safe */
+  /** before the shelf's right end and the console, clear of whoever's sat behind the table; and before its left end, by the way in to where they sleep */
   shelf: { x: -0.02, z: -0.77, yaw: Math.PI + 0.32 },
   shelfL: { x: -0.95, z: -0.67, yaw: Math.PI - 0.62 },
   /** at the vacuum's dock */
-  dock: { x: -1.44, z: -0.6, yaw: -2.1 },
+  dock: { x: -2.19, z: -0.71, yaw: -1.72 },
   /** on the open mat, to the room's front */
   mat: { x: 0.12, z: 0.86, yaw: 1.1 },
-  /** lying on the open mat with a comic: the feet end (clear of whoever's at the wastebasket), the head off to the left and to the front */
-  lie: { x: 0.31, z: 0.92, yaw: -1.37 },
+  /** lying on the open mat with a comic: the feet end (clear of whoever's at the wastebasket, and of the way past it to the room's front: item 2031, the washing machine and the brazier there
+   * now, they were walked over), the head off to the left and to the front */
+  lie: { x: 0.08, z: 0.82, yaw: -1.05 },
   /** the same, on their back: turned about, so their head's at the same end */
-  lieBack: { x: 0.27, z: 0.93, yaw: Math.PI - 1.37 },
+  lieBack: { x: 0.045, z: 0.84, yaw: Math.PI - 1.05 },
   /** folding the washing on the spare cushion, the basket and the pile before them */
   fold: { x: -1.18, z: 0.74, yaw: 0 },
   /** before the towels' rack */
-  rack: { x: -1.56, z: 0.88, yaw: 0 },
+  rack: { x: 1.34, z: 2.19, yaw: Math.PI / 2 },
   /** by the wastebasket */
   bin: { x: 0.68, z: 0.72, yaw: 0.05 },
   /** by the stair's head, seeing someone off or in */
   stair: { x: 0.98, z: -0.52, yaw: Math.PI / 2 },
   /** (item 2015) out on the balcony, at its front rail over the street */
   rail: { x: 2.22, z: 1, yaw: 0 },
+  /** (item 2031) at the kettle on its ring of gas (the cup noodles over it); at the sink; by the fridge, its door opening away from them */
+  kettle: { x: -2.02, z: 0.86, yaw: -1.4 },
+  sink: { x: -2.02, z: 0.31, yaw: -Math.PI / 2 },
+  fridge: { x: -2.02, z: 0.04, yaw: -2.32 },
+  /** their hands to the long brazier, from its two open sides; to the stove (or before the fan) */
+  brazier: { x: -0.3, z: 1.71, yaw: -Math.PI / 2 },
+  brazierF: { x: -0.74, z: 2.24, yaw: Math.PI },
+  warm: { x: -1.24, z: -0.5, yaw: -1.88 },
+  /** at the washing machine's door; at the plant with the can */
+  washer: { x: 1.36, z: 2.14, yaw: 2.56 },
+  plant: { x: 0.37, z: 2.06, yaw: 0.87 },
+  /** before the closet's doors; before each one's own shelf at the head of their bed */
+  closet: { x: -1.78, z: -1.68, yaw: -Math.PI / 2 },
+  own0: { x: -1.717, z: -2.72, yaw: Math.PI },
+  own1: { x: -0.91, z: -2.72, yaw: Math.PI },
+  own2: { x: -0.103, z: -2.72, yaw: Math.PI },
+  /** at the radio on the safe; before the board of whose turn it is; before the calendar */
+  radio: { x: -1.9, z: 1.53, yaw: -Math.PI / 2 },
+  duty: { x: -2.2, z: -0.72, yaw: Math.PI + 0.16 },
+  calendar: { x: 0.46, z: -0.66, yaw: Math.PI },
+  /** (item 2031) before the table's front edge: the lamp's cord over it, the basket and the mugs on it within reach; on the mat before the window, wet with the rain; at the bath's panel by its door;
+   * at the stair's head, to go down it */
+  front: { x: -0.3, z: 0.575, yaw: Math.PI },
+  mop: { x: -0.9, z: -2.36, yaw: Math.PI },
+  remote: { x: 1.04, z: -1.02, yaw: Math.PI + 0.36 },
+  head: { x: STAIR_TOP.x, z: STAIR_TOP.z, yaw: 0 },
 } as const
 /** (item 2015) before the n-th piece of the washing's place on the balcony's pole, turned to it: far enough from the clothes on their hangers, across the pole, for them to come down before one; the
  * towels, pegged along it, nearer */
@@ -93,14 +153,24 @@ export const spotAt = (s: SpotId): Pt & { yaw: number } => (s === 'seat0' ? seat
  * wall's stared at (m) */
 export const WALL_NEAR = 0.6
 /** how far off the wall is, straight ahead of one at `p` turned `yaw` (m): the front one like the others, though it's not drawn with the view come in past it (item 2015: out on the balcony, the house's
- * own; over its rails it's the street and the sky) */
+ * own; over its rails it's the street and the sky; item 2031: the bathroom's two, the one behind the shelf and the set, and the closet's doors as well as the outer ones) */
 export function wallAhead(p: Pt, yaw: number): number {
   const s = Math.sin(yaw), c = Math.cos(yaw), e = 1e-6
   if (p.x > DOORWAY.x1) return s < -e ? (BALCONY.x0 - p.x) / s : Infinity
-  return Math.min(s > e ? (ROOM.x1 - p.x) / s : s < -e ? (ROOM.x0 - p.x) / s : Infinity, c > e ? (ROOM.z1 - p.z) / c : c < -e ? (ROOM.z0 - p.z) / c : Infinity)
+  let d = Math.min(s > e ? (ROOM.x1 - p.x) / s : s < -e ? (ROOM.x0 - p.x) / s : Infinity, c > e ? (ROOM.z1 - p.z) / c : c < -e ? (ROOM.z0 - p.z) / c : Infinity)
+  for (const w of INNER) {
+    // (from the side it's seen from only)
+    const k = w.by === 'x' ? (Math.abs(s) > e ? (w.at - p.x) / s : -1) : Math.abs(c) > e ? (w.at - p.z) / c : -1, t = w.by === 'x' ? p.z + c * k : p.x + s * k
+    if (k > 0 && t > w.a && t < w.b) d = Math.min(d, k)
+  }
+  return d
 }
+/** the walls within it, upright planes across (`by` x or z, at `at`) from `a` to `b`: behind the shelf and the television, the bathroom's to where they sleep, the closet's doors */
+const INNER: readonly { by: 'x' | 'z'; at: number; a: number; b: number }[] = [
+  { by: 'z', at: MATS.z0, a: SLEEP.in1, b: ROOM.x1 }, { by: 'x', at: SLEEP.x1, a: ROOM.z0, b: SLEEP.z1 }, { by: 'x', at: SLEEP.x0, a: ROOM.z0, b: SLEEP.z1 },
+]
 /** the places at something that stands against a wall, or by it: turned to that, whatever's behind it */
-export const AT_A_WALL: ReadonlySet<string> = new Set(['shelf', 'shelfL', 'dock', 'fold', 'rack', 'bin'])
+export const AT_A_WALL: ReadonlySet<string> = new Set(['shelf', 'shelfL', 'dock', 'fold', 'rack', 'bin', 'kettle', 'sink', 'fridge', 'warm', 'washer', 'plant', 'closet', 'own0', 'own1', 'own2', 'radio', 'duty', 'calendar', 'mop', 'remote'])
 /** across the room, three quarters to its front: how one with nothing particular to look at stands on the open mat (their face still seen as the view comes in) */
 export const ACROSS = 1.2
 export const across = (p: Pt) => (p.x > 0.45 ? -ACROSS : ACROSS)
@@ -118,17 +188,24 @@ export const VACUUM_WAY: readonly Pt[] = [{ x: -1.42, z: 0.72 }, { x: -0.98, z: 
 type Box = { x0: number; x1: number; z0: number; z1: number }
 type Round = { x: number; z: number; r: number }
 const BOXES: readonly Box[] = [
-  // (the chest, the safe, the shelf, the console, the television's stand and set)
-  { x0: -1.8, x1: -1.22, z0: -1.35, z1: -0.91 }, { x0: -1.18, x1: -0.76, z0: -1.35, z1: -0.935 }, SHELF, CONSOLE, { x0: 0.06, x1: 0.88, z0: -1.35, z1: -0.95 },
-  // (the stair's well and its rail; the wall between the television and the bathroom's door)
-  { x0: 0.92, x1: 1.8, z0: -0.1, z1: 1.35 }, { x0: 0.88, x1: 0.97, z0: -1.35, z1: -1.28 },
-  RACK, { x0: PILE.x - 0.11, x1: PILE.x + 0.11, z0: PILE.z - 0.1, z1: PILE.z + 0.1 }, { x0: -1.8, x1: -1.62, z0: -0.86, z1: -0.66 },
+  // (the shelf, the console, the television's stand and set)
+  SHELF, STOOL, CONSOLE, { x0: 0.06, x1: 0.88, z0: -1.35, z1: -0.95 },
+  // (the stair's opening and its rail; the bathroom, its wall behind the television and the landing; the box of odds and ends in the landing's corner)
+  { x0: 0.89, x1: 1.8, z0: -0.1, z1: 1.43 }, { x0: SLEEP.x1, x1: ROOM.x1, z0: ROOM.z0, z1: MATS.z0 }, { x0: 1.58, x1: 1.8, z0: -1.14, z1: -0.88 },
+  RACK, { x0: PILE.x - 0.11, x1: PILE.x + 0.11, z0: PILE.z - 0.1, z1: PILE.z + 0.1 }, { x0: -2.6, x1: -2.42, z0: -0.86, z1: -0.66 },
+  // (item 2031: the closet; the low shelf at their beds' heads, the little screens between their pillows; the chest of drawers; the fridge, the sink and its counter)
+  { x0: ROOM.x0, x1: SLEEP.x0, z0: ROOM.z0, z1: -1.406 }, { x0: SLEEP.x0, x1: SLEEP.x1, z0: ROOM.z0, z1: SLEEP.shelf }, ...[-1.313, -0.507].map((x) => ({ x0: x - 0.01, x1: x + 0.01, z0: SLEEP.shelf, z1: -2.82 })),
+  { x0: -2.58, x1: -2.02, z0: -1.4, z1: -0.97 }, { x0: ROOM.x0, x1: -2.22, z0: -0.5, z1: -0.12 }, { x0: ROOM.x0, x1: -2.255, z0: -0.11, z1: 1.23 },
+  // (the owner's low screen and his safe before it, his desk, the lattice round it, the big bottles by the window; the long brazier; the washing machine)
+  { x0: -2.59, x1: -1.945, z0: 1.22, z1: 1.275 }, SAFE, DESK, { x0: -1.87, x1: -0.99, z0: 2.215, z1: 2.345 }, { x0: -2.56, x1: -2.21, z0: 2.37, z1: 2.48 }, BRAZIER, WASHER,
   // (item 2015: the landing's wall either side of the balcony's door, its trims; the balcony's two ends; the air conditioner's box out there)
   { x0: DOORWAY.x0, x1: DOORWAY.x1 + 0.03, z0: ROOM.z0 - 0.01, z1: DOORWAY.z0 }, { x0: DOORWAY.x0, x1: DOORWAY.x1 + 0.03, z0: DOORWAY.z1, z1: ROOM.z1 + 0.01 },
   { x0: BALCONY.x0, x1: BALCONY.x1, z0: ROOM.z0 - 0.01, z1: BALCONY.z0 }, { x0: BALCONY.x0, x1: BALCONY.x1, z0: BALCONY.z1, z1: ROOM.z1 + 0.01 }, { x0: 2.63, x1: 2.98, z0: BALCONY.z0, z1: -1.11 },
 ]
 // (item 2015: and the pot in the balcony's front corner)
-const ROUNDS: readonly Round[] = [TABLE, { x: 0.7, z: 1.15, r: 0.136 }, BASKET, { x: 2.86, z: 1.14, r: 0.1 }]
+const ROUNDS: readonly Round[] = [TABLE, { x: 0.7, z: 1.15, r: 0.136 }, BASKET, { x: 2.86, z: 1.14, r: 0.1 },
+  // (item 2031: the rice in its bag, the stove or the fan, the plant, its can)
+  { x: -2.14, z: 1.145, r: 0.11 }, { ...HEARTH, r: 0.15 }, { ...PLANT, r: 0.15 }, { ...CAN, r: 0.08 }, { x: CAN.x - 0.12, z: CAN.z, r: 0.04 }]
 
 const intoBox = (b: Box, x: number, z: number) => {
   const dx = Math.max(b.x0 - x, 0, x - b.x1), dz = Math.max(b.z0 - z, 0, z - b.z1)
@@ -149,7 +226,7 @@ function onCushion(c: Pt, x: number, z: number) {
 /** how high over the floor one's feet are there: up on a cushion as they step onto it */
 export function footOver(x: number, z: number): number {
   let up = 0
-  for (const c of CUSHIONS) up = Math.max(up, onCushion(c, x, z))
+  for (const c of ALL_CUSHIONS) up = Math.max(up, onCushion(c, x, z))
   return up * CUSHION.h
 }
 
@@ -163,7 +240,7 @@ function costOf(x: number, z: number): number {
   const d = clearAt(x, z)
   if (d < BODY_R - 0.07) return Infinity
   let c = d < BODY_R ? 7 : d < HANDS_R ? 1.25 : 1
-  for (const q of CUSHIONS) if (Math.abs(x - q.x) < CUSHION.hx + 0.08 && Math.abs(z - q.z) < CUSHION.hz + 0.08) c = Math.max(c, 5)
+  for (const q of ALL_CUSHIONS) if (Math.abs(x - q.x) < CUSHION.hx + 0.08 && Math.abs(z - q.z) < CUSHION.hz + 0.08) c = Math.max(c, 5)
   if (x > UNDER_LINE) c = Math.max(c, 5)
   return c
 }
