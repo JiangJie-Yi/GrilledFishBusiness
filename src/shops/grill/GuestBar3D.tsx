@@ -289,7 +289,7 @@ import { OPENING, besideIt, capOff, capShut, openEnd, openTurn, toastDue } from 
 import { HANDS_DUE, capKind } from '@/game/guests/uncap'
 import { parcelSweep, parcelTurn } from './guestbar/parcelGift'
 import { signSweep, signTurn } from './guestbar/signGift'
-import { pinsAhead, pinsNote } from './guestbar/crewPins'
+import { pinsAhead, pinsNote, pinsSweep } from './guestbar/crewPins'
 import { QR, qrBegin, qrSweep, qrTurn, type QrSeat } from './guestbar/qrScan'
 import { SEAT_TRAYS, type PlaceAt } from './guestbar/seatTrays'
 import { phoneFoundBy, phoneLostAt, LOST, phonesFetched } from './guestbar/lostPhones'
@@ -7620,6 +7620,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     parcelSweep(shownRef.current, clock.current)
     // (item 2034: and what one of them's writing for the wall by the way in; whether one just sat down is a name)
     signSweep(shownRef.current, clock.current, crewAt(0)?.id ?? 'owner')
+    pinsSweep()
     // (item 1721's tail: those getting on or off their stools this frame, listed afresh as they're moved)
     STOOL_STEPPERS.clear()
     GUESTS_AFOOT.clear()

@@ -55,11 +55,14 @@ const wanted: Partial<Record<WallFile, Then[]>> = {}
 /** `then` called once a file's in, with it (each canvas it's drawn on painted again); asked for the first time it's wanted, with the shop's own files */
 export function whenWallPic(file: WallFile, then: Then) {
   const list = wanted[file], img = got[file]
-  if (list) { list.push(then); if (img) then(img); return }
+  // (in already: `then` isn't kept, nor what it holds on to (a signed paper's canvas, item 2034))
+  if (img) { then(img); return }
+  if (list) { list.push(then); return }
   wanted[file] = [then]
   whenDrawn(() => new THREE.ImageLoader().load(`${import.meta.env.BASE_URL}textures/wall/${file}.webp`, (img) => {
     got[file] = img
     for (const f of wanted[file] ?? []) f(img)
+    wanted[file] = []
   }))
 }
 /** one of the sheet's drawn over a place on a canvas; false: its file isn't in yet */

@@ -6,10 +6,11 @@
  */
 import * as THREE from 'three'
 import type { FameHow, FameId } from '@/data/wallFame'
-import { newBeat, newPen, penAt, pressAt, signBeat, signPlan, type Plan, type Spot } from '@/game/guests/signing'
+import { newBeat, newPen, penAt, pressAt, signBeat, signGoesTo, signPlan, WAITS, type Plan, type Spot } from '@/game/guests/signing'
 import { keep } from '@/game/system/hotKeep'
+import { SHOP } from '@/game/world/shopState'
 import type { DashHand } from '@/scene/people/FolkFigure'
-import { ROOM_K } from '@/shops/grill/bar'
+import { atHisFire, ROOM_K } from '@/shops/grill/bar'
 import { CORK_NOTES, noteSize, SIGNS_GROW, WALL_PIECES } from '@/shops/grill/decor/wallPhotos'
 import { RAIL, railBy } from '@/shops/grill/roasting/lipPlan'
 import { coatSound } from '@/shops/grill/sounds/restroomSound'
@@ -22,6 +23,8 @@ export type Signing = {
   /** to be begun yet; at it; given (their part's over, it's on the rail for him) */
   stage: 'due' | 'on' | 'given'
   t0: number; seat: GiftSeat | null
+  /** how far into it it was a frame ago; how long it's been held up, him away from his fire; since when they've sat on to be asked (the bar's clock) */
+  was: number; waited: number; since: number | null
   /** how high the rail is over the bar's top there (0: none, it's laid on the bar) */
   rail: number
   /** as big as it is there (the bar's units: its width, its height) */
@@ -31,6 +34,8 @@ export type Signing = {
 /** the owner's asked for one; their word's to be said; it's set on the rail, their hands are off it; they've gone without finishing it; all of it's gone */
 export type SignNews = 'asks' | 'says' | 'laid' | 'given' | 'lost' | 'gone'
 export const SIGNING = keep(import.meta.hot, 'SIGNING', { now: null as Signing | null, clock: 0, looked: 0,
+  /** who of the floor's staff speaks up when he's not there to */
+  by: 'owner',
   /** those sat at the bar now; asked of each once, as they've sat down: whether they're a name, for one of the staff (`by`) to whisper about (app/domains/wallFame's) */
   sat: new Set<number>(), known: null as ((id: number, by: string) => void) | null, asked: new Set<number>(),
   heard: new Set<(what: SignNews, s: Signing) => void>() })
@@ -50,7 +55,7 @@ const ROOM = [0.155, 0.17] as const
 export function bringSigning(id: number, piece: FameId, how: FameHow) {
   if (SIGNING.now) return false
   const [w, h] = wallSize(piece), k = Math.min(1, ROOM[0] / w, ROOM[1] / h)
-  SIGNING.now = { id, piece, plan: signPlan(how), stage: 'due', t0: 0, seat: null, rail: 0, w: w * k, h: h * k, told: new Set() }
+  SIGNING.now = { id, piece, plan: signPlan(how), stage: 'due', t0: 0, was: 0, waited: 0, since: null, seat: null, rail: 0, w: w * k, h: h * k, told: new Set() }
   return true
 }
 
@@ -133,6 +138,13 @@ export function signTurn(id: number, seat: () => GiftSeat | null, now: number): 
   if (s.stage === 'due') {
     s.seat = seat()
     if (!s.seat) return false
+    // (a board's asked for, and handed up to them, by him: sat on a little for him to be back at his fire; he's longer than that, they're off, and it's told of after)
+    if (s.plan.asked && !atHisFire()) {
+      if (now - (s.since ??= now) < WAITS) return true
+      SIGNING.now = null
+      tell('lost', s)
+      return false
+    }
     s.rail = railBy(s.seat, RAIL_SIDE)
     s.stage = 'on'
     s.t0 = now
@@ -151,6 +163,7 @@ export function signTurn(id: number, seat: () => GiftSeat | null, now: number): 
  * looked at, whether they're a name (`by`, who of the staff would say so) */
 export function signSweep(shown: readonly Shown[], now: number, by: string) {
   SIGNING.clock = now
+  SIGNING.by = by
   const s = SIGNING.now, ms = performance.now(), { sat, asked } = SIGNING
   if (ms - SIGNING.looked > 700) {
     SIGNING.looked = ms
@@ -160,7 +173,13 @@ export function signSweep(shown: readonly Shown[], now: number, by: string) {
     for (const id of sat) if (!asked.has(id)) { asked.add(id); SIGNING.known?.(id, by) }
   }
   if (!s) return
-  if (s.stage === 'given') { if (now - s.t0 >= s.plan.gone) { SIGNING.now = null; tell('gone', s) } return }
+  if (s.stage !== 'due') {
+    // (not held out to nobody, nor off the rail but by him: held up till he's at his fire)
+    const t = now - s.t0, to = signGoesTo(s.plan, t, s.was, atHisFire(), s.waited)
+    s.t0 += t - to; s.waited += t - to; s.was = to
+  }
+  // (the shop shut with it on the rail still: he has it from there, to be hung (./wallRound))
+  if (s.stage === 'given') { if (now - s.t0 >= s.plan.gone || (!SHOP.open && !SHOP.leaving)) { SIGNING.now = null; tell('gone', s) } return }
   const x = shown.find((y) => y.id === s.id)
   if (x?.phase === 'sit' || (s.stage === 'due' && x && x.phase !== 'leave')) return
   SIGNING.now = null
