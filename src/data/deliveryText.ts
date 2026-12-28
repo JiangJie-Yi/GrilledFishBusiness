@@ -73,7 +73,7 @@ export const deliverySays = (lang: Lang) => {
 
     ordered: t('已訂', '注文済', 'Ordered'),
     /** (its second stage) handed over, before it's ordered: the manager going round to count; the owner's hands full; on the phone to them, or from the market */
-    askedTag: { counting: t('掌櫃點貨中', '番頭が確認中', 'Checking stock'), waiting: t('等老闆有空', '大将待ち', 'Owner busy'), calling: t('電話中', '電話中', 'On the phone'), market: t('電話中', '電話中', 'On the phone') },
+    askedTag: { counting: t('掌櫃點貨中', '在庫確認中', 'Counting'), waiting: t('等老闆有空', '大将待ち', 'Waiting'), calling: t('電話中', '電話中', 'Calling'), market: t('電話中', '電話中', 'Calling') },
     /** in its tip: who has it, and that it's paid for (`sum`, held back meanwhile) as the call's done; by when at the latest */
     askedTip: {
       counting: (sum: string, by: string) => t(`掌櫃去點貨了，點完打電話叫，最晚 ${by}。先留著 ${sum}，掛掉才付`, `番頭が在庫を確認して電話で注文します（遅くとも${by}）。${sum} を取り置き、切ったときに支払います`, `The manager's checking the stock, then rings it in, by ${by} at the latest. ${sum} is set aside and paid as the call ends`),

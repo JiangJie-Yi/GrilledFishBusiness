@@ -83,6 +83,8 @@ export const throughAt = (a: Asked) => Math.min(a.at + TAKE_MOST, a.call !== nul
 /** whether it goes through now, `seen`: somebody's drawn at it this moment. Not begun, and the doors open or nobody left to (`nobody`: him gone up to bed): at once; else its time up */
 export const goesThrough = (a: Asked, now: number, s: { seen: boolean; open: boolean; nobody: boolean }) =>
   (a.call === null && !s.seen && (s.open || s.nobody)) || now >= (s.seen ? a.at + TAKE_MOST : throughAt(a))
+/** as long as it may be, by the clock's next tick if not by this one (`step`, the minutes it goes on at a time: two at x2): put through at this one, so it's never any longer */
+export const timeUp = (a: Asked, now: number, step = 1) => now + step > a.at + TAKE_MOST
 /** hung up at `now`: what was handed over ordered of its suppliers (`how` as deliveries' place has it; as by day, it was asked for with the shop shut), its vans no later for the time it took,
  * and what's to be paid for it; nothing, none was */
 export function rungIn(orders: Orders, now: number, how: { wanted?: number; worth?: (id: string) => number } = {}): { orders: Orders; placed: Order[]; cost: number; fuel: number } {

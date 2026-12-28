@@ -26,7 +26,7 @@ import { FREEZER_TEMP } from '@/shops/grill/decor/Decor'
 import { GRILL_SEATS, KAKUBAT, PLATE_COUNT, SERVICE, WARE } from '@/shops/grill/bar'
 import { WARE_ALL, type WareKind } from '@/game/service/ware'
 import { DrinkStockBody } from './DrinkStockPanel'
-import { Held, OnOrderLine, OnTheWay } from './OnTheWay'
+import { OnOrderLine, OnTheWay } from './OnTheWay'
 import { useOrders } from './onOrder'
 import { RiceShelf } from './RiceShelf'
 import { SupplyTable } from './SupplyTable'
@@ -175,7 +175,7 @@ export function StockPanel(p: Props) {
           <b>{tl(lang, '庫存', '在庫', 'Stock')}</b>
           {p.meter && <MeterChip lang={lang} meter={p.meter} />}
           {/* (item 1737: counting down to what's left as something's bought, a flash of red) */}
-          <span className="drink-stock-cash">{tl(lang, '現金', '現金', 'Cash')} <MoneyCount className="money" value={cash} /><Held lang={lang} /></span>
+          <span className="drink-stock-cash">{tl(lang, '現金', '現金', 'Cash')} <MoneyCount className="money" value={cash} /></span>
           <button type="button" className="panel-x" onClick={onClose} aria-label={tl(lang, '關閉', '閉じる', 'Close')}>×</button>
         </header>
         <nav className="stock-tabs" role="tablist">

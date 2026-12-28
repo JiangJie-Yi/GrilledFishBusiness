@@ -14,7 +14,7 @@ import {
   boxesDown, carryIn, drinkGoods, drinkIn, goodsOfOrder, nextOf, noOrders, ordersText, overdue, place, readOrders, skippedTo, stageOf, toCome, vanOf, withComing, type Asked, type Goods, type Order, type Orders, type Signer, type Stage, type Van,
 } from '@/game/stock/deliveries'
 import { setDown, signFor, skippedToDay } from '@/game/stock/doorStack'
-import { goesThrough, handOver, ringing, rungIn, takenBy, takenOver, throughAt, type OwnerNow } from '@/game/stock/stockTake'
+import { goesThrough, handOver, ringing, rungIn, takenBy, takenOver, throughAt, timeUp, type OwnerNow } from '@/game/stock/stockTake'
 import { CASE_SIZE, caseCost, unitCost } from '@/game/stock/drinkStock'
 import { GARNISH_GOODS, SEASON_GOODS, supplyName } from '@/game/stock/supplies'
 import { supplyRow } from '@/game/stock/supplyTable'
@@ -264,7 +264,11 @@ let was = minutesNow()
 const off = onClock(() => {
   const now = minutesNow(), by = now - was
   was = now
-  if (by <= SKIP) return
+  if (by <= SKIP) {
+    // (item 1977: what was handed over never longer about than it may be, whoever's at it and however fast the clock goes)
+    if (by > 0 && ON_ORDER.orders.asked && timeUp(ON_ORDER.orders.asked, now, by)) hangUp()
+    return
+  }
   // (item 1977: what was handed over rung in as it would have been, and its vans been too if there was time for them)
   if (ON_ORDER.orders.asked) hangUp(Math.min(now, throughAt(ON_ORDER.orders.asked)))
   settled(skippedToDay(ON_ORDER.orders, now, needed))

@@ -3,7 +3,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { coming, drinkGoods, noOrders, ordersText, place, readOrders, skippedTo, withComing, type Orders } from '@/game/stock/deliveries'
 import { skippedToDay } from '@/game/stock/doorStack'
-import { callS, goesThrough, handOver, hungUpAt, orderCall, partOf, ringing, rungIn, stopsOf, TAKE_MOST, takenBy, takenOver, throughAt, toldOf, vansOf } from '@/game/stock/stockTake'
+import { callS, goesThrough, handOver, hungUpAt, orderCall, partOf, ringing, rungIn, stopsOf, TAKE_MOST, takenBy, takenOver, throughAt, timeFor, timeUp, toldOf, vansOf } from '@/game/stock/stockTake'
 import { orderWords, VAN_NAME } from '@/data/deliveryText'
 import { RICE_STOCK, riceGood, sackHolds } from '@/game/kitchen/riceKinds'
 import { CHARCOAL } from '@/game/stock/supplies'
@@ -48,6 +48,12 @@ feature('白天補貨先交辦掌櫃：點貨、打電話，掛掉才付錢、�
     and('正在演的也一樣，不會超過', (w) => {
       expect(goesThrough(w.c.asked, at(3, 14, 44), { ...unseen, seen: true })).toBe(false)
       expect(goesThrough(w.c.asked, at(3, 14, 30 + TAKE_MOST), { ...unseen, seen: true })).toBe(true)
+    })
+    and('兩倍速時鐘一次走兩分鐘：下一格就超過的話，這一格就下單，畫面上也不會超過十五分', (w) => {
+      expect(timeUp(w.o.asked, at(3, 14, 42), 2)).toBe(false)
+      expect(timeUp(w.o.asked, at(3, 14, 44), 2)).toBe(true)
+      expect(timeUp(w.o.asked, at(3, 14, 44))).toBe(false)
+      expect(timeUp(w.o.asked, at(3, 14, 45))).toBe(true)
     })
     and('還沒打他就上樓睡了，或店開了：不等了，當場下單', (w) => {
       expect(goesThrough(w.o.asked, at(3, 14, 31), { ...unseen, nobody: true })).toBe(true)
@@ -100,6 +106,20 @@ feature('白天補貨先交辦掌櫃：點貨、打電話，掛掉才付錢、�
     and('耗材、木炭、桶裝水都在倉庫，只去一次', () => { expect(stopsOf({ [TISSUE]: 5, [CHARCOAL]: 60, [JUG]: 1 })).toEqual(['store']) })
     and('調味料看放的地方：鹽在常溫，開了要冰的在冷藏', () => { expect(stopsOf({ 'season:salt': 10 })).toEqual(['ambient']); expect(stopsOf({ 'season:tare': 10 })).toEqual(['chilled']) })
     and('數量是零的不算', () => { expect(stopsOf({ Salmon: 0 })).toEqual([]) })
+  })
+
+  scenario('要看的地方再多，也趕得上：來不及先看完的，邊講電話邊看', ({ given, then, and }) => {
+    const PACE = 2.6, LOOK = 0.85, DOWN = 2
+    /** 打電話以前看幾個地方，幾分鐘時開始打 */
+    const before = (ways: number[], suppliers: number, late = 0) => {
+      let t = late + DOWN, n = 0
+      for (const way of ways) { if (!timeFor(TAKE_MOST - t, way, PACE, LOOK, suppliers)) break; t += way / PACE + LOOK; n++ }
+      return { n, t }
+    }
+    given('掌櫃下座位要兩秒，五個地方，最遠的走五步', (w) => { w.ways = [4.5, 1.4, 2.5, 5, 4] })
+    then('叫一家：看完三個地方才打；叫三家：看完兩個就打，剩下的邊講邊看', (w) => { expect(before(w.ways, 1).n).toBe(3); expect(before(w.ways, 3).n).toBe(2) })
+    and(`不管叫幾家，都在第 ${TAKE_MOST} 分鐘以前掛掉`, (w) => { for (const n of [1, 2, 3]) { expect(before(w.ways, n).t + hungUpAt(n)).toBeLessThanOrEqual(TAKE_MOST); expect(before([5.5], n).t + hungUpAt(n)).toBeLessThanOrEqual(TAKE_MOST) } })
+    and('先幫送貨員簽收，五分鐘後才起身：一站起來就打，照樣趕得上', (w) => { const b = before(w.ways, 2, 4.5); expect(b.n).toBe(0); expect(b.t + hungUpAt(2)).toBeLessThanOrEqual(TAKE_MOST) })
   })
 
   scenario('點貨途中再按，併進同一張單，不會因此更慢', ({ given, when, then, and }) => {

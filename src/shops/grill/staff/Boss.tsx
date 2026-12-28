@@ -2607,6 +2607,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   // (`order`: the stock being rung in, by its own beats (item 1977: game/stock/stockTake): its suppliers, the one told last, whether it's hung up; `asked`: when what he said he'd get to
   // was asked for)
   const cellNow = useRef({ nth: 0, len: 0, call: null as CallScript | null, line: 0, beat: -9, packs: newPack(), more: newPack(), asked: -1, order: null as { e: CrewPhone; vans: Van[]; told: number; hung: boolean } | null })
+  /** (item 1977) whether there's stock for him to ring in (no manager free to be handed it), or he's at it */
+  const ringsHim = () => ON_ORDER.orders.asked?.by === 'owner' || !!cellNow.current.order
   // (his order book (item 1238): it and his pen; whether it's out, when he last said something off it; whether his staff are in, looked at
   // twice a second)
   const bookRef = useRef<THREE.Group>(null)
@@ -2659,6 +2661,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       if (bookNow.current.on && !doing) { h = window.setTimeout(next, 1500); return }
       // (nor out to the cat at the door and back (item 1204): what he says to it is what he says then)
       if (catTrip.current) { h = window.setTimeout(next, 1500); return }
+      // (item 1977: nor with the stock to be rung in, or as he rings it: he said he'd go and wash the rice as he took his phone out for it, and put it away again)
+      if (ringsHim()) { h = window.setTimeout(next, 800); return }
       // (nor with two cats yowling at each other out front (item 1208): not "how quiet it is out there" over it)
       if (CAT_FIGHT.on) { h = window.setTimeout(next, 1500); return }
       // (item 1580: nor while he's out on one of the plater's jobs (his rice of an afternoon; the plates with no third cook): drawn out
@@ -3984,7 +3988,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // goes out to it the way the crew go out (BOSS_BED.cat): through the first counter's gate, along the aisle, out of the door and down its
     // steps, along the street's edge to it; crouches by it, puts the fish down before it, strokes its head as it eats, and comes back in
     const upDue = !!NIGHT_WITH.id && NIGHT_WITH.day !== nightGone.current && dormDoing(ckNow.minute) === 'sleep'
-    const catFree = !edit && !open && !shutting && !hourEnded && bd.phase === 'off' && !away.current && !carry.current && !sit.current && !hourDue && !upDue
+    // (item 1977: nor with stock to be rung in: that first, a few seconds of it)
+    const catFree = !edit && !open && !shutting && !hourEnded && bd.phase === 'off' && !away.current && !carry.current && !sit.current && !hourDue && !upDue && !ringsHim()
       && !TILL_DUE.on && !TO_BED.now && Math.hypot(s.x, s.z) < 0.05 && !OWNER_OUT.on && OWNER_OUT.by === null && !BOSS_TASTE.at && !BOSS_DRINK.at
       && !atHearth() && noKeys(keys.current) && !!m.parent && !!BOSS_BED.frame && !!BOSS_BED.cat && !SELF_GRILL.on && handsIn
     CAT_FEED.free = catFree
@@ -5590,14 +5595,14 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (!edit && SELF_GRILL.phone) act = 'phone'
     // (item 1977, its second stage: the stock's to be ordered and there's no manager free to be handed it: turned from what he's at to ring it in himself, his hands free (as they were a frame
     // ago, below), his round waiting for him)
-    const ringsIn = !edit && TAKING.owner === 'free' && (ON_ORDER.orders.asked?.by === 'owner' || !!cellNow.current.order)
+    const ringsIn = !edit && TAKING.owner === 'free' && ringsHim()
     if (ringsIn && RINGS_FROM.has(act)) {
       act = 'phone'
       s.t = Math.max(0, s.t - dt)
     }
     // (item 1580: said he'll go and wash the rice (from over his book or his phone, as the line's read out): put away, looking round, as
     // GuestBar3D's walker comes to take him out on it (RICE_GO_AFTER_MS on, a moment over); held up there longer, back to it meanwhile)
-    if (!edit && RICE_ERRAND.saidAt > 0 && !RICE_ERRAND.on && performance.now() - RICE_ERRAND.saidAt < RICE_GO_AFTER_MS + RICE_LOOK_OVER_MS
+    if (!edit && !ringsIn && RICE_ERRAND.saidAt > 0 && !RICE_ERRAND.on && performance.now() - RICE_ERRAND.saidAt < RICE_GO_AFTER_MS + RICE_LOOK_OVER_MS
       && (act === 'book' || act === 'phone')) act = 'look'
     // (item 1606: out of the research view's way, at his book there (or as shutAct has him: his phone with the place to himself, a look round,
     // a stretch); his tongs, his fan and the board's cloth are for his place. Back from it, his round's run home next)
@@ -5666,7 +5671,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (kk.was && !driving && onRound(s.x, s.z)) away.current = { since: performance.now(), stay: DRIVE_GRACE, keys: true, round: true }
     kk.was = driving
     // (item 1836: at his place by the hood's cord with nothing else of his on; he sets out for it once his fan's not in his hand nor on its way)
-    const cordFree = !edit && !bedOn && !asideTo && !carry.current && !sit.current && !away.current && !OWNER_OUT.on && Math.hypot(s.x, s.z) < 0.05
+    const cordFree = !edit && !bedOn && !asideTo && !carry.current && !sit.current && !away.current && !OWNER_OUT.on && !ringsIn && Math.hypot(s.x, s.z) < 0.05
     // (item 2023: a customer kept waiting seen to from where he stands (guestbar/calmRun): a bow to them, how far into it he is, his round held meanwhile; or a word, a hand up to them)
     const facesThem = !edit && !bedOn && !asideTo && !carry.current && !sit.current && !driving && !ask && !OWNER_OUT.on, bows = facesThem ? ownerCalmT('sorry') : -1, hails = facesThem ? ownerCalmT('greet') : -1
     // (no longer walked by the keys: the gates no longer swing for him (item 802))
@@ -6523,8 +6528,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         m.parent.worldToLocal(own.localToWorld(REST_AT))
         rh.turn = Math.atan2(REST_AT.x - s.x, REST_AT.z - s.z) * REST_HAND.turn
       }
-      // (what the floor's jobs wait for as they ask for him: his hands empty, or he's not to be seen here; item 1977: and the stock he's ringing in rung in)
-      OWNER_DUE.clear = !REST_IS.seen || (!ringsIn && tongsDone(ts) && !OWNER_GRILL.toDo && !fs.move && fs.at !== 'hand' && !cordPull.current && act !== 'lids' && act !== 'bow')
+      // (what the floor's jobs wait for as they ask for him: his hands empty, or he's not to be seen here; item 1977: and the stock there is for him to ring in rung in: that before the next of
+      // them, home from the last)
+      OWNER_DUE.clear = !ringsHim() && (!REST_IS.seen || (tongsDone(ts) && !OWNER_GRILL.toDo && !fs.move && fs.at !== 'hand' && !cordPull.current && act !== 'lids' && act !== 'bow'))
     }
 
     // ---- (item 1829, the owner's 「目前的動作太過拘束、死板，尤其是正在燒烤的時候」) what he acts out over it (staff/bossActing): the whole of him first, before
@@ -6574,7 +6580,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     }
     const ro = cn.order
     if (ro) {
-      const there = act === 'phone' && CREW_PHONE.get('owner') === ro.e, told = toldOf(ro.vans.length, ro.e.at).n
+      // (out of the research view's way with it at his ear, the player just come to the grill)
+      const there = (act === 'phone' || (act === 'walk' && !!asideTo)) && CREW_PHONE.get('owner') === ro.e, told = toldOf(ro.vans.length, ro.e.at).n
       if (there) TAKING.seen = performance.now()
       if (there && told > ro.told && toRing) {
         ro.told = told
