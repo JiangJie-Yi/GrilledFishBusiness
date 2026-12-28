@@ -64,9 +64,9 @@ export function sakeSpots(soySide: number) {
 }
 /**
  * Where a bowl of rice is set (along, lay), the first that's clear: in front of the plate, on the customer's left (the soy's side, as rice is
- * laid), nearer them the deeper their plate is (`kind`), or on their right
+ * laid), nearer them the deeper their plate is (`kind`), or on their right. (Item 2012: past the end of their chopsticks where it's level with them)
  */
-const RICE_AT: Record<PlateKind, readonly [number, number]> = { mame: [0.13, -0.05], round: [0.15, -0.06], long: [0.13, -0.105], wide: [0.13, -0.155] }
+const RICE_AT: Record<PlateKind, readonly [number, number]> = { mame: [0.13, -0.05], round: [0.15, -0.06], long: [0.16, -0.105], wide: [0.16, -0.155] }
 export function riceSpots(kind: PlateKind, soySide: number): (readonly [number, number])[] {
   const s = soySide < 0 ? -1 : 1, [a, l] = RICE_AT[kind]
   return [[s * a, l], [-s * a, l], [s * a, l - 0.02], [0, l - 0.03], [s * 0.2, l - 0.02], [-s * 0.2, l - 0.02]]
@@ -90,6 +90,8 @@ export function gapBetween(a: Round, b: Round | Rect): number {
   const c = b.round ?? 0, qa = Math.abs(a.at[0] - b.at[0]) - (b.half[0] - c), ql = Math.abs(a.at[1] - b.at[1]) - (b.half[1] - c)
   return Math.hypot(Math.max(qa, 0), Math.max(ql, 0)) + Math.min(Math.max(qa, ql), 0) - c - a.r
 }
+/** a place's chopsticks across their rest as they lie before its plate, the rest's outer end with them (along the counter; edit.ts's BASES, barTableware): a little to the drink's side of its middle */
+export const chopsShape = (soySide: number): Rect => ({ at: [(soySide < 0 ? 1 : -1) * 0.0125, SETTING.chop], half: [0.11, 0.012] })
 /** a plate as it lies at a place (along the counter), its ink round it */
 export const plateShape = (kind: PlateKind): Rect => ({ at: [0, SETTING.plate], half: [PLATE_DIMS[kind].l / 2 + PLATE_INK, PLATE_DIMS[kind].w / 2 + PLATE_INK], round: PLATE_ROUND[kind] + PLATE_INK })
 /** the first dish from the stove `side` of the place (+1 the customer's left) as it stands: a round plate, or the omurice's oval */
