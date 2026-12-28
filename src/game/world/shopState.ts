@@ -5,7 +5,7 @@ import { urgePace } from '@/game/staff/urge'
 import { dozePace } from '@/game/staff/doze'
 import { feltBy, natureBy } from '@/game/staff/nature'
 import { nerveBy, strainPace } from '@/game/staff/nerve'
-import { rushPace } from '@/game/staff/rushPace'
+import { hastePace, rushPace } from '@/game/staff/rushPace'
 import { nudgePace } from '@/game/staff/dozeNudge'
 import { SCOLD_NOW, stungPace } from '@/game/staff/scold'
 import { musicBuffs } from '@/game/world/music'
@@ -155,7 +155,7 @@ export const URGED = keep(import.meta.hot, 'URGED', new Map<string, number>())
 export const SHOP_BUSY = keep(import.meta.hot, 'SHOP_BUSY', { value: 0 })
 /** (item 1858) those the auto-run's sent home early tonight (game/staff/earlyOff), and which business day it was: off the list till the next */
 export const SENT_HOME = keep(import.meta.hot, 'SENT_HOME', new Map<string, number>())
-export const paceOfStaff = (id: string | null | undefined) =>
+const ownPace = (id: string | null | undefined) =>
   !id ? 1 : paceOf(STAFF_TIRED.has(id) ? TIRED_AT : 0, paceBoost({ skills: STAFF_SKILLS.get(id) }, LATE.on)) * (STAFF_BOND.get(id) ?? 1) * ATMOS.pace
     * musicBuffs(MUSIC.on).pace
     // (item 2027: lighter on their feet with the blessing on the shop)
@@ -171,6 +171,9 @@ export const paceOfStaff = (id: string | null | undefined) =>
     * nudgePace(id)
     // (item 1694: just told off by the owner, they mind their work a while)
     * (SCOLD_NOW.size ? stungPace(SCOLD_NOW.get(id)?.at, typeof performance === 'undefined' ? 0 : performance.now()) : 1)
+/** (item 2023) those with something on their hands that won't wait, how far into their haste each is (0..1, game/staff/rushPace's hasteOf; guestbar/calmRun's hastens) */
+export const HASTE = keep(import.meta.hot, 'HASTE', new Map<string, number>())
+export const paceOfStaff = (id: string | null | undefined) => (id && HASTE.has(id) ? hastePace(ownPace(id), HASTE.get(id)!) : ownPace(id))
 /** a customer looking at something in the room a while (item 348: the shrine, the round window, the fridge, the lucky cat, as they say a word
  * of it): where (the world's x, z), till when (performance.now()); FolkFigure turns their head to it */
 // (item 1133: `from` when it began and `nod`: a little nod of thanks half way through it (to a server setting their food down before them))
@@ -201,7 +204,12 @@ export const DOOR_TV = keep(import.meta.hot, 'DOOR_TV', { on: false, x: 0, y: 0,
  * word with him then */
 export const OWNER_AT = keep(import.meta.hot, 'OWNER_AT', { x: 0, y: 0, z: 0, hereAt: -1e9, freeAt: -1e9,
   /** what he's at this frame (Boss's act: 'book', 'wipe', 'tongs'…), for the checks */
-  act: '' as string })
+  act: '' as string,
+  /** (item 2002) which way he faces (the world's) */
+  yaw: 0 })
+/** (item 2002) somebody come by him while he's at something (the supplier's driver): his head round to them (the world's x, z) from when till when (performance.now()), a nod with it; `k` how
+ * far round it's come (staff/CourierGreet sets it, Boss turns it) */
+export const OWNER_HEED = keep(import.meta.hot, 'OWNER_HEED', { x: 0, z: 0, at: -1e9, until: -1e9, nod: false, k: 0 })
 /** (item 1264) the one of his staff the owner's having a word with (their id), from when till when (performance.now()'s): he turns to them
  * as he's free to (Boss), his own mutterings (his phone, his book) not begun over it; `selfAt`, when he last said one of those (a word with
  * them not begun over it either). (item 1857: `who` 'tv', the TV over the way in, watched by himself: staff/tvIdle) */

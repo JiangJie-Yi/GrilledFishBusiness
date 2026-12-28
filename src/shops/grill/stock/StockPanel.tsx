@@ -12,9 +12,9 @@ import type { Dish } from '@/data/menu'
 import { SeasoningArt } from '@/ui/art/SeasoningArt'
 import { SEASONINGS, SEASON_COST, type Seasoning } from '@/data/recipes'
 import { STORAGES, stockLabelOf, stockNameOf, storageName, storageOf, type Storage } from '@/data/storage'
-import { CUTS, PAR, STOCK_CAP, keepsDry, roomFor } from '@/game/money/economy'
+import { CUTS, DEAR_PAR, PAR, STOCK_CAP, dearGood, keepsDry, roomFor } from '@/game/money/economy'
 import { RICE_STOCK } from '@/game/kitchen/riceKinds'
-import { freshGrade } from '@/game/stock/freshness'
+import { freshGrade, keepsFor } from '@/game/stock/freshness'
 import { lotGrades, type Lot } from '@/game/stock/lots'
 import { BATTER, EGG, FRYOIL, GARNISH_GOODS, GARNISH_PAR, NORI, SEASON_PAR, SHISO, seasonId, supplyName } from '@/game/stock/supplies'
 import { FitLine } from '@/ui/kit/FitLine'
@@ -262,7 +262,9 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
     const cost = p.unitCost(x.id)
     const have = stock[x.id] ?? 0
     const out = have <= 0
-    const par = PAR
+    // (item 2024: a dear one (the lobster, the kinki): one's kept, bought one at a time, what it costs on the button itself)
+    const dear = dearGood(x.id), days = dear ? Math.round((keepsFor(x.id) / 24) * 10) / 10 : 0
+    const par = dear ? DEAR_PAR : PAR
     const due = way[x.id] ?? 0
     const need = Math.max(0, par - have - due)
     // (no buying past the room there is (STOCK_CAP): a button's off once it's full; what's asked for past it isn't bought)
@@ -329,14 +331,20 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
         )}
         {!out && !keepsDry(x.id) && <LotStrip lang={lang} lots={p.lots?.[x.id]} />}
         <span className="chiller-buy">
-          <span role="button" tabIndex={-1} className={`chiller-btn${can(1) ? '' : ' is-off'}`}
-            title={full ? tl(lang, `放滿了（最多 ${STOCK_CAP} 份）`, `満杯（最大 ${STOCK_CAP}）`, `Full (${STOCK_CAP} at most)`) : tl(lang, '叫 1 份', '1つ仕入れる', 'Order 1')} onClick={buy(1)}>+1</span>
-          <span role="button" tabIndex={-1} className={`chiller-btn${can(10) ? '' : ' is-off'}`}
-            title={full ? tl(lang, `放滿了（最多 ${STOCK_CAP} 份）`, `満杯（最大 ${STOCK_CAP}）`, `Full (${STOCK_CAP} at most)`)
-              : room < 10 ? tl(lang, `只放得下 ${room} 份`, `あと ${room} しか入らない`, `Room for ${room} only`) : tl(lang, '叫 10 份', '10個仕入れる', 'Order 10')} onClick={buy(10)}>+10</span>
-          <span role="button" tabIndex={-1} className={`chiller-btn chiller-fill${can(need) ? '' : ' is-off'}`}
+          {dear ? (
+            <span role="button" tabIndex={-1} className={`chiller-btn chiller-fill chiller-dear${can(1) ? '' : ' is-off'}`} onClick={buy(1)}
+              title={tl(lang, `貴的食材一次叫一尾，不跟著一鍵補貨進來。放得住約 ${days} 天，壞了就整尾賠掉`, `高い食材は1尾ずつ。まとめ補充では入りません。日持ちは約${days}日、傷めば丸ごと損`, `Dear goods come one at a time, never with a restock. It keeps about ${days} days; spoiled, the whole of it is lost`)}>
+              <FitLine min={8}>{tl(lang, `叫 1 尾 ${money(cost)}`, `1尾 ${money(cost)}`, `Order 1, ${money(cost)}`)}</FitLine></span>
+          ) : <>
+            <span role="button" tabIndex={-1} className={`chiller-btn${can(1) ? '' : ' is-off'}`}
+              title={full ? tl(lang, `放滿了（最多 ${STOCK_CAP} 份）`, `満杯（最大 ${STOCK_CAP}）`, `Full (${STOCK_CAP} at most)`) : tl(lang, '叫 1 份', '1つ仕入れる', 'Order 1')} onClick={buy(1)}>+1</span>
+            <span role="button" tabIndex={-1} className={`chiller-btn${can(10) ? '' : ' is-off'}`}
+              title={full ? tl(lang, `放滿了（最多 ${STOCK_CAP} 份）`, `満杯（最大 ${STOCK_CAP}）`, `Full (${STOCK_CAP} at most)`)
+                : room < 10 ? tl(lang, `只放得下 ${room} 份`, `あと ${room} しか入らない`, `Room for ${room} only`) : tl(lang, '叫 10 份', '10個仕入れる', 'Order 10')} onClick={buy(10)}>+10</span>
+          </>}
+          {!dear && <span role="button" tabIndex={-1} className={`chiller-btn chiller-fill${can(need) ? '' : ' is-off'}`}
             title={need ? tl(lang, `補到 ${par} 份（${need} 份，${money(cost * need)}）`, `${par}まで補充（${need}）`, `Fill up to ${par} (${need}, ${money(cost * need)})`) : enough(due > 0 && have < par)}
-            onClick={buy(need)}>{tl(lang, '補', '補', '+')}</span>
+            onClick={buy(need)}>{tl(lang, '補', '補', '+')}</span>}
         </span>
       </div>
     )
@@ -442,7 +450,7 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
         <span className="tally-buy">
           {([['avg', tl(lang, '補到平均', '平均まで補充', 'Up to average'), tl(lang, '低於平均的食材補到平均', '平均より少ないものを平均まで', 'Bring anything below average up to average')],
             ['each', tl(lang, '各補 5', '各 +5', '+5 each'), tl(lang, '每樣多 5 份', 'すべて5つずつ', '5 more of each')],
-            ['full', tl(lang, '補滿', '満タン', 'Fill up'), tl(lang, `每樣補到 ${PAR} 份，調味料補到 ${SEASON_PAR} 份`, `すべて${PAR}まで（調味料は${SEASON_PAR}）`, `Everything up to ${PAR}, the seasonings to ${SEASON_PAR}`)]] as [Restock, string, string][]).map(([k, label, title]) => (
+            ['full', tl(lang, '補滿', '満タン', 'Fill up'), tl(lang, `每樣補到 ${PAR} 份，調味料補到 ${SEASON_PAR} 份（貴的食材不算，要自己叫）`, `すべて${PAR}まで（調味料は${SEASON_PAR}、高い食材は別に注文）`, `Everything up to ${PAR}, the seasonings to ${SEASON_PAR} (the dear ones are ordered one at a time)`)]] as [Restock, string, string][]).map(([k, label, title]) => (
             <button key={k} type="button" className={`tally-restock is-${k}${cash < p.restockCost[k] ? ' is-off' : ''}`} disabled={!p.restockCost[k]} aria-disabled={cash < p.restockCost[k] || undefined}
               onClick={(e) => spent(e, cash >= p.restockCost[k] && p.onRestock(k))} title={title}>
               <Glyph id={RESTOCK_ICON[k]} size={13} />{label}{p.restockCost[k] > 0 && <small className="money">{money(p.restockCost[k])}</small>}

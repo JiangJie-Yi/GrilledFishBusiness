@@ -76,9 +76,14 @@ export function partJobs(s: PartSees): PartJob[] {
  */
 export const stockPresses = (c: NonNullable<StockChore>, asked: boolean, gone: number) =>
   asked || c.kind === 'roll' || c.kind === 'jug' || c.kind === 'cups' || c.kind === 'rice' || c.kind === 'bin' || (c.kind === 'drinks' && gone > 0)
-/** out on that round, one job of it done: whether the rest's left for now and they come back to the floor: nothing clean to serve in or no room in the sink, a dirty place somebody on the
- * bench is waiting for, or two of them dirty in any case */
-export const calledBack = (s: Pick<PartSees, 'dirty' | 'bench' | 'sink'>) => s.sink === 'now' || s.dirty >= 2 || (s.dirty > 0 && s.bench)
+/** out on that round, one job of it done: whether the rest's left for now and they come back to the floor: goods stood at the door for them to carry in, nothing clean to serve in or no room
+ * in the sink, a dirty place somebody on the bench is waiting for, or two of them dirty in any case */
+export const calledBack = (s: Pick<PartSees, 'boxes' | 'dirty' | 'bench' | 'sink'>) => s.boxes === 'theirs' || s.sink === 'now' || s.dirty >= 2 || (s.dirty > 0 && s.bench)
+/** (with item 1999) who's in first of all those a day begins with, for what the vans have put down by the front door that afternoon: the stock keeper; with none, the first part-timer */
+export function portersOf(wanted: readonly { id: string; role: string }[]): string[] {
+  const keepers = wanted.filter((w) => w.role === 'stock')
+  return (keepers.length ? keepers : wanted.filter((w) => w.role === 'part').slice(0, 1)).map((w) => w.id)
+}
 /** whose of the part-timers in it is (their places in order, null for an empty one; `off`, on their way home or out on their break): the second's, the first of them kept for the floor */
 export function stockBy<W extends { off?: boolean }>(places: readonly (W | null | undefined)[]): W | null {
   for (let i = places.length - 1; i >= 0; i--) { const w = places[i]; if (w && !w.off) return w }

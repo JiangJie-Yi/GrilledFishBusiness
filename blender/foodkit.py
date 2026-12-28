@@ -426,7 +426,7 @@ class Lathe:
 
 def tube(line, stout, n=4, side=SIDE, blunt=(2.4, 2.4), up=(0, 1, 0), tag="", flat=1.0, rows=None):
     """a bent rod: `line(t)` its middle along it (0..1), `stout(t)` how far out it reaches, its ends rounded (`blunt`); `flat` its size toward
-    `up` against its width. Its quads even along it"""
+    `up` against its width. Its quads even along it (or a ring at each of `rows`, 0..1 along it: more of them where it bends)"""
     T = np.linspace(0, 1, 401)
     c = line(T)
     d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=-1))])
@@ -449,6 +449,8 @@ def tube(line, stout, n=4, side=SIDE, blunt=(2.4, 2.4), up=(0, 1, 0), tag="", fl
         a = u * TAU
         return line(t) + nrm * (r * np.cos(a) * flat)[..., None] + bi * (r * np.sin(a))[..., None]
     ends = (0.55 * float(stout(np.float32(0))) / long, 1 - 0.55 * float(stout(np.float32(1))) / long)
+    if isinstance(rows, (list, tuple)):
+        return loft(body, n, [ends[0] + (ends[1] - ends[0]) * w for w in rows], tag)
     k = rows or max(2, round((ends[1] - ends[0]) * long / side))
     return loft(body, n, np.linspace(ends[0], ends[1], k + 1), tag)
 

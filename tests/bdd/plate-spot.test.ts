@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { SERVED_SHAPES } from '@/data/servedShapes'
 import { GARNISHES, GARNISH_OF, LEAF_AT, ON_LEAF, garnishFor } from '@/game/service/garnish'
-import { LAP_MOST, OFF_PLATE, OVER_MOST, PLATE_DIMS, offPlate, platePlan, plateSpotFor, type PlatePlan } from '@/game/service/plateSize'
+import { LAP_MOST, OFF_PLATE, OVER_MOST, PLATE_DIMS, fillsPlatter, offPlate, platePlan, plateSpotFor, platterHolds, takenAway, type PlatePlan } from '@/game/service/plateSize'
 
 // (item 557, the owner's 「模型發現都沒擺好」; item 1333, the owner's 「食物比例真的太小了」; item 1831, the food full-sized and the plates made to it)
 const FOODS = Object.keys(SERVED_SHAPES).filter((id) => !OFF_PLATE.has(id))
@@ -41,6 +41,8 @@ function check(plan: PlatePlan) {
   return { over, lap }
 }
 const said = (o: readonly string[]) => o.join('+')
+/** what can be ordered together (item 2024: what fills the platter by itself has nothing else on it) */
+const together = (o: readonly string[]) => o.every((id, i) => platterHolds(o.slice(0, i), [id]))
 
 feature('盤上的擺法：照整張點單排好，每樣都在盤子裡、不疊住別的（第 557、1333、1831 項）', () => {
   scenario('單點一樣：在盤子中間，鋪滿盤子', ({ then, and }) => {
@@ -69,8 +71,19 @@ feature('盤上的擺法：照整張點單排好，每樣都在盤子裡、不�
     })
   })
 
+  scenario('一道就鋪滿大皿的（伊勢龍蝦、喜知次、鹽烤香魚踊串）：盤上不再放別的烤物（第 2024 項）', ({ then, and, but }) => {
+    then('就這三道', () => { expect(FOODS.filter(fillsPlatter).sort()).toEqual(['IseEbi', 'Kinki', 'OdoriAyu']); for (const id of FOODS.filter(fillsPlatter)) expect(platePlan([id]).kind, id).toBe('wide') })
+    and('點了其中一道，烤物都不再點；先點了別的烤物，也不再加這三道', () => {
+      for (const id of FOODS.filter(fillsPlatter)) for (const x of FOODS) { expect(platterHolds([id], [x]), said([id, x])).toBe(false); expect(platterHolds([x], [id]), said([x, id])).toBe(false) }
+      expect(platterHolds(['Rice', 'Kinki', 'MisoSoup'], ['Negi'])).toBe(false)
+    })
+    and('外帶也不點：沒有裝得下的盒子', () => { for (const id of FOODS) expect(takenAway([id]), id).toBe(!fillsPlatter(id)) })
+    but('白飯、味噌湯、清酒、廚房做的各有各的碗，照樣配', () => { for (const x of [...OFF_PLATE, 'Edamame', 'Omurice', 'Fries']) { expect(platterHolds(['IseEbi'], [x]), x).toBe(true); expect(platterHolds([x], ['IseEbi']), x).toBe(true) } })
+    and('別的烤物之間沒有這條', () => { expect(platterHolds(['ExtraFish'], ['Mackerel'])).toBe(true); expect(platterHolds(['ToroIwashi', 'Yakitori'], ['Hokke'])).toBe(true) })
+  })
+
   scenario('任兩樣烤物點在一起：都在盤子裡，彼此不疊住', ({ given, then, and }) => {
-    given('菜單上每兩樣烤物', (w) => { w.pairs = KINDS.flatMap((a, i) => KINDS.slice(i).map((b) => [a, b])) })
+    given('菜單上每兩樣點得到一起的烤物', (w) => { w.pairs = KINDS.flatMap((a, i) => KINDS.slice(i).map((b) => [a, b])).filter(together); expect(w.pairs.length).toBeGreaterThan(150) })
     then('沒有一樣超出盤緣、疊到別的（頂多兩片鰭、一個尾巴尖碰到）', (w) => {
       for (const o of w.pairs) { const p = platePlan(o), c = check(p); expect(c.over, said(o)).toBeLessThan(OVER_MOST + 0.015); expect(c.lap, said(o)).toBeLessThan(LAP_MOST + 0.03) }
     })
@@ -79,12 +92,14 @@ feature('盤上的擺法：照整張點單排好，每樣都在盤子裡、不�
 
   scenario('任三樣烤物點在一起：一盤太滿就小一點，還是在盤子裡', ({ given, then, and }) => {
     given('菜單上的三樣一組，每十組看一組', (w) => {
-      const all = KINDS.flatMap((a, i) => KINDS.slice(i).flatMap((b, j) => KINDS.slice(i + j).map((c) => [a, b, c])))
+      const all = KINDS.flatMap((a, i) => KINDS.slice(i).flatMap((b, j) => KINDS.slice(i + j).map((c) => [a, b, c]))).filter(together)
+      w.all = all
       w.triples = all.filter((_, k) => k % 10 === 0)
     })
     then('最多小兩成', (w) => { for (const o of w.triples) expect(platePlan(o).size, said(o)).toBeGreaterThanOrEqual(0.8) })
     and('超出盤緣的不到半成，疊住的不到兩成', (w) => { for (const o of w.triples) { const c = check(platePlan(o)); expect(c.over, said(o)).toBeLessThan(0.07); expect(c.lap, said(o)).toBeLessThan(0.2) } })
-    and('九成五的組合一點都不疊', (w) => { const bad = w.triples.filter((o: string[]) => platePlan(o).lap > LAP_MOST || platePlan(o).over > OVER_MOST).length; expect(bad / w.triples.length).toBeLessThan(0.06) })
+    // (item 2024: of all of them, not of one in ten; it's three whole big fish together that touch, and there's one more of those, the two opened sardines)
+    and('九成三的組合一點都不疊', (w) => { const bad = w.all.filter((o: string[]) => platePlan(o).lap > LAP_MOST || platePlan(o).over > OVER_MOST).length; expect(bad / w.all.length).toBeLessThan(0.07) })
   }, 60000)
 
   scenario('加點白飯、味噌湯、清酒、爐子上的菜：已經在盤上的不會突然跳位置', ({ then, and }) => {

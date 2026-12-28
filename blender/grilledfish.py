@@ -1441,9 +1441,9 @@ HANG = {"Mackerel": (-122, 0.62), "ExtraFish": (95, 0.64), "Saury": (-97, 0.6), 
         "ShrimpSkewer": (200, 0.6), "Scallop": (40, 0.6), "Yakitori": (75, 0.6), "PorkBelly": (112, 0.6), "Sausage": (-150, 0.6), "BloodCake": (224, 0.6),
         "GrilledShiitake": (128, 0.6), "KingOyster": (357, 0.6), "GrilledCorn": (55, 0.6), "Eggplant": (232, 0.6), "Tomato": (285, 0.6), "Cucumber": (292, 0.6),
         "Negi": (300, 0.6), "Carrot": (312, 0.6), "Gobo": (322, 0.6), "Shishito": (144, 0.6), "Piman": (150, 0.6), "Paprika": (168, 0.6), "Okra": (161, 0.6),
-        "Asparagus": (25, 0.6)}
+        "Asparagus": (25, 0.6), "Kinki": (208, 0.62), "OdoriAyu": (87, 0.62), "ToroIwashi": (32, 0.6), "EbiMaki": (195, 0.6)}
 # (what's grilled without a stick: on the net, its middle there and how it's turned; in the ash, on its bearing and so far out)
-ON_NET = {"NetMochi": (-0.11, 0.0, -0.2), "Onigiri": (0.1, -0.07, -0.67), "Onion": (0.0, 0.13, 0.6), "Daikon": (-0.14, -0.16, 0.3)}
+ON_NET = {"NetMochi": (-0.11, 0.0, -0.2), "Onigiri": (0.1, -0.07, -0.67), "Onion": (0.0, 0.13, 0.6), "Daikon": (-0.14, -0.16, 0.3), "IseEbi": (0.0, 0.0, 0.0)}
 IN_ASH = {"Potato": (-66, 0.58, 0.2, 1), "SweetPotato": (-118, 0.58, -0.25, 0)}
 # (the tasting bowl of miso soup, on the table before the fire)
 MISO_AT = (-0.33, -1.85, 0.0)

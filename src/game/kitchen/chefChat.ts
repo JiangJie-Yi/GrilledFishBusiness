@@ -16,6 +16,8 @@ export type Intent =
   | { kind: 'makeWhat' }
   /** try n dishes of the chef's choosing */
   | { kind: 'batch'; n: number }
+  /** (item 2024) the house's new dishes (data/recipes' HOUSE_DISHES), those not tried yet */
+  | { kind: 'fresh' }
   /** work out a whole menu at once (n dishes) and put it up */
   | { kind: 'menu'; n: number }
   /** what to do with a food (or with anything, id undefined) */
@@ -57,6 +59,8 @@ const SEASON_WORDS: Record<Seasoning, string[]> = {
   yuzu: ['柚子胡椒', '柚子', 'ゆず', 'yuzu'],
   lemon: ['檸檬', '酢橘', 'すだち', 'レモン', 'lemon'],
 }
+/** (item 2024) what else some of them are called */
+const ALSO: Record<string, string[]> = { IseEbi: ['龍蝦', '伊勢えび', 'lobster'], Kinki: ['吉次', 'キンキ', 'kinki'], OdoriAyu: ['踊串', '踊り串'], ToroIwashi: ['大肥沙丁', 'とろいわし'], EbiMaki: ['蝦捲', '海老巻'] }
 const NUMBERS: Record<string, number> = { 一: 1, 兩: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }
 
 /** what the cook can make, one by one: the grill's foods (anything else on the menu as it comes) */
@@ -76,7 +80,7 @@ function lexicon(d: Dish) {
   const seas = seasoningsOf(d)
   for (const it of cookable(d)) {
     const short = d.roast?.names[it.id] ?? it.name
-    const raw = [it.name, short, it.ja, (it as { en?: string }).en?.toLowerCase(), it.name.replace(/麵團$/, ''), (it.ja ?? '').replace(/生地$/, '')]
+    const raw = [it.name, short, it.ja, (it as { en?: string }).en?.toLowerCase(), it.name.replace(/麵團$/, ''), (it.ja ?? '').replace(/生地$/, ''), ...(ALSO[it.id] ?? [])]
     for (const w of raw) if (w && w.length > 1) out.push({ word: w, id: it.id, dabs: null })
     // (a dish off the fire has no seasoned names (items 461, 469))
     if (kind === 'plain' || KITCHEN_IDS.has(it.id)) continue
@@ -112,6 +116,8 @@ export function understand(text: string, d: Dish): Intent {
     return { kind: 'make', id: hit.id, dabs: dabs?.slice(0, 3) ?? null }
   }
   if (/庫存|材料|食材|還有多少|夠不夠|在庫|仕入れ|stock|ingredients|supplies/.test(s)) return { kind: 'stock' }
+  // (item 2024) 「試做新菜」「新メニューを試作」「Try the new dishes」
+  if (/新菜(?!單)|新品|新料理|新しい(料理|品)|新メニュー|new dish/.test(s)) return { kind: 'fresh' }
   // 「我菜單要滿」「菜單補滿」「排滿」「メニューを埋めて」「fill the menu」: as many as the menu has room for (item 1155, the owner's 「他都
   // 聽不懂」: it was taken for nothing)
   if (/菜單.{0,4}滿|(補|排|加|填|塞|上)滿|滿(菜單|為止)|メニュー.{0,4}(埋め|いっぱい|満)|fill (up )?(the |my |a )?menu|full menu/.test(s)) return { kind: 'menu', n: MENU_MAX }

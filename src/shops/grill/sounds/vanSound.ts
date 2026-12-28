@@ -109,14 +109,16 @@ export function vanDoor(shut: boolean, big: boolean, at: THREE.Vector3, wall = 0
   if (shut) knock(a, o, t, big ? 118 : 150, big ? 62 : 80, 0.16, 0.9)
   else knock(a, o, t + 0.05, 420, 260, 0.05, 0.25)
 }
-/** its horn: two short toots, a small truck's */
-export function vanHorn(at: THREE.Vector3, wall = 0) {
+/** its horn, a small truck's, two notes at once: two short toots; (item 2022) a long one; at night a small short one, hardly touched */
+const TOOTS = { short: [[0, 0.11], [0.19, 0.2]], long: [[0, 0.62]], hush: [[0, 0.075]] } as const
+export function vanHorn(at: THREE.Vector3, wall = 0, kind: keyof typeof TOOTS = 'short') {
   const a = ctx(), { near, pan } = heard(at)
   if (!a || near < 0.02 || !gate('van-horn', 900)) return
-  const t = a.currentTime, o = out(a, 0.075 * near * through(wall), pan), lp = a.createBiquadFilter()
-  lp.type = 'lowpass'; lp.frequency.value = 1900 * dulled(wall)
+  const t = a.currentTime, o = out(a, (kind === 'hush' ? 0.03 : 0.075) * near * through(wall), pan), lp = a.createBiquadFilter()
+  lp.type = 'lowpass'; lp.frequency.value = (kind === 'hush' ? 1200 : 1900) * dulled(wall)
   lp.connect(o)
-  for (const [at0, len] of [[0, 0.11], [0.19, 0.2]] as const) for (const f of [415, 523]) {
+  if (import.meta.env?.DEV && typeof window !== 'undefined') ((window as unknown as { __horns?: object[] }).__horns ??= []).push({ at: performance.now(), audio: t, kind, toots: TOOTS[kind] })
+  for (const [at0, len] of TOOTS[kind]) for (const f of [415, 523]) {
     const v = a.createOscillator(), g = a.createGain()
     v.type = 'sawtooth'; v.frequency.value = f
     g.gain.setValueAtTime(0, t + at0); g.gain.linearRampToValueAtTime(0.4, t + at0 + 0.012); g.gain.setValueAtTime(0.4, t + at0 + len - 0.03); g.gain.linearRampToValueAtTime(0, t + at0 + len)

@@ -28,6 +28,17 @@ export const onOfficeFocus = (f: () => void) => {
   return () => { subs.delete(f) }
 }
 export const officeFocusAt = () => OFFICE_FOCUS.at
+/** (item 2024) the kitchen's page asked for at one of its three (`view`), as the day's tip on the new dishes does: the second chef's own, to have them made (panels/Notebook) */
+export type BookView = 'menu' | 'off' | 'chef'
+export const BOOK_AT: { view: BookView; at: number } = keep(import.meta.hot, 'BOOK_AT', { view: 'menu', at: -1e9 })
+export function bookAt(view: BookView) {
+  BOOK_AT.view = view
+  BOOK_AT.at = performance.now()
+  subs.forEach((f) => f())
+}
+export const bookAskedAt = () => BOOK_AT.at
+/** the one asked for just now; none once that's a moment ago */
+export const bookAsked = (): BookView | null => (performance.now() - BOOK_AT.at < 3000 ? BOOK_AT.view : null)
 /** the office's tab a request's answered on */
 export const askTab = (ask: StaffAsk): 'staff' | 'bonds' => (ask === 'stay' || ask === 'row' || ask === 'three' ? 'bonds' : 'staff')
 /** whether a request's still waiting for its answer (their rota's: `lodgeAsk` set, `compAsk` 0 or more); one unhappy, while they're still
