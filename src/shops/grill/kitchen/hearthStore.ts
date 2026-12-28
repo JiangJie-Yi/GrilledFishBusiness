@@ -13,6 +13,7 @@ import { layBed, newSalt, SALT_H, type SaltField } from '@/game/kitchen/saltFiel
 import { hearthPose, newHearthPose } from '@/game/staff/hearthRound'
 import type { Q4, V3 } from '@/game/staff/keyed'
 import { BED_SALT } from '@/game/stock/bedSalt'
+import { DOORS_FROM } from '@/game/world/nextStop'
 import { SHOP } from '@/game/world/shopState'
 import { getClock } from '@/ui/kit/clockStore'
 import { keptText } from '@/ui/kit/saveStore'
@@ -147,6 +148,9 @@ export function dropHearth() {
 }
 /** whether it's been seen to today */
 export const bedSeenTo = () => kept().done === getClock().day
+/** whether it comes before the rest of what there is for him to do about the shop while it's shut: its bed to be made ready, or, that done, the evening's charcoal to be built up on it and lit (with
+ * nobody hired he lights none), till half an hour before the doors open */
+export const hearthFirst = () => hearthCalls(true) === 'go' || (HEARTH.crew && !SHOP.open && bedSeenTo() && KINDLED.red === 0 && getClock().minute < DOORS_FROM)
 /** the irons at the bed (s, into the first step) */
 const IRONS_IN_S = 1.05
 /** the most real sticks he takes out one by one */

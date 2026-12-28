@@ -323,7 +323,7 @@ import { HeldRiceBall, WashedRice } from './guestbar/heldRice'
 import { beginCoal, coalYaw, endCoal, poseCoal, stepCoal } from './guestbar/coalAct'
 import { CatFishHand, fishAway, fishHands, fishOff, freezerPlace } from './guestbar/fishRun'
 import { hearthActs, hearthLets, hearthPlace } from './guestbar/hearthTrip'
-import { beginHearth, dropHearth, endHearth, HEARTH, hearthCalls, stepHearth } from './kitchen/hearthStore'
+import { beginHearth, dropHearth, endHearth, HEARTH, hearthCalls, hearthFirst, stepHearth } from './kitchen/hearthStore'
 import { hearthStart } from '@/game/staff/hearthRound'
 import { BarMeal } from './guestbar/BarMeal'
 import { BoxFishHand, boxAway, boxHands, boxHome, boxPlace, rareDue } from './guestbar/boxRun'
@@ -13621,7 +13621,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (given && closesUp(wi)) closeBar()
           else if (ragLeft(wi)) clothAway()
           // (item 1837: nor one on their way home already as the shop's left, the floor still to sweep)
-        } else if (w.t >= 0.25 && !offToday(wi) && !w.out && !due && !(ownerServes && (!ownerFree('serve') || bossAway()))) looks: {
+        // (item 2025: the owner seeing to the floor himself, the hearth's got ready first: last night's papers off the bar wait for it, they had him half an hour of it)
+        } else if (w.t >= 0.25 && !offToday(wi) && !w.out && !due && !(ownerServes && (!ownerFree('serve') || bossAway() || hearthFirst()))) looks: {
           w.t = 0
           // (not at their place: the day's first moment, stood where it was before the kitchen's floor was looked at (in the miso pot): over to it)
           // (or by the takeaway stand, waiting there (item 722))
