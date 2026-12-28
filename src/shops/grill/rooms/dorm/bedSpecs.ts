@@ -52,8 +52,9 @@ export function makePair(scene: THREE.Object3D): Pair | null {
   return geo && g.userData.specsRest ? { geo, mid, rest: g.userData.specsRest as Rest, g } : null
 }
 
-/** one sleeper's: the pair put down, whose they are (their figure's part), whether they wear any, whether they're off and since when, where they're put (null: nowhere to, they're put away) */
-export type BedSpecs = { mesh: THREE.Mesh; part: THREE.Object3D | null; wears: boolean; off: boolean; at: number; to: Pose | null; put: boolean }
+/** one sleeper's: the pair put down, whose they are (their figure's part), whether they wear any, whether they're off and since when, where they're put (null: nowhere to, they're put away), and
+ * whether they're there (`put`) or on their face again (`on`), nothing to do then */
+export type BedSpecs = { mesh: THREE.Mesh; part: THREE.Object3D | null; wears: boolean; off: boolean; at: number; to: Pose | null; put: boolean; on: boolean }
 export function useBedSpecs(mat: THREE.Material): BedSpecs {
   const gltf = useGLTF(import.meta.env.BASE_URL + 'models/boss.glb') as unknown as { scene: THREE.Group }
   return useMemo(() => {
@@ -62,7 +63,7 @@ export function useBedSpecs(mat: THREE.Material): BedSpecs {
     mesh.name = 'bed-specs'
     mesh.visible = false
     mesh.raycast = () => {}
-    return { mesh, part: null, wears: false, off: false, at: -1e9, to: null, put: false }
+    return { mesh, part: null, wears: false, off: false, at: -1e9, to: null, put: false, on: true }
   }, [gltf, mat])
 }
 
@@ -88,9 +89,10 @@ const W = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion
 /** each frame: them `off` their head (`figure`'s `part`: another as they're dressed for bed) or on it, carried over between the two as the owner's are; `now`: there at once (the room only now
  * looked at). `to`: where they're put, asked as they come off */
 export function stepBedSpecs(s: BedSpecs, figure: THREE.Object3D, part: string, off: boolean, now: boolean, to: () => Pose | null) {
+  if (!off && s.on) return
   const room = s.mesh.parent
   if (!PAIR || !room) return
-  if (!s.part || !under(s.part, figure)) { s.part = figure.getObjectByName(part) ?? null; s.wears = !!s.part && s.part.scale.x > 0 }
+  if (!s.part || !under(s.part, figure)) { s.part = figure.getObjectByName(part) ?? null; s.wears = !!s.part && s.part.scale.x > 0; s.put = false }
   const worn = s.part, t = performance.now()
   if (off !== s.off) {
     // (turned back on the way: from where they are)
@@ -98,11 +100,13 @@ export function stepBedSpecs(s: BedSpecs, figure: THREE.Object3D, part: string, 
     s.off = off; s.put = false
     if (off) s.to = to()
   }
-  const f = specsFlight((t - s.at) / 1000), on = !off && f.done
-  if (worn && s.wears && worn.scale.x !== (on ? 1 : 0)) worn.scale.setScalar(on ? 1 : 0)
-  const seen = !!worn && s.wears && !on && !!s.to
-  if (s.mesh.visible !== seen) s.mesh.visible = seen
-  if (!seen || s.put || !worn?.parent || !s.to) return
+  if (s.put) return
+  const f = specsFlight((t - s.at) / 1000)
+  s.on = !off && f.done
+  if (worn && s.wears) worn.scale.setScalar(s.on ? 1 : 0)
+  s.mesh.visible = !!worn && s.wears && !s.on && !!s.to
+  s.put = off && f.done
+  if (!s.mesh.visible || !worn?.parent || !s.to) return
   // (where they're worn just now, the room's frame)
   worn.parent.updateWorldMatrix(true, false)
   W.compose(worn.position, worn.quaternion, ONE).premultiply(worn.parent.matrixWorld)
@@ -116,5 +120,4 @@ export function stepBedSpecs(s: BedSpecs, figure: THREE.Object3D, part: string, 
   s.mesh.position.y += SPECS_LIFT * P.distanceTo(s.to.pos) * f.lift
   s.mesh.quaternion.slerpQuaternions(Q, s.to.quat, u)
   s.mesh.scale.copy(S)
-  s.put = off && f.done
 }
