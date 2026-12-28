@@ -42,10 +42,11 @@ import type { ShopDayPart } from './shopDay'
 import type { StaffPart } from './staff'
 import type { StockPart } from './stock'
 
-/** the picture comes so long after he's set off; and, the time skipped over to the next opening, he's still at the stalls this long as it lands (the longest, with the player choosing) */
-const PHOTO_AT = 8, LANDED = 5, LANDED_MOST = 10
+/** the picture comes so long after he's set off; and, the time skipped over to the next opening, he's still at the stalls this long as it lands (the longest, with the player choosing): his
+ * ride in and the crate carried to its place take a good twenty more, all of it before the doors open */
+const PHOTO_AT = 8, LANDED = 3, LANDED_MOST = 10
 /** its card's up this long at the least, by the wall's clock (ms: at x4 five of the game's minutes are gone in a second) */
-const CARD_LEAST = 7000
+const CARD_LEAST = 5000
 /** the box's card comes up once he's tipped the crate out into the ice (ms, his own time) */
 const TIPS_IN = 2000
 /** the shop waits so long to open for the rare fish's card to be answered (s) */
@@ -118,13 +119,15 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     }
     // (the crate put down in the shop: the goods into the stock, the fish in its ice and a print of it in the book)
     MARKET.into = (crate) => {
-      const says = M.marketSays(now.current.lang)
-      if (Object.keys(crate.goods).length) {
-        PANTRY.fresher = Object.fromEntries(Object.keys(crate.goods).map((id) => [id, DAY_FRESHER]))
+      const says = M.marketSays(now.current.lang), goods = Object.keys(crate.goods)
+      // (back with nothing: nothing to put down)
+      if (!goods.length && !crate.special) return
+      if (goods.length) {
+        PANTRY.fresher = Object.fromEntries(goods.map((id) => [id, DAY_FRESHER]))
         shiftStockRef.current({ ...crate.goods })
       }
       boxesSound()
-      if (!crate.special) { if (Object.keys(crate.goods).length) speak(M.HOME_PLAIN); return }
+      if (!crate.special) { speak(M.HOME_PLAIN); return }
       const fish = crate.special, day = today(), kept = SPECIAL.kept, { book: next, print } = rubbed(kept.book, fish, day), name = fishName(fish.id, now.current.lang)
       keeps({ box: boxed(fish, day), book: next })
       speak(M.HOME_RARE, fish.id, weightSaid(fish.kg))
