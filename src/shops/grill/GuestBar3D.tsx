@@ -328,6 +328,7 @@ import { riceKindName } from '@/data/rice'
 import { RICE_FIRST } from '@/data/riceLines'
 import { skewersGo } from './guestbar/skewersGo'
 import { layPlateAt, platerActs, platerBegins, platerDishes, platerHas, platerLeans, platerLeansAt, platerRow, platerStops, type PlaterShop } from './guestbar/platerActing'
+import { bringTo, broughtTo, dishGone, forStation, isTrying, ownerTastes, stationSoon, stationTaken, tryAtStation } from './roasting/trialKitchen'
 import { platerBends, platerBendsAt, PLATES, TURN_EARLY } from '@/game/staff/platerActs'
 import { SOUS_AT, toBar } from './roasting/kitchen'
 import { CHEF_CARRY } from './roasting/crew'
@@ -686,7 +687,7 @@ const IN_HAND_PHASES: ReadonlySet<string> = new Set(['go', 'set', 'bowlGo', 'bow
 const HUG_AHEAD = 0.45
 /** (item 1829) what the third cook turns to as he comes up to each of his places, its mark's name (the others': facesThere) */
 const PLATER_FACES: Readonly<Record<string, string>> = { toPrep: 'prep-board', toShape: 'prep-board', toGrate: 'prep-grater', toSkTray: 'skewer-tray', toHolder: 'skewer-holder',
-  toSink: 'SinkBasinFloor', toSkSink: 'SinkBasinFloor', toKama: 'cooker-top', toSack: 'rice-bin', toPour: 'rice-bin', toHearth: 'FirePit' }
+  toSink: 'SinkBasinFloor', toLeave: 'SinkBasinFloor', toSkSink: 'SinkBasinFloor', toKama: 'cooker-top', toSack: 'rice-bin', toPour: 'rice-bin', toHearth: 'FirePit' }
 function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, top = 0.465, people = true, mark = '食堂', counters: given, scale = 1, offset,
   servers: serversNow = [], plater: platerNow = null, stocker = null, helper = null, omiki, onDrink, onSay, open = true }:
   { guests: GuestView[]; at: THREE.Vector3; length?: number; drawCounter?: boolean; lang: Lang
@@ -3126,6 +3127,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     | 'toCoalSack' | 'liftSack' | 'toFill' | 'fillCrate' | 'toBay' | 'coal' | 'toSake' | 'pourSake' | 'toShape' | 'caseUp' | 'shape' | 'caseShut'
     | 'toRiceBowl' | 'riceBowl' | 'toSoupBowl' | 'soupBowl' | 'toBowlPass' | 'bowlPut' | 'toGrate' | 'grate'
     | 'toStation' | 'cookStation' | 'toDishPass' | 'dishPut' | 'toPrep' | 'prepCut'
+    // (item 2028: one tried out with the doors shut: to the owner with it, held out to him as he tastes it, and what's left of it to the sink)
+    | 'toTaste' | 'tasted' | 'toLeave' | 'left'
     // (item 1780: a takeaway's dish to the serving counter, packed into its pulp clamshell there)
     | 'toPulp' | 'pulpPack'
     // (item 1952: the rice bin short of a pot: to it with nothing in hand, a sack poured in there (guestbar/pourRound); 'toSack' and 'scoopRaw' are the bin's too)
@@ -3195,8 +3198,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 630) whether a customer's still in the shop (any of them: at their place, in the toilet, on their way): one not, their order let go */
   const guestHere = (id: number | undefined) => id !== undefined && shownRef.current.some((x) => x.id === id)
   /** (item 1842) whether anyone's still waiting on a dish of the third cook's: one of those at the bar it's for still in the shop, or its takeaway still to be fetched */
-  const dishWanted = (j: { guest: number; more: readonly { guest: number }[]; takeout?: boolean }) =>
-    (j.takeout ? TAKEOUT.orders.some((o) => o.id === j.guest && !o.gone && !o.taken) : guestHere(j.guest) || j.more.some((x) => guestHere(x.guest)))
+  const dishWanted = (j: { guest: number; more: readonly { guest: number }[]; takeout?: boolean; trial?: number }) =>
+    (j.trial ? isTrying(j.trial) : j.takeout ? TAKEOUT.orders.some((o) => o.id === j.guest && !o.gone && !o.taken) : guestHere(j.guest) || j.more.some((x) => guestHere(x.guest)))
   /** whether what's made for a customer's still to be brought to them: at their place, or off it at the toilet, and at their meal yet (item 1842: not one who's given up on the rest of it and sits
    * on done, till there's room to go and pay: their bowl of rice set down before them then, what they'd left cleared already, stood on the bar all night, and that place was never closed up) */
   const guestSits = (id: number, seat: number) => eatsAt(seat) && shownRef.current.some((x) => x.id === id && x.seat === seat && (x.phase === 'sit' || x.phase.startsWith('wc')))
@@ -3306,7 +3309,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** (item 1006) come back to it, left to cook by itself (KITCHEN.left), how far along it was then; (item 1829) that one itself, cooking on till he's there */
     back?: boolean; t0?: number; from?: (typeof KITCHEN.left)[number]
     /** (item 1780) a takeaway's (`guest` its order's number, no seat, no row): packed in its pulp clamshell, not set out for a server */
-    takeout?: boolean } | null>(null)
+    takeout?: boolean
+    /** (item 2028) one the second cook's been asked to try out (kitchen/trial's number): nobody's, the owner's to taste */
+    trial?: number } | null>(null)
   /** the dishes on the move (at the counter, on a tray, being set down), laid out every frame, drawn as the places' are (KitchenDishes) */
   const movingDishes = useRef<{ key: string; id: string; at: THREE.Vector3; yaw: number }[]>([])
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __passQ: passQ })
@@ -4799,6 +4804,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const { phase, src } = platerRun.current, j = kitchenJob.current
     if (phase === 'toDishPass' || phase === 'toPulp' || phase === 'toSake' || phase === 'toBowlPass') return stationYaw()
     if (phase === 'toSoup' || phase === 'toSoupBowl' || phase === 'toRiceBowl') { const { face } = phase === 'toRiceBowl' ? riceFillAt() : soupFillAt(); return Math.atan2(face.x, face.z) }
+    if (phase === 'toTaste') { const o = broughtTo(); return Math.atan2(o.x - end.x, o.z - end.z) }
     const at = phase === 'toStation' && j ? (j.station === 'board' ? 'prep-board' : `${j.station}-top`) : phase === 'toLow' || (phase === 'toRack' && src === 'low') ? 'lowrack-top'
       : phase === 'toRack' || phase === 'toRackLow' ? `rack-top-${rackNow()}` : PLATER_FACES[phase]
     const v = phase === 'toPass' ? platingStack : at && markOf(at) ? inBar(at, end) : null
@@ -9877,6 +9883,26 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         else setOff(station === 'board' ? prepSpot() : inBar(`${station}-front`, home()).setY(0), 'toStation')
         if (!from) away(true)
       }
+      /** (item 2028, the owner's 「會真的有人料理有人端去送」) a dish off the fire the second cook's been asked to try out, the doors shut: made at its station as a customer's is. Not to be begun on just
+       * now (they're at something, the counter's not set out, the oil's under its cover), it waits for them */
+      const takeTrial = () => {
+        const x = plater && !open && !SHOP.leaving && !pl.owner && !plater.off && ON_DUTY.in.has(plater.id) && !ON_DUTY.out.has(plater.id) && STATION_OBJ.group && !kitchenJob.current ? forStation() : null
+        if (!x) return
+        const station = stationOf(x.id) ?? 'stove', board = station === 'board' || prepSeconds(x.id) > 0
+        if (pl.phase !== 'idle' || PREP_JOB.on || (board && !counterReady(plater!.id)) || (station === 'fryer' && !fryerOpen())) { stationSoon(); return }
+        if (!stationTaken()) return
+        kitchenJob.current = { guest: -2028 - x.n, seat: -1, id: x.id, station, of: batchSeconds(x.id, 1), row: -1, more: [], trial: x.n }
+        pl.pos.copy(home())
+        if (prepSeconds(x.id) > 0) setOff(prepSpot(), 'toPrep')
+        else setOff(board ? prepSpot() : inBar(`${station}-front`, home()).setY(0), 'toStation')
+        away(true)
+      }
+      /** (item 2028) made: over to the owner with it, up to the notch he stands in (the last of it on past where the way ends, short of the table) */
+      const toOwner = () => {
+        const to = bringTo()
+        setOff(to, 'toTaste')
+        if (pl.path.length && pl.path[pl.path.length - 1].distanceTo(to) > 0.02) { pl.path.push(to); pl.len = pathLength(pl.path) }
+      }
       /** (item 1780) a takeaway's order still waiting for its food (not gone, not taken out yet) */
       function takeawayWaits(id: number) { return TAKEOUT.orders.some((o) => o.id === id && !o.gone && !o.taken) }
       /** a dish asked for that can be begun now: its customer sat at the bar (item 1780: or its takeaway still waiting), its station free */
@@ -9982,6 +10008,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // pot tipped out as his goes on, and back. Gone from him meanwhile (the shop opened, the rice run out, someone at it): let go, the
         // third cook's at it as the shop opens
         const ow = RICE_ERRAND
+        // (item 2028: a dish to be tried out, before any getting ready)
+        if (!ownerRice && ow.saidAt === 0) takeTrial()
         if (!open && !pl.owner && platerObj.current) ow.ableAt = performance.now()
         if (pl.owner || ow.saidAt > 0) {
           const ck = getClock(), due = riceErrandDue({ open, kama: RICE.kama, washing: RICE.washing, inStock: anyInStock(['Onigiri']),
@@ -10013,7 +10041,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         // (item 1965: and the evening's soup, its rice if the owner hasn't seen to it, plates out to the pass, by whichever cook's in, before the doors open and the rice-ball counter set out:
         // game/kitchen/kitchenCrew's beforeDoors. All of it was only begun as they opened, the first orders waiting in their stores for it)
-        if (!open && !SHOP.leaving && plater && !pl.owner && !ownerRice && ow.saidAt === 0 && !PREP_JOB.on && PREP_JOB.want !== 'plates' && pl.phase === 'idle' && pl.t > PICK_S
+        if (!open && !SHOP.leaving && plater && !pl.owner && !ownerRice && ow.saidAt === 0 && !PREP_JOB.on && PREP_JOB.want !== 'plates' && pl.phase === 'idle' && !kitchenJob.current && pl.t > PICK_S
           && ON_DUTY.in.has(plater.id) && !ON_DUTY.out.has(plater.id) && !plater.off) {
           const ck = getClock(), next = beforeDoors({ minute: ck.minute, ready: counterReady(plater.id), soup: soupGoes(SOUP.pot) && soupMore() && anyInStock(['MisoSoup']),
             rice: !potToday() && !sackComing() && riceErrandDue({ open, kama: RICE.kama, washing: RICE.washing, inStock: anyInStock(['Onigiri']), doneDay: ow.day, today: businessDay(ck.day, ck.minute), said: false }),
@@ -10367,7 +10395,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (pl.phase === 'cookStation') {
         const j = kitchenJob.current
         if (!j) { KITCHEN.cooking = null; setOff(home(), 'home') }
-        else if (!j.back && leftToCook(j.id) && pl.t >= LOAD_S && pl.t < j.of - finishS(j.id) && dishWanted(j)) {
+        else if (!j.back && !j.trial && leftToCook(j.id) && pl.t >= LOAD_S && pl.t < j.of - finishS(j.id) && dishWanted(j)) {
           // (item 1006: in, and left to cook by itself (the basket on its timer, the pot coming to the simmer): back to his other work, and
           // to it again at its end)
           KITCHEN.left.push({ guest: j.guest, seat: j.seat, id: j.id, station: j.station, of: j.of, t: pl.t, row: j.row, more: j.more, takeout: j.takeout, treat: j.treat })
@@ -10379,10 +10407,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (!dishWanted(j)) pl.t = putBy(j.id, pl.t, j.of)
           KITCHEN.cooking = { id: j.id, station: j.station, t: pl.t, of: j.of }
           // (item 1780: a takeaway's to the serving counter's clamshells, to be packed)
-          if (pl.t >= j.of) { KITCHEN.cooking = null; if (j.takeout) setOff(stationIn(PULP_STAND).setY(0), 'toPulp'); else setOff(passSpot(), 'toDishPass') }
+          if (pl.t >= j.of) { KITCHEN.cooking = null; if (j.takeout) setOff(stationIn(PULP_STAND).setY(0), 'toPulp'); else if (!j.trial) setOff(passSpot(), 'toDishPass'); else if (dishWanted(j)) toOwner(); else setOff(sinkFront(), 'toLeave') }
         }
       }
       else if (pl.phase === 'toDishPass') walk(() => { pl.phase = 'dishPut'; pl.yawTo = stationYaw() })
+      // (item 2028: held out to the owner, who turns round to it from his fire and has a few mouthfuls; the rest of it to the sink, and down into it)
+      else if (pl.phase === 'toTaste') walk(() => { pl.phase = 'tasted'; faceTo(broughtTo()); ownerTastes(0, frame.current!.localToWorld(pl.pos.clone())) })
+      else if (pl.phase === 'tasted') { if (ownerTastes(step)) setOff(sinkFront(), 'toLeave') }
+      else if (pl.phase === 'toLeave') walk(() => { pl.phase = 'left'; faceTo(inBar('SinkBasinFloor', endOf(1))) })
+      else if (pl.phase === 'left' && pl.t > BOWL_PUT_S) { kitchenJob.current = null; dishGone(); setOff(home(), 'home') }
       // (item 1780: a takeaway's dish packed at the serving counter, by the cedar box: its clamshell set down open on the stack (the lowest
       // tier free: game/guests/takeoutPack), the dish laid in, the lid swung down and its tab pressed in (kitchen/PulpBoxes draws it by
       // PULP_PACK), then it's in; its order gone meanwhile, put by. Every tier held, he waits there with it for one to come free)
@@ -10590,6 +10623,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 2023: nor with a dish on the house to be made)
         if (treatNext()) { pl.phase = 'caseShut'; pl.t = 0 }
       }
+      // (item 2028: what they're at with it, for the talk)
+      if (kitchenJob.current?.trial) tryAtStation(kitchenJob.current.trial, pl.phase, pl.t, kitchenJob.current.of)
       // (item 1829: back to one left cooking: it cooks on till he's at it)
       KITCHEN.back = pl.phase === 'toStation' || (pl.phase === 'cookStation' && !KITCHEN.cooking) ? kitchenJob.current?.from ?? null : null
       // (the way they face turned to the way they're to face, by time (commuteWalk's turnEase): set at once, they snapped round, over a

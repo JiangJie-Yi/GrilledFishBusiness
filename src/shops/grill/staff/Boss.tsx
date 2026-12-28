@@ -1792,6 +1792,8 @@ const tasteFace = (): CrewFace => TASTE_FACES[chewFace(BOSS_TASTE.mouth, BOSS_TA
 /** a taste he's been asked for (Roasting, as the owner clicks something in the tasting bowl): where it is (world), and whether he's there
  * to eat it yet; cleared when it's eaten */
 export const BOSS_TASTE = { at: null as THREE.Vector3 | null, arrived: false, since: 0,
+  /** (item 2028) brought to him, by whoever's stood there with it (roasting/trialKitchen): he only turns round to it, at his place */
+  brought: false,
   /** he's biting into it now (Roasting, from the first bite): he says so, munching */
   chewing: false,
   /** (item 1933) what's in his mouth, and how far up to it from his bowl his chopsticks are (0..1): told on by Roasting with the dish's bites (game/guests/chew) */
@@ -5748,7 +5750,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     } else if (ask) {
       // (the nearest he can come to it: on the aisle, by way of the notch's mouth; with no aisle given, along his walk's line, not behind it)
       let goal: [number, number]
-      if (aisle) {
+      if (BOSS_TASTE.brought && !drinking) goal = [0, 0]
+      else if (aisle) {
         const [mx, mz] = aisle.mouth, [ax, az] = aisle.dir
         const k = Math.max(aisle.range[0], Math.min(aisle.range[1], (ask.x - mx) * ax + (ask.z - mz) * az))
         goal = [mx + ax * k, mz + az * k]

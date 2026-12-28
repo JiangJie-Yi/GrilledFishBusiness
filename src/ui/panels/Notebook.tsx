@@ -13,6 +13,7 @@ import type { Notes, Talk, Try } from '@/game/types'
 import type { CardAct } from '@/game/kitchen/chefTurn'
 import { ChefCard } from './ChefCard'
 import { DishList } from './DishList'
+import { TrialLine } from './TrialLine'
 import { SYMBOL, currencyNow, inCurrency, money, PLACES, RATE } from '@/data/currency'
 import { onYenGrid } from '@/data/osaka'
 /** (item 1738) a price in the books (NT$) as typed in the currency shown, and back (to the books' cent) */
@@ -232,7 +233,7 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
                   <ol className="nb-chat" ref={log} aria-live="polite">
                     <li className="from-chef"><b>{chef}</b>{hello}</li>
                     {talk.map((m) => (
-                      <li key={m.id} className={`from-${m.from}${m.card ? ' has-card' : ''}`}>{m.from === 'chef' && <b>{chef}</b>}{m.text}
+                      <li key={m.id} className={`from-${m.from}${m.card ? ' has-card' : ''}${m.trial ? ' is-trial' : ''}`}>{m.from === 'chef' && <b>{chef}</b>}{m.trial ? <TrialLine at={m.trial} dish={dish} lang={lang} /> : m.text}
                         {/* (item 2028: the dish he's made, to put on the menu from here; what he's to be told, a press away) */}
                         {m.card && <ChefCard id={m.id} card={m.card} dish={dish} lang={lang} entries={entries} open={open} partCost={partCost} onCard={onCard} outFor={outFor} />}
                         {m.chips && <span className="nb-say">{m.chips.map((c) => <button key={c} type="button" disabled={m !== latest} onClick={() => send(c)}>{c}</button>)}</span>}

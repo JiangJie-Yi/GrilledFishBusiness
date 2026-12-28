@@ -19,7 +19,6 @@ import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 import { askStartOver } from '@/ui/panels/StartOver'
 import { Notebook } from '@/ui/panels/Notebook'
 import { menuPrice, partCost, SHOP_COST } from '@/game/money/economy'
-import { personName } from '@/data/people'
 import { MENU_MAX, type Entry } from '@/data/recipes'
 import { stampSound, tabSound } from '@/ui/kit/uiSound'
 import { entriesBySection } from '@/data/kitchenDishes'
@@ -78,7 +77,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const { closeRating, onBuyReviews, openRating, reviewPop, toggleRating } = guestsPart
   const { ignite, openLedger, opened, owner, setAsking, setSpotOn, tillSum, toggleTill } = ownerTillPart
   const { menuByRef } = menuPart
-  const { chefChat, onChefCard, outFor, talkBy } = chefPart
+  const { chefChat, chefName, onChefCard, outFor, talkBy } = chefPart
   const { chatEl, onChatScroll } = chatLogPart
   const { theme } = skyPart
   const { addCharcoal, stageRef } = stagePart
@@ -255,7 +254,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             book={(
               <Notebook dish={dish} lang={lang} notes={notes} entries={entriesOf(dish.id)}
                 partCost={(p) => partCost(dish, p, riceNow())} putAt={(p) => menuPrice(dish, p, riceNow())}
-                chef={(() => { const c = staffOf(dish.id, 'chef')[0]; return c ? personName(c, lang) : null })()}
+                chef={chefName(dish)}
                 talk={talkBy[dish.id] ?? []} onTalk={(text) => chefChat(dish, text)} onCard={(id, act) => onChefCard(dish, id, act)} outFor={(id) => outFor(dish, id)} {...menuOps} />
             )}
             rota={{ night: rotaDay(ai), days: dayLog, auto, onDuty: (id, day, duty) => setHired((h) => ({ ...h, [dish.id]: { ...(h[dish.id] ?? {}), [id]: ownDuty(h[dish.id][id], day, duty, rotaDay(ai)) } })),

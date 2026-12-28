@@ -604,6 +604,21 @@
   .nb-chat .is-thinking i { animation: none; opacity: 0.6; }
 }
 
+/* (item 2028) a dish he's making: what he's at with it, on one line, and a stop for each part of it under that */
+.nb-chat .is-trial { min-width: 210px; }
+.nb-trial, .nb-trial-steps { display: flex; }
+.nb-trial { flex-direction: column; gap: 5px; }
+.nb-trial-now { white-space: nowrap; }
+.nb-trial-steps { gap: 4px; padding-bottom: 2px; }
+.nb-trial-steps i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(196 68 47 / 0.18);
+}
+.nb-trial-steps .is-done { background: #c4442f; }
+.nb-trial-steps .is-now { background: #e8963c; }
+
 .nb-chat .from-me {
   align-self: flex-end;
   background: #c4442f;
