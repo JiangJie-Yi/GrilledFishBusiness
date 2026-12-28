@@ -288,7 +288,7 @@ feature('老闆睡覺的棉被：蓋到鼻子下、看得到身體、搖醒時�
       w.at = poses.flatMap((p) => { const P = laid(p); return Array.from({ length: R * C }, (_, i) => [Math.abs(FUTON.along) + FUTON.L / 2 - P[i * 3 + 2], FUTON.out - Math.abs(P[i * 3])]) })
     })
     given('木台靠近被子的那一側，與員工門的中線離多遠', (w) => {
-      w.stand = said('KSTAND_ALONG', 'dining/staffDoor.tsx') + BASES.kabutostand[2] - Math.max(...boxes(glb('kabutostand'), /^KabutoStandBody$/).map((b) => b.max[0]))
+      w.stand = said('KSTAND_ALONG', 'dining/staffDoor.tsx') + BASES.kabutostand[2] - Math.max(...boxes(glb('kabutoStand'), /^KabutoStandBody$/).map((b) => b.max[0]))
       expect(w.stand).toBeGreaterThan(1.5)
     })
     then('被子最靠木台的那一點，離它至少 6 公分', (w) => { let far = 0; for (const [a] of w.at) far = Math.max(far, a); expect((w.stand - far) * 2).toBeGreaterThan(0.06) })
