@@ -66,7 +66,7 @@ feature('員工與客人的短袖跟著手擺（第 1729 項）', () => {
 })
 
 feature('袖子抽長到手腕的時候，明暗不變淡（第 1951 項）', () => {
-  scenario('手伸出去拿手機，袖子抽到兩倍多長，袖面還是朝著原來該朝的方向', ({ given, when, then, and }) => {
+  scenario('手伸出去拿手機，袖子抽到最長（第 2040 項：不到兩倍），袖面還是朝著原來該朝的方向', ({ given, when, then, and }) => {
     given('一位員工，袖子在平常的位置', (w) => {
       const f = staff()
       w.f = f; w.rest = f.arms[1].matrixWorld.clone().invert()
@@ -77,7 +77,7 @@ feature('袖子抽長到手腕的時候，明暗不變淡（第 1951 項）', ()
       f.root.updateMatrixWorld(true)
       w.skin = new THREE.Matrix4().multiplyMatrices(f.arms[1].matrixWorld, w.rest as THREE.Matrix4)
     })
-    then('袖子真的抽長了', (w) => { expect((w.f as ReturnType<typeof staff>).arms[1].scale.y).toBeGreaterThan(2) })
+    then('袖子真的抽長了，但不到兩倍', (w) => { const y = (w.f as ReturnType<typeof staff>).arms[1].scale.y; expect(y).toBeGreaterThan(1.7); expect(y).toBeLessThan(1.8) })
     and('袖面抽長以後，它的朝向還是跟袖面垂直；照三原本的算法會倒向袖口', (w) => {
       const e = (w.skin as THREE.Matrix4).elements, A = [0, 4, 8].map((i) => new THREE.Vector3(e[i], e[i + 1], e[i + 2])), c = new THREE.Vector3()
       const along = new THREE.Vector3().fromArray(armOf(1).a), out = new THREE.Vector3().crossVectors(along, new THREE.Vector3(0, 0, 1)).normalize()
@@ -87,7 +87,7 @@ feature('袖子抽長到手腕的時候，明暗不變淡（第 1951 項）', ()
       const its = new THREE.Vector3().addScaledVector(c.crossVectors(A[1], A[2]).clone(), normal.x).addScaledVector(c.crossVectors(A[2], A[0]).clone(), normal.y).addScaledVector(c.crossVectors(A[0], A[1]).clone(), normal.z).normalize()
       const to = moved(tangent).normalize()
       expect(Math.abs(its.dot(to))).toBeLessThan(1e-6)
-      expect(Math.abs(moved(normal).normalize().dot(to))).toBeGreaterThan(0.4)
+      expect(Math.abs(moved(normal).normalize().dot(to))).toBeGreaterThan(0.3)
     })
     and('畫人物的程式用的就是這個算法', () => { expect(SKIN_NORMAL).toContain('cross( skinMatrix[ 1 ].xyz, skinMatrix[ 2 ].xyz )'); expect(SKIN_NORMAL).not.toContain('vec4( objectNormal, 0.0 )') })
   })
@@ -98,14 +98,14 @@ feature('袖子抽長到手腕的時候，明暗不變淡（第 1951 項）', ()
     // (第 2012 項：手離肩膀不超過一條手臂長，其餘的是身體過去)
     given('客人的手伸到櫃檯上的零錢盤：比肩膀高、在前面', (w) => {
       const f = (w.f = staff())
-      f.hands.L.position.set(-0.05, 0.6, 0.33)
+      f.hands.L.position.set(-0.11, 0.52, 0.19)
       reachArm(f.hands.L, 1, undefined, 0.18, 0.55)
     })
     when('袖子跟著手伸出去', (w) => {
       const f = w.f as ReturnType<typeof staff>, arm = f.arms[0]
       f.root.updateMatrixWorld(true)
       w.shoulder = new THREE.Vector3().setFromMatrixPosition(arm.matrixWorld); w.elbow = at(arm, RING); w.cuff = at(arm.children[0], SLEEVE_ARM.len)
-      w.wrist = new THREE.Vector3(-0.05, 0.6 + 0.062, 0.33)
+      w.wrist = new THREE.Vector3(-0.11, 0.52 + 0.062, 0.19)
     })
     then('手肘在肩膀到手腕那條直線的外側偏上，離開大約兩成', (w) => {
       const s = w.shoulder as THREE.Vector3, e = w.elbow as THREE.Vector3, c = w.cuff as THREE.Vector3
