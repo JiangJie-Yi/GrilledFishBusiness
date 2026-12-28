@@ -14,6 +14,7 @@ export const REST_UP = keep(import.meta.hot, 'REST_UP', new Map<string, RestUp>(
 export const TIES_NOW = keep(import.meta.hot, 'TIES_NOW', { ties: {} as Ties, pairs: {} as Record<string, number>, three: null as Three | null })
 /** a greeting one of the staff is giving another (shops/grill/staff/CrewGreet sets it, StaffFigure moves them by it): from when
  * (performance.now()), a nod, a little wave as well; item 1701: `hand` busy, a hand lifted and no nod, `pat` a pat on the shoulder
- * of one at the world's (x, z) (a wave if they're over game/staff/greetMoves' PAT_FAR off) */
-export const CREW_NOD = keep(import.meta.hot, 'CREW_NOD', new Map<string, { at: number; wave: boolean; hand?: boolean; pat?: { x: number; z: number } }>())
+ * of one at the world's (x, z) (a wave if they're over game/staff/greetMoves' PAT_FAR off); item 2023: `over`, to a customer: a server
+ * hugging their empty tray has the wave's hand off it, the other keeping it to them */
+export const CREW_NOD = keep(import.meta.hot, 'CREW_NOD', new Map<string, { at: number; wave: boolean; hand?: boolean; over?: boolean; pat?: { x: number; z: number } }>())
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __dormSat: DORM_SAT, __tiesNow: TIES_NOW, __crewNod: CREW_NOD })

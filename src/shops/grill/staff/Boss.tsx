@@ -19,6 +19,7 @@ import { OUT_RAIN } from '@/game/staff/rainTrip'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
 import { BOSS_LINES, bedLineText, doesLineDue, bossLineText, cashLineText, grillLineText, catFightLineText, catGoLineText, catMealText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
+import { nodDip } from '@/game/staff/romance'
 import { bossSituation } from '@/game/staff/talkTime'
 import { staffIn } from '@/game/staff/hearers'
 import { BOSS_MOVED } from '@/data/bossMoved'
@@ -96,7 +97,7 @@ import { safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStart
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { CUFF_PART, reachArm, sleeveCuff } from '@/scene/people/sleeves'
 import { applyReach, newFigureReach, undoReach, type FigureReach } from '@/scene/people/bodyReach'
-import { AT_THE_DOOR, AT_THE_FIRE, AT_WORK, CARRYING, OVER_THE_LEDGE, POSED, SAT } from '@/game/staff/shortArm'
+import { AT_THE_DOOR, AT_THE_FIRE, AT_WORK, CARRYING, HIS_NOTCH, LEAN, OVER_THE_LEDGE, POSED, SAT } from '@/game/staff/shortArm'
 import { strokeHand } from '@/game/world/catPet'
 import { LAY_TIP, layTurn } from '@/scene/people/layHand'
 import { hugAt } from '@/shops/grill/guestbar/catMoves'
@@ -113,7 +114,7 @@ const heardRush = (now: number, m: THREE.Object3D | null) => {
   const p = m.getWorldPosition(HEARD_AT), t = now - heardAt(RUSH, p.x, p.z)
   return t >= 0 && t < 2500
 }
-import { CREW_BONDS, LODGERS, ON_DUTY, OWNER_AT, OWNER_CHAT, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
+import { CREW_BONDS, LODGERS, ON_DUTY, OWNER_AT, OWNER_CHAT, OWNER_HEED, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
 import { askedBy, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, PAYING, STOOL_HANDS, holdChair, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { FAN, FAN_DUTY, fanHolds } from '@/game/world/wallFan'
@@ -126,6 +127,9 @@ import { HOOD_CORD } from '@/shops/grill/decor/hoodCord'
 import { switchHood } from '@/shops/grill/decor/hearthLamp'
 import { onPhone } from '@/shops/grill/till/phoneState'
 import { ownerLook } from './closedTalk'
+import { OWNER_TURN_S, ownerCalmT } from '@/shops/grill/guestbar/calmRun'
+import { BOW_LEN } from '@/game/staff/bow'
+import { bowBody, bowHands, bowsFace, bowStep, hailHand, hailHead, toThem } from './ownerBow'
 import { keepBook, LEDGER, nibAt, PEN_LEN } from './bossLedger'
 import { makeBossPhone, paintBossPhone, showBossPhone } from './bossPhone'
 import { cellHands, cellHead, cellPlace, cellUndo, newBossCell } from './bossCell'
@@ -1984,6 +1988,8 @@ const BOWL_IN_PALM = new THREE.Vector3(0, -0.03, 0.02)
 const CHOPS_IN_PALM = new THREE.Vector3(0, 0.035, 0)
 const HAND_AT = new THREE.Vector3()
 /** (item 1951) his phone's his own to put away: his acts say when; how long a call's each line comes to (s: heard, nodded to, answered); how far his head goes to it */
+/** (item 2002) how far round his head goes to somebody come by him (OWNER_HEED) */
+const HEED_MOST = 0.8
 const HIS_OWN_TIME = { idle: true, free: true, owner: 99, wanted: false, awake: true }, CELL_HEAD = { nod: 0, tip: 0 }
 const PALM_A = new THREE.Vector3()
 /** where to put a hand's bone, up and down in its own parent's frame, for its palm (drawn some way off it: drawnCentre) to come to `wy` in
@@ -5495,7 +5501,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       setSay({ text: grillLineText(SELF_GRILL.say, SELF_GRILL.fish, Math.random(), lang), key: Date.now() })
       SELF_GRILL.say = null
     }
-    let act: Phase['act'] | 'taste' | 'drink' | 'hold' | 'dab' | 'pierce' | 'wipe' | 'book' | 'look' | 'stretch' | 'cord' | 'lids' = ph.act
+    let act: Phase['act'] | 'taste' | 'drink' | 'hold' | 'dab' | 'pierce' | 'wipe' | 'book' | 'look' | 'stretch' | 'cord' | 'lids' | 'bow' = ph.act
     // (item 652: stood where he was put, not at his fire: no tongs, no fan, no walk of his round from there; he looks about, waves, or has his
     // phone out as his round comes to it)
     if (away.current && (act === 'tongs' || act === 'fan' || act === 'walk' || act === 'run')) act = 'idle'
@@ -5591,6 +5597,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     kk.was = driving
     // (item 1836: at his place by the hood's cord with nothing else of his on; he sets out for it once his fan's not in his hand nor on its way)
     const cordFree = !edit && !bedOn && !asideTo && !carry.current && !sit.current && !away.current && !OWNER_OUT.on && Math.hypot(s.x, s.z) < 0.05
+    // (item 2023: a customer kept waiting seen to from where he stands (guestbar/calmRun): a bow to them, how far into it he is, his round held meanwhile; or a word, a hand up to them)
+    const facesThem = !edit && !bedOn && !asideTo && !carry.current && !sit.current && !driving && !ask && !OWNER_OUT.on, bows = facesThem ? ownerCalmT('sorry') : -1, hails = facesThem ? ownerCalmT('greet') : -1
     // (no longer walked by the keys: the gates no longer swing for him (item 802))
     // (item 1204: but out to a cat at the door and back in, the first counter's gate swings for him as he comes to it; and where he is, for the
     // cat (guestbar/strayCat: it sees him coming, and he's not one of those passing it))
@@ -5785,6 +5793,12 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (and when he's done, he runs back to his place and starts his round again from there)
       const runIx = ROUNDS.findIndex((x) => x.act === 'run')
       s.phase = runIx >= 0 ? runIx : 0
+    } else if (bows >= 0) {
+      // (item 2023: round to them and half a step back, then the bow (below); round and in to his fire again after)
+      turnTo(s, bows < BOW_LEN + OWNER_TURN_S - 0.25 ? toThem(m, s.x, s.z) : 0, dt, 8)
+      if (aisle) bowStep(s, aisle.mouth, bows, dt)
+      s.t = Math.max(0, s.t - dt)
+      act = 'bow'
     } else if (grill && OWNER_GRILL.on && m.parent) {
       // (a piece in his hands, the board to the fire or the fire to the plating place: stood where the carry has him in the notch, turned to
       // it, leaning in as he reaches and sets it)
@@ -6042,7 +6056,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1264: where he is (last frame's, as drawn), and whether he's in the shop and his own just now, for a word with his staff with the
     // shop shut (staff/closedTalk's): not at his futon, the bath, the shrine or the till's seat on his way, not out to a cat, not carried, not
     // out on a job (another figure of him walks it), not in the editor)
-    OWNER_AT.x = m.matrixWorld.elements[12]; OWNER_AT.y = m.matrixWorld.elements[13]; OWNER_AT.z = m.matrixWorld.elements[14]; OWNER_AT.act = act
+    OWNER_AT.x = m.matrixWorld.elements[12]; OWNER_AT.y = m.matrixWorld.elements[13]; OWNER_AT.z = m.matrixWorld.elements[14]; OWNER_AT.act = act; OWNER_AT.yaw = Math.atan2(m.matrixWorld.elements[8], m.matrixWorld.elements[10])
     // (item 1347, the owner's 「老闆在閒置時一直在擦桌子?」: the board wants wiping once it's been used, something on it or the shop open (his
     // second cook at it); his wiping (what he's doing in the end, at the board: not taken off it to his futon, a carry, a word) sees it clean,
     // three rounds of his cloth, and it's left be till it's used again)
@@ -6137,7 +6151,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // the more so hurrying)
     const leanUp = futonIn ? -STAIR_LOAD.lean * stairCarry : 0
     // (item 1972: bent over the ledge a little at the seasonings' lids)
-    const lean = act === 'lids' ? 0.14 : leanUp ? lean0 * (1 - stairCarry) : lean0
+    // (item 2012: and at the fire no further than he may be in all)
+    const lean = act === 'lids' ? 0.14 : leanUp ? lean0 * (1 - stairCarry) : grill && !bedOn ? Math.min(lean0, LEAN.hearth) : lean0
     // (item 1827: nor what he's acting out leant him last frame)
     b.rotation.x -= stairLeant.current + actLeant.current
     actLeant.current = 0
@@ -6306,6 +6321,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         turn = -HEAD_TO * Math.atan2(Math.sin(s.yaw - ct.yaw), Math.cos(s.yaw - ct.yaw)) * c
       }
     }
+    // (item 2023: bowing to a customer kept waiting; or his head round to one as he says a word to them, a nod with it)
+    if (act === 'bow') nod = bowBody(b, parts.hips, hipJ, bows, Math.hypot(s.x, s.z))
+    else if (hails >= 0 && !moving) { const h = hailHead(hails, toThem(m, s.x, s.z) - s.yaw); nod += h.nod; turn += h.turn }
     // (item 1827, the owner's 「3D 人物，表情變化不太明顯，請做得活潑一點」: what's come over him acted out (game/staff/moodCues' bossCue,
     // data/moodActs), the whole of him with his face, as his staff's is: glad of the money in, cross telling one of them off, in a flurry as a customer
     // near him complains, in tears over the debt, jumping at the thunder. Over whatever he's at, as far as that leaves him room (his hands stay at
@@ -6321,7 +6339,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (on the waiting bench the wall's right behind him, as those waiting)
       ACT_ROOM.near = BOSS_BENCH.k >= 0 ? 0 : sat ? BESIDE : 1
       ACT_ROOM.wide = moving ? 0 : 1
-      ACT_ROOM.body = bedOn || act === 'stretch' || act === 'cord' ? 0 : work || sat ? 0.35 : moving ? 0.7 : easy ? 0.8 : 1
+      ACT_ROOM.body = bedOn || act === 'stretch' || act === 'cord' || act === 'bow' ? 0 : work || sat ? 0.35 : moving ? 0.7 : easy ? 0.8 : 1
       ACT_ROOM.up = ACT_ROOM.body < 0.7 || loose < 0.9 ? 0 : ACT_ROOM.body
       ACT_ROOM.r = ACT_ROOM.l = handsFree.current && !sat && loose > 0.9 ? 1 : 0
       ACT_ROOM.spin = ACT_ROOM.body === 1 && ACT_ROOM.r ? TO_SIGHT.stand : 0
@@ -6395,7 +6413,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       const own = parts.tongs?.parent, F = REST_FOR
       const far = own && lieAt(own, REST_AT, REST_Q) ? Math.hypot(REST_AT.x, REST_AT.z) : Infinity
       REST_IS.near = far < (ts.move ? REST_HAND.on : REST_HAND.reach)
-      F.at = act === 'idle' && waits ? waits : act
+      F.at = act === 'idle' && waits ? waits : act === 'bow' ? 'idle' : act
       F.duty = onDuty; F.closing = closing
       F.has = ts.at === 'hand'; F.takes = ts.move === 'up'
       F.other = TORCH.who === 'owner' || OWNER_OUT.on
@@ -6419,7 +6437,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         rh.turn = Math.atan2(REST_AT.x - s.x, REST_AT.z - s.z) * REST_HAND.turn
       }
       // (what the floor's jobs wait for as they ask for him: his hands empty, or he's not to be seen here)
-      OWNER_DUE.clear = !REST_IS.seen || (tongsDone(ts) && !OWNER_GRILL.toDo && !fs.move && fs.at !== 'hand' && !cordPull.current && act !== 'lids')
+      OWNER_DUE.clear = !REST_IS.seen || (tongsDone(ts) && !OWNER_GRILL.toDo && !fs.move && fs.at !== 'hand' && !cordPull.current && act !== 'lids' && act !== 'bow')
     }
 
     // ---- (item 1829, the owner's 「目前的動作太過拘束、死板，尤其是正在燒烤的時候」) what he acts out over it (staff/bossActing): the whole of him first, before
@@ -6670,6 +6688,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       palm.current ??= drawnCentre(root, parts.handR)
       palmL.current ??= drawnCentre(root, parts.handL)
       lidsLie()
+    } else if (act === 'bow') {
+      bowHands(R, L, bows)
     } else if (act === 'wave') {
       const w = Math.sin(s.t * 9)
       R.set(0.02 + w * 0.04, 0.32, 0.06)
@@ -6712,6 +6732,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       if (bedOn && tossRoll) { counterRoll(R, HAND_HANG_R, tossRoll); counterRoll(L, HAND_HANG_L, tossRoll) }
       hang = true
     }
+    // (item 2023: the hand without the tongs up to a customer kept waiting as he says a word to them)
+    if (hails >= 0 && !moving && act !== 'bow' && hailHand(hails, L)) { wantL = NaN; hang = false }
     // (item 1204: out with the cat, his hands where his beats have them (catPalms); item 1225: the plate in both of them, from taking it off his
     // table till he's put it down before the cat, and from taking it up again till it's down on his table again (walking with nothing in his
     // hands, they're his walk's own); aimed in the world, the bones put for them (palmAt))
@@ -6815,7 +6837,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const inR = hang ? 24 * closeOn(gh, true) : 0, inL = hang ? 24 * closeOn(gh, false) : 0
     // (item 1561: from where his act had it last frame, not from where his fan took it: kept apart (fanHand.own) while the fan has it)
     // (item 1829: at his fire off gently and settling from one thing to the next (fireActs' sprung): at their quickest in the first frame of it before)
-    const settling = grill && handRate === 12 && (act === 'hold' || act === 'dab' || act === 'pierce' || act === 'fan' || act === 'tongs' || act === 'idle')
+    const settling = grill && handRate === 12 && (act === 'hold' || act === 'dab' || act === 'pierce' || act === 'fan' || act === 'tongs' || act === 'idle' || act === 'bow')
     if (parts.handR) {
       // (item 1829: and as the fan's done with it, on from where it left it: with his hands wanted that's as soon as it's out of it, by its holder or his waist)
       // (item 1843: and as it's done at his tongs' rest)
@@ -6969,6 +6991,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // ---- (item 2012) his hands no further off than a short arm goes, his body after them; what's in them below, where they are now
     // (at the fire one hand's out over it, the other as he holds it before his chest: that's no reason to stay back)
     short.own[0] = grill && !moving && (tongsAim || act === 'dab' || act === 'tongs')
+    HIS_NOTCH.x = s.x; HIS_NOTCH.z = s.z; HIS_NOTCH.yaw = s.yaw
     applyReach(short, dt, bedOn && (trip?.gate?.hand ?? 0) > 0.02 ? AT_THE_DOOR : atCounter ? SAT : (OWN_POSES.has(act) && !tillHands) || Math.abs(b.rotation.x) > 0.9 ? POSED : moving ? CARRYING : grill && !bedOn ? (act === 'cord' || act === 'lids' ? OVER_THE_LEDGE : AT_THE_FIRE) : AT_WORK)
     // (item 1213: his bag and the money in his hand at the till, where his palms now are; item 2012: as what he carries and seasons with is, his arm no longer than it is)
     tillHeld(tr, tillHands, s.yaw)
@@ -7142,7 +7165,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (item 1347: stretched, his eyes half shut at its top, pleased after; looking round the shop, at ease, his eyes ahead of his turn (below))
       : act === 'stretch' ? (stretchUp(s.t) > 0.6 ? 'half' : s.t > STRETCH.down[1] ? 'happy' : 'idle')
       // (item 1836: intent on the hood's cord, pleased as it runs)
-      : act === 'cord' ? (cordPull.current?.clicked ? (cordPull.current.on ? 'happy' : 'idle') : 'focused') : 'idle'
+      : act === 'cord' ? (cordPull.current?.clicked ? (cordPull.current.on ? 'happy' : 'idle') : 'focused') : act === 'bow' ? bowsFace(bows) : 'idle'
     if (BOSS_FACE.face && now < BOSS_FACE.until) face = BOSS_FACE.face
     // (item 444: asleep, his eyes shut; worn out, or getting up off his futon, tired)
     const bedPhase = bed.current.phase
@@ -7218,10 +7241,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1951: down to his phone's screen, over to it at his ear)
     const neckNow = phoning ? (parts.head?.userData.nod as { neck: number[] } | undefined)?.neck : undefined
     if (neckNow) cellHead(cell, neckNow, CELL_HEAD)
-    if (showing || acted || neckNow || Math.abs(acts.yaw) + Math.abs(acts.dip) > 1e-3) {
+    // (item 2002: up from what he's at to somebody come by him: round to them as far as it goes, and a nod)
+    const hd = OWNER_HEED, hdMs = performance.now()
+    hd.k += ((hdMs < hd.until ? 1 : 0) - hd.k) * (1 - Math.exp(-dt * 8))
+    const heeds = hd.k > 1e-3, hdA = heeds ? Math.atan2(hd.x - OWNER_AT.x, hd.z - OWNER_AT.z) - OWNER_AT.yaw : 0
+    const hdYaw = heeds ? Math.max(-HEED_MOST, Math.min(HEED_MOST, Math.atan2(Math.sin(hdA), Math.cos(hdA)))) * hd.k : 0, hdNod = heeds && hd.nod ? nodDip((hdMs - hd.at) / 1000 - 0.25) * 1.6 : 0
+    if (showing || acted || neckNow || heeds || Math.abs(acts.yaw) + Math.abs(acts.dip) > 1e-3) {
       const H = HEAD_SUM, look = showing ? 0.3 : 1
-      H.nod = (showing ? A.p.nod : 0) + (acted ? a.hn : 0) + acts.dip * look + (neckNow ? CELL_HEAD.nod : 0)
-      H.shake = (showing ? A.p.shake : 0) + (acted ? a.ht : 0) + acts.yaw * look
+      H.nod = (showing ? A.p.nod : 0) + (acted ? a.hn : 0) + acts.dip * look + (neckNow ? CELL_HEAD.nod : 0) + hdNod
+      H.shake = (showing ? A.p.shake : 0) + (acted ? a.ht : 0) + acts.yaw * look + hdYaw
       H.tip = (showing ? A.p.tip : 0) + (acted ? a.hs : 0) + (neckNow ? CELL_HEAD.tip : 0)
       nodHead(parts.head, parts.moustache, nod + H.nod, turn * (showing ? 1 - A.round : 1) + H.shake, -H.tip)
       const neck = (parts.head?.userData.nod as { neck: number[] } | undefined)?.neck

@@ -69,6 +69,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** (item 1403) on their last steps up to the till: the phone ringing then waits for them, not they for it */
   goesUp?: boolean
   id: number; seat: number; phase: 'enter' | 'sit' | 'leave' | 'wcGo' | 'wcIn' | 'wcWash' | 'wcBack'; t: number
+  /** (item 2022) stood in line outside, whoever's before them at the door yet: how far along their way in (game/guests/doorLine) */
+  line?: number
   /** (item 1853) what their figure was last told of what they're doing (game/guests/figureTold) */
   told?: string
   /** (in a toilet) sat on it just now; whether they switched its light on going in (and so put it out after, if they're the last); their
@@ -323,6 +325,8 @@ export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo
   'skSinkGo', 'skWash', 'skHolderGo', 'skPut', 'tillGo', 'tillAt', 'sweepGo', 'sweepLook', 'sweep', 'wipeFloor', 'prepGo', 'prepWipe', 'prepPass', 'prepLay', 'closeGo', 'closeTake',
   // (item 1693: both hands on a stool, putting it away)
   'stoolGo', 'stoolPush',
+  // (item 2023: over to a customer kept waiting, both hands together before them as they bow)
+  'sorryGo', 'sorryAt',
   // (item 1304: to the sweeping things in the stock room and back with them)
   'kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitHold', 'kitDump', 'kitPut',
   // (item 1820: and with the mop: stood back in its bucket, their tray was in their hands at once, 17 cm in the cartons as they turned to go, and their
