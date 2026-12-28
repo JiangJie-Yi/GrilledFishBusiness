@@ -24,6 +24,7 @@ import { freshMeter, type Conditions, type HourLog, type Use } from '@/game/mone
 import { newDrain, pour } from '@/game/world/drain'
 import type { CoalPace } from '@/game/kitchen/fireTend'
 import type { HearthRole } from '@/game/kitchen/hearthGuard'
+import { LEAF_OUT } from '@/game/staff/gateSwing'
 import type { NearOf } from '@/game/staff/keptOff'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
@@ -295,9 +296,9 @@ export const CUBBY_OPEN = keep(import.meta.hot, 'CUBBY_OPEN', { left: false, rig
 export const CUBBY_HELD = keep(import.meta.hot, 'CUBBY_HELD', { left: { leaf: -1, k: 0, at: -1e9 }, right: { leaf: -1, k: 0, at: -1e9 } })
 /** how far a fridge under the cook table's door swings open (radians, a little past square: roasting/cookTable's doors) */
 export const CUBBY_SWING = 1.75
-/** the staff door held open till then (performance.now()): one of the staff going up or coming down the stair behind it; and (item 1287) how
- * far it's slid open now, 0 shut to 1 open (StaffDoor's own, each frame): the boss waits before it till it's open */
-export const STAFF_DOOR_HOLD = keep(import.meta.hot, 'STAFF_DOOR_HOLD', { until: -1e9, k: 0 })
+/** (item 1287) how far the staff's door to the stair is slid open now, 0 shut to 1 open (StaffDoor's own, each frame). Item 2026: opened by the hand of whoever goes through it (staff/doorRun),
+ * no more held open by anyone's being near it */
+export const STAFF_DOOR_HOLD = keep(import.meta.hot, 'STAFF_DOOR_HOLD', { k: 0 })
 /**
  * (item 637, the owner's 「交往中拿掉，是說只要住宿是女生，好感度達到一定程度，在睡覺時間上樓有機率會恩愛」) tonight's night together upstairs, as
  * App settled it as the shop shut (game/nightTogether): with whom (none: null) and the business day it was; whether the owner's up there now
@@ -755,6 +756,10 @@ export const BAR_GATES: Gate[] = [{ end: 1, w: 0.43, leaf: 0.47 + KITCHEN_SLIDE 
  * roasting/barGate); and when (performance.now()) someone coming in from the floor last called for one that swings out only (GuestBar3D walks
  * them up to it: they stand off its swing till it's open) */
 export const GATE_PULL = keep(import.meta.hot, 'GATE_PULL', { out: [0, 0], call: [-1e9, -1e9] })
+/** (item 2026, game/staff/gateShove; put there by staff/gateWay) how far open each gate's leaf is, either way (0..1); how far to the floor's side of its line that hangs, as the gate's been put (edit.ts;
+ * roasting/barGate says); whose figure's coming up to it on a way through it (how far short of its line, from which side of it (+ the kitchen's), and when: performance.now()); whose is drawing it open
+ * toward them from the floor (how long into it (s), from how far short of the leaf, when) */
+export const GATE_SHOVE = keep(import.meta.hot, 'GATE_SHOVE', { k: [0, 0], hung: [LEAF_OUT, LEAF_OUT], comes: [0, 1].map(() => ({ who: null as THREE.Object3D | null, to: 9, side: 0, at: -1e9 })), draws: [0, 1].map(() => ({ who: null as THREE.Object3D | null, t: 0, over: 0, from: 0, at: -1e9 })) })
 /** how far the counter's base and top stop short of its end for a gate: its width, less however far the gate's been slid toward the end */
 export const gateCut = (g: { w: number; shift?: number }) => g.w - (g.shift ?? 0)
 /** a gate's hinge (along its counter, from the middle), and the middle of its doorway, in the bar's frame */
@@ -1935,6 +1940,8 @@ export const BENCH_PLACE = { x: -1.2697, z: -3.9993, y: 0, yaw: 0.6297, pitch: 0
 export const BENCH2_ALONG = -1.332
 export const BENCH_WAIT = 90
 export const BENCH = keep(import.meta.hot, 'BENCH', { ids: [] as number[], since: new Map<number, number>(), up: new Set<number>(), gone: new Set<number>() })
+/** (item 2026) those of them still on their way in from the street, not in at the front door yet (GuestBar3D's): not called to a stool from out there */
+export const BENCH_COMING = keep(import.meta.hot, 'BENCH_COMING', new Set<number>())
 /**
  * (item 1056, the owner's 「拖曳過去老闆也可以坐」) the waiting bench and the owner: the places those waiting on it are on (GuestBar3D's, as
  * they come and go), and the one he's been let down on and sits on (Boss's; -1 none), not given to those coming in meanwhile
@@ -2627,7 +2634,8 @@ export const wayInOf = (cs: Counter[]) => doorOf(cs).addScaledVector(cs[0].lay, 
 // into the fixed leaf; still on the upper step)
 // (item 1976: `street` 3.15 (2.15 before): the ground before the shop runs a road's width further out (game/world/yard's DEEPER); they come in
 // from past its edge as they did, over the road and the strip of earth to the steps)
-export const DOOR_LANE = { x: 0.149, in: 0.3, line: 0.407, wait: 0.81, far: 0.95, street: 3.15 }
+// (item 2026: `nod`, where the staff stop before it to slide it open on their way home (its line less game/world/doorHands' stop); `gone`, where they come into sight and go out of it)
+export const DOOR_LANE = { x: 0.149, in: 0.3, line: 0.407, wait: 0.81, far: 0.95, street: 3.15, nod: 0.022, gone: 1.95 }
 /** a point in the doorway's own frame (x along the front, z out to the street, as DOOR_LANE's) in the bar's frame: at doorOf, turned as the
  * look-door group is (its z the first counter's along, ALONG) */
 export function doorAt(cs: Counter[], x: number, z: number, y = 0) {
@@ -2637,6 +2645,9 @@ export function doorAt(cs: Counter[], x: number, z: number, y = 0) {
 /** out of the door from its place inside (doorOf): to its open way just in from it, and straight out through it, down its steps, gone (the
  * crew home: their walks end at the door; item 410: a step past it, they'd gone through the shut door's middle) */
 export const doorOutOf = (cs: Counter[]) => [doorAt(cs, DOOR_LANE.x, DOOR_LANE.in), doorAt(cs, DOOR_LANE.x, DOOR_LANE.far)]
+/** (item 2026) and the staff's: stopped before it, a nod back in, slid open by their own hand and shut after them out on the step (staff/doorRun), and gone further on, down on the stones, not in the
+ * doorway itself; in the same way about */
+export const crewOutOf = (cs: Counter[]) => [doorAt(cs, DOOR_LANE.x, DOOR_LANE.nod), doorAt(cs, DOOR_LANE.x, DOOR_LANE.gone)]
 
 /**
  * From the door to a stool: along the first counter's aisle, round the corner into another counter's aisle if

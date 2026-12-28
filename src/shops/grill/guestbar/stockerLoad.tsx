@@ -9,6 +9,7 @@ import { memo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { askedHomeOf, askedLeft, DRINK_ASK, DRINK_BACK, FRIDGE_AT, FRIDGE_STOCK, FRIDGE_UNITS, placesOf, type DrinkId } from '@/shops/grill/bar'
+import { TAKEN, type Said } from '@/game/staff/crewActs'
 import { handPace } from '@/game/stock/drinkAsk'
 import { depthOf, putInPlace, restockRun, roomFor } from '@/game/stock/drinkStock'
 import { StaticBatch, type BatchParts } from '@/scene/render/StaticBatch'
@@ -272,6 +273,19 @@ export function putStep(dt: number, figDt: number) {
     L.going = -1
   }
   return false
+}
+
+/** (item 2026) his body in it: the top shelf's put onto up on his toes, the bottom one's with his knees bent (crewMotions' fromHigh, fromLow): down or up to it, held there while there's more
+ * to go on that shelf, and straight again; at the two between he stands as he is. How high in the fridge each begins */
+export const PUTS: Said = { id: 'fromHigh', t: 0, amp: 0.7, free: 0 }
+const HIGH_FROM = 1.05, LOW_TO = 0.5, PUTS_S = 1.1
+export function putActs(dt: number): Said | null {
+  const on = L.held && (L.going >= 0 || L.wait > 0), to = !on ? null : L.y > HIGH_FROM ? 'fromHigh' : L.y < LOW_TO ? 'fromLow' : null
+  if (PUTS.t <= 0 && !to) return null
+  if (PUTS.t <= 0 && to) PUTS.id = to
+  if (to === PUTS.id) PUTS.t = PUTS.t < TAKEN ? Math.min(TAKEN, PUTS.t + dt / PUTS_S) : Math.max(TAKEN, PUTS.t - dt / PUTS_S)
+  else { PUTS.t += dt / PUTS_S; if (PUTS.t >= 1) PUTS.t = 0 }
+  return PUTS
 }
 
 const TILT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), SHELF_TILT)

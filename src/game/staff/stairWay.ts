@@ -5,6 +5,7 @@
 //
 // The staff door's own units (its group in the room), its frame: `x` along the wall from the doorway's middle (the eye's left, looking in,
 // is -x), `y` up from the floor, `z` depth back from the doorway's pane into the wall.
+import type { Said } from './crewActs'
 
 /**
  * The stair's measure: its steps (how many; each one's rise; each tread's run, nosing to nosing; how far a tread's nosing stands out over the
@@ -60,6 +61,17 @@ export function climbY(z: number) {
  * he's 0.017 over them on the average and 0.063 at the most (hurrying, 0.075), on them three tenths of the way, no part of him in one)
  */
 export type StairGait = { hop: number; lead: number }
+export const newStairActs = (): Said => ({ id: 'climb', t: 0, free: 0, freeL: 0 })
+/** (item 2026) what they do with the whole of them on it, `z` behind its door's pane (hopY's), `up` it or down it (crewMotions' `climb` and `descend`, a round to two treads, onto each as they
+ * land on it); null before it and once they're up. `out`: whose it is (one of these each, its numbers changed in place) */
+export function stairActs(out: Said, z: number, up: boolean, gait: StairGait): Said | null {
+  const x = (z - STAIR.entry + STAIR.nosing) / STAIR.run + 1 + gait.lead
+  if (!(x > 0.2) || x >= STAIR.steps + 0.5) return null
+  out.id = up ? 'climb' : 'descend'
+  // (going down it `x` falls, and each is landed on as the hop down to it ends, a hop's share into the one before)
+  out.t = (up ? x : STAIR.steps + 2 - gait.hop - x) / 2
+  return out
+}
 export const STAIR_GAIT = { owner: { hop: 0.46, lead: 0.68 }, crew: { hop: 0.72, lead: 0.77 }, load: { hop: 0.9, lead: 0.1 } } as const satisfies Record<string, StairGait>
 /**
  * How high a round-bottomed figure (the owner: a daruma's round foot, no legs; the staff: a plump body rounding off underneath) stands going up

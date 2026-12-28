@@ -7,6 +7,7 @@ import type { PartSees } from '@/game/staff/partTime'
 import { keep } from '@/game/system/hotKeep'
 import { GROUND_FADE } from '@/game/world/groundEdge'
 import { crewPartGoes } from '@/shops/grill/staff/crewTalk'
+import { doorHands } from '@/shops/grill/staff/doorRun'
 import { DOOR, handsNow, IN_BY } from './doorBoxes'
 import { standStaff } from './doorStand'
 import { groundShowOf } from './onGround'
@@ -85,6 +86,8 @@ export function boxStep(w: Walker, o: THREE.Object3D, y: number, dt: number): 'd
     u.handsAt = T.hands ?? undefined; u.handsDown = !T.hands
     u.fade = groundShowOf(o, GROUND_FADE.edge)
     carriedBy(T, o)
+    // (item 2026: the front door by their own hand, or what's in their arms against it)
+    doorHands(o, T.front, T.pin)
     if (T.phase === 'take' && T.t > 0.2 && T.load && B.said !== T.load.key) { B.said = T.load.key; crewPartGoes(langNow(), T.id, 'lift') }
     return null
   }

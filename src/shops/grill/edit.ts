@@ -2725,11 +2725,14 @@ function panel() {
 // (the Render section follows its settings as they change)
 const offRenderPrefs = onRenderPrefs(() => { if (state.on) panel() })
 
+/** whether keys pressed there are words being written. (Item 2026: a slider's not one: the last one moved keeps the keys, and G after it, back to the game to
+ * see what it did, did nothing) */
+export const typedInto = (t: EventTarget | null) => (t instanceof HTMLInputElement && !/^(range|checkbox|radio|button|color)$/.test(t.type)) || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)
+
 // ---- the key (once, whichever pieces are mounted)
 if (typeof window !== 'undefined') {
   const onKey = (e: KeyboardEvent) => {
-    const t0 = e.target
-    const typing = t0 instanceof HTMLInputElement || t0 instanceof HTMLTextAreaElement || (t0 instanceof HTMLElement && t0.isContentEditable)
+    const typing = typedInto(e.target)
     // (Ctrl+Z / Ctrl+Y in edit mode, unless it's text being typed into a field, which has its own)
     if ((e.ctrlKey || e.metaKey) && state.on && !typing) {
       const k = e.key.toLowerCase()
@@ -2772,9 +2775,7 @@ if (typeof window !== 'undefined') {
       const sh = k.length === 1 ? '12345'.indexOf(k) : -1
       if (sh >= 0) { e.preventDefault(); setShade(SHADES[sh]); return }
     }
-    if (e.key !== 'g' && e.key !== 'G') return
-    const t = e.target
-    if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return
+    if ((e.key !== 'g' && e.key !== 'G') || typing) return
     // (G: the developer mode on and off right here, at once (item 233, the owner's 「現在按下G會載入，能否像之前那樣直接使用???」: since item 178
     // it opened the shop's editor in a tab of its own, the whole shop loaded again); Shift+G opens that editor. In the editor it's always on)
     if (TOOL_PAGE) return

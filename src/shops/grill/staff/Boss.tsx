@@ -34,7 +34,8 @@ import { BOARD_CLEAN_S, boardDirt, fireAct, shutAct } from '@/game/staff/bossCho
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { atStair, carryTiltAt, drawnInTurn, heelLiftAt, onStair, shadowsCast, staffDoorOf, stairTurn, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
-import { STAIR_GAIT, STAIR_LOAD, bounceLeft, type StairGait } from '@/game/staff/stairWay'
+import { STAIR_GAIT, STAIR_LOAD, bounceLeft, newStairActs, stairActs, type StairGait } from '@/game/staff/stairWay'
+import type { Said } from '@/game/staff/crewActs'
 import { STEPS_BOB, overTread, shadeSize } from '@/game/staff/doorSteps'
 import { notchStepY, type NotchStep } from '@/game/staff/notchStep'
 import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff'
@@ -46,7 +47,7 @@ import { chewFace, emptyMouth, jawAt, TASTE_S, type ChewFace, type Jaw } from '@
 import { gulpAt, GULPER, gulpsDown, SIP_BACK, SIP_TIP } from '@/game/guests/gulp'
 import { sipWayOf } from '@/shops/grill/dining/drinkKinds'
 import { shelfTall } from '@/shops/grill/dining/shelves'
-import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_MEAL, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SEEN, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
+import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_MEAL, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SEEN, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, UP_WITH, aisleOf, gateOf,
   inKitchen, kitchenOf, BOSS_AWAY, OWNER_DUE, seenLately, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, restockSpare, SAFE_TRIP, HOME_VISIT, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/benchMarks'
 import { DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
@@ -122,7 +123,7 @@ import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { FAN, FAN_DUTY, fanHolds } from '@/game/world/wallFan'
 import { careHolds } from '@/shops/grill/kitchen/counterStore'
 import { LIDS_LIE, lidsDue, lidsGo, lidsGoing, lidsHands, lidsHold, lidsLie, lidsReach } from '@/shops/grill/kitchen/lidsStore'
-import { HOOD_DUTY, PULL_CLICK, PULL_D, PULL_LET, hoodHolds, hoodJob, newPullPose, pullPose, type HoodNow } from '@/game/kitchen/hoodDuty'
+import { HOOD_DUTY, PULL_CLICK, PULL_D, PULL_LET, hoodHolds, hoodJob, newPullPose, pullActs, pullPose, type HoodNow } from '@/game/kitchen/hoodDuty'
 import { AIR } from '@/game/world/air'
 import { HOOD_ON_LINES } from '@/data/hoodLines'
 import { HOOD_CORD } from '@/shops/grill/decor/hoodCord'
@@ -352,9 +353,11 @@ import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
 import { GATE_SQUEEZE, steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
-import { FIRST_LINE, atGates, doorLane, drawIn, firstGateLane, firstLineIn, sideGateLane, waitLag } from './ownerHands'
+import { atGate, backOnWay, byLine, facesGate, standsAt, type AtGate, type OffWay } from './gateWay'
+import { FIRST_LINE, SECOND_LINE, atGates, doorLane, drawIn, firstGateLane, firstLineIn, secondLineIn, sideGateLane, waitLag } from './ownerHands'
 import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, SIDE_SQUEEZE, alongWay, doorIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, throughIn, turnPace, turnedAlong } from '@/game/staff/firstGate'
 import { GATE_LINES, GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
+import { comesUp, newNearing } from '@/game/staff/gateShove'
 import { ownerWay, sideLine } from './ownerWay'
 import { fromBar, toBar } from '@/shops/grill/roasting/kitchen'
 import { OWNER_BOTTOM, daisNeed, overDais, type Dais, type Stance } from '@/game/world/daisEdge'
@@ -371,6 +374,9 @@ import { KINDLED } from '@/shops/grill/kitchen/kindled'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { TONGS_AIM, TONGS_HAND, TONGS_OFF, TONGS_TIP, handFor, holdTongs, tongsTo, openOn, lieAt, restTongs, turnTongs } from './bossTongs'
 import { bossActs, bossLooks, newBossActing, type BossActing, type FireNow } from './bossActing'
+import { DOOR_FROM, doneAtDoor, doorPlace, doorYaw, goThrough, leaveDoor, unbent, type DoorWalk, type How } from './doorRun'
+import { SHOP_ME } from '@/game/world/doorHands'
+import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 import { money } from '@/data/currency'
 import { hookRender } from '@/scene/kit/sceneHook'
 
@@ -671,13 +677,12 @@ const stretchUp = (t: number) => THREE.MathUtils.smoothstep(t, STRETCH.up[0], ST
  * have been at the bath 50 of its minutes before his turn, and soaked an hour) */
 const walkMinutes = (len: number) => len / WALK_SPEED
 /** (item 1287) the staff's door on a way through it, by the way's first leg (down from behind it: bossBed's doorIn → doorFront) or its last
- * (up to it: doorFront → doorIn): its plane's 0.25 of that leg's 0.7 from doorIn. Held open for him from two of the leg's lengths off; before
- * it, he waits till it's slid this far open (StaffDoor's `k`: its slide takes real time, not the game's) */
-const DOOR_BACK = 0.25 / 0.7, DOOR_WAIT = 0.3 / 0.7, DOOR_OPEN = 0.9
-const doorFirst = (pts: THREE.Vector3[]) => { const leg = pts.length > 1 ? pts[0].distanceTo(pts[1]) : 0; return { pts, at: leg * DOOR_BACK, leg, since: -1 } }
+ * (up to it: doorFront → doorIn): its plane's 0.25 of that leg's 0.7 from doorIn. (Item 2026: opened and shut by his own hand: staff/doorRun) */
+const DOOR_BACK = 0.25 / 0.7
+const doorFirst = (pts: THREE.Vector3[]) => { const leg = pts.length > 1 ? pts[0].distanceTo(pts[1]) : 0; return { pts, at: leg * DOOR_BACK, leg } }
 const doorLast = (pts: THREE.Vector3[], len: number) => {
   const leg = pts.length > 1 ? pts[pts.length - 1].distanceTo(pts[pts.length - 2]) : 0
-  return { pts, at: len - leg * DOOR_BACK, leg, since: -1 }
+  return { pts, at: len - leg * DOOR_BACK, leg }
 }
 /** (item 1366) the staff's door on a way that goes on up the stair behind it (`up`: its leg through the door ends at `pts[ix]`, the point
  * behind it) or comes down the stair first (its leg through the door starts at `pts[ix]`): its plane as far along as it is */
@@ -685,12 +690,12 @@ const doorAt = (pts: THREE.Vector3[], ix: number, up: boolean) => {
   let to = 0
   for (let k = 1; k <= ix; k++) to += pts[k].distanceTo(pts[k - 1])
   const leg = up ? pts[ix].distanceTo(pts[ix - 1]) : pts[ix + 1].distanceTo(pts[ix])
-  return { pts, at: up ? to - leg * DOOR_BACK : to + leg * DOOR_BACK, leg, since: -1, stair: up ? 'up' as const : 'down' as const, ix }
+  return { pts, at: up ? to - leg * DOOR_BACK : to + leg * DOOR_BACK, leg, stair: up ? 'up' as const : 'down' as const, ix }
 }
 /** (item 1391) the staff's door on his way turned back (`pts`: the way he came on, reversed, `len` long): as far from its other end, and the
  * stair behind it the other way about (up it on the way he came, down it first now) */
 const doorBack = (dr: NonNullable<BedTrip['door']>, pts: THREE.Vector3[], len: number): NonNullable<BedTrip['door']> =>
-  dr.stair && dr.ix !== undefined ? doorAt(pts, pts.length - 1 - dr.ix, dr.stair !== 'up') : { pts, at: len - dr.at, leg: dr.leg, since: -1 }
+  dr.stair && dr.ix !== undefined ? doorAt(pts, pts.length - 1 - dr.ix, dr.stair !== 'up') : { pts, at: len - dr.at, leg: dr.leg }
 /** (item 1366) from how far before the staff door's pane he's drawn in turn with the stair behind it (its units: his front, his futon out
  * before him), and from how far behind it he's wholly through (his back's half, a margin; leant back with his futon up the stair, his head's
  * back so much more): drawn then only where its doorway's seen */
@@ -742,7 +747,7 @@ type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'waking' | 'rise' | 'aw
   /** (item 1287) the staff's door on the way he's on (`pts`, that way): how far along it its plane is, the length of the way's leg through
    * it, and since when he's waited before it for it to slide open (performance.now(); not yet: -1); (item 1366) whether the way goes on up
    * the stair behind it past its plane, or comes down it first, and the point behind the door on it (its index) */
-  door?: { pts: THREE.Vector3[]; at: number; leg: number; since: number; stair?: 'up' | 'down'; ix?: number }
+  door?: { pts: THREE.Vector3[]; at: number; leg: number; stair?: 'up' | 'down'; ix?: number }
   foot: THREE.Vector3; feet: THREE.Vector3; off: THREE.Vector3; head: THREE.Vector3; bar: number; lie: number
   /** (item 624) shaken awake with nothing to get up for: till when he stirs, sits up a little and lies down again; till when he's shaken */
   stir?: number; shake?: number
@@ -984,7 +989,12 @@ const DAB_W = 34
 const DAB_REACH = 0.95, DAB_OVER = { pinch: 0.14, brush: -0.16, spoon: 0.1 } as const, DAB_UP = [0.45, 1.14, 1.27] as const, DAB_LYING = 0.25, DAB_LOW = 0.24
 /** (item 1829) scratch: where what he's seasoning is, in his own frame; the feeling's and the acting's, as his head has them together; what
  * staff/bossActing's to know of him this frame */
+/** (item 2026) what he does over the cat's bowl, talking on his phone, looking at it (game/staff/crewMotions'), by its own time; on the stair, a tread at a time */
+const FEEDS: Said = { id: 'feed', t: NaN, amp: 0.6, free: 0 }, CALLS: Said = { id: 'call', t: NaN, free: 0 }, SWIPES: Said = { id: 'swipe', t: NaN, free: 0 }, HIS_TREADS = newStairActs()
 const DAB_V = new THREE.Vector3(), HEAD_SUM = restPose(), ACTS_NOW: FireNow = { him: null!, duty: false, tongs: false, feels: false, fanning: false, clock: 0 }
+/** (item 2026) how he comes to the stair's door this frame, and his hand on it; and scratch */
+const DOOR_HOW: How = { hands: 'free' }, DOOR_PIN: Pin = { side: 1, at: new THREE.Vector3(), k: 0, palm: null, arm: true }
+const DOOR_ON = new THREE.Vector3(), DOOR_AT = new THREE.Vector3()
 /** scratch for carrying him (item 635): the pointer on the screen, its ray, the floor's plane, where it meets */
 const RAY_NDC = new THREE.Vector2(), CARRY_RAY = new THREE.Raycaster(), CARRY_PLANE = new THREE.Plane(), CARRY_AT = new THREE.Vector3(), CARRY_OVER = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 /** how far in from the futon's foot his feet go as he lies down, so his head comes to the pillow (the bar's units) */
@@ -1083,19 +1093,14 @@ const CARRY_LEAN = 0.04, CARRY_RUN_LEAN = 0.1, CARRY_ROCK = 0.5
  * (item 1364) how far out before him it reaches (the world's: its far end and his mittens on it), so: where he first tries stopping to turn
  * square to the staff's doorway, clear of the wall either side of it (past the floor before the door CARRY_TURN of the doorway's leg again,
  * its leg's own line on into the room; carryPlanOf looks further out, and round an arc to it, where the stack's way there isn't clear), and
- * from how far off he waits for the door: right open (its edge left in the doorway is 3 cm further into it at DOOR_OPEN than open, and the
+ * from how far off he has the door open, right open (nine tenths of it, its edge left in the doorway is 3 cm further into it than open, and the
  * stack is all but as wide as what's clear)
  */
-const CARRY_REACH = 1.5, CARRY_TURN = 0.75, CARRY_DOOR_OPEN = 0.99
+const CARRY_REACH = 1.5, CARRY_TURN = 0.75
 /** (item 1366) his folded futon's stack (the world's): how thick, and how long out from him (0.673 with the pillow on it, 0.833 measured:
  * tests/e2e/_held1366.mjs outside git): tipped up about its near top edge going up the stair, and how far the stair rises under it
  * (stairTrip's carryTiltAt) */
 const HELD_THICK = 0.67, HELD_LONG = 0.84
-/** (item 1364) where he stands waiting for the door with his futon, should it not be right open as he comes up: his feet CARRY_REACH and
- * this much more off the door's plane (the world's: 1.67 m), his mittens' tips 17 cm short of it (12 as he stops at a run, still leant
- * in), its panel's face 9 cm before it, in the room; the stack's far end 31 to 35 cm. At 0.1, and on a frame's step past there at a run,
- * they were 1 cm short of the plane: into the panel, still across that side of the doorway at 69% open */
-const CARRY_DOOR_WAIT = 0.17
 /** (item 1343) his morning's beat (game/staff/bossStamina's MorningBeat) at a phase of his: getting up off his futon, to the staff's door, behind
  * it, out of it, tying his tenugui; none: not his morning's */
 function morningBeatOf(bd: BedTrip): MorningBeat | null {
@@ -3028,6 +3033,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   const nightGone = useRef(-1)
   /** (item 1452) how far his hands are drawn in through the bar's gates */
   const gateHold = useRef(gateHands())
+  /** (item 2026) the door to the stair, opened and shut by his own hand as he goes through it (staff/doorRun) */
+  const doorWalk = useRef<DoorWalk | null>(null)
   /** (item 1493) how far he's drawn in through the first gate just now (0 to 1, the spring's), and how fast that's changing */
   const suck = useRef({ at: 0, vel: 0 })
   // (item 1687: how far he's holding himself in as he goes by one stood aside for him by the first gate, his hands in and his waddle held: its
@@ -3036,6 +3043,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   /** (item 1493) walked by the keys: the side of the first gate he took his turn at it from (+1 the kitchen's, -1 the floor's; 0 none); whether
    * he was on a turn at it the frame before (his own way through it, or the keys) */
   const keysTurn = useRef({ side: 0 }), turnHeld = useRef(false)
+  /** (item 2026) the second gate drawn open by his own hand as he comes in by it from the floor (staff/gateWay): how far off his way he's stood for it; and walked by the keys, how
+   * he's coming at it, how far short of its line and where along it he was as he began, when (performance.now(): 0, not at it) */
+  const gateOff = useRef<OffWay>({ x: 0, z: 0 }), keysDraw = useRef({ near: newNearing(0, 0), to: 0, along: 0, at: 0, x: 0, z: 0 })
   /** (item 1950) walked by the keys at what he can't get by, held still at it */
   const keysHeld = useRef(notHeld())
   /** (item 1244) his turn in the bath booked, waited for at his round: where he goes after it, and how long his way up to it takes (the
@@ -3844,6 +3854,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW) || fanHolds(FAN_DUTY, FAN.speed) || careHolds() || lidsHold(), handsIn = fanIn && !cordPull.current && !OWNER_OUT.on, offIn = handsIn && !hoodWaits
     // (item 1366: how far back behind the staff door's pane he is on his way up the stair behind it or down it (its units); not on it: none)
     let stairBack = -Infinity
+    let stairSaid: Said | null = null
     // (item 1366: and his futon in his arms up it: how far into the stair's lean and tip he is (stairWay's carryTilt), none off it)
     let stairCarry = 0
     // (item 1440: and how he hops up it or down it, a hop a tread (stairWay's STAIR_GAIT); leant back with his futon, a heave a tread)
@@ -4221,7 +4232,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       bd.phase = 'go'
       TO_BED.now = false
       BOSS_BODY.bed = 'going'; BOSS_BODY.since = performance.now()
-      STAFF_DOOR_HOLD.until = performance.now() + 1500
       const dir = w.head.clone().sub(w.foot)
       ff.foot.copy(w.foot); ff.yaw = Math.atan2(dir.x, dir.z)
       ff.on = false; ff.unroll = 0; ff.pillow = 0; ff.cover = 0; ff.fold = 0; ff.held = 0; ff.hug = 0
@@ -4401,7 +4411,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         bd.phase = 'up'; bd.door = up.door; bd.upAlone = true
         bd.dressAt = { door: mine(w.door), front: mine(w.doorFront) }
         BOSS_BODY.bed = 'going'; BOSS_BODY.since = performance.now()
-        STAFF_DOOR_HOLD.until = performance.now() + 1500
         BOSS_BED.wayW = up.pts.map((p) => m.parent!.localToWorld(p.clone()))
         setSay({ text: bedLineText(Math.random(), lang), key: Date.now() })
       } else if (w) {
@@ -4610,27 +4619,30 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // (the staff's door slid open for him as he comes to it, going up or coming down (DiningRoom's StaffDoor); item 1287, the owner's
         // 「老闆下班後去 洗澡->睡覺 檢查一下這流程，目前看起來有點怪。然後記得走路動線也得留意，別亂走。」: from two of its doorway's legs off, so it's
         // open before he's there (it was 0.9 off: 95% open as he came to it), and till he's a leg past it)
+        // (item 2026, the owner's 「老闆下來前門就開了，很不合邏輯，請製作開門的動作」: and slid open by itself so, no one there yet, and shut by itself after him. He opens it now and shuts it
+        // behind him, by hand (staff/doorRun): stopped half a step before it, his hand on its pull (from inside, on its edge), drawn, let go of; through it, turned back round and drawn to. His
+        // futon in his arms, its front end put to it and swung along; in through it, an elbow back to its edge)
         const dr = bd.door && bd.door.pts === bd.pts ? bd.door : null
-        const doorAhead = dr ? dr.at - bd.d : NaN
-        // (item 1364: his futon in his arms, from as much further off as it's out before him: at a run the door was 69% open as he came up)
         const futonOn = bd.phase === 'toDress' && ff.on && ff.held >= 1, wsc = m.parent ? m.parent.getWorldScale(CAT_WS).x || 1 : 1
-        const doorFrom = 2 * (dr?.leg ?? 0) + (futonOn ? CARRY_REACH / wsc : 0)
-        // (item 1366: and all the while he's on the stair behind it, up it or down it: it's open as long as he's to be seen there)
-        const onTheStair = !!dr?.stair && (dr.stair === 'up' ? doorAhead < 0 : doorAhead > 0)
-        if ((dr && doorAhead > -dr.leg && doorAhead < doorFrom) || onTheStair || (bd.phase === 'back' && NIGHT_WITH.day === nightGone.current && bd.d < 0.6 && !tr && !ct && !bd.morning)) STAFF_DOOR_HOLD.until = performance.now() + 900
+        const doorMe = GRILL_SCALE * SHOP_ME, doorPer = wsc / doorMe, toPane = dr?.stair ? (dr.at - bd.d) * doorPer : NaN
+        let atDoor: DoorWalk | null = null
+        if (dr?.stair && Math.abs(toPane) < DOOR_FROM + (futonOn ? CARRY_REACH / doorMe : 0)) {
+          DOOR_HOW.hands = futonOn ? 'full' : 'free'; DOOR_HOW.load = futonOn ? CARRY_REACH / doorMe : 0
+          DOOR_HOW.left = (bd.len - bd.d) * doorPer
+          DOOR_HOW.on = null
+          if (dr.stair === 'down' && toPane < 0 && m.parent) {
+            // (where he's off to from there, to turn that way from it)
+            alongPts(bd.pts, Math.min(bd.len, bd.d + 0.5 / doorPer), DOOR_ON).sub(alongPts(bd.pts, bd.d, DOOR_AT))
+            if (DOOR_ON.lengthSq() > 1e-4) DOOR_HOW.on = DOOR_ON.transformDirection(m.parent.matrixWorld).setY(0)
+          }
+          atDoor = doorWalk.current = goThrough(doorWalk.current, 'stair', dr.stair === 'up', m, toPane, wdt, DOOR_HOW)
+        } else if (doorWalk.current) { leaveDoor(doorWalk.current); doorWalk.current = null }
         // (his own pace there; back at a run if the shop's opening without him)
         // (item 1343: and to the staff's door to change and out again, wanted)
         if (bd.phase === 'toDress' && (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since)) bd.rush = true
         bedSpeed = (bd.phase === 'back' && open) || ((bd.phase === 'toDress' || bd.phase === 'fromDress') && bd.rush) ? RUN_SPEED * 0.8 : WALK_SPEED
-        // (item 1287: before it while it's still sliding open, he waits for it (a moment and a half at most: its door not there): down from his
-        // bath he set off from behind it as it began to slide, and went through it a half to four fifths open, its edge across his way)
-        // (item 1364: his futon in his arms, where he waits for it (`carryWait`, on his way: CARRY_DOOR_WAIT), till it's right open; not on
-        // past there, below)
-        const carryWait = futonOn && dr ? dr.at - (CARRY_REACH + CARRY_DOOR_WAIT) / wsc : null
-        if (dr && doorAhead > 0 && (carryWait !== null ? bd.d >= carryWait - 1e-4 && STAFF_DOOR_HOLD.k < CARRY_DOOR_OPEN : doorAhead < dr.leg * DOOR_WAIT && STAFF_DOOR_HOLD.k < DOOR_OPEN)) {
-          if (dr.since < 0) dr.since = performance.now()
-          if (performance.now() - dr.since < 1500) bedSpeed = 0
-        }
+        // (stood at it while he's at it: no further than it lets him, below)
+        if (atDoor && atDoor.hold < 1e-4) bedSpeed = 0
         // (item 1364: and stopped where his way turns in to the doorway, turned square to it there (its leg on to the floor before the door),
         // then on straight in)
         const turnAt = futonOn ? bd.turnAt : undefined
@@ -4733,6 +4745,12 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             turnHold = bd.d + (to - FIRST_GATE.hold) / wsc
           }
         }
+        // (item 2026: the second swings out only: in by it from the floor he stands off its swing, draws it open by hand, a step up to it for that and back again along with it; out by it he eases off for it)
+        let atLeaf: AtGate | null = null
+        if (m.parent && secondLineIn(m.parent, wsc) && crossingAhead(bd.pts, null, SECOND_LINE, bd.d, wsc, TURN_CROSS)) {
+          const at = atGate(1, m, TURN_CROSS.to / GRILL_SCALE, TURN_CROSS.side, wdt, TURN_CROSS.side < 0 ? byLine(s, s.yaw, SECOND_LINE[0], GRILL_SCALE / wsc) : undefined)
+          if (at.hold) { turnHold = Math.min(turnHold, bd.d); atLeaf = at } else if (bedSpeed > 0) bedSpeed *= 1 - at.ease
+        }
         const d0 = bd.d
         // (item 1476: under 0, backing along it to let one by, nowhere to step aside to)
         bd.d = Math.max(0, Math.min(bd.len, bd.d + bedSpeed * wdt))
@@ -4745,11 +4763,14 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         if (futonOn && bd.turnAt !== undefined) bd.d = Math.min(bd.d, bd.turnAt)
         // (item 1733: not on past where he stops before the door, nor past where he turns back to shut it, till he's done there)
         if (gateNow && d0 <= gateNow.dMax + 1e-6) bd.d = Math.min(bd.d, gateNow.dMax)
-        // (item 1364: nor past where he waits for the door with his futon while it's not right open (a moment and a half at most, as above): at
-        // a run a frame's step had taken him 8 cm on past it, his mittens' tips 1 cm short of the door's plane, into its panel still across
-        // that side of the doorway. Only from before there: not held where he is, past it)
-        if (carryWait !== null && dr && d0 <= carryWait + 1e-4 && STAFF_DOOR_HOLD.k < CARRY_DOOR_OPEN && (dr.since < 0 || performance.now() - dr.since < 1500)) bd.d = Math.max(d0, Math.min(bd.d, carryWait))
+        // (item 2026: nor past where he stops before the stair's door, his futon's front end short of it, nor where he turns back to it, till he's done there)
+        if (atDoor) bd.d = Math.min(bd.d, Math.max(d0, d0 + atDoor.hold / doorPer))
         const p = keptThrough(alongPts(bd.pts, bd.d, new THREE.Vector3()), m.parent)
+        const off = gateOff.current, offX = off.x, offZ = off.z
+        if (atLeaf) {
+          standsAt(off, p, SECOND_LINE[0], GRILL_SCALE / wsc, atLeaf)
+          bedSpeed = Math.hypot(off.x - offX, off.z - offZ) / Math.max(dt, 1e-4)
+        } else backOnWay(off, p, GRILL_SCALE / wsc, wdt)
         // (item 1366: on the stair behind the staff's door: as high as he stands there, a hop a tread (his round foot on each), his waddle's
         // steps as far as he goes along, not up)
         if (dr?.stair && m.parent) {
@@ -4759,6 +4780,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             if (loaded) stairGait = STAIR_GAIT.load
             onStair(door, m.parent, p, ON_STAIR, stairGait); stairBack = ON_STAIR.back
             if (stairBack > 0) { p.y = ON_STAIR.y; was.y = p.y }
+            // (item 2026: up it or down it with all of him, a tread at a time; not leant back with his futon)
+            stairSaid = loaded ? null : stairActs(HIS_TREADS, stairBack, dr.stair === 'up', stairGait)
             // (his futon in his arms up it: leant back, it tipped up, as the stair rises under it)
             if (loaded) stairCarry = carryTiltAt(door, stairBack, HELD.near, HELD_LONG)
           }
@@ -4770,7 +4793,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // into the edge as he came up to it, his back as he stepped down off it, 2 to 4.7 cm, as far out as a little over his foot's width)
         const fw = BOSS_BED.frame && m.parent && !(stairBack > 0) ? (daisIn(BOSS_BED.frame, m.parent), floorWay(bd.pts, bd.d)) : -1
         if (fw >= 0) { DAIS_ON.on = true; DAIS_ON.up = fw; DAIS_ON.keys = false }
-        s.x = p.x; s.z = p.z; s.y = Math.max(fw >= 0 ? daisGround(p.x, p.z, 1, fw) : p.y, onHisStep(aisle, p.x, p.z, wsc))
+        // (item 2026: stood to it for its pull, and along with it as he draws it)
+        const stood = atDoor && m.parent ? doorPlace(atDoor, m.parent, DOOR_AT.copy(p)) : p
+        if (atDoor) s.stride += atDoor.slid / wsc
+        s.x = stood.x; s.z = stood.z; s.y = Math.max(fw >= 0 ? daisGround(p.x, p.z, 1, fw) : p.y, onHisStep(aisle, p.x, p.z, wsc))
         // (and stepped off his way for one coming at him, his feet going with it)
         const sidled = m.parent ? stepAsideNow(m.parent, p, giving.current, s, dt) : 0
         if (sidled > 0) { s.stride += sidled; bedSpeed = Math.max(bedSpeed, sidled / Math.max(dt, 1e-4)) }
@@ -4799,6 +4825,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           const ahead = keptThrough(reachAlong(bd.pts, bd.d, bd.turnAt, p, (HELD.near + FUTON.L / 6 * GRILL_SCALE) / wsc, CAT_AHEAD), m.parent)
           if (Math.hypot(ahead.x - p.x, ahead.z - p.z) > 1e-3) onWay(Math.atan2(ahead.x - p.x, ahead.z - p.z), 8)
         }
+        // (item 2026: at the second gate, drawing it open: square to it)
+        else if (atLeaf) turnOn(facesGate(SECOND_LINE[0]))
         // (item 1456: through his own eyes, turned no faster than he's got up to (game/staff/setOff's OWN_EYES: from still to 3.5 a second over a
         // quarter of one), not at 6 from the first frame of it: the view, his eyes out before him, swung 7 cm round a frame with him. And turned
         // to his way a little on ahead of him (OWN_EYES.lead), not where this frame's step took him: into a bend as he comes to it, as one looks
@@ -4812,7 +4840,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         }
         // (item 1733: turned to the door's pull at it, as his hand goes out; turned back to it past it to shut it)
         if (gateNow?.face != null) s.yaw = gateNow.face
-        if (bd.d >= bd.len - 1e-6) {
+        const doorFace = atDoor && m.parent ? doorYaw(atDoor, m.parent) : null
+        if (doorFace !== null) turnOn(doorFace)
+        if (bd.d >= bd.len - 1e-6 && !(atDoor && !doneAtDoor(atDoor))) {
           // (item 1352: up to her with his bath had tonight, in his day's clothes still: into his nightwear on the stair, out of sight, before
           // the room upstairs has him by her (OwnerBeside's figure dressed as he is))
           if (bd.phase === 'up' && !DRESS.yukata && bathedTonight(BATH_NIGHT, OWNER_BATH, minutesNow())) setBossYukata(true)
@@ -4820,7 +4850,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           if (bd.phase === 'up' && bd.upAlone) {
             const k = upFutonOf(livingUpstairs(LODGERS.size))
             if (k >= 0) { bd.phase = 'upstairs'; bd.t = 0; DORM_FUTONS.k = k; DORM_FUTONS.on = true; DORM_FUTONS.at = performance.now(); BOSS_BODY.bed = lieAwake() ? 'laying' : 'asleep'; BOSS_BODY.since = performance.now() }
-            else { bd.upAlone = false; backDown(); TO_BED.now = true; STAFF_DOOR_HOLD.until = performance.now() + 900 }
+            else { bd.upAlone = false; backDown(); TO_BED.now = true }
           } else if (bd.phase === 'up') { bd.phase = 'upstairs'; bd.t = 0; NIGHT_WITH.up = true; NIGHT_WITH.at = performance.now(); BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now() }
           // (item 1244: through the staff's door, up the stair to his bath: the room upstairs has him from here)
           else if (bd.phase === 'bathUp') { bd.phase = 'bathing'; bd.t = 0; BOSS_BATH.up = true; BOSS_BATH.upMin = minutesNow() }
@@ -5083,7 +5113,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           s.x = bd.pts[0].x; s.z = bd.pts[0].z; s.y = bd.pts[0].y; s.yaw = Math.atan2(bd.pts[1].x - bd.pts[0].x, bd.pts[1].z - bd.pts[0].z)
           bd.phase = 'fromDress'
           if (m.parent) BOSS_BED.wayW = bd.pts.map((p) => m.parent!.localToWorld(p.clone()))
-          STAFF_DOOR_HOLD.until = performance.now() + 1500
         } else if (!at) { bd.nightwear = false; bd.rush = false; bd.stow = false; offUp() }
       } else if (bd.phase === 'undressing') {
         // (item 1352: behind the staff's door (item 1391: up the stair behind it, past the opening at its top), out of his clothes and into his nightwear, his
@@ -5093,7 +5122,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         const w = bd.bathW
         if (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since || open || !w) {
           backDown()
-          STAFF_DOOR_HOLD.until = performance.now() + 900
         } else if (bd.t >= changeS(false) && bd.upAlone && upFutonOf(livingUpstairs(LODGERS.size)) >= 0) {
           // (item 1557: changed up the stair behind it: on up to the room's free futon (the room upstairs has him from its head))
           setBossYukata(true)
@@ -5128,7 +5156,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           if (!st.put && !st.back) { st.put = true; TILL_CASH.box = intoSafe(TILL_CASH.box, SHOP_PURSE.cash()) }
           SAFE_TRIP.on = false
           backDown(); bd.safeBack = true
-          STAFF_DOOR_HOLD.until = performance.now() + 900
         } else if (wash && st.put && !BOSS_BED.wanted && st.t >= safeStartS('down', st.walk)) {
           // (item 2015: the washing's hour come by the time he's back at the stair's head: on to it first, he's up there as it is (the clock put on to four with last night's money in his bag still))
           SAFE_TRIP.on = false
@@ -5149,7 +5176,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           V.on = false
           if (V.errand) washTrip(V.errand, V.t - V.left)
           backDown()
-          STAFF_DOOR_HOLD.until = performance.now() + 900
         }
       } else if (bd.phase === 'bathing') {
         // (item 1244: up in the bath (the room upstairs draws him: in, undressed, his soak, his yukata on, out); his turn over, down the stair
@@ -5162,7 +5188,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           BOSS_BATH.up = false; setBossYukata(false)
           if (slot && slot.to > nowB) BATH_NIGHT.slots.delete(OWNER_BATH)
           backDown()
-          STAFF_DOOR_HOLD.until = performance.now() + 900
         } else if (!slot || nowB >= slot.to) {
           if (BOSS_BATH.then === 'her') {
             // (with her for the night: the room upstairs walks him across to her futon from the bath's door)
@@ -5179,7 +5204,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             // (item 1287: from the door's mouth round all that's there to where he stands at its foot (bossBed's `down`), in his yukata)
             downToFuton(w)
             setSay({ text: pick3('啊～洗完澡真舒服。', 'ああ～、いい湯だった。', 'Ahh, that was a good soak.'), key: Date.now() })
-          } else { BOSS_BATH.up = false; backDown(); STAFF_DOOR_HOLD.until = performance.now() + 900 }
+          } else { BOSS_BATH.up = false; backDown() }
         }
       } else if (bd.phase === 'upstairs') {
         // (up there with her: rested as if asleep (App's bossRest); down the stair as she wakes, or wanted, and back the way he came)
@@ -5193,7 +5218,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           // (item 1244: out of his yukata up there before he's down)
           BOSS_BATH.up = false; setBossYukata(false)
           backDown()
-          STAFF_DOOR_HOLD.until = performance.now() + 900
         }
         const futonStays = DORM_FUTONS.on && upFutonOf(livingUpstairs(LODGERS.size)) === DORM_FUTONS.k
         // (item 1635: lying awake up there alone (lieAwake), from when he'd be under its quilt (UP_ABED_S): worked out here whether the room's
@@ -5713,6 +5737,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         if (want !== null && g.k > 0) want += alongWay(want, g.way) * g.k * headingThrough(want, g.way)
       }
       const r = eyes ? driveStep(kk, s.yaw, dt) : driveToward(want, s.yaw, dg, dt)
+      const faced = s.yaw
       s.yaw = r.yaw
       const here = kitchenDeep(m, s.x, s.z)
       const may = (x: number, z: number) => onRound(x, z) || onGate(m, x, z, here) || !!BOSS_BED.clear?.(par.localToWorld(DRIVE_V.set(x, 0, z)))
@@ -5757,6 +5782,23 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           }
           if (!GATE_TURNS[0].by.has(BOSS_TURN_ID) && !GATE_TURNS[0].waits.has(BOSS_TURN_ID)) kt.side = 0
         }
+      }
+      // (item 2026: and at the second, which swings out only, come at from the floor: drawn open by his own hand, a step up to it for that and back again along with it, the keys waiting on it meanwhile)
+      const L1 = GATE_LINES[1], kd = keysDraw.current
+      if (L1) {
+        const b = par.localToWorld(SUCK_B.set(nx, 0, nz)), out = -((b.x - L1.x) * L1.lx + (b.z - L1.z) * L1.lz) / GRILL_SCALE, u = ((b.x - L1.x) * L1.ax + (b.z - L1.z) * L1.az) / GRILL_SCALE
+        const now = performance.now(), on = kd.at > 0 && now - kd.at < 250, coming = comesUp(kd.near, -out, u, dt) && out > 0 && Math.abs(u) * GRILL_SCALE <= L1.half
+        // (how far round from square to it he is; through his own eyes he looks where he will)
+        const square = facesGate(L1), parYaw = Math.atan2(par.matrixWorld.elements[8], par.matrixWorld.elements[10])
+        const at = on || coming ? atGate(1, m, on ? kd.to : out, -1, dt, byLine(b, eyes ? square : faced + parYaw, L1, GRILL_SCALE)) : null
+        if (at?.hold) {
+          if (!on) { kd.to = out; kd.along = u }
+          kd.at = now
+          standsAt(kd, b.set(L1.x + (L1.ax * kd.along - L1.lx * kd.to) * GRILL_SCALE, 0, L1.z + (L1.az * kd.along - L1.lz * kd.to) * GRILL_SCALE), L1, GRILL_SCALE, at)
+          par.worldToLocal(b)
+          nx = b.x; nz = b.z
+          if (!eyes) s.yaw = turnEase(faced, square - parYaw, dt, 8)
+        } else kd.at = 0
       }
       // (item 1950: at what he can't get by, stood still at it)
       if (heldStill(stopped, nx, nz, r.dx || r.dz ? Math.atan2(r.dx, r.dz) : NaN, dt) || still) { nx = stopped.x; nz = stopped.z }
@@ -5863,7 +5905,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       pullPose(p.t, PULL_NOW)
       if (p.cut > 0) {
         const k = 1 - THREE.MathUtils.smoothstep(p.cut, 0, CORD_CUT_S)
-        PULL_NOW.up *= k; PULL_NOW.drawn *= k; PULL_NOW.tall *= k; PULL_NOW.turn *= k; PULL_NOW.look *= k
+        PULL_NOW.up *= k; PULL_NOW.drawn *= k; PULL_NOW.turn *= k; PULL_NOW.look *= k
         PULL_NOW.held = false; PULL_NOW.done = p.cut >= CORD_CUT_S
       } else if (!p.clicked && p.t >= PULL_CLICK) {
         p.clicked = true
@@ -6164,8 +6206,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const futonIn = bedOn && ff.on && ff.held > 0
     const [jw, jh] = futonIn ? [1, 1] : jelly((performance.now() - BOSS_FACE.at) / 1000), wide = (2 - squash) * (1 + (jw - 1) * (1 - firm) * loose)
     b.scale.set(wide, squash * (1 + (jh - 1) * (1 - firm)), wide)
-    // (item 1836: a dip at the knees, up on his toes to the hood's cord, and down with it as he draws it)
-    if (act === 'cord') { b.scale.y *= 1 + PULL_NOW.tall; b.scale.x = b.scale.z = wide * (1 - PULL_NOW.tall * 0.5) }
     // (item 1225: bent a little to his cook table reaching out over it for the plate or putting it back; walked with upright; item 1430: and
     // over the door's steps as upright without it, called in before he's got to it: leant in, his front's in the step before him)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && ((!!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) || onSteps > 0)
@@ -6474,7 +6514,12 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     ACTS_NOW.tongs = ts.at === 'hand' && !ts.move
     ACTS_NOW.feels = showing
     ACTS_NOW.fanning = fs.at === 'hand' && !fs.move
+    // (item 2026: at a door, his hand on it; up the stair and down it; over the cat with its supper; up to the hood's cord; at his phone)
+    ACTS_NOW.said = bedOn ? doorWalk.current?.act ?? stairSaid ?? (bd.phase === 'cat' && catTrip.current && crouchOf(catTrip.current.t, catTrip.current.order) > 0.6 ? FEEDS : null)
+      : act === 'cord' && cordPull.current && !cordPull.current.cut ? pullActs(cordPull.current.t)
+        : act === 'phone' && cell.k > 0.5 && !cell.laid ? (cell.does.ear > 0.5 ? CALLS : SWIPES) : null
     const a = bossActs(acts, act, ACTS_NOW, edit ? 0 : dt), rest = acts.rest.id, acted = !atEase(acts.player)
+    if (bedOn) unbent(ACTS_NOW.said?.id, a)
     if (acted && !ownEyes()) {
       layBodyActing(a, b, null)
       actLeant.current += a.nod + a.bend * 0.6
@@ -6908,6 +6953,18 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       k.r.subVectors(parts.handR.position, k.r); k.l.subVectors(parts.handL.position, k.l)
       k.on = true
     }
+    // (item 2026: his hand on the stair's door, where it has it this frame: his own right hangs at his -x)
+    const onDoor = bedOn ? doorWalk.current : null
+    if (onDoor && onDoor.grip > 0 && parts.handR && parts.handL) {
+      palm.current ??= drawnCentre(root, parts.handR)
+      palmL.current ??= drawnCentre(root, parts.handL)
+      const his = (REST.R.x < 0) === (onDoor.side > 0)
+      DOOR_PIN.at.copy(onDoor.at); DOOR_PIN.k = onDoor.grip; DOOR_PIN.palm = his ? palm.current : palmL.current; DOOR_PIN.into = onDoor.into
+      pinHand(his ? parts.handR : parts.handL, DOOR_PIN)
+    }
+    // (and on the second gate's leaf as he draws it open: roasting/barGate has where)
+    const leafPin = onDoor ? undefined : (m.userData.pin as Pin | undefined)
+    if (leafPin && leafPin.k > 0) pinHand((leafPin.side > 0) === (REST.R.x > 0) ? parts.handR : parts.handL, leafPin)
     // (item 1233: the cloth on the board under his hand as he wipes it down (where his rounds have his hand going), its long side along the
     // board's, turned a little to and fro as it goes round; left lying there folded after, till the shop opens or something's put on it)
     // (item 1238: wiped as the shop's shut up too, the night's leaving (`open` true all through it): it was taken away with the shop open, his
@@ -7016,8 +7073,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // ---- (item 2012) his hands no further off than a short arm goes, his body after them; what's in them below, where they are now
     // (at the fire one hand's out over it, the other as he holds it before his chest: that's no reason to stay back)
     short.own[0] = grill && !moving && (tongsAim || act === 'dab' || act === 'tongs')
+    short.into = (onDoor?.grip ?? 0) > 0 ? onDoor!.into : leafPin?.into ?? null
     HIS_NOTCH.x = s.x; HIS_NOTCH.z = s.z; HIS_NOTCH.yaw = s.yaw
-    applyReach(short, dt, bedOn && (trip?.gate?.hand ?? 0) > 0.02 ? AT_THE_DOOR : atCounter ? SAT : (OWN_POSES.has(act) && !tillHands) || Math.abs(b.rotation.x) > 0.9 || onQuilt > 0 ? POSED : moving ? CARRYING : grill && !bedOn ? (act === 'cord' || act === 'lids' ? OVER_THE_LEDGE : AT_THE_FIRE) : AT_WORK)
+    applyReach(short, dt, (onDoor?.grip ?? 0) > 0 || (leafPin?.k ?? 0) > 0 ? AT_THE_DOOR : bedOn && (trip?.gate?.hand ?? 0) > 0.02 ? AT_THE_DOOR : atCounter ? SAT : (OWN_POSES.has(act) && !tillHands) || Math.abs(b.rotation.x) > 0.9 || onQuilt > 0 ? POSED : moving ? CARRYING : grill && !bedOn ? (act === 'cord' || act === 'lids' ? OVER_THE_LEDGE : AT_THE_FIRE) : AT_WORK)
     // (item 1213: his bag and the money in his hand at the till, where his palms now are; item 2012: as what he carries and seasons with is, his arm no longer than it is)
     tillHeld(tr, tillHands, s.yaw)
     if (grill && !fs.move) carriedAt()

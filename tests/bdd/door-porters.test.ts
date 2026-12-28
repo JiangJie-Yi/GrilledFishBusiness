@@ -17,7 +17,9 @@ import { GATE_TURNS, gateGo, gatesLeft } from '@/game/staff/gateTurn'
 import { narrowGo, narrowStand, NARROW_TURNS } from '@/game/staff/narrowTurn'
 import { LANTERN_WALKER, STONE_CANDLE } from '@/shops/grill/guestbar/candleParts'
 import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
-import { comersIn, holdAt, newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Walk } from '@/shops/grill/guestbar/courierWalk'
+import { byFront, comersIn, holdAt, newWalk, offHisFeet, stoodAt, stoodBy, walkedAll, walkOn, type Walk } from '@/shops/grill/guestbar/courierWalk'
+import { DOORS, SHOP_ME } from '@/game/world/doorHands'
+import { DOOR_LOG, leaveDoor, LIVE, runFront, workingDoor, type DoorWalk } from '@/shops/grill/staff/doorRun'
 import { YARD_PLACE } from '@/shops/grill/guestbar/yardPlace'
 import { SIGNING, SIGNS } from '@/shops/grill/guestbar/vanNow'
 import { downBy, ON_ORDER, signBy } from '@/shops/grill/stock/onOrder'
@@ -31,6 +33,16 @@ const PTS = [P(-4.35, 5.1), P(-3.79, 4.95), P(BEFORE.driver.x, BEFORE.driver.z),
 const SPOTS = [P(-3.36, -5.3), P(-3.71, -5.3), P(-3.36, -5.07), P(-3.71, -5.07)], HOME = P(-3.5, -4.62)
 const FOOD = { Salmon: 40, Aji: 40, Saury: 40, Rice: 40, Chicken: 40, 'season:salt': 30 }, DRINKS = { 'drink:beer': 48, 'drink:cola': 24, 'drink:tea': 24 }
 
+/** (item 2026) the front door as the shop runs it (its line and its middle from the way in: bar's DOOR_LANE), opened and shut by whoever goes through it; how often anyone's been in the way of its leaf as they
+ * went by it, how often it's gone by nobody's hand */
+const LEAF = { x: 1.305, z: 3.867, into: 0, nobody: 0 }, V = new THREE.Vector3()
+/** one of them drawn where his trip has him (the floor's frame), and whether that's in the leaf */
+function drawn(frame: THREE.Object3D, o: THREE.Object3D, p: THREE.Vector3) {
+  frame.localToWorld(o.position.copy(p)); o.updateMatrixWorld(true)
+  const d = DOORS.front, l = LIVE.front
+  l.root!.worldToLocal(V.copy(o.position))
+  if (Math.abs(V.x) < 0.12 && -d.leaf / 2 + d.run * l.leaf.k - (V.z * d.opens - 0.2) < 0) LEAF.into++
+}
 /** (a clock of its own for each run, later than the last one's: who was last in the lane, the aisle, on the step, is told by the time) */
 let clock0 = 0
 /** the shop as they're run in it: the clock (ms) in `at`, what's on order `all`; put back as it was after */
@@ -42,13 +54,18 @@ function inTheShop<X>(all: Order[], go: (w: { at: (ms?: number) => number; frame
   BOSS_BODY.bed = 'off'; SHOP.open = false; YARD_PLACE.ground = [-4.7, 3.9, 2.87, 6.4]
   try {
     const scene = new THREE.Scene(), frame = new THREE.Group(), slots = Array.from({ length: 24 }, () => new THREE.Object3D())
+    const leaf = new THREE.Group(), l = LIVE.front
+    leaf.position.set(LEAF.x, 0, LEAF.z); leaf.rotation.y = Math.PI / 2; leaf.scale.setScalar(SHOP_ME); frame.add(leaf)
     frame.scale.setScalar(SCALE); scene.add(frame); scene.updateMatrixWorld(true)
+    Object.assign(l, { root: leaf, out: -1, kept: false, frame: 0, held: false, alone: 0, back: null, since: 0 }); l.at.length = 0; Object.assign(l.leaf, { k: 0, v: 0, to: null, knock: 0, end: 0 })
+    DOOR_LOG.on = true; DOOR_LOG.rows.length = 0; LEAF.into = LEAF.nobody = 0
     DOOR.scene = { frame, counters: [], way: () => ({ pts: PTS, front: 2, far: 4, door: 6, cut: 8, sign: P(0.9, 1.6), lane: 16, gate: P(-4, -4.2), back: -4.4, spots: SPOTS, stands: SPOTS.map((s) => P(s.x, s.z + 0.4)) }), room: () => true, under: () => 0, float: () => {} } as unknown as typeof DOOR.scene
     DOOR.cargo = { root: new THREE.Group(), slots, show: () => {} } as unknown as typeof DOOR.cargo
     ON_ORDER.orders = { next: all.length + 1, list: all }
     const put = (o: Order) => { const at = placesFor(ON_ORDER.orders.list, o)!; lotsOf(o.boxes).forEach((ks, i) => downBy(o.id, ks, at[i])) }
-    return go({ at: (ms) => (ms === undefined ? t : (t += ms)), frame, put })
+    return go({ at: (ms) => { if (ms !== undefined) { if (ms < 100) runFront(leaf, -1, false, false, true, ms / 1000); t += ms } return t }, frame, put })
   } finally {
+    LEAF.nobody = DOOR_LOG.rows.filter((r) => r.what.includes('nobody')).length; DOOR_LOG.on = false; LIVE.front.root = null; LIVE.front.at.length = 0
     performance.now = clock; doc.document = had; BOSS_BODY.bed = wasBed; SHOP.open = wasOpen; YARD_PLACE.ground = wasGround
     DOOR.scene = null; DOOR.cargo = null; SIGNING.ask = null; DOOR.held.clear(); DOOR.slots.clear(); DOOR.floor.length = 0; DOOR.stepAt = DOOR.standAt = -1e9; ON_ORDER.orders = { next: 1, list: [] }
   }
@@ -58,12 +75,12 @@ const HANDS = (t: number, stock: boolean, owner: boolean, part = false) => {
   ON_ORDER.seenAt = t; DOOR.stock = { in: stock, free: true, rest: false }; DOOR.stockAt = t; DOOR.ownerFree = owner; DOOR.ownerAt = t; DOOR.part = { in: part, free: part }; DOOR.partAt = t
 }
 
-type Run = { near: number; at: string; left: number; seconds: number; inside: number; signedBy: string | undefined; met: number; stands: number }
+type Run = { near: number; at: string; left: number; seconds: number; inside: number; signedBy: string | undefined; met: number; stands: number; open: number }
 /** those of them at it from the first, a second lot to be signed for as they carry the first in; how near any two ever came to each other, and how it ended (item 2029: `part`, a part-timer; `after`,
  * the stock keeper in only so many seconds later; `open`, the doors open) */
 function runIt(who: readonly Porter[], { after = 0, open = false }: { after?: number; open?: boolean } = {}): Run {
   const all: Order[] = [order(1, 'food', FOOD), order(2, 'drinks', DRINKS)]
-  return inTheShop(all, ({ at: clock, put }) => {
+  return inTheShop(all, ({ at: clock, frame, put }) => {
     put(all[0]); signBy(1, 'driver')
     const trips: Partial<Record<Porter, PortTrip>> = {}, figure = { owner: new THREE.Group(), stock: new THREE.Group(), part: new THREE.Group() }
     let near = 9, at = '', inside = 0, down = false, signedBy: string | undefined, seconds = 0, met = 0, stood = 0, stands = 0
@@ -85,7 +102,7 @@ function runIt(who: readonly Porter[], { after = 0, open = false }: { after?: nu
       if (who.includes('owner') && !trips.owner && portWanted('owner') && roomOut(t, 'owner')) trips.owner = newPort('owner', 'the-owner', P(IN_BY.x, IN_BY.z), 0, IN_BY.i, null)
       if (who.includes('part') && !trips.part && portWanted('part') && roomOut(t, 'part')) trips.part = newPort('part', 'the-part-timer', P(IN_BY.x, IN_BY.z), 0, IN_BY.i, null)
       if (who.includes('stock') && seconds >= after && !trips.stock && portWanted('stock')) trips.stock = newPort('stock', 'the-stock-keeper', HOME.clone(), 0, 17.5, { p: HOME.clone(), i: 17.5 })
-      for (const w of who) if (trips[w] && !portStep(trips[w]!, figure[w], 1 / 60, t)) trips[w] = undefined
+      for (const w of who) if (trips[w]) { if (!portStep(trips[w]!, figure[w], 1 / 60, t)) trips[w] = undefined; else drawn(frame, figure[w], trips[w]!.at) }
       const all3 = [trips.owner, trips.part, trips.stock].filter((x): x is PortTrip => !!x)
       for (const [n, a] of all3.entries()) for (const b of all3.slice(n + 1)) {
         const d = Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z)
@@ -97,7 +114,8 @@ function runIt(who: readonly Porter[], { after = 0, open = false }: { after?: nu
       drawDoor(1 / 60, null)
       if (!ON_ORDER.orders.list.length && !all3.length && !DOOR.floor.length) break
     }
-    return { near, at, left: ON_ORDER.orders.list.length + DOOR.held.size + DOOR.floor.length, seconds, inside, signedBy, met, stands }
+    for (let i = 0; i < 60; i++) clock(1000 / 60)
+    return { near, at, left: ON_ORDER.orders.list.length + DOOR.held.size + DOOR.floor.length, seconds, inside, signedBy, met, stands, open: LIVE.front.leaf.k }
   })
 }
 const pathLen = (way: THREE.Vector3[]) => way.slice(1).reduce((s, p, i) => s + p.distanceTo(way[i]), 0)
@@ -168,6 +186,7 @@ function fromTheFloor(others: readonly Porter[], { open = true, from = 0, call =
       for (const k of ['owner', 'stock'] as const) {
         if (trips[k] && !portStep(trips[k]!, figure[k], STEP, t)) trips[k] = undefined
         const T = trips[k]
+        if (T) drawn(frame, figure[k], T.at)
         if (T) meet(T.at, `${T.who} ${T.phase}>${T.aim}`)
       }
       if (boss.d > 0 ? !boss.back : seconds >= lamp && !byLantern() && (asked || !carrying())) lampRound()
@@ -208,6 +227,7 @@ function alongTheAisle(who: readonly Porter[], every: number) {
       for (const k of who) {
         if (trips[k] && !portStep(trips[k]!, figure[k], 1 / 60, t)) trips[k] = undefined
         const T = trips[k], d = T ? Math.hypot(T.at.x - she.p.x, T.at.z - she.p.z) : 9
+        if (T) drawn(frame, figure[k], T.at)
         if (T && d < near && T.at.z < 1.3 && T.at.z > -2 && she.p.z < 1.3 && she.p.z > -2) { near = d; at = `${T.who} ${T.phase}>${T.aim} (${T.at.x.toFixed(2)}, ${T.at.z.toFixed(2)}) / she (${she.p.x.toFixed(2)}, ${she.p.z.toFixed(2)}) ${seconds.toFixed(1)} s` }
       }
       drawDoor(1 / 60, null)
@@ -223,12 +243,13 @@ function throughTheDoor() {
   return inTheShop(all, ({ at: clock, frame, put }) => {
     put(all[0]); signBy(1, 'driver')
     let T: PortTrip | undefined, near = 9, at = '', seconds = 0, k: Walk | null = null, from = 0, him = P(MEET.till.x, MEET.till.z), rounds = 0, there = true
-    const fig = new THREE.Group(), out = new THREE.Vector3(), room = () => true
+    const fig = new THREE.Group(), his = new THREE.Group(), out = new THREE.Vector3(), room = () => true
+    let front: DoorWalk | null = null
     for (let i = 0; i < 60 * 150 && ON_ORDER.orders.list.length; i++) {
       const t = clock(1000 / 60); seconds += 1 / 60
       HANDS(t, true, false)
       if (!T && portWanted('stock')) T = newPort('stock', 'the-stock-keeper', HOME.clone(), 0, 17.5, { p: HOME.clone(), i: 17.5 })
-      if (T && !portStep(T, fig, 1 / 60, t)) T = undefined
+      if (T) { if (!portStep(T, fig, 1 / 60, t)) T = undefined; else drawn(frame, fig, T.at) }
       // (out from the till to his truck, and in to it again from the stacks a while after, over and over: at every point of the other's way there's a go of it)
       from += 1 / 60
       if (!k && from > 1.3) {
@@ -236,14 +257,15 @@ function throughTheDoor() {
         else if (standMine('driver')) { there = true; him = P(0.23, COL.stand); k = newWalk([him.clone(), P(0.96, 4.92), P(1.25, 4.41), P(1.23, 3.76), P(1.17, 3.61), P(1.17, 3.01), P(MEET.till.x, MEET.till.z)], 1.9, [holdAt(0, 6, () => !stepMine('driver', false))], [3, 5]) }
       }
       if (k) {
-        walkOn(k, 'driver', 1 / 60, frame, room, out); him = out.clone()
-        if (k.v > 0.05 && onStep(him.z)) stepMine('driver', !(rounds % 2))
+        front = byFront(front, k, his, frame, 1 / 60, { hands: 'free', back: rounds % 2 === 1 })
+        walkOn(k, 'driver', 1 / 60, frame, room, out); him = out.clone(); stoodBy(front, frame, him); drawn(frame, his, him)
+        if ((k.v > 0.05 || workingDoor(front)) && onStep(him.z)) stepMine('driver', !(rounds % 2))
         if (onStand(him.x, him.z)) standMine('driver')
         if (walkedAll(k)) { k = null; from = 0; if (!(rounds++ % 2)) { offHisFeet('driver'); there = false } }
       } else if (there) stoodAt('driver', frame, him.x, him.z)
       if (T && there) { const d = Math.hypot(T.at.x - him.x, T.at.z - him.z); if (d < near) { near = d; at = `${T.phase}>${T.aim}${T.load?.up ? ' boxes' : ''} (${T.at.x.toFixed(2)}, ${T.at.z.toFixed(2)}) / (${him.x.toFixed(2)}, ${him.z.toFixed(2)})` } }
     }
-    offHisFeet('driver')
+    offHisFeet('driver'); leaveDoor(front)
     return { near, at, seconds, rounds, left: ON_ORDER.orders.list.length }
   })
 }
@@ -258,6 +280,7 @@ feature('一起把門口的貨搬進倉庫（第 1999 項）', () => {
     and('全部進倉庫，沒有漏掉的，也沒有還佔著的', (w) => { expect((w.run as Run).left).toBe(0) })
     and('第二台車簽的是老闆的名字', (w) => { expect((w.run as Run).signedBy).toBe('owner') })
     and('五疊在一分半鐘的時鐘裡搬完', (w) => { expect((w.run as Run).seconds).toBeLessThan(90) })
+    and('門由他們的手（抱著箱子就用箱子前緣）開，沒有自己開關，沒有人穿過門扇，搬完門是關上的（第 2026 項）', (w) => { expect([LEAF.nobody, LEAF.into]).toEqual([0, 0]); expect((w.run as Run).open).toBeLessThan(0.02) })
   })
   // (item 2029, the owner's 「工讀生多半是打雜(打掃、洗碗、搬貨)」)
   scenario('工讀生跟倉儲一起搬，營業中也一樣', ({ when, then, and }) => {
@@ -318,25 +341,26 @@ feature('一起把門口的貨搬進倉庫（第 1999 項）', () => {
   })
   scenario('只有老闆一個人在，也搬得完', ({ when, then }) => {
     when('老闆自己來', (w) => { w.run = runIt(['owner']) })
-    then('全部進倉庫', (w) => { expect((w.run as Run).left).toBe(0); expect((w.run as Run).seconds).toBeLessThan(110) })
+    then('全部進倉庫，門也是他自己開、自己關的', (w) => { expect((w.run as Run).left).toBe(0); expect((w.run as Run).seconds).toBeLessThan(110); expect([LEAF.nobody, LEAF.into]).toEqual([0, 0]); expect((w.run as Run).open).toBeLessThan(0.02) })
   })
   // (the stock keeper out with his arms full as the driver came in from the till: 0.03 apart in the doorway)
   scenario('掌櫃在收銀台簽收：送貨員進出門口，跟抱著貨的倉儲不會在門口撞上', ({ when, then, and }) => {
     when('送貨員一趟一趟進出，倉儲照樣搬', (w) => { w.run = throughTheDoor() })
     then('門口一次只走一個方向，兩人沒有疊在一起', (w) => { const r = w.run as ReturnType<typeof throughTheDoor>; expect(r.rounds).toBeGreaterThan(4); expect(r.near, r.at).toBeGreaterThan(BODY) })
+    and('誰都沒有穿過門扇，門也沒有自己開關', () => { expect([LEAF.nobody, LEAF.into]).toEqual([0, 0]) })
     and('貨還是全部搬得進去', (w) => { const r = w.run as ReturnType<typeof throughTheDoor>; expect(r.left).toBe(0); expect(r.seconds).toBeLessThan(120) })
   })
   scenario('倉儲來上班，門口有簽好的貨：順手抱一疊進去', ({ then, and }) => {
     const comes = (o: { signed: boolean; open: boolean }) => {
       const all = [order(1, 'drinks', DRINKS)], lots = lotsOf(all[0].boxes).length
-      return inTheShop(all, ({ at: clock, put }) => {
+      return inTheShop(all, ({ at: clock, frame, put }) => {
         put(all[0]); if (o.signed) signBy(1, 'owner'); SHOP.open = o.open
         HANDS(clock(), false, false)
         let T = portAsHeComes('the-stock-keeper', { p: HOME.clone(), i: 17.5 })
         const came = T ? T.at.clone() : null, fig = new THREE.Group()
         let up = 0, seconds = 0
-        for (let i = 0; T && i < 60 * 40; i++) { const t = clock(1000 / 60); seconds += 1 / 60; HANDS(t, true, false); if (!portStep(T, fig, 1 / 60, t)) T = null; else if (T.load?.up) up ||= T.at.z }
-        return { came, up, seconds, left: ON_ORDER.orders.list.length, lots }
+        for (let i = 0; T && i < 60 * 40; i++) { const t = clock(1000 / 60); seconds += 1 / 60; HANDS(t, true, false); if (!portStep(T, fig, 1 / 60, t)) T = null; else { drawn(frame, fig, T.at); if (T.load?.up) up ||= T.at.z } }
+        return { came, up, seconds, left: ON_ORDER.orders.list.length, lots, shoved: DOOR_LOG.rows.find((x) => x.what.startsWith('open'))?.what }
       })
     }
     then('他從人行道走過來，先到貨堆，一路抱進倉庫；剩下的接著搬完', () => {
@@ -344,6 +368,7 @@ feature('一起把門口的貨搬進倉庫（第 1999 項）', () => {
       expect(r.came!.z).toBeGreaterThan(4.6); expect(r.came!.x).toBeGreaterThan(2); expect(r.up).toBeGreaterThan(4.6)
       expect(r.left).toBe(0); expect(r.seconds).toBeLessThan(32)
     })
+    and('門還關著，他兩手抱著箱子：用箱子前緣頂開，不是門自己開（第 2026 項）', () => { expect(comes({ signed: true, open: false }).shoved).toBe('open in hand'); expect([LEAF.nobody, LEAF.into]).toEqual([0, 0]) })
     and('還沒簽收、或已經開店，就照平常進店上班', () => { expect(comes({ signed: false, open: false }).came).toBeNull(); expect(comes({ signed: true, open: true }).came).toBeNull() })
   })
   scenario('老闆空著手要出來搬，送貨員請他簽名：先去簽', ({ then, and }) => {

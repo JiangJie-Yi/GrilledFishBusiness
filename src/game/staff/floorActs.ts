@@ -3,6 +3,7 @@
 // with it onto the bar, their eyes up at whoever it's for and a small bow as they step back; a place's plates taken up with their back in it; down over the
 // keys and up at whoever's paying. What each looks like is crewMotions' (`serve`, `clear`, `till`). Pure numbers, one of these a server.
 import { RUNG_K } from '@/game/money/invoice'
+import { CHANGE_SLIP_STEPS, CHANGE_STEPS, trayBeats } from '@/game/money/till'
 import { SET, TAKEN, timedTo, type Said } from './crewActs'
 import { BUNCH } from './skewerBunch'
 
@@ -47,3 +48,17 @@ export function ringsUp(u: number): Said | null {
   RINGS.t = u / RINGS_TO
   return RINGS
 }
+const GIVES: Said = { id: 'change', t: 0, free: 0, freeL: 0 }
+/** (item 2026) and their change, `u` on in a payment in cash (`slip`: with the invoice printed on paper, torn off and handed over with it): out of the drawer, over to the tray and laid on it
+ * (till's `change` beat: there at 0.72 of it, or 0.83 with the slip; `change` has them there at 0.72), up at whoever's paying */
+export function givesChange(u: number, slip: boolean): Said | null {
+  for (const [beat, from, to] of trayBeats(slip)) if (beat === 'change') {
+    if (!(u >= from) || u >= to) return null
+    const k = (u - from) / (to - from)
+    GIVES.t = slip ? timedTo(LAID, k, CHANGE_SLIP_STEPS.laid, 1) : timedTo(LAID, k, CHANGE_STEPS.laid, 1)
+    return GIVES
+  }
+  return null
+}
+/** where in `change` it's laid in the tray */
+export const LAID = 0.72

@@ -3,17 +3,24 @@
 // first goes by who was hired, or came into the scene, when. Put there by one of them only, it was where the other left it whenever that came
 // later: the third cook's hand was 24 cm off the irons through a whole round (48 at the most), measured in the shop (2026-12-22). So both do it.
 import * as THREE from 'three'
+import { reachArm } from './sleeves'
 
 /** a figure's hand on something (its walker's userData.pins): the one at its +x (1) or its -x (-1); where that is now, in the world; how far it's
- * taken there of the way from where the figure has it (0..1); and, for a hand whose bone isn't in it (the owner's), its middle in its bone's frame */
-export type Pin = { side: 1 | -1; at: THREE.Vector3; k: number; palm: THREE.Vector3 | null }
+ * taken there of the way from where the figure has it (0..1); and, for a hand whose bone isn't in it (the owner's), its middle in its bone's frame;
+ * `now` (item 2026): has `at` where it is for them as they're stood just then (walked on since: a hand held to where it had been was out behind them); `into`: the way into what it's on, if that's
+ * something upright before them (a door's leaf; the world's, flat, length 1): their body goes along that for it, never into it (./bodyReach); `arm`: their arm's out to it too (a door's: their
+ * sleeve by itself only swings half way up to a hand, and the mitten was on the pull with no arm to it) */
+export type Pin = { side: 1 | -1; at: THREE.Vector3; k: number; palm: THREE.Vector3 | null; now?: () => void; into?: THREE.Vector3 | null; arm?: boolean }
 const V = new THREE.Vector3(), PALM = new THREE.Vector3()
 
 /** the hand put there: by the figure, last of all it does in its frame; by whoever moves the thing, as soon as it has */
 export function pinHand(hand: THREE.Object3D | null | undefined, p: Pin) {
   const up = hand?.parent
   if (!hand || !up || p.k <= 0) return
+  p.now?.()
   up.worldToLocal(V.copy(p.at))
   if (p.palm) V.sub(PALM.copy(p.palm).multiply(hand.scale).applyQuaternion(hand.quaternion))
   hand.position.lerp(V, p.k)
+  // (whoever's figure it is has their arms back as they were first thing in each frame)
+  if (p.arm) reachArm(hand, Math.max((hand.userData.armOut as number | undefined) ?? 0, p.k))
 }

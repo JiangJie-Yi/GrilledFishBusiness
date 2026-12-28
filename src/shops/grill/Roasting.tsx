@@ -134,7 +134,7 @@ import { tipIn } from '@/data/tipText'
 import { bestStage, PAIRING, PAIRING_DEFAULT, stageOf as seasonStage, timingLoss } from '@/game/kitchen/taste'
 import type { Step } from '@/game/types'
 import { CRATE, DECOR, Decor, backToCrate, liftFromCrate, takeFromCrate, type Held } from '@/shops/grill/decor/Decor'
-import { BOARD, COAL_BRIDGE, COAL_ROUND, COAL_STICKS, IRONS, SAKE, SAKE_AT, SAKE_MIN, SAKE_SEATS, SAKE_TASTED, SOUP, SOUP_SEATS, SHRINE_FLOWERS, WC_GRUMBLE, TAKEOUT, TAKEOUT_NIGHT, RIDERS, GUEST_BILLS, TAKEOUT_SPOT, SERVE_COUNTER, barToFire, BENCH, BENCH_SEATS, BENCH_WAIT, PULLED } from './bar'
+import { BENCH_COMING, BOARD, COAL_BRIDGE, COAL_ROUND, COAL_STICKS, IRONS, SAKE, SAKE_AT, SAKE_MIN, SAKE_SEATS, SAKE_TASTED, SOUP, SOUP_SEATS, SHRINE_FLOWERS, WC_GRUMBLE, TAKEOUT, TAKEOUT_NIGHT, RIDERS, GUEST_BILLS, TAKEOUT_SPOT, SERVE_COUNTER, barToFire, BENCH, BENCH_SEATS, BENCH_WAIT, PULLED } from './bar'
 import { coalCatch, fireAmbience } from '@/shops/grill/sounds/fireAmbience'
 import { panOf } from '@/scene/interact/sfx'
 import { tl } from '@/data/i18n'
@@ -3585,7 +3585,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         }
       }
       // (item 1550: the first in line asleep there woken first (guestbar/benchLife), and called once they're up, a round or two on)
-      if (seat !== undefined && BENCH.ids.length && onOrder && !SHOP.closing && !LAST_CALL.on && !wakeFirst(BENCH.ids[0], performance.now())) {
+      // (item 2026: nor till they're in at the door)
+      if (seat !== undefined && BENCH.ids.length && onOrder && !SHOP.closing && !LAST_CALL.on && !BENCH_COMING.has(BENCH.ids[0]) && !wakeFirst(BENCH.ids[0], performance.now())) {
         const id = BENCH.ids.shift()!
         BENCH.since.delete(id)
         const want = Math.max(1, wantOf(flow.current, Math.random(), Math.random())) + (LATE.on && Math.random() < LATE_MORE ? 1 : 0)

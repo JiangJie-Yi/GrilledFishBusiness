@@ -11,6 +11,8 @@ import { SHOWS_AT, mayTalk } from '@/game/staff/friction'
 import { sceneFor, threeScene } from '@/game/staff/heartScenes'
 import { MEDIATE_AT, crossLook } from '@/game/staff/heartPoses'
 import { CANDIDATES } from '@/game/staff/hiring'
+import type { Said } from '@/game/staff/crewActs'
+import type { Pin } from '@/scene/people/pinnedHand'
 import { dormDoing, lightsOut, type SitsUp } from '@/game/staff/dormLife'
 import type { GameId } from '@/data/dormGames'
 import { matchAt, newMatch, type Match } from '@/game/staff/dormGame'
@@ -37,6 +39,8 @@ import { WASH, washHours } from './washNow'
 
 /** what a figure up here is told (its group's userData, StaffFigure's job): how they hold themselves, their face; and their body, told back, for what's in their hands */
 export type HomeJob = { home: HomePose | null; homeBody?: THREE.Object3D; face?: HomeFace
+  /** (item 2026) at the bathroom's door: what they do with it, their hand on its pull */
+  act?: Said; pin?: Pin
   /** (item 2012) how far their body may go after their hands, as they're stood, sat or lying (game/staff/shortArm) */ homeRoom?: Room }
 /** a pose as it's drawn: eased from the one before (`from`) as what they're at changes (`key`) */
 type Drawn = { pose: HomePose; from: HomePose; to: HomePose; key: string; at: number }

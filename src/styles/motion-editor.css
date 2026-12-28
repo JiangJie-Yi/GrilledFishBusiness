@@ -1,6 +1,6 @@
 /* ---- developer mode's motion editor (editor/MotionEditor.tsx, item 1828): along the foot of the screen between the two panels, in their grey. The
-   motions down its left, their curves in the middle (each group in the colour of the dot it's taken hold of by on the figure), the point
-   picked at its right */
+   motion's curves (each group in the colour of the dot it's taken hold of by on the figure); at its right the whole of it (how fast, how big, where
+   its hand goes) and the point picked. Which motion: the character panel's own page of them, beside its expressions (MotionList, item 2026) */
 .mo-dock {
   position: fixed; left: 386px; right: 388px; bottom: 14px; z-index: 9998; height: 396px; max-height: calc(100vh - 120px); display: flex; flex-direction: column; overflow: hidden;
   background: #303030; color: #d6d6d6; border: 1px solid #1c1c1c; border-radius: 6px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
@@ -19,21 +19,12 @@ body.be-tool .mo-dock { left: calc(var(--bt-left) + 12px); right: calc(var(--bt-
 .mo-rates button { height: 26px; min-width: 28px; padding: 0 7px; border: 0; background: #3c3c3c; color: #cfcfcf; }
 .mo-rates button:hover { background: #4a4a4a; }
 .mo-rates button.is-on { background: #5d5d5d; color: #fff; }
-.mo-long { display: flex; align-items: center; gap: 6px; color: #a8a8a8; }
-.mo-long input { width: 52px; height: 24px; padding: 0 4px 0 7px; border: 1px solid #1c1c1c; border-radius: 4px; background: #232323; color: #f0f0f0; font: inherit; font-variant-numeric: tabular-nums; }
-/* (the motions' names longer in Japanese and English (item 1839), so their column's wider) */
-.mo-body { --list: 92px; flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / var(--list) minmax(0, 1fr) 158px; }
-.mo-body:not(:lang(zh)) { --list: 106px; }
-.mo-list { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #555 transparent; padding: 0 6px 8px; background: #282828; border-right: 1px solid #1c1c1c; }
-.mo-list h4 { position: sticky; top: 0; z-index: 1; margin: 0 -6px; padding: 9px 12px 5px; background: #282828; color: #9c9c9c; font-size: 11px; font-weight: 600; line-height: 1; }
-.mo-list button { position: relative; display: block; width: 100%; height: 25px; padding: 0 12px 0 6px; border: 0; border-radius: 4px; background: none; color: #d0d0d0; text-align: left; }
-.mo-list button:hover { background: #393939; }
-.mo-list button.is-on { background: #e8a33d; color: #1d1d1d; }
-/* (changed from the shop's own; or an older one's change kept, not played: the ring alone) */
-.mo-list button.is-changed::after, .mo-list button.has-old::after { content: ''; position: absolute; right: 4px; top: 10px; box-sizing: border-box; width: 5px; height: 5px; border: 1px solid #e8a33d; border-radius: 50%; }
-.mo-list button.is-changed::after { background: #e8a33d; }
-.mo-list button.is-on::after { border-color: #1d1d1d; }
-.mo-list button.is-on.is-changed::after { background: #1d1d1d; }
+/* (round and round, or the once) */
+.mo-round { display: grid; place-items: center; width: 28px; height: 26px; flex: none; padding: 0; border: 0; border-radius: 5px; background: #3c3c3c; color: #8d8d8d; }
+.mo-round:hover { background: #4a4a4a; }
+.mo-round.is-on { color: #e8a33d; }
+.mo-head .is-redo { transform: scaleX(-1); }
+.mo-body { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 212px; }
 .mo-sheet { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .mo-ruler { flex: none; display: grid; grid-template-columns: 76px minmax(0, 1fr); height: 24px; padding-right: 16px; background: #2b2b2b; border-bottom: 1px solid #1c1c1c; }
 .mo-ruler > div { position: relative; cursor: ew-resize; }
@@ -60,19 +51,54 @@ body.be-tool .mo-dock { left: calc(var(--bt-left) + 12px); right: calc(var(--bt-
 .mo-lanes { position: relative; }
 .mo-heads { position: absolute; left: 76px; right: 0; top: 0; bottom: 0; pointer-events: none; }
 .mo-heads i { position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: #fff; opacity: 0.75; }
-.mo-key-card { display: flex; flex-direction: column; gap: 9px; padding: 11px 12px; border-left: 1px solid #1c1c1c; }
-.mo-key-card h4 { display: flex; justify-content: space-between; gap: 8px; margin: 0; color: #f0f0f0; font-size: 13px; font-weight: 600; white-space: nowrap; }
-.mo-key-card h4 span { color: #e8a33d; font-weight: 500; font-variant-numeric: tabular-nums; }
-.mo-key-card input[type='range'] { width: 100%; margin: 2px 0; accent-color: #e8a33d; }
-.mo-key-card p { margin: 4px 0 -3px; color: #a8a8a8; }
-.mo-key-card .mo-how { margin: 0; color: #b6b6b6; line-height: 1.65; }
-.mo-old { display: grid; gap: 10px; }
+.mo-key-card { display: flex; flex-direction: column; gap: 9px; padding: 10px 12px; border-left: 1px solid #1c1c1c; overflow-y: auto; scrollbar-width: none; }
+.mo-key-card input[type='range'] { display: block; width: 100%; height: 16px; margin: 0; accent-color: #e8a33d; cursor: pointer; }
+/* (item 2026: one of the whole motion's own: its name, how much it is, its slider) */
+.mo-whole { display: grid; gap: 1px; color: #d2d2d2; white-space: nowrap; }
+.mo-whole span { display: flex; justify-content: space-between; gap: 8px; }
+.mo-whole b { color: #e8a33d; font-weight: 500; font-variant-numeric: tabular-nums; }
+.mo-whole.is-off { color: #858585; }
+.mo-whole.is-off b { color: #a8a8a8; }
+.mo-whole.is-off input { opacity: 0.35; cursor: default; }
+.mo-touch { display: grid; gap: 3px; min-width: 0; margin: 0; padding: 7px 0 0; border: 0; border-top: 1px solid #262626; }
+.mo-touch legend { float: left; padding: 0 0 3px; color: #9c9c9c; font-size: 11px; }
+.mo-touch .mo-whole { grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 8px; clear: both; }
+.mo-point, .mo-old { display: grid; gap: 7px; padding-top: 8px; border-top: 1px solid #262626; }
+.mo-point h4 { display: flex; justify-content: space-between; gap: 8px; margin: 0; color: #f0f0f0; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.mo-point h4 span { color: #e8a33d; font-weight: 500; font-variant-numeric: tabular-nums; }
+.mo-point p { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; white-space: nowrap; }
+.mo-point em { color: #e8a33d; font-style: normal; }
+.mo-point p .char-btn { margin-left: auto; }
+.mo-key-card .mo-how { margin: 0; color: #a8a8a8; line-height: 1.55; }
 .mo-old .char-btn { justify-content: center; }
-.mo-key-card em { color: #e8a33d; font-style: normal; }
-.mo-key-card > .char-btn { justify-content: center; margin-top: auto; }
 .mo-eases { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
 .mo-eases button { aspect-ratio: 1; padding: 2px; border: 0; border-radius: 4px; background: #3c3c3c; color: #d0d0d0; }
 .mo-eases button:hover { background: #4a4a4a; }
 .mo-eases button.is-on { background: #e8a33d; color: #1d1d1d; }
 .mo-eases svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-@media (max-width: 1500px) { .mo-body { grid-template-columns: calc(var(--list) - 2px) minmax(0, 1fr) 146px; } .mo-long { display: none; } }
+@media (max-width: 1720px) { .mo-body { grid-template-columns: minmax(0, 1fr) 196px; } .mo-head .char-btn span { display: none; } }
+@media (max-width: 1500px) { .mo-head { gap: 6px; } .mo-head .char-btn { padding: 0 7px; } }
+
+/* ---- the motions themselves, on the character panel beside its expressions (MotionList, item 2026): a word to look for one by, their kinds, and each by its name */
+.mo-find { position: relative; display: flex; align-items: center; height: 28px; padding: 0 8px; border: 1px solid #1c1c1c; border-radius: 5px; background: #232323; color: #8d8d8d; }
+.mo-find:focus-within { border-color: #e8a33d; }
+.mo-find input { flex: 1; min-width: 0; height: 100%; padding: 0 6px; border: 0; background: none; color: #f0f0f0; font: inherit; outline: none; }
+.mo-find input::placeholder { color: #8d8d8d; }
+.mo-find button { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; color: #a8a8a8; }
+.mo-find button:hover { background: #474747; color: #fff; }
+.mo-kinds { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+.mo-kinds button { height: 22px; padding: 0 9px; border: 0; border-radius: 11px; background: #3c3c3c; color: #cfcfcf; font-size: 11px; }
+.mo-kinds button:hover { background: #4d4d4d; }
+.mo-kinds button.is-on { background: #e8a33d; color: #1d1d1d; }
+.mo-moves { height: 196px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #555 transparent; margin: 0 -6px 0 0; padding-right: 6px; }
+.mo-moves > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-bottom: 8px; }
+.mo-moves h5 { grid-column: 1 / -1; margin: 2px 0 1px; color: #9c9c9c; font-size: 11px; font-weight: 600; line-height: 1.2; }
+.mo-moves > div > button { position: relative; min-width: 0; height: 26px; padding: 0 14px 0 9px; border: 0; border-radius: 5px; background: #3c3c3c; color: #e0e0e0; text-align: left; }
+.mo-moves > div > button:hover { background: #4d4d4d; }
+.mo-moves > div > button.is-on { background: #e8a33d; color: #1d1d1d; }
+/* (changed from the shop's own; or an older one's change kept, not played: the ring alone) */
+.mo-moves button.is-changed::after, .mo-moves button.has-old::after { content: ''; position: absolute; right: 5px; top: 10px; box-sizing: border-box; width: 6px; height: 6px; border: 1px solid #e8a33d; border-radius: 50%; }
+.mo-moves button.is-changed::after { background: #e8a33d; }
+.mo-moves button.is-on::after { border-color: #1d1d1d; }
+.mo-moves button.is-on.is-changed::after { background: #1d1d1d; }
+.mo-moves p { margin: 14px 0; color: #9c9c9c; text-align: center; }

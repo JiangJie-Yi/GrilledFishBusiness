@@ -8,9 +8,11 @@ export type CrewMotionId =
   | 'take' | 'skewer' | 'lay' | 'turn' | 'fan' | 'season' | 'baste' | 'dust' | 'lift' | 'plate' | 'coal' | 'watch' | 'rush'
   | 'chop' | 'straighten' | 'gather' | 'press' | 'stir' | 'toss' | 'grate' | 'shape' | 'scoop' | 'pour' | 'splash' | 'drain' | 'heave'
   | 'serve' | 'clear' | 'wipe' | 'wash' | 'till'
+  | 'carry' | 'sweep' | 'mop' | 'change' | 'fromHigh' | 'fromLow' | 'setDown' | 'bow' | 'wave' | 'climb' | 'descend' | 'call' | 'swipe' | 'feed'
+  | 'slideOpen' | 'slideShut' | 'shoveDoor' | 'pushDoor' | 'openLid'
   | 'sweat' | 'neck' | 'clack' | 'swap' | 'peer' | 'nodTo' | 'reachUp'
-/** a motion's names, and whose it is: by the fire, at the board and the kitchen's counter, about the floor, anyone's, one of the small things between jobs */
-export type MotionName = { id: CrewMotionId; at: 'fire' | 'kitchen' | 'floor' | 'any' | 'break'; zh: string; ja: string; en: string }
+/** a motion's names, and whose it is: by the fire, at the board and the kitchen's counter, about the floor, at a door or a lid, anyone's, one of the small things between jobs */
+export type MotionName = { id: CrewMotionId; at: 'fire' | 'kitchen' | 'floor' | 'door' | 'any' | 'break'; zh: string; ja: string; en: string }
 export const CREW_MOTION_NAMES: readonly MotionName[] = [
   { id: 'take', at: 'fire', zh: '拿料', ja: '材料を取る', en: 'Take food' },
   { id: 'skewer', at: 'fire', zh: '穿串', ja: '串を打つ', en: 'Skewer' },
@@ -43,10 +45,29 @@ export const CREW_MOTION_NAMES: readonly MotionName[] = [
   { id: 'wipe', at: 'floor', zh: '擦桌', ja: '拭く', en: 'Wipe down' },
   { id: 'wash', at: 'floor', zh: '洗碗', ja: '皿洗い', en: 'Wash up' },
   { id: 'till', at: 'floor', zh: '結帳', ja: '会計', en: 'At the till' },
+  { id: 'carry', at: 'floor', zh: '端盤走', ja: '運びながら歩く', en: 'Carry a tray' },
+  { id: 'change', at: 'floor', zh: '找零遞出', ja: 'お釣りを渡す', en: 'Give change' },
+  { id: 'sweep', at: 'floor', zh: '掃地', ja: '掃き掃除', en: 'Sweep' },
+  { id: 'mop', at: 'floor', zh: '拖地', ja: 'モップがけ', en: 'Mop' },
+  { id: 'fromHigh', at: 'floor', zh: '從高處拿', ja: '高い所から取る', en: 'Take from high' },
+  { id: 'fromLow', at: 'floor', zh: '從低處拿', ja: '低い所から取る', en: 'Take from low' },
+  { id: 'setDown', at: 'floor', zh: '放下箱子', ja: '箱を下ろす', en: 'Set a box down' },
+  { id: 'slideOpen', at: 'door', zh: '開拉門', ja: '引き戸を開ける', en: 'Slide a door open' },
+  { id: 'slideShut', at: 'door', zh: '關拉門', ja: '引き戸を閉める', en: 'Slide a door shut' },
+  { id: 'shoveDoor', at: 'door', zh: '頂門', ja: '肩で開ける', en: 'Shoulder a door' },
+  { id: 'pushDoor', at: 'door', zh: '推門', ja: '押し戸を開ける', en: 'Push a door' },
+  { id: 'openLid', at: 'door', zh: '開櫃門', ja: '扉を開ける', en: 'Open a cupboard' },
   { id: 'stand', at: 'any', zh: '站著', ja: '立つ', en: 'Stand' },
   { id: 'sit', at: 'floor', zh: '坐著', ja: '座る', en: 'Sit' },
   { id: 'walk', at: 'any', zh: '走路', ja: '歩く', en: 'Walk' },
   { id: 'greet', at: 'any', zh: '打招呼', ja: 'あいさつ', en: 'Greet' },
+  { id: 'bow', at: 'any', zh: '鞠躬', ja: 'おじぎ', en: 'Bow' },
+  { id: 'wave', at: 'any', zh: '揮手', ja: '手を振る', en: 'Wave' },
+  { id: 'climb', at: 'any', zh: '上樓梯', ja: '階段を上る', en: 'Go upstairs' },
+  { id: 'descend', at: 'any', zh: '下樓梯', ja: '階段を下りる', en: 'Go downstairs' },
+  { id: 'call', at: 'any', zh: '講電話', ja: '電話する', en: 'On the phone' },
+  { id: 'swipe', at: 'any', zh: '滑手機', ja: 'スマホを見る', en: 'Look at phone' },
+  { id: 'feed', at: 'any', zh: '餵貓', ja: '猫にごはん', en: 'Feed the cat' },
   { id: 'sweat', at: 'break', zh: '擦汗', ja: '汗を拭く', en: 'Wipe the brow' },
   { id: 'neck', at: 'break', zh: '扭脖子', ja: '首を回す', en: 'Roll the neck' },
   { id: 'swap', at: 'break', zh: '換手', ja: '持ち替える', en: 'Change hands' },
@@ -56,7 +77,43 @@ export const CREW_MOTION_NAMES: readonly MotionName[] = [
   { id: 'reachUp', at: 'break', zh: '伸展', ja: '伸び', en: 'Stretch up' },
 ]
 
+/** (item 2026) those that take as long as they're made to (their `s`): the rest go with the job they're part of, as long as that takes */
+export const OWN_LENGTH: ReadonlySet<CrewMotionId> = new Set(['slideOpen', 'slideShut', 'shoveDoor', 'pushDoor', 'stand', 'sit', 'watch', 'rush', 'wipe', 'call', 'swipe', 'feed', 'sweat', 'neck', 'swap', 'clack', 'peer', 'nodTo', 'reachUp'])
+/** (item 2026) those done from the waist up: the rest of them stays as it is under their hands (on a seat, on a stair, at the broom, down at the floor: crewActs' `rooted`). The editor has only
+ * the joints that show */
+export const FROM_WAIST: ReadonlySet<CrewMotionId> = new Set(['sit', 'till', 'change', 'sweep', 'mop', 'climb', 'descend', 'setDown'])
+
 export const CREW_MOTIONS: Record<CrewMotionId, Motion> = {
+  // (item 2026: a sliding door drawn open with the right hand on its pull, to their left (the other hand: the other way about). `grip`, the hand on it; `door`, how much of its way it's drawn by then:
+  // let go of on the go, it rolls the rest of it by itself (game/world/doorHands). Out to the pull; the fingers hooked in it, a give at the knees; drawn, slow and then quick, their weight going over
+  // with it; let go of, and up again)
+  slideOpen: { s: 1.5, tracks: {
+    grip: [{ t: 0, v: 0 }, { t: 0.2, v: 1 }, { t: 0.64, v: 1 }, { t: 0.84, v: 0 }], door: [{ t: 0.2, v: 0 }, { t: 0.31, v: 0 }, { t: 0.64, v: 0.5, e: 'hit' }],
+    nod: [{ t: 0, v: 0 }, { t: 0.18, v: 0.015 }, { t: 0.3, v: 0.035 }, { t: 0.62, v: 0 }, { t: 0.82, v: -0.02 }, { t: 1, v: 0 }], squash: [{ t: 0, v: 0 }, { t: 0.17, v: -0.015 }, { t: 0.3, v: 0.075 }, { t: 0.6, v: -0.03 }, { t: 0.82, v: 0.012 }, { t: 1, v: 0 }],
+    sway: [{ t: 0, v: 0 }, { t: 0.2, v: 0.05 }, { t: 0.31, v: 0.065 }, { t: 0.63, v: -0.1 }, { t: 0.86, v: 0.02 }, { t: 1, v: 0 }], twist: [{ t: 0, v: 0 }, { t: 0.2, v: -0.12 }, { t: 0.31, v: -0.15 }, { t: 0.64, v: 0.2 }, { t: 0.88, v: -0.03 }, { t: 1, v: 0 }],
+    hn: [{ t: 0, v: 0 }, { t: 0.14, v: 0.05 }, { t: 0.34, v: 0.06 }, { t: 0.66, v: 0.02 }, { t: 1, v: 0 }], ht: [{ t: 0, v: 0 }, { t: 0.16, v: -0.5 }, { t: 0.34, v: -0.52 }, { t: 0.62, v: -0.34 }, { t: 0.84, v: 0 }, { t: 1, v: 0 }],
+    rx: [{ t: 0, v: 0 }, { t: 0.3, v: 0.01 }, { t: 0.62, v: 0.05 }, { t: 0.9, v: 0 }, { t: 1, v: 0 }], ry: [{ t: 0, v: 0 }, { t: 0.3, v: -0.015 }, { t: 0.62, v: 0.07 }, { t: 0.88, v: -0.01 }, { t: 1, v: 0 }],
+    lx: [{ t: 0, v: 0 }, { t: 0.3, v: 0.01 }, { t: 0.62, v: 0.05 }, { t: 0.9, v: 0 }, { t: 1, v: 0 }], ly: [{ t: 0, v: 0 }, { t: 0.3, v: -0.015 }, { t: 0.62, v: 0.07 }, { t: 0.88, v: -0.01 }, { t: 1, v: 0 }] } },
+  // (turned back round to it: the same again the other way, softer: the last of it let run home by itself)
+  slideShut: { s: 1.45, tracks: {
+    grip: [{ t: 0, v: 0 }, { t: 0.22, v: 1 }, { t: 0.66, v: 1 }, { t: 0.86, v: 0 }], door: [{ t: 0.22, v: 0 }, { t: 0.31, v: 0 }, { t: 0.66, v: 0.52, e: 'hit' }],
+    nod: [{ t: 0, v: 0 }, { t: 0.2, v: 0.015 }, { t: 0.31, v: 0.03 }, { t: 0.66, v: 0.015 }, { t: 0.86, v: -0.01 }, { t: 1, v: 0 }], squash: [{ t: 0, v: 0 }, { t: 0.18, v: -0.01 }, { t: 0.31, v: 0.05 }, { t: 0.62, v: -0.02 }, { t: 0.84, v: 0.02 }, { t: 1, v: 0 }],
+    sway: [{ t: 0, v: 0 }, { t: 0.22, v: 0.05 }, { t: 0.32, v: 0.06 }, { t: 0.66, v: -0.08 }, { t: 0.88, v: 0.01 }, { t: 1, v: 0 }], twist: [{ t: 0, v: 0 }, { t: 0.22, v: -0.14 }, { t: 0.32, v: -0.15 }, { t: 0.67, v: 0.18 }, { t: 0.9, v: 0 }, { t: 1, v: 0 }],
+    hn: [{ t: 0, v: 0 }, { t: 0.16, v: 0.05 }, { t: 0.36, v: 0.06 }, { t: 0.72, v: 0.05 }, { t: 0.84, v: 0.1 }, { t: 1, v: 0 }], ht: [{ t: 0, v: 0 }, { t: 0.18, v: -0.3 }, { t: 0.36, v: -0.22 }, { t: 0.68, v: 0.45 }, { t: 0.86, v: 0.25 }, { t: 1, v: 0 }],
+    rx: [{ t: 0, v: 0 }, { t: 0.62, v: 0.04 }, { t: 0.9, v: 0 }, { t: 1, v: 0 }], ry: [{ t: 0, v: 0 }, { t: 0.31, v: -0.01 }, { t: 0.64, v: 0.05 }, { t: 0.9, v: 0 }, { t: 1, v: 0 }],
+    lx: [{ t: 0, v: 0 }, { t: 0.62, v: 0.04 }, { t: 0.9, v: 0 }, { t: 1, v: 0 }], ly: [{ t: 0, v: 0 }, { t: 0.31, v: -0.01 }, { t: 0.64, v: 0.05 }, { t: 0.9, v: 0 }, { t: 1, v: 0 }] } },
+  // (their arms full: side on to it, a shoulder up against it (`grip`), a give, and along with it a step or two; left to roll on)
+  shoveDoor: { s: 1.7, tracks: {
+    grip: [{ t: 0, v: 0 }, { t: 0.26, v: 1 }, { t: 0.66, v: 1 }, { t: 0.88, v: 0 }], door: [{ t: 0.26, v: 0 }, { t: 0.35, v: 0 }, { t: 0.66, v: 0.42, e: 'hit' }],
+    nod: [{ t: 0, v: 0 }, { t: 0.24, v: -0.03 }, { t: 0.35, v: 0.03 }, { t: 0.62, v: 0.13 }, { t: 0.86, v: 0.01 }, { t: 1, v: 0 }], squash: [{ t: 0, v: 0 }, { t: 0.2, v: -0.01 }, { t: 0.35, v: 0.09 }, { t: 0.62, v: -0.02 }, { t: 0.86, v: 0.02 }, { t: 1, v: 0 }],
+    sway: [{ t: 0, v: 0 }, { t: 0.26, v: 0.1 }, { t: 0.36, v: 0.14 }, { t: 0.64, v: 0.12 }, { t: 0.88, v: -0.01 }, { t: 1, v: 0 }], up: [{ t: 0, v: 0 }, { t: 0.42, v: 0.012 }, { t: 0.5, v: 0 }, { t: 0.58, v: 0.014 }, { t: 0.68, v: 0 }, { t: 1, v: 0 }],
+    hn: [{ t: 0, v: 0 }, { t: 0.2, v: 0.06 }, { t: 0.36, v: 0.14 }, { t: 0.66, v: 0.04 }, { t: 1, v: 0 }], ht: [{ t: 0, v: 0 }, { t: 0.18, v: -0.25 }, { t: 0.4, v: -0.18 }, { t: 0.7, v: 0.05 }, { t: 1, v: 0 }], hs: [{ t: 0, v: 0 }, { t: 0.34, v: -0.07 }, { t: 0.66, v: -0.04 }, { t: 1, v: 0 }] } },
+  // (a swing door as they walk up to it (the bar's gates: game/staff/gateShove): a palm on it (`grip`), a give at the knees, their weight and that shoulder after it; let go of, it swings on, and up again)
+  pushDoor: { s: 0.65, tracks: {
+    grip: [{ t: 0, v: 0 }, { t: 0.2, v: 1 }, { t: 0.48, v: 1 }, { t: 0.66, v: 0 }], door: [{ t: 0.2, v: 0 }, { t: 0.48, v: 0.26, e: 'hit' }],
+    nod: [{ t: 0, v: 0 }, { t: 0.18, v: -0.02 }, { t: 0.42, v: 0.12 }, { t: 0.72, v: 0.02 }, { t: 1, v: 0 }], squash: [{ t: 0, v: 0 }, { t: 0.18, v: 0.05 }, { t: 0.42, v: -0.025 }, { t: 0.72, v: 0.015 }, { t: 1, v: 0 }],
+    sway: [{ t: 0, v: 0 }, { t: 0.2, v: -0.02 }, { t: 0.44, v: 0.05 }, { t: 0.76, v: -0.01 }, { t: 1, v: 0 }], twist: [{ t: 0, v: 0 }, { t: 0.18, v: -0.08 }, { t: 0.44, v: 0.2 }, { t: 0.76, v: 0.02 }, { t: 1, v: 0 }],
+    hn: [{ t: 0, v: 0 }, { t: 0.2, v: 0.08 }, { t: 0.5, v: 0.02 }, { t: 1, v: 0 }], ht: [{ t: 0, v: 0 }, { t: 0.2, v: -0.08 }, { t: 0.5, v: -0.04 }, { t: 1, v: 0 }] } },
   // (weight going from one foot to the other, a breath, a look round now and then: never quite still)
   stand: { s: 5.2, loop: true, tracks: {
     up: [{ t: 0.2, v: 0.004 }, { t: 0.7, v: -0.004 }], squash: [{ t: 0.08, v: -0.01 }, { t: 0.32, v: 0.016 }, { t: 0.58, v: -0.01 }, { t: 0.84, v: 0.016 }], sway: [{ t: 0.06, v: 0.045 }, { t: 0.34, v: 0.05 }, { t: 0.5, v: -0.04 }, { t: 0.88, v: -0.045 }], twist: [{ t: 0.14, v: 0.06 }, { t: 0.36, v: 0.05 }, { t: 0.58, v: -0.06 }, { t: 0.86, v: -0.04 }],
@@ -266,6 +323,72 @@ export const CREW_MOTIONS: Record<CrewMotionId, Motion> = {
     bend: [{ t: 0, v: 0 }, { t: 0.08, v: -0.02 }, { t: 0.24, v: 0.08 }, { t: 0.52, v: 0.05 }, { t: 0.76, v: 0.09 }, { t: 0.9, v: -0.02 }, { t: 1, v: 0 }], twist: [{ t: 0, v: 0 }, { t: 0.3, v: 0.05 }, { t: 0.6, v: -0.03 }, { t: 0.8, v: 0.04 }, { t: 1, v: 0 }],
     hn: [{ t: 0, v: 0 }, { t: 0.2, v: 0.15 }, { t: 0.36, v: 0.07 }, { t: 0.5, v: 0.15 }, { t: 0.64, v: 0.08 }, { t: 0.78, v: 0.17 }, { t: 0.9, v: -0.08 }, { t: 1, v: 0 }], hs: [{ t: 0, v: 0 }, { t: 0.4, v: 0.05 }, { t: 0.88, v: -0.06 }, { t: 1, v: 0 }],
     ry: [{ t: 0, v: 0 }, { t: 0.14, v: 0.05 }, { t: 0.22, v: 0 }, { t: 0.36, v: 0.04 }, { t: 0.5, v: 0 }, { t: 0.64, v: 0.04 }, { t: 0.79, v: 0 }, { t: 0.9, v: 0.05 }, { t: 1, v: 0 }] } },
+  // ---- (item 2026, the owner's 「一些細節動作可以加入到編輯器內，不會只有表情也含動作，這樣方便後續動作製作與調整」) the small things of a working day: done till now by a hand alone, or by a number
+  // of their own somewhere in the code. What each is over (where their hands and their feet are) stays the job's
+  // (walking with their hands full, `t` the step's own as walk's: leant back against what they have, the shoulders level over it, their eyes on it at each step and up again)
+  carry: { s: 0.74, loop: true, tracks: {
+    up: [{ t: 0, v: -0.003 }, { t: 0.25, v: 0.008 }, { t: 0.5, v: -0.003 }, { t: 0.75, v: 0.008 }], squash: [{ t: 0.04, v: 0.017 }, { t: 0.28, v: -0.01 }, { t: 0.54, v: 0.017 }, { t: 0.78, v: -0.01 }], twist: [{ t: 0.25, v: 0.045 }, { t: 0.75, v: -0.045 }], sway: [{ t: 0.12, v: -0.03 }, { t: 0.62, v: 0.03 }], nod: [{ t: 0, v: -0.025 }, { t: 0.5, v: -0.025 }],
+    hn: [{ t: 0.05, v: 0.07 }, { t: 0.3, v: 0.015 }, { t: 0.55, v: 0.07 }, { t: 0.8, v: 0.015 }], ht: [{ t: 0.27, v: -0.03 }, { t: 0.77, v: 0.03 }], hs: [{ t: 0.2, v: 0.03 }, { t: 0.7, v: -0.03 }] } },
+  // (sat, from the waist: into the drawer for it by 0.24; over with it and laid in the tray at 0.72; up at whoever's paying, and a nod to them)
+  change: { s: 1.5, tracks: {
+    bend: [{ t: 0, v: 0 }, { t: 0.08, v: -0.02 }, { t: 0.22, v: 0.07 }, { t: 0.4, v: 0.01 }, { t: 0.68, v: 0.11 }, { t: 0.76, v: 0.1 }, { t: 0.88, v: 0.04 }, { t: 1, v: 0 }], twist: [{ t: 0, v: 0 }, { t: 0.22, v: 0.09 }, { t: 0.42, v: 0.02 }, { t: 0.68, v: -0.07 }, { t: 0.88, v: -0.02 }, { t: 1, v: 0 }],
+    hn: [{ t: 0, v: 0 }, { t: 0.2, v: 0.15 }, { t: 0.4, v: 0.02 }, { t: 0.66, v: 0.13 }, { t: 0.78, v: -0.06 }, { t: 0.88, v: 0.17, e: 'snap' }, { t: 1, v: 0 }], ht: [{ t: 0, v: 0 }, { t: 0.2, v: 0.08 }, { t: 0.5, v: -0.05 }, { t: 0.8, v: 0 }, { t: 1, v: 0 }], hs: [{ t: 0, v: 0 }, { t: 0.4, v: -0.05 }, { t: 0.8, v: 0.06 }, { t: 1, v: 0 }] } },
+  // (the long broom drawn across by 0.4 and lifted back, a round to a stroke (game/service/floorCare's sweepStroke): their weight down on it as it goes, their eyes after it)
+  sweep: { s: 0.9, loop: true, tracks: {
+    bend: [{ t: 0, v: 0.01 }, { t: 0.2, v: 0.08 }, { t: 0.42, v: 0.045 }, { t: 0.76, v: -0.01 }], twist: [{ t: 0.02, v: 0.09 }, { t: 0.42, v: -0.1 }],
+    hn: [{ t: 0.04, v: 0.08 }, { t: 0.38, v: 0.16 }, { t: 0.72, v: 0.06 }], ht: [{ t: 0.06, v: 0.11 }, { t: 0.46, v: -0.12 }], hs: [{ t: 0.2, v: 0.05 }, { t: 0.7, v: -0.04 }] } },
+  // (the mop pushed out to one side and drawn in, and out to the other, a round to a figure of eight (mopStroke): their back in each push)
+  mop: { s: 1.6, loop: true, tracks: {
+    bend: [{ t: 0.13, v: 0.09 }, { t: 0.38, v: -0.01 }, { t: 0.63, v: 0.09 }, { t: 0.88, v: -0.01 }], twist: [{ t: 0.24, v: 0.12 }, { t: 0.74, v: -0.12 }],
+    hn: [{ t: 0.12, v: 0.15 }, { t: 0.38, v: 0.05 }, { t: 0.62, v: 0.15 }, { t: 0.88, v: 0.05 }], ht: [{ t: 0.2, v: 0.13 }, { t: 0.7, v: -0.13 }], hs: [{ t: 0.28, v: -0.05 }, { t: 0.78, v: 0.05 }] } },
+  // (a dip first; up on their toes with the hand, chin up at it, had hold of at TAKEN; down with it, and settled)
+  fromHigh: { s: 1.4, tracks: {
+    squash: [{ t: 0, v: 0 }, { t: 0.14, v: 0.05 }, { t: 0.42, v: -0.08 }, { t: 0.54, v: -0.075 }, { t: 0.76, v: 0.045 }, { t: 1, v: 0 }], up: [{ t: 0, v: 0 }, { t: 0.16, v: 0 }, { t: 0.42, v: 0.022 }, { t: 0.54, v: 0.02 }, { t: 0.74, v: 0 }, { t: 1, v: 0 }], nod: [{ t: 0, v: 0 }, { t: 0.14, v: 0.03 }, { t: 0.44, v: -0.06 }, { t: 0.76, v: 0.03 }, { t: 1, v: 0 }],
+    sway: [{ t: 0, v: 0 }, { t: 0.44, v: 0.05 }, { t: 0.8, v: -0.01 }, { t: 1, v: 0 }], twist: [{ t: 0, v: 0 }, { t: 0.44, v: -0.06 }, { t: 0.8, v: 0.02 }, { t: 1, v: 0 }],
+    hn: [{ t: 0, v: 0 }, { t: 0.2, v: -0.14 }, { t: 0.46, v: -0.2 }, { t: 0.62, v: -0.12 }, { t: 0.8, v: 0.1 }, { t: 1, v: 0 }], hs: [{ t: 0, v: 0 }, { t: 0.44, v: 0.06 }, { t: 0.82, v: -0.02 }, { t: 1, v: 0 }] } },
+  // (down to it with the knees first and then the back, had hold of at TAKEN; up from the knees, a breath out as it's up)
+  fromLow: { s: 1.1, tracks: {
+    squash: [{ t: 0, v: 0 }, { t: 0.1, v: -0.02 }, { t: 0.42, v: 0.11 }, { t: 0.56, v: 0.105 }, { t: 0.8, v: -0.035 }, { t: 1, v: 0 }], nod: [{ t: 0, v: 0 }, { t: 0.1, v: -0.02 }, { t: 0.46, v: 0.1 }, { t: 0.58, v: 0.1 }, { t: 0.84, v: -0.03 }, { t: 1, v: 0 }], sway: [{ t: 0, v: 0 }, { t: 0.48, v: 0.05 }, { t: 0.82, v: -0.03 }, { t: 1, v: 0 }],
+    hn: [{ t: 0, v: 0 }, { t: 0.2, v: 0.14 }, { t: 0.54, v: 0.12 }, { t: 0.8, v: -0.07 }, { t: 1, v: 0 }], hs: [{ t: 0, v: 0 }, { t: 0.48, v: 0.07 }, { t: 0.82, v: -0.03 }, { t: 1, v: 0 }] } },
+  // (a box borne down to the floor: the breath taken, down with their back in it, on the floor at 0.6; let go of, a look at it, up)
+  setDown: { s: 1.1, tracks: {
+    bend: [{ t: 0, v: 0 }, { t: 0.12, v: -0.05 }, { t: 0.56, v: 0.12 }, { t: 0.7, v: 0.11 }, { t: 0.9, v: -0.03 }, { t: 1, v: 0 }], twist: [{ t: 0, v: 0 }, { t: 0.5, v: 0.05 }, { t: 0.72, v: -0.03 }, { t: 1, v: 0 }],
+    hn: [{ t: 0, v: 0 }, { t: 0.12, v: -0.05 }, { t: 0.5, v: 0.14 }, { t: 0.72, v: 0.12 }, { t: 0.9, v: -0.06 }, { t: 1, v: 0 }], ht: [{ t: 0, v: 0 }, { t: 0.4, v: 0.09 }, { t: 0.66, v: -0.06 }, { t: 1, v: 0 }], hs: [{ t: 0, v: 0 }, { t: 0.5, v: -0.06 }, { t: 0.8, v: 0.05 }, { t: 1, v: 0 }] } },
+  // (a lid or a glass door by its edge: their hand on it by 0.3, a give toward it; back with it as it comes, the shoulder of that arm leading, by 0.8)
+  openLid: { s: 0.75, tracks: {
+    nod: [{ t: 0, v: 0 }, { t: 0.3, v: 0.05 }, { t: 0.72, v: -0.07 }, { t: 1, v: 0 }], squash: [{ t: 0, v: 0 }, { t: 0.32, v: 0.04 }, { t: 0.7, v: -0.03 }, { t: 1, v: 0 }], twist: [{ t: 0, v: 0 }, { t: 0.3, v: 0.05 }, { t: 0.72, v: -0.08 }, { t: 1, v: 0 }], sway: [{ t: 0, v: 0 }, { t: 0.3, v: -0.02 }, { t: 0.72, v: 0.04 }, { t: 1, v: 0 }],
+    hn: [{ t: 0, v: 0 }, { t: 0.3, v: 0.1 }, { t: 0.74, v: 0.04 }, { t: 1, v: 0 }], hs: [{ t: 0, v: 0 }, { t: 0.6, v: 0.05 }, { t: 1, v: 0 }] } },
+  // ---- (item 2026) and what anyone does
+  // (a breath up; down from the waist with their hands coming together before them, held a beat; up a little past where they stood)
+  bow: { s: 1, tracks: {
+    nod: [{ t: 0, v: 0 }, { t: 0.13, v: -0.02 }, { t: 0.45, v: 0.19 }, { t: 0.62, v: 0.19 }, { t: 0.9, v: -0.01 }, { t: 1, v: 0 }], bend: [{ t: 0, v: 0 }, { t: 0.13, v: -0.03 }, { t: 0.45, v: 0.13 }, { t: 0.62, v: 0.13 }, { t: 0.9, v: 0 }, { t: 1, v: 0 }], squash: [{ t: 0, v: 0 }, { t: 0.13, v: -0.025 }, { t: 0.45, v: 0.025 }, { t: 0.62, v: 0.025 }, { t: 0.88, v: -0.012 }, { t: 1, v: 0 }],
+    hn: [{ t: 0, v: 0 }, { t: 0.13, v: -0.05 }, { t: 0.42, v: 0.15 }, { t: 0.62, v: 0.16 }, { t: 0.88, v: -0.04 }, { t: 1, v: 0 }],
+    rx: [{ t: 0, v: 0 }, { t: 0.42, v: -0.12 }, { t: 0.66, v: -0.12 }, { t: 1, v: 0 }], rz: [{ t: 0, v: 0 }, { t: 0.42, v: 0.16 }, { t: 0.66, v: 0.16 }, { t: 1, v: 0 }], lx: [{ t: 0, v: 0 }, { t: 0.42, v: -0.12 }, { t: 0.66, v: -0.12 }, { t: 1, v: 0 }], lz: [{ t: 0, v: 0 }, { t: 0.42, v: 0.16 }, { t: 0.66, v: 0.16 }, { t: 1, v: 0 }] } },
+  // (a hand up beside the shoulder, close in, rocked twice and let down; their head over toward it, up on their toes a little: the hand by itself as they walk by: game/staff/romance's waveOf)
+  wave: { s: 0.9, tracks: {
+    ry: [{ t: 0, v: 0 }, { t: 0.24, v: 0.38 }, { t: 0.32, v: 0.36 }, { t: 0.72, v: 0.36 }, { t: 1, v: 0 }], rx: [{ t: 0, v: 0 }, { t: 0.2, v: 0.06 }, { t: 0.33, v: 0.13 }, { t: 0.46, v: 0.04 }, { t: 0.59, v: 0.13 }, { t: 0.72, v: 0.06 }, { t: 1, v: 0 }], rz: [{ t: 0, v: 0 }, { t: 0.2, v: 0.08 }, { t: 0.74, v: 0.07 }, { t: 1, v: 0 }],
+    squash: [{ t: 0, v: 0 }, { t: 0.1, v: 0.02 }, { t: 0.28, v: -0.03 }, { t: 0.7, v: -0.015 }, { t: 1, v: 0 }], sway: [{ t: 0, v: 0 }, { t: 0.33, v: 0.03 }, { t: 0.46, v: -0.01 }, { t: 0.59, v: 0.03 }, { t: 1, v: 0 }], twist: [{ t: 0, v: 0 }, { t: 0.3, v: 0.05 }, { t: 0.7, v: 0.04 }, { t: 1, v: 0 }],
+    hn: [{ t: 0, v: 0 }, { t: 0.24, v: -0.08 }, { t: 0.6, v: 0.04 }, { t: 1, v: 0 }], hs: [{ t: 0, v: 0 }, { t: 0.28, v: 0.1 }, { t: 0.7, v: 0.08 }, { t: 1, v: 0 }] } },
+  // (a round to two treads, onto each at 0 and 0.5 (game/staff/stairWay's hopY): over the foot as it pushes off, the other shoulder round, their eyes up the stair)
+  climb: { s: 1.1, loop: true, tracks: {
+    bend: [{ t: 0, v: 0.05 }, { t: 0.24, v: 0.15 }, { t: 0.5, v: 0.05 }, { t: 0.74, v: 0.15 }], twist: [{ t: 0.24, v: 0.08 }, { t: 0.74, v: -0.08 }],
+    hn: [{ t: 0.02, v: 0.02 }, { t: 0.26, v: -0.12 }, { t: 0.52, v: 0.02 }, { t: 0.76, v: -0.12 }], ht: [{ t: 0.24, v: -0.05 }, { t: 0.74, v: 0.05 }], hs: [{ t: 0.2, v: 0.05 }, { t: 0.7, v: -0.05 }] } },
+  // (held back a little, each tread looked for before the foot's down on it)
+  descend: { s: 1, loop: true, tracks: {
+    bend: [{ t: 0.04, v: 0.06 }, { t: 0.3, v: -0.02 }, { t: 0.54, v: 0.06 }, { t: 0.8, v: -0.02 }], twist: [{ t: 0.24, v: 0.06 }, { t: 0.74, v: -0.06 }],
+    hn: [{ t: 0.04, v: 0.1 }, { t: 0.3, v: 0.2 }, { t: 0.54, v: 0.1 }, { t: 0.8, v: 0.2 }], ht: [{ t: 0.26, v: 0.05 }, { t: 0.76, v: -0.05 }], hs: [{ t: 0.24, v: -0.04 }, { t: 0.74, v: 0.04 }] } },
+  // (the phone at their ear (what the phone and that hand do is scene/people/crewPhone's): their weight from foot to foot, a nod to what's said, two together, a look aside)
+  call: { s: 4.6, loop: true, tracks: {
+    sway: [{ t: 0.05, v: 0.045 }, { t: 0.4, v: 0.04 }, { t: 0.56, v: -0.035 }, { t: 0.9, v: -0.03 }], twist: [{ t: 0.1, v: 0.05 }, { t: 0.42, v: 0.06 }, { t: 0.6, v: -0.05 }, { t: 0.9, v: -0.04 }], squash: [{ t: 0.1, v: -0.008 }, { t: 0.35, v: 0.012 }, { t: 0.6, v: -0.008 }, { t: 0.85, v: 0.012 }],
+    hn: [{ t: 0, v: 0.02 }, { t: 0.09, v: 0.02 }, { t: 0.13, v: 0.13 }, { t: 0.18, v: 0.03 }, { t: 0.22, v: 0.11 }, { t: 0.28, v: 0.02 }, { t: 0.6, v: 0.01 }, { t: 0.66, v: 0.14 }, { t: 0.74, v: 0.03 }], ht: [{ t: 0.3, v: 0 }, { t: 0.4, v: -0.12 }, { t: 0.55, v: -0.1 }, { t: 0.64, v: 0 }], hs: [{ t: 0.1, v: 0.05 }, { t: 0.45, v: 0.08 }, { t: 0.8, v: 0.04 }] } },
+  // (down at it in their hands: a breath, their weight shifted, over closer to something on it, back with a shake of the shoulders at it)
+  swipe: { s: 5.4, loop: true, tracks: {
+    sway: [{ t: 0.08, v: 0.03 }, { t: 0.42, v: 0.035 }, { t: 0.58, v: -0.03 }, { t: 0.92, v: -0.03 }], twist: [{ t: 0.2, v: 0.03 }, { t: 0.7, v: -0.03 }], bend: [{ t: 0.1, v: 0 }, { t: 0.32, v: 0.06 }, { t: 0.48, v: 0.055 }, { t: 0.58, v: -0.015 }, { t: 0.8, v: 0 }], squash: [{ t: 0.1, v: -0.006 }, { t: 0.54, v: -0.006 }, { t: 0.58, v: 0.016 }, { t: 0.62, v: -0.004 }, { t: 0.66, v: 0.014 }, { t: 0.71, v: -0.004 }],
+    hn: [{ t: 0.1, v: 0.03 }, { t: 0.32, v: 0.09 }, { t: 0.48, v: 0.08 }, { t: 0.58, v: -0.03 }, { t: 0.75, v: 0.02 }], hs: [{ t: 0.12, v: 0.04 }, { t: 0.4, v: 0.06 }, { t: 0.62, v: -0.05 }, { t: 0.9, v: -0.03 }] } },
+  // (crouched to a cat with its supper: over to one side for a look at its face, a word to it with a nod, over to the other)
+  feed: { s: 3.4, loop: true, tracks: {
+    sway: [{ t: 0.1, v: 0.04 }, { t: 0.42, v: 0.045 }, { t: 0.62, v: -0.035 }, { t: 0.92, v: -0.03 }], twist: [{ t: 0.14, v: 0.04 }, { t: 0.62, v: -0.04 }],
+    hn: [{ t: 0.05, v: 0.03 }, { t: 0.2, v: 0.09 }, { t: 0.32, v: 0.02 }, { t: 0.4, v: 0.1 }, { t: 0.5, v: 0.03 }, { t: 0.78, v: 0.08 }], hs: [{ t: 0.12, v: 0.14 }, { t: 0.44, v: 0.12 }, { t: 0.64, v: -0.12 }, { t: 0.92, v: -0.08 }] } },
   // ---- the small things between jobs (item 1829: game/staff/breaks says when), from standing easy, the hands at the sides
   // (the back of a hand up to the brow, drawn across it, flicked dry)
   sweat: { s: 1.9, tracks: {

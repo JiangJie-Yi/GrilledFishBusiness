@@ -21,11 +21,13 @@ import { easeOff, newPassing, passStep, straightOn, type FloorAt, type Passing, 
 import { puff } from '@/scene/effects/DustPuffs'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
 import { atHearth } from '@/shops/grill/kitchen/hearthHands'
-import { BOSS_BED, CAT_FEED, FIGURES, KITCHEN_FOLK, OWNER_GRILL, OWNER_OUT, SELF_GRILL, bossAway, ownerAway, ownerReady, ownerWaited } from '@/shops/grill/bar'
+import { BOSS_BED, CAT_FEED, FIGURES, GRILL_SCALE, KITCHEN_FOLK, OWNER_GRILL, OWNER_OUT, SELF_GRILL, bossAway, ownerAway, ownerReady, ownerWaited } from '@/shops/grill/bar'
 import { scooterEngine, scooterHorn, scooterSound } from '@/shops/grill/sounds/scooterSound'
 import { boxDown } from '@/shops/grill/sounds/vanSound'
 import { BOSS_DRINK, BOSS_TASTE, drawnCentre } from '@/shops/grill/staff/Boss'
 import { COMMUTERS, turnEase } from '@/shops/grill/staff/commuteWalk'
+import { doorHands, doorOnWay, doorPlace, doorYaw, leaveDoor, newPin, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
+import { atGate, backOnWay, byLine, facesGate, standsAt, type AtGate, type OffWay } from '@/shops/grill/staff/gateWay'
 import { FIRST_LINE, SECOND_LINE, firstLineIn, secondLineIn, waitLag } from '@/shops/grill/staff/ownerHands'
 import { gone, MARKET, parked, unpacked } from '@/shops/grill/stock/marketNow'
 import { keyInSound, keysSound } from '@/shops/grill/till/tillSounds'
@@ -35,7 +37,7 @@ import type { OwnerPose } from './doorStand'
 import { STAFF_SCALE } from './fixedSizes'
 import { fadeOwner, turnHead, wearOn } from './ownerRides'
 import { along, facing, onFloor, runOf } from './ownerTrip'
-import { atIt, AT_SIDE, CLOTH_GRIPS, CRATE_GRIPS, goOn, gripAt, handAt, hasIt, hugs, hump, knock, leap, moveOn, newMoves, putAway, setUp, type Moves, type RideEnv } from './rideMoves'
+import { atIt, AT_SIDE, CLOTH_GRIPS, CRATE_GRIPS, goOn, gripAt, handAt, hasIt, hugs, hump, IN_ARMS, knock, leap, moveOn, newMoves, putAway, setUp, type Moves, type RideEnv } from './rideMoves'
 import { putBack, shows } from './scooterModel'
 import { CRATE_SPOT, SCOOTER, type ScooterOwn } from './scooterNow'
 import { RAIN_NOW } from './shopFront'
@@ -72,7 +74,10 @@ const STEPS = { from: -1.08, over: 0.18 }
 /** the engine heard from down the road as he comes, and after he's gone (s; the floor's units a second) */
 const HEARD_OFF = 2.8, OFF_FAST = 2.6
 
-type Walk = { pts: THREE.Vector3[]; cum: number[]; d: number; key: number; /** how he's going by those about out there (game/staff/passBy; the world's) */ pass: Passing }
+type Walk = { pts: THREE.Vector3[]; cum: number[]; d: number; key: number; /** how he's going by those about out there (game/staff/passBy; the world's) */ pass: Passing
+  /** (item 2026) him at the front door, opening it and shutting it after him; how far off his way he's stood by the bar's gate, drawing it open */ front?: DoorWalk | null; off?: OffWay }
+/** (item 2026) the front door by his own hand, there and back; the box of fish against it, his arms round that: how deep it is from its middle (the world's) */
+const FRONT_DOOR = ['front'] as const, DOOR_HOW: How = { hands: 'free' }, DOOR_PIN = newPin(), BOX_DEEP = 0.09
 type Ride = {
   step: RideStep; t: number; yaw: number; m: Moves; env: RideEnv; own: ScooterOwn; way: Walk | null
   /** which way he faces at his fire; how long he's been turning back to it; where his box is put down (the way in's frame), which way he's turned to it, and to the ice; where he's stood to put it
@@ -96,6 +101,7 @@ export function dropMarketRide(o?: THREE.Object3D) {
   const r = TRIP.current
   if (!r) return
   TRIP.current = null
+  leaveDoor(r.way?.front)
   COMMUTERS.delete(LANTERN_WALKER)
   gatesLeft(GATE_TURNS, LANTERN_WALKER)
   STONE_CANDLE.holdFire = false
@@ -393,13 +399,19 @@ const HIM = { x: 0, z: 0, vx: 0, vz: 0 }
 /** walking on along his way, as far as `end` along it: the gates taken in turn, turned to his way first (lanternRound's); whether he's there */
 function walk(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now: number, shade: THREE.Object3D | null, end: number, fast = 1): boolean {
   const w = r.way!, k = par.getWorldScale(W).x || 1
-  let pace = fast, hold = Infinity
+  let pace = fast, hold = Infinity, atLeaf: AtGate | null = null
   if (firstLineIn(par, k) && crossingAhead(w.pts, w.cum, FIRST_LINE, w.d, k, CROSSING)) {
     const at = CROSSING.to - waitLag(CROSSING.side, CROSSING.to)
     if (!gateGo(GATE_TURNS[0], LANTERN_WALKER, at, CROSSING.side, now / 1000, dt, BOSS_TURN)) { pace *= turnPace(at); hold = w.d + (at - FIRST_GATE.hold) / k }
   } else if (secondLineIn(par, k) && crossingAhead(w.pts, w.cum, SECOND_LINE, w.d, k, CROSSING)) {
     if (!gateGo(GATE_TURNS[1], LANTERN_WALKER, CROSSING.to, CROSSING.side, now / 1000, dt)) hold = w.d
+    // (item 2026: from the floor he draws it open, a step up to it and back again)
+    else { const at = atGate(1, o, CROSSING.to / GRILL_SCALE, CROSSING.side, dt, CROSSING.side < 0 ? byLine(o.position, r.yaw, SECOND_LINE[0], GRILL_SCALE / k) : undefined); if (at.hold) { hold = w.d; atLeaf = at } else pace *= 1 - at.ease }
   } else gatesLeft(GATE_TURNS, LANTERN_WALKER)
+  const boxed = r.step === 'in' && !r.m.bare
+  DOOR_HOW.hands = boxed ? 'full' : 'free'; DOOR_HOW.load = boxed ? (IN_ARMS.ahead + BOX_DEEP) / r.env.size : undefined
+  w.front = doorOnWay(w.front, FRONT_DOOR, o, w.pts, w.d, dt, DOOR_HOW)
+  if (w.front) hold = Math.min(hold, w.d + w.front.hold / w.front.per)
   const { x: offX, z: offZ } = w.pass, by = goingBy(r, o, par, dt, end, pace, k)
   pace *= by
   along(w.pts, w.cum, w.d, AT, GO)
@@ -409,6 +421,9 @@ function walk(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now: 
   if (was <= hold) w.d = Math.min(w.d, hold)
   if (r.t > LONGEST) w.d = end
   along(w.pts, w.cum, w.d, o.position, GO)
+  w.off ??= { x: 0, z: 0 }
+  if (atLeaf) standsAt(w.off, o.position, SECOND_LINE[0], GRILL_SCALE / k, atLeaf); else backOnWay(w.off, o.position, GRILL_SCALE / k, dt)
+  doorPlace(w.front, par, o.position)
   o.userData.onSteps = smooth((o.position.z - STEPS.from) / STEPS.over)
   const aside = Math.hypot(w.pass.x, w.pass.z) > 0.01, there = w.d >= end - 1e-4 && !aside
   // (as far off his way as he's stepped aside, turned to where he's really going)
@@ -419,8 +434,10 @@ function walk(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now: 
     GO.x += w.pass.x - offX; GO.z += w.pass.z - offZ
     GO.transformDirection(P4.copy(par.matrixWorld).invert())
   }
-  if (!there && GO.lengthSq() > 1e-10) r.yaw = turnEase(r.yaw, Math.atan2(GO.x, GO.z), dt)
+  const toLeaf = atLeaf ? facesGate(SECOND_LINE[0]) : doorYaw(w.front, par)
+  if (!there && (toLeaf !== null || GO.lengthSq() > 1e-10)) r.yaw = turnEase(r.yaw, toLeaf ?? Math.atan2(GO.x, GO.z), dt)
   stood(r, o, par, dt, shade)
+  doorHands(o, w.front, DOOR_PIN, drawnCentre)
   // (told those out there: where he is, and how he's going)
   r.own.floor.worldToLocal(par.localToWorld(W.copy(o.position)))
   if (!there && W.z > STREET) {
@@ -506,6 +523,7 @@ export function marketRide(o: THREE.Object3D, par: THREE.Object3D, dt: number, n
     const step = landsOn(phase, r.m.bare)
     if (!step) { dropMarketRide(o); return false }
     if (step !== nextOf(r.step, r.m.bare)) putAway(r.own.bike)
+    leaveDoor(r.way?.front)
     r.way = null
     to(r, step, true)
   }

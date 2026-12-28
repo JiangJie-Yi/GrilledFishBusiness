@@ -20,7 +20,7 @@ import { faceTime } from '@/scene/kit/speed'
 import { GASSHO_MS, gasshoOn } from '@/game/guests/pairTalk'
 import { MOTIONS } from '@/data/motions'
 import { TO_SIGHT } from '@/data/moodActs'
-import { CUT_MS, addClip, askMotion, clampReach, clearMix, type Free, handOf, handsWanted, letGo, type Mix, mixPlays, newMix, type Play, prune, rollOf, takeAsks, turnOf, weightAt } from '@/game/guests/motion'
+import { CLIPS, CUT_MS, addClip, askMotion, clampReach, clearMix, type Free, handOf, handsWanted, letGo, type Mix, mixPlays, newMix, type Play, prune, rollOf, takeAsks, turnOf, weightAt } from '@/game/guests/motion'
 import { chewFace, emptyMouth, jawAt, lipsAt, munch, ownBite, OWN_MOUTH, type Beat, type Bite, type Jaw } from '@/game/guests/chew'
 import { CRUMBS, between, byHand, newMeal, nextOf, type Meal } from '@/game/guests/meal'
 import { eatBeat, newEatBeat } from '@/game/guests/eatBeat'
@@ -2274,6 +2274,11 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     if (import.meta.env?.DEV) DEV_PLAYS.set(id, plays)
     prune(plays, nowMs)
     mixPlays(plays, nowMs, mx)
+    // (item 2026: opening a door or shutting it, their body with their hand on it)
+    const atDoor = gear?.()?.door, moment = gear?.()?.act
+    if (atDoor?.act) addClip(mx, atDoor.act.id, atDoor.act.t, weightAt(CLIPS[atDoor.act.id], atDoor.act.t), atDoor.left)
+    // (and at the other moments of their visit: their shoes, the stool, a fridge's door, the till's tray)
+    if (moment && nowMs - moment.at < 250) addClip(mx, moment.id, moment.t, weightAt(CLIPS[moment.id], moment.t))
     acting?.(mx)
     const tk = walking ? -1 : toast?.() ?? -1
     if (tk >= 0 && tk < 1) {
@@ -2608,6 +2613,10 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     eatLean.current += (((eating || chopMove || dashNow || workNow) && !walking ? leanWant.current : 0) - eatLean.current) * follow(dt, chopMove ? 9 : 4)
     // (item 1134: and a little bow of thanks, when asked (a takeaway's bag in hand): down, a beat, up)
     const thanks = thanksLean(bow?.() ?? 0)
+    // (item 2026: and all of them in a sip or a mouthful, by the drink's own clock and the mouthful's (data/motions' sip, bite))
+    const alone = ownBite(id, t, hash, OWN_BITE)
+    if (!acting && sipK >= 0 && sipK < 1) addClip(mx, 'sip', sipK, weightAt(CLIPS.sip, sipK))
+    else if (!acting && eatNow && !walking) { const k = mealNow ? mealNow.k : alone.q; addClip(mx, 'bite', k, weightAt(CLIPS.bite, k)) }
     b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + thanks + (stoop?.() ?? 0) + (wetNow?.eave ? eaveStoop(wetNow.eave) : 0) + mx.lean - SIP_LEAN * gulpBig * drinks * (0.4 + 0.6 * gulpNow.tip)
     stance.tilt = b.rotation.x
     // (talking to the one they came with: turned toward them)
@@ -2624,7 +2633,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     const turn = (lookMs >= 0 ? round : !walking && talk && !eating ? talk * (saying || hearing ? 0.55 : 0.35) : 0) + mx.turn
     // (item 1929: shaking the rain off, twisted to and fro, on top of whichever way they're turned)
     b.rotation.y -= shook.current + twisted.current
-    b.rotation.y += (turn - b.rotation.y) * follow(dt, lookMs >= 0 ? 3 : 4)
+    b.rotation.y += (turn - b.rotation.y) * (acting ? 1 : follow(dt, lookMs >= 0 ? 3 : 4))
     shook.current = SHAKE_TURN * (wetNow?.twist ?? 0) + STRIDE_TURN * walk * Math.sin(ph)
     // (item 1953: paying, their right shoulder forward after their hand as it goes out to the tray)
     twisted.current = reachEasy?.() ? PAY_TWIST * Math.min(1, reachOut?.() ?? 0) : 0
@@ -2642,7 +2651,6 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     // (item 1947: by the mouthful's own clock, which has what's on the plate less as well (game/guests/meal, eatBeat): with none known, their
     // own pace, 2 to 2.8 s a bite, every third or fourth a longer chew)
     // (item 1565: only with their chopsticks in hand)
-    const alone = ownBite(id, t, hash, OWN_BITE)
     if (!mealNow) { OWN_MEAL.of = 'side'; OWN_MEAL.k = alone.q }
     const eb = eatBeat(mealNow ?? OWN_MEAL, EAT)
     // (item 1933: what's in their mouth (game/guests/chew): bitten off as it comes to their lips, chewed three or four times and swallowed, on by itself
@@ -3340,8 +3348,9 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       const kL = Math.max(swapK, feL, dashNow?.held ? 1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.12, 0.25) : 0, grip * (1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.03, 0.06)),
         // (item 1951: and on their phone's glass, the finger where the ring is; the other hand with it)
         pb ? 1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.05, 0.14) : 0,
-        follow(dt, tillHand ? 30 : wp ? 26 : eating || sipping || chopMove ? 24 : rb && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
-      const kR = Math.max(swapK, feR, riceGrip, bothK * (1 - THREE.MathUtils.smoothstep(Rh.position.distanceTo(rp), 0.12, 0.25)), pb ? 1 - THREE.MathUtils.smoothstep(Rh.position.distanceTo(rp), 0.05, 0.14) : 0, follow(dt, souping ? 24 : rb && (rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || wp || onPull ? 28 : gearOn ? 16 : 10))
+        // (item 2026: on the motion editor's stage just where the motion has them: the stand's clock stands still there (item 1963), and their hands stayed at whatever they'd been at as it was opened)
+        acting ? 1 : follow(dt, tillHand ? 30 : wp ? 26 : eating || sipping || chopMove ? 24 : rb && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
+      const kR = Math.max(swapK, feR, riceGrip, bothK * (1 - THREE.MathUtils.smoothstep(Rh.position.distanceTo(rp), 0.12, 0.25)), pb ? 1 - THREE.MathUtils.smoothstep(Rh.position.distanceTo(rp), 0.05, 0.14) : 0, acting ? 1 : follow(dt, souping ? 24 : rb && (rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || wp || onPull ? 28 : gearOn ? 16 : 10))
       // (item 676, the owner's 「客人會穿越」: the hand on a side that's up against something as they walk by it drawn in to their side, as one does
       // squeezing past (whoever moves them says which, on their group: tuckL / tuckR); coming in by the cats' stand at the door, the passage
       // narrower than their arms, their hands went 13 to 19 cm into it)
@@ -3853,6 +3862,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     // (item 2012, last of all: their hands no further off than a short arm goes, their body after them)
     const got = ga?.fetch?.on && ga.fetch.has ? ga.fetch : null, gotIn = got && (got.left ? L : Rh)
     if (gotIn && fig.body) { fig.body.updateMatrix(); TAKEN_AT.copy(gotIn.position).applyMatrix4(fig.body.matrix) }
+    reaching.into = gear?.()?.door?.into ?? null
     applyReach(reaching, dt, reachBy.current)
     // (item 1931: what they've taken at the fridge, in the hand that took it till it's across to their right)
     if (heldRef.current && L && Rh && (got || fetchHeld.current)) {
