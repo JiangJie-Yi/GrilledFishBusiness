@@ -147,6 +147,12 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
       expect(far.q.air).toBe(0); expect(far.q.up).toBeLessThanOrEqual(w.room.toes + 1e-6); expect(far.lean).toBeLessThanOrEqual(LEAN.most + 1e-6)
     })
   })
+  scenario('小孩結帳，錢要遞過收銀台的隔板：跳起來就遞得過去', ({ given, when, then, and }) => {
+    given('站在小台階上，檯面到下巴，隔板比頭還高（實際量到的位置）', (w) => { w.room = atTill(0.76, 0.3); w.at = [p(-0.11, 1.28, 0.77), p(-0.13, 1.14, 0.73), p(-0.2, 1.29, 0.49)] })
+    when('把錢遞過去', (w) => { w.got = w.at.map((h: P) => after(h, null, w.room)) })
+    then('跳到最高的那一下，手跟錢差不到 0.1', (w) => { for (const g of w.got) { expect(g.q.air).toBeGreaterThan(0); expect(g.short).toBeLessThan(NEAR_ENOUGH) } })
+    and('大人跳得比小孩低，一樣遞得到', (w) => { const g = after(p(-0.13, 0.9, 0.61), null, atTill(0.6, 0.29)); expect(g.q.air).toBeLessThan(Math.min(...w.got.map((x: { q: { air: number } }) => x.q.air))); expect(g.short).toBeLessThan(NEAR_ENOUGH) })
+  })
   scenario('湯碗在盤子旁邊，兩手一起去端：先把身子轉過去', ({ given, when, then, and }) => {
     given('坐在吧台，湯碗在右手邊的盤子外側（實際量到的距離）', (w) => { w.l = p(-0.39, 0.39, 0.68); w.r = p(-0.19, 0.35, 0.69) })
     when('兩手去端', (w) => { w.got = after(w.l, w.r, overEdge(0.29, 0.29)) })
