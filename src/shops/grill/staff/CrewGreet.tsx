@@ -6,6 +6,7 @@
 import { memo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import type { Lang } from '@/data/i18n'
 import { pairKey, pairNow } from '@/game/staff/affinity'
 import { natureBy } from '@/game/staff/nature'
 import { GREET_GAP, GREET_NEAR, LOOK_S, greetOf } from '@/game/staff/romance'
@@ -13,20 +14,29 @@ import { CREW_NOD, TIES_NOW } from '@/game/world/dormNow'
 import { COMFORT_AT, SCOLD_NOW, stung } from '@/game/staff/scold'
 import { CREW_ROLES, moodFor, ON_DUTY, STAFF_GAZE } from '@/game/world/shopState'
 import { chainShown } from './staffFigures'
-import { DOOR_GREETED } from '@/game/staff/doorGreet'
+import { dayPart, DOOR_GREETED, metOn } from '@/game/staff/doorGreet'
+import { firstMeeting } from '@/game/staff/courierMeet'
+import { doorLines } from '@/data/doorGreetLines'
+import { businessDay } from '@/game/world/weather'
+import { getClock } from '@/ui/kit/clockStore'
+import { sayOver } from './crewTalk'
 
 /** how often they're looked at (s), and the figures found again (s) */
 const EVERY = 0.2, FIND_EVERY = 2
 /** going faster than this (m/s), passing by; else stood near each other (a hand-over at the pass, side by side at the board) */
 const PASSING = 0.3
+/** (item 2002) a hello as two of them meet for the first time that day: none sooner than this after another, nor one of theirs than this after their own last (ms); else the nod alone */
+const HELLO_GAP = 3500, HELLO_HUSH = 25000
 /** (in development, `__crewGreets`: the last few greetings, who, how, when (performance.now()'s), for the checks) */
 const LOG: { a: string; b: string; how: string; at: number; d: number }[] = []
 const IDS: string[] = []
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __crewGreets: LOG })
 
+const langNow = () => (document.documentElement.lang.startsWith('ja') ? 'ja' : document.documentElement.lang.startsWith('en') ? 'en' : 'zh') as Lang
+
 export const CrewGreet = memo(function CrewGreet() {
   const scene = useThree((s) => s.scene)
-  const s = useRef({ t: 0, find: 1e9, figs: new Map<string, THREE.Object3D[]>(), was: new Map<string, THREE.Vector3>(), last: new Map<string, number>() })
+  const s = useRef({ t: 0, find: 1e9, figs: new Map<string, THREE.Object3D[]>(), was: new Map<string, THREE.Vector3>(), last: new Map<string, number>(), hello: -1e9, said: new Map<string, number>() })
   const P = useRef(new Map<string, { p: THREE.Vector3; v: number }>())
   useFrame((_, dt) => {
     const st = s.current
@@ -42,7 +52,11 @@ export const CrewGreet = memo(function CrewGreet() {
     if (!any) for (const v of Object.values(pairs)) if (v >= 80) { any = true; break }
     // (item 1694: or one of them sore from the owner's telling-off just now)
     if (!any && SCOLD_NOW.size) any = true
-    if (!any) return
+    // (item 2002: or two of those in who haven't met yet today)
+    const clock = getClock(), met = metOn(businessDay(clock.day, clock.minute))
+    let on = 0
+    for (const id of ON_DUTY.in.keys()) if (!ON_DUTY.out.has(id)) on++
+    if (!any && met.size >= (on * (on - 1)) / 2) return
     if (st.find >= FIND_EVERY) {
       st.find = 0
       st.figs.clear()
@@ -82,7 +96,10 @@ export const CrewGreet = memo(function CrewGreet() {
       // (item 1694: one of them told off by the owner a little while ago, a colleague who gets on with them gives them a nod, a look of
       // sympathy; nothing back from them but a sheepish look)
       const sa = stung(SCOLD_NOW.get(a)?.at, now) && now - SCOLD_NOW.get(a)!.at > 5000, sb = stung(SCOLD_NOW.get(b)?.at, now) && now - SCOLD_NOW.get(b)!.at > 5000
-      const v = pairNow(pairs, a, b, natureBy(a), natureBy(b)), how = greetOf(ties[k], v) ?? ((sa || sb) && v >= COMFORT_AT ? 'comfort' : null)
+      const v = pairNow(pairs, a, b, natureBy(a), natureBy(b)), tied = greetOf(ties[k], v), first = firstMeeting(met.has(k), v, tied === 'snub')
+      // (item 2002: met for the first time today: a nod each and a hello; not on good terms, the one looks away and the other leaves it)
+      const how = tied ?? ((sa || sb) && v >= COMFORT_AT ? 'comfort' : null) ?? (first === 'hello' ? 'first' : first === 'cold' ? 'snub' : null)
+      if (first) met.add(k)
       if (!how) continue
       st.last.set(k, now)
       const passing = A.v > PASSING || B.v > PASSING
@@ -118,6 +135,14 @@ export const CrewGreet = memo(function CrewGreet() {
         moodFor(other, 'shy', LOOK_S * 1000 + (how === 'shy' ? 700 : 300), { size: 0 })
         if (how === 'tease') CREW_NOD.set(first, { at: now, wave: false })
         continue
+      }
+      // (item 2002: the hello from the one of them who's stood)
+      const says = A.v <= B.v ? a : b
+      if (first === 'hello' && now - st.hello > HELLO_GAP && now - (st.said.get(says) ?? -1e9) > HELLO_HUSH) {
+        st.hello = now
+        st.said.set(says, now)
+        const pool = doorLines('hi', dayPart(clock.minute % 1440), langNow())
+        sayOver(says, pool[Math.floor(Math.random() * pool.length)], 250, 1800)
       }
       // (a couple: a nod, a shy smile, a little wave going by; friends: a nod and a smile. Stood near each other, a look and a smile)
       for (const [x, y] of [[a, b], [b, a]] as const) {

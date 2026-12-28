@@ -31,7 +31,7 @@ import { airbrush, gradientMap } from './Person3D'
 import { cloneFigure, growParts, HAND_BIG, moreParts, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { addSleeves, bodyRound, reachArm, sleeveCuff, sleeveShare } from './sleeves'
 import { applyReach, newFigureReach, undoReach } from './bodyReach'
-import { AT_HOME, AT_THE_BINS, AT_WORK, byTheBar, CARRYING, inBelly, LIFTING, POSED, SAT, trayPast, WORKING, type Room } from '@/game/staff/shortArm'
+import { AT_HOME, AT_THE_BINS, AT_WORK, byTheBar, CARRYING, inBelly, LEAN, LIFTING, POSED, type Room, SAT, trayPast, WORKING } from '@/game/staff/shortArm'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
@@ -1575,7 +1575,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 1381: their step, for what's swung in their hands by whoever moves them)
     if (job) { job.stepPh = ph; job.walkK = walk }
     // (a bow of the head and shoulders at the door)
-    const workLean = job?.lean ?? 0
+    // (item 2012: nor does a job of theirs lean them any further than anybody leans)
+    const workLean = Math.min(LEAN.most, job?.lean ?? 0)
     const satK = sat ? job?.sat ?? 1 : 0
     fig.body.rotation.x = walk * 0.08 + satK * 0.07 + (job?.nod ?? 0) * 0.28 + workLean + (playing || (!id.startsWith('viewer-') && walk < 0.2 && !job?.walking && activityOf(STAFF_IDLE.get(id)) === 'slack' && !phoning && idleAt !== 'talk' && idleAt !== 'tv') ? 0.1 : 0)
       // (worn out, their head and shoulders down; pressed, leaning into their stride)
@@ -2465,7 +2466,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       fig.tray.matrixWorldNeedsUpdate = true
     }
     // (item 2012, last of all: their hands no further off than a short arm goes, their body after them; sat, from the waist up; at something of the shop's, off the floor for it if need be)
-    const room = reachK.current > 0.002 ? AT_WORK : home || phoning ? AT_HOME : holder || job?.prep || job?.shape !== undefined || job?.scrub !== undefined || job?.sweep !== undefined || job?.mopping !== undefined
+    const room = reachK.current > 0.002 || (oneK.current > 0.002 && holder && !job?.trayDown) ? AT_WORK : home || phoning ? AT_HOME : holder || job?.prep || job?.shape !== undefined || job?.scrub !== undefined || job?.sweep !== undefined || job?.mopping !== undefined
       || job?.floorWipe !== undefined || job?.broom || job?.mop || oneK.current > 0.002 || toCloth > 0.001 ? WORKING : POSED
     // (both hands at nothing but the tray they carry: it goes with them, there's no stepping up to it nor leaning over to it)
     const lifted = (job?.trayLift ?? 0) > 0.12, onlyTray = trays && holder && !job?.trayDown && !job?.handsAt && !(reachK.current > 0.002 || oneK.current > 0.002)
