@@ -1,7 +1,7 @@
 // (item 2015, the owner's 「且要曬衣服，二樓得有個陽台吧!」) The washing out on the balcony's pole (game/staff/dormWash: how much of it, where along it each piece is; blender/dormlife.py's DryShirt and
 // DryTowel, about the pole's own middle): one draw for the lot of it and one for its lines, the pieces in the order they're hung, as many of them drawn as are out. Each hangs from the pole and stirs in the
 // air, most at its foot, its points written again every frame while there's any there: a little cloth, no shader of its own.
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, type ThreeElements } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -23,10 +23,10 @@ type Cloth = { geo: THREE.BufferGeometry; rest: Float32Array; share: Float32Arra
 const ONE = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), HEARD = new THREE.Vector3()
 /** (heard: over the pole, or off it) */
 const LAID = 0.42
-function clothOf(life: Life, line: boolean): Cloth {
+function clothOf(life: Life, line: boolean, own: boolean): Cloth {
   const geos: THREE.BufferGeometry[] = [], points = [0], index = [0]
   for (let n = 0; n < WASH_ALL; n++) {
-    const p = life.part(dryShape(n), true)!, from = line ? p.ink.geometry : p.geo, g = new THREE.BufferGeometry()
+    const p = life.part(dryShape(n, own), true)!, from = line ? p.ink.geometry : p.geo, g = new THREE.BufferGeometry()
     for (const a of line ? ['position', 'normal'] : ['position', 'normal', 'uv']) g.setAttribute(a, from.attributes[a].clone())
     g.setIndex(from.index ? [...from.index.array] : [...Array(from.attributes.position.count).keys()])
     // (the clothes on their hangers across the pole, a towel pegged along it)
@@ -45,8 +45,10 @@ function clothOf(life: Life, line: boolean): Cloth {
 
 /** `tip`: what it says pointed at, and what a click on it does (DormRoom's, one of the room's things) */
 export function Airing({ life, mat, tip }: { life: Life; mat: THREE.Material; tip: ThreeElements['mesh'] }) {
+  // (the owner's own washing, nobody living in: another day, somebody moved in, theirs)
+  const [own, setOwn] = useState(() => !!AT_HOME.h.line.plan?.own)
   const made = useMemo(() => {
-    const cloth = clothOf(life, false), line = clothOf(life, true), a = new THREE.Mesh(cloth.geo, mat), b = new THREE.Mesh(line.geo, life.part(dryShape(0), true)!.ink.material)
+    const cloth = clothOf(life, false, own), line = clothOf(life, true, own), a = new THREE.Mesh(cloth.geo, mat), b = new THREE.Mesh(line.geo, life.part(dryShape(0), true)!.ink.material)
     a.name = 'dorm-airing'; b.name = 'dorm-airing-ink'
     a.castShadow = a.receiveShadow = true
     a.raycast = b.raycast = () => {}
@@ -54,7 +56,7 @@ export function Airing({ life, mat, tip }: { life: Life; mat: THREE.Material; ti
     g.add(a, b)
     g.visible = false
     return { g, lots: [cloth, line] }
-  }, [life, mat])
+  }, [life, mat, own])
   useEffect(() => () => { for (const l of made.lots) l.geo.dispose() }, [made])
   const st = useRef({ t: 0, out: -1, since: new Float32Array(WASH_ALL).fill(99) }), box = useRef<THREE.Mesh>(null)
   // (nothing there to point at while there's none out)
@@ -62,6 +64,8 @@ export function Airing({ life, mat, tip }: { life: Life; mat: THREE.Material; ti
   useFrame((_, delta) => {
     const s = st.current, dt = tick(delta), out = AT_HOME.h.line.out
     s.t += dt
+    // (whose it is: only told apart with something out there)
+    if (out && !!AT_HOME.h.line.plan?.own !== own) { setOwn(!own); s.out = -1; return }
     // (heard: a piece shaken out before it goes up)
     for (const p of AT_HOME.h.who.values()) {
       const b = p.act === 'air' && !p.way ? p.beats[p.n] : null

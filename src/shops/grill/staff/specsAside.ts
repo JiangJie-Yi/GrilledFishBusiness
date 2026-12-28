@@ -9,12 +9,12 @@ import { SPECS_FAR, SPECS_LIFT, specsFlight, SPECS_S } from '@/game/staff/specsA
  * as they come. Put down open as they're worn, their arms took up more than there is of the mattress beside the pillow (one rim hung out
  * over its edge, 18 cm in the room); laid flat, their lenses up, from beside the futon they were a tangle of lines, their rims edge on
  */
-type Pose = { pos: THREE.Vector3; quat: THREE.Quaternion }
+export type Pose = { pos: THREE.Vector3; quat: THREE.Quaternion }
 /** where they sit on his head: their parent then and their place in it (kept as they first come off) */
 type Home = Pose & { parent: THREE.Object3D; scale: THREE.Vector3 }
 /** (on the part, plain numbers: a figure's copies copy its userData as JSON) which way's their front (+z or -z in their frame), how they're
  * leant back put down (`tip`, about their width), and their box so in their own frame, their arms folded */
-type Rest = { fwd: number; tip: number[]; box: number[] }
+export type Rest = { fwd: number; tip: number[]; box: number[] }
 /** his glasses' state: whether they're off, since when, where they were and where they're going (null: where they are), their place on his
  * head, and how far folded their arms are (`fold`), were (`fold0`) and are going (`fold1`) */
 export type Specs = { off: boolean; at: number; from: Pose | null; to: Pose | null; home: Home | null; fold: number; fold0: number; fold1: number }
@@ -101,7 +101,7 @@ export function hingeSpecs(g: THREE.Object3D | undefined) {
 
 const FQ = new THREE.Quaternion()
 /** their arms `k` of the way folded (0 open as worn .. 1 folded) */
-function foldTo(g: THREE.Object3D, k: number) {
+export function foldTo(g: THREE.Object3D, k: number) {
   for (const n of SPECS_FOLDS) {
     const h = g.getObjectByName(n)
     const f = h?.userData.fold as number[] | undefined
@@ -113,7 +113,7 @@ function foldTo(g: THREE.Object3D, k: number) {
  * of the pillow (FutonMakura), facing out from it (to the side he's seen from downstairs), leant back onto their folded arms, their width
  * along it, their middle beside the pillow's; in from the mattress's edge (closer to the pillow if need be); on the highest of the mattress
  * under them. Null when it hasn't the two */
-function asidePose(g: THREE.Object3D, futon: THREE.Object3D, scale: number): Pose | null {
+export function asidePose(g: THREE.Object3D, futon: THREE.Object3D, scale: number): Pose | null {
   const rest = g.userData.specsRest as Rest | undefined, shiki = futon.getObjectByName('FutonShiki'), makura = futon.getObjectByName('FutonMakura')
   if (!rest || !shiki || !makura) return null
   futon.updateMatrixWorld(true)

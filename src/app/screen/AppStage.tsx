@@ -82,7 +82,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const { closeRating, onBuyReviews, openRating, reviewPop, toggleRating } = guestsPart
   const { ignite, openLedger, opened, owner, setAsking, setSpotOn, tillSum, toggleTill } = ownerTillPart
   const { menuByRef } = menuPart
-  const { chefChat, talkBy } = chefPart
+  const { chefChat, onChefCard, outFor, talkBy } = chefPart
   const { chatEl, onChatScroll } = chatLogPart
   const { theme } = skyPart
   const { addCharcoal, stageRef } = stagePart
@@ -262,7 +262,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
               <Notebook dish={dish} lang={lang} notes={notes} entries={entriesOf(dish.id)} special={special}
                 partCost={(p) => partCost(dish, p, riceNow())} putAt={(p) => menuPrice(dish, p, riceNow())}
                 chef={(() => { const c = staffOf(dish.id, 'chef')[0]; return c ? personName(c, lang) : null })()}
-                talk={talkBy[dish.id] ?? []} onTalk={(text) => chefChat(dish, text)} {...menuOps} />
+                talk={talkBy[dish.id] ?? []} onTalk={(text) => chefChat(dish, text)} onCard={(id, act) => onChefCard(dish, id, act)} outFor={(id) => outFor(dish, id)} {...menuOps} />
             )}
             rota={{ night: rotaDay(ai), days: dayLog, auto, onDuty: (id, day, duty) => setHired((h) => ({ ...h, [dish.id]: { ...(h[dish.id] ?? {}), [id]: ownDuty(h[dish.id][id], day, duty, rotaDay(ai)) } })),
               onPlan: () => setHired((h) => ({ ...h, [dish.id]: weekPlanned(h[dish.id] ?? {}, handsOf(CANDIDATES[dish.id] ?? [], h[dish.id] ?? {}), dayLog, rotaDay(ai), (d) => weatherOf(d).sky, { open: !!ai }) })),

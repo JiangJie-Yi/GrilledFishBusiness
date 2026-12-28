@@ -62,7 +62,7 @@ export function giveWay(key: number, g: THREE.Object3D, dt: number, id = key): b
   if (!s.to && s.back === Infinity && now >= s.at && inIt) {
     const others = W.folk.slice(0, W.n).filter((q) => Math.hypot(q.x - bx, q.z - bz) > 0.06)
     for (const [k, q] of SIDES) if (k !== key && q.to) others.push(q.to)
-    s.to = stepIns([{ k: 0, x: bx, z: bz }], others, lane, ENDS).get(0) ?? null
+    s.to = stepIns([{ k: 0, x: bx, z: bz }], others, lane, ENDS, dir).get(0) ?? null
     if (s.to && id === key && !W.bike && !W.made.includes(id)) W.made.push(id)
   }
   const home = !s.to || now >= s.back || !inIt, tx = home ? 0 : s.to!.x - bx, tz = home ? 0 : s.to!.z - bz

@@ -4,6 +4,7 @@ import { feature, scenario } from './bdd'
 import { groundTop } from '@/game/world/doorGround'
 import { parking } from '@/game/world/yard'
 import { KEEPS, PACE, roadOf, TRUCK } from '@/game/stock/vanRun'
+import { driverDoes, kerbOf, newDriver, PATIENCE, ROOM, stepIns, type Toot } from '@/game/stock/vanHorn'
 import {
   AT_BOX, AT_HELMET, BESIDE, BIKE, CATCHES, CROSS, DOFF, emptyHanded, HEAVED, HEAVES, HOLDS, KICKS, LEANT, LEAP, OUTLINE, RIDE, SAT, STAND_AT, STOOD, TAKES, TIES, TOSS, TURN, WAITS, boxGone, fits, follow, heave, landsOn, leanOf, lengthOf,
   newPose, nextOf, nodOf, onAfter, onBike, partOf, rollTo, standIn, steerOf, thrown, waysOf, wheelUp, type Pose, type RideStep, type Roll, type Ways,
@@ -160,6 +161,31 @@ feature('門口的機車：停著、牽出去、騎回來（第 2032 項）', ()
       expect(roadOf([ENDS[0], ENDS[1]], [PARK.truck[0], PARK.truck[2]], DOOR).cross).toEqual([DOOR - CROSS.half, DOOR + CROSS.half])
       expect(TRUCK.half).toBeGreaterThan(BIKE.half)
       expect(PACE.road).toBeGreaterThan(RIDE.road)
+    })
+  })
+
+  // (the owner's 「當排隊的人潮有擋到送貨車輛時，車子會按喇叭。」, and so for him too: the supplier's driver's own rule, game/stock/vanHorn)
+  scenario('門口有人排隊擋到路：在人前停住、短短按一聲，他們靠邊讓開才騎過去', ({ given, when, then, and }) => {
+    given('三個人排在門口，後面兩個站在路上，他騎車回來', (w) => {
+      w.w = ways()
+      w.line = [4.3, 4.9, 5.5].map((z, k) => ({ k, x: DOOR, z }))
+      w.nose = w.w.from.x - w.w.homeHold - BIKE.nose
+    })
+    then('車頭停在門口線外，離排隊的人半公尺以上', (w) => { expect((w.nose - DOOR - ROOM.body) / 0.59).toBeGreaterThan(0.5) })
+    when('他停著等', (w) => {
+      const d = newDriver()
+      w.toots = [] as [number, Toot][]
+      for (let t = 0; t < 4; t += 1 / 60) { const x = driverDoes(d, 'stood', true, 16 * 60, 1 / 60); if (x) w.toots.push([t, x]) }
+    })
+    then('等一下才按，第一聲是短的', (w) => { expect(w.toots[0][0]).toBeGreaterThan(PATIENCE.stood - 0.1); expect(w.toots[0][1].kind).toBe('short') })
+    and('他們先往他前進的那一邊讓，讓出來的位置碰不到車把，也碰不到前輪', (w) => {
+      // (as wide a berth off his near side as off a truck's: its middle that much further out)
+      const lane = w.w.from.z - BIKE.half + TRUCK.half, at = stepIns(w.line.slice(1), [w.line[0]], lane, [0.85, 2.62], -1)
+      const to = [...at.values()] as { x: number; z: number }[]
+      expect(to).toHaveLength(2)
+      expect(to[0].x).toBeLessThan(DOOR)
+      for (const p of to) { expect(p.z).toBeCloseTo(kerbOf(lane), 6); expect(w.w.from.z - BIKE.half - p.z - ROOM.body).toBeGreaterThan(0.15); expect(w.nose - p.x - ROOM.body).toBeGreaterThan(0.05) }
+      expect(Math.hypot(to[0].x - to[1].x, to[0].z - to[1].z)).toBeGreaterThan(0.38)
     })
   })
 

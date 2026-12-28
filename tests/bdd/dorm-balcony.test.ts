@@ -1,8 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { sinceTen, washAt, washDay } from '@/game/staff/dormWash'
+import { WASH_S, fireFirst, newWash, ownersWash, sinceTen, washAt, washDay, washGoes, washedBy } from '@/game/staff/dormWash'
 import { BALCONY, BODY_R, CUSHIONS, DOORWAY, SPOTS, STAIR_TOP, WASH_ALL, alongLine, clearAt, lengthOfWay, lineAt, spotAt, stepAlong, wayBetween, type Pt, type SpotId } from '@/game/staff/dormPlaces'
-import { armful, askIn, askOut, callAway, doorway, enterHome, leaveHome, newDay, newHome, setAct, stepHome, type Home, type HomeCtx } from '@/game/staff/dormHome'
+import { armful, askIn, askOut, callAway, airNow, doorway, enterHome, leaveHome, newDay, newHome, setAct, stepHome, washSeen, type Home, type HomeCtx } from '@/game/staff/dormHome'
 import { AIR, BRING, SOLO_ACTS, weightOf, type HomeNow } from '@/game/staff/dormActs'
 import { POLE, homePose, newPose, type PoseIn } from '@/game/staff/dormPoses'
 
@@ -20,13 +20,16 @@ function homeOf(seed: number, ctx: HomeCtx, ids: readonly string[], rain: (day: 
 function run(h: Home, ctx: HomeCtx, s: number, rain: (day: number, minute: number) => number, each: (t: number) => void) {
   for (let t = 0; t < s; t += DT) { ctx.minute += DT; ctx.rain = rain(3, ctx.minute); stepHome(h, DT, ctx); each(t) }
 }
+/** the owner up the stair for it (rooms/dorm/OwnerVisit: `forHim`, then in at the stair's head); whether he's done with it and may go down again */
+const ownerUp = (h: Home, ctx: HomeCtx, what: 'air' | 'bringIn') => { h.forHim = what; return enterHome(h, 'owner', 2, STAIR_TOP, ctx) }
+const ownerDone = (h: Home) => { const p = h.who.get('owner')!; return !h.forHim && !p.act && !p.hold }
 /** (item 2031: in the machine of a morning, in its basket once it's been taken out) */
 const inBasket = (h: Home) => h.wash.clothes + h.wash.towels + h.wash.drum
 
 feature('二樓的陽台與曬衣服（第 2015 項）', () => {
   scenario('幾點曬、幾點收，看當天的天氣', ({ then, and }) => {
-    then('整天沒雨：十一點十分到四十分之間拿出去曬，兩點三十五到四十五之間收，都在第一個人上班以前', () => {
-      for (let d = 1; d < 60; d++) { const p = washDay(d, DRY)!; expect(p.out).toBeGreaterThanOrEqual(70); expect(p.out).toBeLessThanOrEqual(100); expect(p.in).toBeGreaterThanOrEqual(275); expect(p.in).toBeLessThanOrEqual(285); expect(p.wet).toBe(Infinity) }
+    then('整天沒雨：十一點十分到四十分之間拿出去曬，四點零三到零五分之間收，跳到四點的時候還在竿子上，開店（四點半）以前收好', () => {
+      for (let d = 1; d < 60; d++) { const p = washDay(d, DRY)!; expect(p.out).toBeGreaterThanOrEqual(70); expect(p.out).toBeLessThanOrEqual(100); expect(p.in).toBeGreaterThanOrEqual(363); expect(p.in).toBeLessThanOrEqual(365); expect(p.wet).toBe(Infinity) }
     })
     and('上午還在下、十二點半停：等雨停了再曬；下午一點半前都沒有乾的一個半小時：不拿出去', () => {
       const p = washDay(3, (_, m) => (m < 12 * 60 + 30 ? 0.5 : 0))!
@@ -36,8 +39,8 @@ feature('二樓的陽台與曬衣服（第 2015 項）', () => {
     and('下午三點會下雨：知道是三點', () => { expect(washDay(3, from(15 * 60))!.wet + 600).toBeCloseTo(15 * 60, -1) })
     and('從哪一個時刻上樓看，衣服都在該在的地方：籃子裡、竿子上、收好了；有人休假的那天，曬到傍晚', () => {
       const p = washDay(3, DRY)!, at = (m: number, stays = false) => washAt(p, m, stays)
-      expect([at(10 * 60 + 30), at(13 * 60), at(16 * 60), at(22 * 60), at(3 * 60)]).toEqual(['basket', 'line', 'in', 'in', 'in'])
-      expect([at(16 * 60, true), at(18 * 60 + 30, true)]).toEqual(['line', 'in'])
+      expect([at(10 * 60 + 30), at(13 * 60), at(16 * 60), at(17 * 60), at(22 * 60), at(3 * 60)]).toEqual(['basket', 'line', 'line', 'in', 'in', 'in'])
+      expect([at(17 * 60, true), at(18 * 60 + 30, true)]).toEqual(['line', 'in'])
     })
   })
 
@@ -57,14 +60,14 @@ feature('二樓的陽台與曬衣服（第 2015 項）', () => {
     })
   })
 
-  scenario('沒下雨的一天：有人把洗好的衣服拿到陽台一件一件掛上，下午收進來摺好', ({ given, when, then, and }) => {
+  scenario('沒下雨的一天：有人把洗好的衣服拿到陽台一件一件掛上，大家都去上班了，老闆上來一件一件收', ({ given, when, then, and }) => {
     given('兩個人在樓上，早上十一點', (w) => { w.days = [2, 9, 31, 44, 57, 63].map((seed) => { const ctx = ctxOf(); return { ctx, h: homeOf(seed, ctx, ['a', 'b']) } }) })
-    when('過到下午四點', (w) => {
+    when('過到下午三點五十七分，兩個人下樓上班；四點多老闆上來，收完就走', (w) => {
       w.bad = new Set<string>(); w.log = []
       for (const { ctx, h } of w.days) {
-        const was = new Map<string, { x: number; z: number }>(), log = { full: 0, empty: 0, folded: 0, steps: new Set<number>(), who: new Set<string>() }
+        const was = new Map<string, { x: number; z: number }>(), log = { up: 0, full: 0, empty: 0, gone: 0, steps: new Set<number>(), who: new Set<string>() }
         let out = 0, came = -1e9
-        run(h, ctx, 300, DRY, () => {
+        const each = () => {
           const n = armful(h), l = h.line, carrying = [...h.who.values()].filter((p) => p.hold === 'bundle' && (p.act === 'air' || p.act === 'bringIn'))
           if (inBasket(h) + h.wash.piled + h.wash.hung + l.out + n !== WASH_ALL) w.bad.add(`數量不對 ${inBasket(h)}+${l.out}+${n}`)
           if (n > 0 && !carrying.length && !l.done) w.bad.add(`有 ${n} 件不在籃子、竿子，也沒人拿著`)
@@ -73,7 +76,6 @@ feature('二樓的陽台與曬衣服（第 2015 項）', () => {
           out = l.out
           if (l.out === WASH_ALL && !log.full) log.full = ctx.minute
           if (log.full && !log.empty && l.out === 0) log.empty = ctx.minute
-          if (h.wash.piled === 5 && !log.folded) log.folded = ctx.minute
           for (const p of carrying) log.who.add(p.id)
           const door = doorway(h)
           for (const p of h.who.values()) {
@@ -85,12 +87,26 @@ feature('二樓的陽台與曬衣服（第 2015 項）', () => {
           }
           if (door !== 'through') came = ctx.minute
           else if ([...h.who.values()].some((p) => p.x > DOORWAY.x0 - 0.12 && p.x < DOORWAY.x0) && ctx.minute - came < 0.5) w.bad.add('門才剛要開，人就到了')
-        })
+          if (h.who.has('owner') && ownerDone(h) && !log.gone) { log.gone = ctx.minute; leaveHome(h, 'owner'); was.delete('owner') }
+        }
+        run(h, ctx, 284, DRY, each)
+        for (const id of ['a', 'b']) callAway(h, id)
+        run(h, ctx, 13, DRY, each)
+        for (const id of ['a', 'b']) leaveHome(h, id)
+        // (sent for as its hour comes, ten seconds from his fire to the stair's head)
+        run(h, ctx, h.line.plan!.in + 600 + 10 - ctx.minute, DRY, each)
+        w.still = Math.min(w.still ?? 9, h.line.out)
+        ownerUp(h, ctx, 'bringIn'); log.up = ctx.minute
+        run(h, ctx, 40, DRY, each)
         w.log.push(log)
       }
     })
     then('中午以前到十二點半之間九件都掛上了，一次一件', (w) => { for (const l of w.log) { expect(l.full).toBeGreaterThan(11 * 60 + 25); expect(l.full).toBeLessThan(12 * 60 + 45); expect(l.steps.size).toBe(10) } })
-    and('三點十五分以前全收進來，接著五件衣服都摺好', (w) => { for (const l of w.log) { expect(l.empty).toBeGreaterThan(14 * 60 + 40); expect(l.empty).toBeLessThan(15 * 60 + 15); expect(l.folded).toBeGreaterThan(l.empty); expect(l.folded).toBeLessThan(16 * 60) } })
+    and('老闆上來以前還是九件在竿子上；開店（四點半）以前全從竿子上收下來，籃子放好他就下樓，不坐下來喝茶', (w) => {
+      expect(w.still).toBe(WASH_ALL)
+      for (const l of w.log) { expect([...l.who]).toContain('owner'); expect(l.empty).toBeLessThan(16 * 60 + 30); expect(l.gone - l.up).toBeGreaterThan(12); expect(l.gone - l.up).toBeLessThan(26) }
+      for (const { h } of w.days) expect(h.wash).toEqual({ clothes: 5, towels: 4, piled: 0, hung: 0, drum: 0 })
+    })
     and('九件一件都不少；不碰牆、不碰欄杆、不瞬移；門先拉開，人才過', (w) => { expect([...w.bad]).toEqual([]) })
   }, 60000)
 
@@ -135,17 +151,69 @@ feature('二樓的陽台與曬衣服（第 2015 項）', () => {
     })
   }, 60000)
 
-  scenario('該收的時候樓上沒有人：不會一直掛到半夜', ({ given, when, then, and }) => {
-    given('中午衣服都掛在外面，兩個人在樓上', (w) => { w.ctx = ctxOf({ minute: 12 * 60 + 40 }); w.h = homeOf(11, w.ctx, ['a', 'b']); expect(w.h.line.out).toBe(WASH_ALL) })
-    when('時間一下子跳到四點，兩個人馬上下樓上班', (w) => { w.ctx.minute = 16 * 60; for (const id of ['a', 'b']) callAway(w.h, id); run(w.h, w.ctx, 1, DRY, () => {}); for (const id of ['a', 'b']) leaveHome(w.h, id); run(w.h, w.ctx, 1, DRY, () => {}) })
-    then('衣服已經收進來：毛巾在架子上、衣服摺好，一件不少', (w) => { expect(w.h.line).toMatchObject({ out: 0, done: true }); expect(w.h.wash).toEqual({ clothes: 0, towels: 0, piled: 5, hung: 4, drum: 0 }) })
-    and('跳了時間、但還有人在樓上：由他去收，不是憑空不見', () => {
-      const ctx = ctxOf({ minute: 12 * 60 + 40 }), h = homeOf(11, ctx, ['a', 'b'])
-      ctx.minute = 16 * 60; callAway(h, 'a'); let one = true, was = WASH_ALL
-      run(h, ctx, 90, DRY, () => { if (was - h.line.out > 1) one = false; was = h.line.out })
-      expect(one).toBe(true); expect(h.line).toMatchObject({ out: 0, done: true })
+  scenario('按「前往下一個營業日」跳到下午四點：衣服還在竿子上飄，看得到有人上來收', ({ given, when, then, and }) => {
+    given('收店後兩點半；隔天沒有下雨', (w) => { w.plan = washDay(4, DRY)!; w.now = washGoes(newWash(), 3, 2 * 60 + 30, washDay(3, DRY), false, false); expect(w.now.done).toBe(true) })
+    when('時間跳到隔天四點，上樓看', (w) => {
+      washGoes(w.now, 4, 16 * 60, w.plan, false, false)
+      w.ctx = ctxOf({ minute: 16 * 60 }); w.h = newHome(11); newDay(w.h, 4, 16 * 60, w.plan, false, w.now)
     })
-    and('沒有人住樓上的日子，不曬', () => { expect(washDay(3, DRY, false)).toBeNull(); const h = newHome(2); newDay(h, 3, 12 * 60 + 40, null); expect(h.line.out).toBe(0) })
+    then('九件都在竿子上；還沒到收的時候，老闆在樓下', (w) => { expect(w.h.line).toMatchObject({ out: WASH_ALL, done: false }); expect(ownersWash(w.now, w.plan, 0, false)).toBeNull() })
+    and('四點零三到零五分，樓上沒有人能收：換老闆去；有人休假在樓上，就留給他傍晚收', (w) => {
+      washGoes(w.now, 4, w.plan.in + 600, w.plan, false, false)
+      expect(ownersWash(w.now, w.plan, 0, false)).toBe('bringIn'); expect(ownersWash(w.now, w.plan, 0, true)).toBeNull()
+    })
+    and('傍晚的炭鋪好了還沒點著：老闆先點火，點著了才上去收；下雨就先去收', () => {
+      const s = { minute: 16 * 60 + 4, laid: 18, red: 0, wet: false }
+      expect(fireFirst(s)).toBe(true); expect(fireFirst({ ...s, red: 3 })).toBe(false); expect(fireFirst({ ...s, wet: true })).toBe(false); expect(fireFirst({ ...s, laid: 0 })).toBe(false); expect(fireFirst({ ...s, minute: 13 * 60 })).toBe(false)
+    })
+    and('他走上來一次收一件，全收進籃子，一件不少，然後下樓；沒收到的時候一件也不會自己不見', (w) => {
+      run(w.h, w.ctx, 14, DRY, () => {}); expect(w.h.line.out).toBe(WASH_ALL)
+      ownerUp(w.h, w.ctx, 'bringIn'); let one = true, was = WASH_ALL, t = 0
+      run(w.h, w.ctx, 40, DRY, () => { if (Math.abs(was - w.h.line.out) > 1) one = false; was = w.h.line.out; if (!t && ownerDone(w.h)) t = w.ctx.minute })
+      expect(one).toBe(true); expect(t).toBeGreaterThan(0); expect(w.h.line).toMatchObject({ out: 0, done: true }); expect(inBasket(w.h)).toBe(WASH_ALL)
+    })
+    and('休假的那個人，傍晚收進來，接著摺好', () => {
+      const ctx = ctxOf({ minute: 16 * 60 + 50, stays: true }), h = homeOf(11, ctx, ['a', 'b'])
+      expect(h.line.out).toBe(WASH_ALL); let folded = 0, empty = 0
+      run(h, ctx, 150, DRY, () => { if (!h.line.out && !empty) empty = ctx.minute; if (h.wash.piled === 5 && !folded) folded = ctx.minute })
+      expect(empty).toBeGreaterThan(17 * 60 + 9); expect(empty).toBeLessThan(18 * 60 + 15); expect(folded).toBeGreaterThan(empty)
+    })
+    and('老闆一直走不開、收店了衣服還在外面：第一個上樓的人去收', () => {
+      const ctx = ctxOf({ minute: 2 * 60 + 40 }), h = newHome(6); newDay(h, 3, ctx.minute, washDay(3, DRY), false, { day: 3, m: 1000, out: WASH_ALL, done: false })
+      expect(h.line.out).toBe(WASH_ALL); enterHome(h, 'a', 0, STAIR_TOP, ctx); run(h, ctx, 45, DRY, () => {}); expect(h.line).toMatchObject({ out: 0, done: true })
+    })
+  }, 60000)
+
+  scenario('沒有人供住的店：老闆自己洗自己的，上樓晾、再上樓收', ({ given, when, then, and }) => {
+    given('樓上沒有人住，早上十點', (w) => { w.plan = washDay(3, DRY, false)!; w.now = washGoes(newWash(), 3, 10 * 60, w.plan, false, false); w.at = (m: number) => washGoes(w.now, 3, m, w.plan, false, false) })
+    then('是老闆自己的衣服；還沒到時候，沒人去動', (w) => { expect(w.plan.own).toBe(true); expect(ownersWash(w.at(11 * 60), w.plan, 0, false)).toBeNull(); expect(w.now.out).toBe(0) })
+    and('十一點多輪到老闆上樓；他走不開，就一直沒晾，不會自己跑到竿子上', (w) => {
+      for (let m = 11 * 60; m <= 12 * 60 + 30; m += 5) w.at(m)
+      expect(w.now.out).toBe(0); expect(ownersWash(w.now, w.plan, 0, false)).toBe('air')
+    })
+    when('他上來了', (w) => {
+      w.ctx = ctxOf({ minute: 12 * 60 + 30 }); w.h = newHome(7); newDay(w.h, 3, w.ctx.minute, w.plan, false, w.now); w.drum = w.h.wash.drum
+      ownerUp(w.h, w.ctx, 'air'); w.one = true; w.t = 0; let was = 0
+      run(w.h, w.ctx, 60, DRY, () => { if (Math.abs(w.h.line.out - was) > 1) w.one = false; was = w.h.line.out; if (!w.t && ownerDone(w.h)) w.t = w.ctx.minute - (12 * 60 + 30) })
+    })
+    then('從洗衣機拿出來，一件一件晾好九件，就下樓；半分鐘左右', (w) => { expect(w.drum).toBe(WASH_ALL); expect(w.one).toBe(true); expect(w.h.line.out).toBe(WASH_ALL); expect(w.t).toBeGreaterThan(18); expect(w.t).toBeLessThan(42) })
+    and('沒有人在看的時候也一樣要他上去才會晾；上去一半被叫下來，就只晾了一半，有空再去', (w) => {
+      washedBy(w.now, 'air', 23); expect(w.now.out).toBeGreaterThan(2); expect(w.now.out).toBeLessThan(7)
+      washedBy(w.now, 'air', WASH_S.air); expect(w.now.out).toBe(WASH_ALL); expect(ownersWash(w.at(13 * 60), w.plan, 0, false)).toBeNull()
+    })
+    and('還沒到時候就點洗衣機：他馬上上來晾；有人住樓上的店，衣服不是他的，不叫他', () => {
+      const ctx = ctxOf({ minute: 10 * 60 + 50 }), now = newWash(), p = washDay(3, DRY, false)!, h = newHome(7); washGoes(now, 3, ctx.minute, p, false, false); newDay(h, 3, ctx.minute, p, false, now); h.minute = ctx.minute
+      expect(ownersWash(now, p, 0, false)).toBeNull(); expect(airNow(h)).toBe(true); expect(ownersWash(now, p, 0, false)).toBe('air')
+      const q = washDay(3, DRY)!, g = newHome(7); newDay(g, 3, ctx.minute, q, false, null); g.minute = ctx.minute; expect(airNow(g)).toBe(false)
+    })
+    and('下起雨來，他馬上去收；沒下雨，四點零三到零五分再去收', (w) => {
+      expect(ownersWash(w.now, w.plan, 0.4, false)).toBe('bringIn')
+      for (let m = 13 * 60; m <= w.plan.in + 600; m += 5) w.at(m)
+      expect(ownersWash(w.at(w.plan.in + 600), w.plan, 0, false)).toBe('bringIn')
+      washedBy(w.now, 'bringIn', WASH_S.bringIn); expect(w.now).toMatchObject({ out: 0, done: true }); expect(ownersWash(w.now, w.plan, 0, false)).toBeNull()
+    })
+    and('下一整天雨：不拿出去，他也不用跑', () => { const p = washDay(3, () => 0.4, false); expect(p).toBeNull(); expect(ownersWash(washGoes(newWash(), 3, 13 * 60, p, false, false), p, 0.4, false)).toBeNull() })
+    and('晚上才開網頁：早就收好了', () => { const p = washDay(3, DRY, false); expect(washGoes(newWash(), 3, 20 * 60, p, false, false)).toMatchObject({ out: 0, done: true }) })
   }, 60000)
 
   scenario('點陽台上的衣服，請人現在收；點欄杆，請人出來吹風', ({ then, and }) => {

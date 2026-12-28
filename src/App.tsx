@@ -25,6 +25,7 @@ import { useMenuEntries } from '@/app/domains/menu'
 import { useChef } from '@/app/domains/chef'
 import { useChatLog } from '@/app/domains/chatLog'
 import { useTreasures } from '@/app/domains/treasures'
+import { useWallFame } from '@/app/domains/wallFame'
 import { useSkyTheme } from '@/app/domains/sky'
 import { useNavigation } from '@/app/domains/navigation'
 import { useDevice } from '@/app/domains/device'
@@ -67,6 +68,8 @@ export default function App() {
   const chatLogPart = useChatLog(chatCore, moneyCore, shopCore, kitchenCore, guestsPart)
   // (before the device's: a day's treasure in the chest as its save's written)
   const treasuresPart = useTreasures(chatCore, moneyCore, shopCore, dayLogPart, staffPart, guestsPart)
+  // (item 2034: and what's come to hang by the way in)
+  const wallFamePart = useWallFame(chatCore, shopCore, dayLogPart, shopDayPart, staffPart, treasuresPart)
   const skyPart = useSkyTheme(chatCore, viewCore, shopCore, panelsPart, dayLogPart)
   const navigationPart = useNavigation(viewCore, guidePart)
   const devicePart = useDevice(chatCore, moneyCore, shopCore, kitchenCore, panelsPart, dayLogPart, staffPart, guestsPart, ownerTillPart, guidePart)
@@ -88,7 +91,7 @@ export default function App() {
   // 3D shop left as it is (what it says in sums is drawn as it's said, or redrawn by data/currency's onCurrency))
   const cur = useCurrency()
   // (what the five screen parts are handed: each takes out of it the hooks' results it shows, as App did)
-  const parts = { chatCore, viewCore, moneyCore, shopCore, kitchenCore, tastingPart, panelsPart, guidePart, dayLogPart, shopDayPart, staffPart, guestsPart, stockPart, ownerTillPart, menuPart, chefPart, chatLogPart, treasuresPart, skyPart, navigationPart, devicePart, stagePart, prepPart, autoPilotPart, ordersPart, boardPart }
+  const parts = { chatCore, viewCore, moneyCore, shopCore, kitchenCore, tastingPart, panelsPart, guidePart, dayLogPart, shopDayPart, staffPart, guestsPart, stockPart, ownerTillPart, menuPart, chefPart, chatLogPart, treasuresPart, wallFamePart, skyPart, navigationPart, devicePart, stagePart, prepPart, autoPilotPart, ordersPart, boardPart }
   // (a phone: its card alone (PhoneClosed), the game going on unseen as it did; the shop's panels, buttons and boards laid out under the card
   // asked for every subset of the shop's lettering in both its weights, 2.3 MB of fonts, item 516)
   if (flatGrill) return <PhoneClosed lang={lang} />

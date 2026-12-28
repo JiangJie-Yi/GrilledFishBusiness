@@ -29,7 +29,8 @@ const first = (s: Partial<PartSees>) => partJobs({ ...quiet, ...s })[0]
 
 feature('工讀生：兩個位置，同一晚可以兩個都在（第 2029 項）', () => {
   scenario('工讀生是一個真的職位', ({ then, and }) => {
-    then('全店最多兩位，不是一班兩位', () => { expect(hireCap(job)).toBe(2); expect(hireWant(job)).toBeLessThanOrEqual(2) })
+    then('全店最多兩位，不是一班兩位', () => { expect(hireCap(job)).toBe(2) })
+    and('一鍵徵人與自動經營先雇一位（量過：同一晚第二位沒有多賣），第二個位置留給玩家', () => { expect(hireWant(job)).toBe(1) })
     and('兩位排在同一晚，各有自己的位置', () => {
       const crew = seatCrew([{ id: 'a', role: 'part' as Role }, { id: 'b', role: 'part' as Role }])
       expect(crew.map((p) => p.place).sort()).toEqual([0, 1])
@@ -135,38 +136,41 @@ const nightsOf = (week: Record<string, Duty[]>, id: string) => week[id].filter((
 
 feature('自動經營排工讀生的班：放在最忙的時段（第 2029 項）', () => {
   scenario('客人夠多的晚上才排', ({ then, and, but }) => {
-    then('平常的一晚排一位，中班（17:30 到 01:30）', () => { expect(crewFor(38, false, true, 2).filter((n) => n.role === 'part')).toEqual([{ role: 'part', duty: 'mid' }]) })
-    but('沒有倉儲的晚上排早班（三點四十五分就進來）：下午送到門口的貨，由他搬進儲藏室', () => {
-      expect(crewFor(38, false, false, 2).filter((n) => n.role === 'part')).toEqual([{ role: 'part', duty: 'early' }])
-      expect(crewFor(PARTS_AT, false, false, 2).filter((n) => n.role === 'part').map((n) => n.duty)).toEqual(['early', 'mid'])
-    })
-    and(`客人少於 ${PART_AT} 位的晚上不排`, () => { expect(crewFor(PART_AT - 1, false, true, 2).some((n) => n.role === 'part')).toBe(false) })
-    and('最忙的晚上排兩位，就不用第三位外場', () => {
+    const parts = (guests: number, fullest = false, stock = true) => crewFor(guests, fullest, stock, 2).filter((n) => n.role === 'part').map((n) => n.duty)
+    then(`平常的一晚不排（量過：菜沒有多賣，多付他的薪水），估到 ${PART_AT} 位才排一位，中班（17:30 到 01:30）`, () => { expect(parts(38)).toEqual([]); expect(parts(PART_AT - 1)).toEqual([]); expect(parts(PART_AT)).toEqual(['mid']) })
+    and('有他就不用第三位外場', () => { expect(crewFor(PART_AT, false, true, 1).filter((n) => n.role === 'server').length).toBe(2); expect(crewFor(PART_AT, false, true, 0).filter((n) => n.role === 'server').length).toBe(3) })
+    and('一週裡客人最多的兩晚也排一位', () => { expect(parts(38, true)).toEqual(['mid']) })
+    but('沒有倉儲的晚上排早班（三點四十五分就進來）：下午送到門口的貨，由他搬進儲藏室', () => { expect(parts(38, true, false)).toEqual(['early']); expect(parts(PARTS_AT, false, false)).toEqual(['early', 'mid']) })
+    and(`估到 ${PARTS_AT} 位的晚上兩位都來`, () => {
       const crew = crewFor(PARTS_AT, true, true, 2)
       expect(crew.filter((n) => n.role === 'part').length).toBe(2)
       expect(crew.filter((n) => n.role === 'server').length).toBe(2)
     })
     but('沒有雇工讀生的店，排法跟以前一樣', () => { for (const n of [12, 24, 38, 44, 60]) expect(crewFor(n, true)).toEqual(crewFor(n, true, true, 0)) })
   })
-  scenario('一位工讀生一週最多五晚，兩位輪流', ({ given, when, then, and }) => {
+  scenario('一位工讀生一週最多五晚，兩位輪流', ({ given, when, then, and, but }) => {
     let week: Record<string, Duty[]> = {}
-    given('七天都差不多忙，兩位工讀生', () => {})
-    when('照七天的來客排', () => { week = planWeek([...crewHands, hand('p1', 'part'), hand('p2', 'part')], 20, [38, 36, 40, 39, 42, 43, 38]) })
+    given('七天都很忙，兩位工讀生', () => {})
+    when('照七天的來客排', () => { week = planWeek([...crewHands, hand('p1', 'part'), hand('p2', 'part')], 20, [48, 46, 50, 49, 52, 53, 48]) })
     then('每一晚都有一位在', () => { for (let d = 0; d < 7; d++) expect(['p1', 'p2'].filter((id) => week[id][d] !== 'off').length).toBe(1) })
     and('兩個人差不多多，沒有人超過五晚', () => { const [a, b] = [nightsOf(week, 'p1'), nightsOf(week, 'p2')]; expect(a + b).toBe(7); expect(Math.abs(a - b)).toBeLessThanOrEqual(1) })
+    but('平常的一週只有客人最多的那兩晚，一人一晚', () => {
+      const w = planWeek([...crewHands, hand('p1', 'part'), hand('p2', 'part')], 20, [38, 36, 40, 39, 42, 43, 38]), on = (d: number) => ['p1', 'p2'].filter((id) => w[id][weekSlot(20 + d)] !== 'off').length
+      expect(Array.from({ length: 7 }, (_, d) => on(d))).toEqual([0, 0, 0, 0, 1, 1, 0]); expect([nightsOf(w, 'p1'), nightsOf(w, 'p2')]).toEqual([1, 1])
+    })
   })
   scenario('休息吃飯也有工讀生的份', ({ given, when, then, and, but }) => {
-    const on = (guests: number, parts: number, stock = true) => crewFor(guests, false, stock, parts).map((n, i) => ({ id: `${n.role}${i}`, role: n.role, duty: n.duty }))
+    const on = (guests: number, parts: number, stock = true) => crewFor(guests, true, stock, parts).map((n, i, all) => ({ id: `${n.role}${all.slice(0, i).filter((x) => x.role === n.role).length}`, role: n.role, duty: n.duty }))
     const rest = (w: ReturnType<typeof on>) => breakPlan(w, seatHours(w))
     const apart = (a: Span, b: Span) => a[1] <= b[0] || b[1] <= a[0]
-    given('一位工讀生的平常晚上，與兩位工讀生的忙碌晚上，有倉儲與沒有倉儲的都算', (w) => { w.nights = [on(38, 1), on(PARTS_AT, 2), on(38, 1, false), on(PARTS_AT, 2, false)] })
+    given('一位工讀生的晚上，與兩位工讀生的忙碌晚上，有倉儲與沒有倉儲的都算', (w) => { w.nights = [on(38, 1), on(PARTS_AT, 2), on(38, 1, false), on(PARTS_AT, 2, false)] })
     when('排各人的休息', (w) => { w.plans = w.nights.map(rest) })
     then('每一位工讀生都有 45 分鐘', (w) => { expect(w.plans.map((p: Map<string, Span>) => [...p].filter(([id]) => id.startsWith('part')).map(([, s]) => s[1] - s[0]))).toEqual([[45], [45, 45], [45], [45, 45]]) })
     and('九點以後才去，下班前一小時就回來了', (w) => { for (const p of w.plans as Map<string, Span>[]) for (const [id, s] of p) if (id.startsWith('part')) { expect(s[0]).toBeGreaterThanOrEqual(21 * 60); expect(s[1]).toBeLessThanOrEqual(24 * 60 + 30) } })
     and('外場去休息的時候工讀生一定在，兩位工讀生也不同時走', (w) => {
       for (const p of w.plans as Map<string, Span>[]) for (const [id, s] of p) if (id.startsWith('part')) for (const [o, t] of p) if (o !== id && /^(server|part|stock)/.test(o)) expect(apart(s, t), `${id} ${o}`).toBe(true)
     })
-    but('別人的休息跟沒有工讀生的晚上一樣', () => { const had = rest(on(38, 0)), now = rest(on(38, 1)); for (const [id, s] of had) expect(now.get(id)).toEqual(s) })
+    but('別人的休息跟沒有工讀生的晚上一樣，掌櫃也有她的一小時', () => { const had = rest(on(38, 0)), now = rest(on(38, 1)); for (const [id, s] of had) expect(now.get(id)).toEqual(s) })
   })
   scenario('冷清的晚上提早下班：第二位外場先走，再來是工讀生', ({ given, when, then }) => {
     const w = { crew: [] as { id: string; role: Role }[], went: [] as string[] }
@@ -179,7 +183,7 @@ feature('自動經營排工讀生的班：放在最忙的時段（第 2029 項�
 feature('一鍵徵人與自動經營也會雇工讀生（第 2029 項）', () => {
   scenario('雇到想要的人數為止', ({ given, then, and }) => {
     given('剛開的店與來應徵的人', (w) => { w.people = makeCandidates('grilledfish', seeded(11)) })
-    then('一鍵徵人會雇', (w) => { expect(pickHires(w.people, ROLES.grilledfish, {}).filter((x) => x.role === 'part').length).toBe(hireWant(job)) })
+    then('一鍵徵人會雇', (w) => { expect(pickHires(w.people, ROLES.grilledfish.map((r) => ({ role: r.role, max: hireWant(r) })), {}).filter((x) => x.role === 'part').length).toBe(hireWant(job)) })
     and('自動經營會補', (w) => { expect(fillHires(w.people, ROLES.grilledfish, {}).filter((x) => x.role === 'part').length).toBe(hireWant(job)) })
     and('已經有人了就不再補', (w) => {
       const had = Object.fromEntries((w.people as Worker[]).filter((x) => x.role === 'part').slice(0, hireWant(job)).map((x) => [x.id, { shift: 'both' as const }]))

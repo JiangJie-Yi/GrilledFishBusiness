@@ -40,6 +40,21 @@ export const calmedBy = (since: number, now: number, limit: number, share: numbe
  * on a dish on its way; no longer than this, whatever's holding it up */
 export const CALM_HOLD: Record<CalmKind, number> = { greet: 8, sorry: 30, side: 70, drink: 0 }
 export const staysFor = (over: number, kind: CalmKind | null) => kind !== null && over <= CALM_HOLD[kind]
+/** (the customers' clock, s) at least so long they'll wait yet once it's done, however late it came (a child's drink, all of it given at the press, by what they've left) */
+export const CALM_LEAST: Record<CalmKind, number> = { greet: 10, sorry: 20, side: 20, drink: 0 }
+/** their wait's start, `share` of their patience (`limit`) given back at `now`: what's gone past the end of it while they were held (CALM_HOLD) isn't counted against them, and they've `least` of it left at the
+ * very least. `felt`: how long a wait since then has felt to them by now (the TV, a blessing). Asked for with the last of it going, the lights off, the dish was set before somebody up and off the same moment */
+export function calmedIn(since: number, now: number, limit: number, share: number, least: number, felt: (since: number) => number) {
+  const most = limit - Math.max(share * limit, least)
+  let s = calmedBy(since, now, limit, share)
+  // (part of what's taken off they'd never felt: on till it comes to that)
+  for (let k = 0; k < 40 && s < now && felt(s) - most > 1e-6; k++) s = Math.min(now, s + felt(s) - most)
+  return s
+}
+/** whether one with nothing of theirs yet is up and off now: their patience gone (`felt` of `limit`), or nothing left to wait for (`none`); not while they're being seen to (`kind`: staysFor), nor before they've finished
+ * the dish on the house set before them (`eating`) */
+export const walksOut = (w: { felt: number; limit: number; none: boolean; kind: CalmKind | null; eating: boolean }) =>
+  (w.felt > w.limit || w.none) && !w.eating && !staysFor(w.felt - w.limit, w.kind)
 
 /** how one just seen to looks for a while (a face of game/guests/guestFace's, none before they've eaten), so many steps easier than they did: from cross by way of a
  * flat face to a smile, or from in tears; with no face to ease (their patience hardly gone), a smile */
