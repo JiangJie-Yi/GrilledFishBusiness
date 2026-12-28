@@ -48,9 +48,10 @@ import { atStacks } from './doorBoxes'
 
 /** open, not till the first moments are over; how often he looks whether he can set out (ms) */
 const OPEN_SETTLE_MS = 9000, TRY_MS = 500
-/** what's being grilled by hand at his fire kept to so long, then left to whoever's at it; waited for at his fire so long, he's off by the clock, nobody having seen him go; a walk of his that takes
- * longer than this is over (s of the game); home, the longest he's turned for */
-const HANDS_BUSY = 25, PATIENCE = 60, LONGEST = 45, HOME_TURN = 1.2
+/** what's being grilled by hand at his fire kept to so long, then left to whoever's at it; waited for at his fire so long, he's off by the clock, nobody having seen him go (up with those upstairs
+ * of an afternoon (item 1960), at the shrine, taken up by the player: waited for till he's back down, `UP_MOST` at most; it fell due with him up there on two days in five); a walk of his that
+ * takes longer than this is over (s of the game); home, the longest he's turned for */
+const HANDS_BUSY = 25, PATIENCE = 60, UP_MOST = 150, LONGEST = 45, HOME_TURN = 1.2
 /** no further from his way than this (the way in's units) the key's ring is in his reach; he stops so far short of it; the fish in his arms, how fast he walks with it */
 const KEY_FAR = 0.68, KEY_SHORT = 0.08, LADEN = 0.95
 /** from under his arm round to before him as he comes away from the scooter with it (s) */
@@ -88,7 +89,7 @@ type Ride = {
 export const TRIP = keep(import.meta.hot, 'marketRide', { current: null as Ride | null })
 const CROSSING: Crossing = { gate: -1, to: 0, side: 0 }, AT = new THREE.Vector3(), GO = new THREE.Vector3(), W = new THREE.Vector3(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), T = newPose()
 const HOLD_L = new THREE.Vector3(), HOLD_R = new THREE.Vector3(), KEY = new THREE.Vector3(), KEY_VIA = new THREE.Vector3(), HEAR = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), BOX = new THREE.Box3(), P4 = new THREE.Matrix4()
-let tried = 0, waits = false, waited = 0
+let tried = 0, waits = false, waited = 0, up = 0
 
 /** let go of: his own back at his place, the scooter its component's again (stood, or not there), nothing of it left on him */
 export function dropMarketRide(o?: THREE.Object3D) {
@@ -291,9 +292,9 @@ function crateSpot(par: THREE.Object3D, own: ScooterOwn, scene: THREE.Object3D) 
 /** whether he may set out now, and does; or he's out on it already, and is taken up on it where he'd be */
 function setOut(o: THREE.Object3D, par: THREE.Object3D, dt: number, now: number, scene: THREE.Object3D): boolean {
   const { phase } = MARKET.trip, own = SCOOTER.own
-  if (phase === 'home' || !own) { waited = 0; return false }
+  if (phase === 'home' || !own) { waited = up = 0; return false }
   // (looked for at his fire: on his way as soon as his hands are free, for so long)
-  if (phase === 'leaving') { waited += dt; if (waited < PATIENCE) MARKET.seenAt = now }
+  if (phase === 'leaving') { if (bossAway() && up < UP_MOST) up += dt; else waited += dt; if (waited < PATIENCE) MARKET.seenAt = now }
   if (now - tried < TRY_MS) { if (waits) ownerWaited('market'); return false }
   tried = now
   waits = false
@@ -321,7 +322,7 @@ function begin(o: THREE.Object3D, par: THREE.Object3D, own: ScooterOwn, step: Ri
   const r: Ride = { step, t: 0, yaw: homeYaw, m: newMoves(own.bike, own.ways()!), env: envOf(o, par, own), own, way: null, homeYaw, turned: 0, down: new THREE.Vector3(), downYaw: 0, iceYaw: 0, beside: null, round: null, done: new Set(), model: null, view: null }
   TRIP.current = r
   r.m.bare = emptyHanded(MARKET.trip.crate)
-  waited = 0
+  waited = up = 0
   SCOOTER.boxAt = null
   ownerAway('market', true)
   o.scale.setScalar(STAFF_SCALE)
