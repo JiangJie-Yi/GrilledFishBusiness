@@ -6,12 +6,15 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { SOFT_DOT } from '@/scene/effects/softDot'
 import { tick } from '@/scene/kit/speed'
+import { letUp } from '@/game/staff/dabs'
 import type { Piece } from './piece'
 import { alongOf } from './tongsCarry'
 
 /** how many can be in the air; of all that goes on a piece, how many; how big one is; how fast they fall (a flake's way, not a stone's); how long what's let go of at one beat
- * takes to run out between his fingers (s); how wide it runs; how many of them go on past what they're for, down into the fire */
-const MOST = 260, HANDFUL = 200, SIZE = 0.048, FALL = 3.4, RUNS = 0.34, WIDE = 0.07, PAST = 0.3
+ * takes to run out between his fingers (s); how wide it runs; how many of them go on past what they're for, down into the fire; how long it's in the air at the least, and so much more
+ * for each metre off to the side of it his hand is (s): his arm's a short one (item 2012), the middle of the fire a metre past it, so it's flung up and over, and comes down on it like
+ * snow all the same (straight across to it, it was a white streak a third of a second long) */
+const MOST = 260, HANDFUL = 200, SIZE = 0.048, FALL = 3.4, RUNS = 0.34, WIDE = 0.07, PAST = 0.3, AIR = { least: 0.35, each: 0.45 }
 /** (Roasting's lotOn) some of it let go of `from` his fingers over `onto` (the fire's frame), `share` of all of it */
 export const SALT_SNOW: { fling: ((from: THREE.Vector3, onto: Piece, share: number) => void) | null } = { fling: null }
 const TO = new THREE.Vector3(), AWAY = -1e4
@@ -33,9 +36,9 @@ export const SaltSnow = memo(function SaltSnow() {
         const i = s.next, x = from.x + (Math.random() - 0.5) * WIDE, z = from.z + (Math.random() - 0.5) * WIDE
         s.next = (i + 1) % MOST
         alongOf(onto, 0.08 + 0.86 * Math.random(), TO)
-        const t = Math.sqrt((2 * Math.max(0.1, from.y - TO.y)) / FALL)
+        const up = from.y - TO.y, t = Math.max(Math.sqrt((2 * Math.max(0.1, up)) / FALL), AIR.least + AIR.each * Math.hypot(TO.x - x, TO.z - z))
         s.from.set([x, from.y, z], i * 3)
-        vel.set([(TO.x + (Math.random() - 0.5) * WIDE - x) / t, 0, (TO.z + (Math.random() - 0.5) * WIDE - z) / t], i * 3)
+        vel.set([(TO.x + (Math.random() - 0.5) * WIDE - x) / t, letUp(up, t, FALL), (TO.z + (Math.random() - 0.5) * WIDE - z) / t], i * 3)
         if (left[i] <= 0) s.up++
         wait[i] = RUNS * Math.random()
         left[i] = Math.random() < PAST ? 2 * t : t
