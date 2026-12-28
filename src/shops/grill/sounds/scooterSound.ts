@@ -83,6 +83,23 @@ const SOUNDS = {
 } satisfies Record<string, Part[]>
 export type ScooterSound = keyof typeof SOUNDS
 
+/** its horn, a small one's one flat buzzing note: a short toot; at night (`hush`) hardly touched */
+export function scooterHorn(at: THREE.Vector3, wall = 0, hush = false) {
+  const a = ctx(), { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('scooter-horn', 700)) return
+  const t = a.currentTime, len = hush ? 0.07 : 0.15, all = a.createGain(), p = a.createStereoPanner(), low = a.createBiquadFilter(), g = a.createGain()
+  all.gain.value = (hush ? 0.028 : 0.065) * near * through(wall); p.pan.value = pan
+  low.type = 'lowpass'; low.frequency.value = (hush ? 1100 : 1700) * dulled(wall)
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.012); g.gain.setValueAtTime(0.5, t + len - 0.03); g.gain.linearRampToValueAtTime(0, t + len)
+  g.connect(low).connect(all).connect(p).connect(a.destination)
+  for (const f of [466, 471]) {
+    const v = a.createOscillator()
+    v.type = 'sawtooth'; v.frequency.value = f
+    v.connect(g)
+    v.start(t); v.stop(t + len + 0.02)
+  }
+}
+
 export function scooterSound(what: ScooterSound, at: THREE.Vector3, wall = 0, loud = 1) {
   const a = ctx(), { near, pan } = heard(at)
   if (!a || near < 0.02 || !gate(`scooter-${what}`, 90)) return

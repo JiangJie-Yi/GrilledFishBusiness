@@ -5,8 +5,9 @@
 // lanternRound's, his own hidden at his place (OWNER_OUT, his job 'market'): one round at a time, that component asks this one each frame. With nobody to see it, or the time skipped over,
 // the clock has him wherever he'd be, and he's taken up on it from there. What he says as he goes and comes is the market's (app/domains/market).
 import * as THREE from 'three'
-import { AT_HELMET, CROSS, emptyHanded, fits, follow, landsOn, newPose, nextOf, onBike, partOf, TAKES, TIES, type RideStep } from '@/game/stock/scooterRide'
-import { smooth } from '@/game/stock/vanRun'
+import { AT_HELMET, BIKE, CROSS, emptyHanded, fits, follow, landsOn, newPose, nextOf, onBike, partOf, TAKES, TIES, type RideStep } from '@/game/stock/scooterRide'
+import { driverDoes, kerbOf, newDriver } from '@/game/stock/vanHorn'
+import { smooth, TRUCK } from '@/game/stock/vanRun'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
 import { keep } from '@/game/system/hotKeep'
 import { groundTop } from '@/game/world/doorGround'
@@ -20,8 +21,8 @@ import { easeOff, newPassing, passStep, straightOn, type FloorAt, type Passing, 
 import { puff } from '@/scene/effects/DustPuffs'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
 import { atHearth } from '@/shops/grill/kitchen/hearthHands'
-import { BOSS_BED, CAT_FEED, FIGURES, OWNER_GRILL, OWNER_OUT, SELF_GRILL, bossAway, ownerAway, ownerReady, ownerWaited } from '@/shops/grill/bar'
-import { scooterEngine, scooterSound } from '@/shops/grill/sounds/scooterSound'
+import { BOSS_BED, CAT_FEED, FIGURES, KITCHEN_FOLK, OWNER_GRILL, OWNER_OUT, SELF_GRILL, bossAway, ownerAway, ownerReady, ownerWaited } from '@/shops/grill/bar'
+import { scooterEngine, scooterHorn, scooterSound } from '@/shops/grill/sounds/scooterSound'
 import { boxDown } from '@/shops/grill/sounds/vanSound'
 import { BOSS_DRINK, BOSS_TASTE, drawnCentre } from '@/shops/grill/staff/Boss'
 import { COMMUTERS, turnEase } from '@/shops/grill/staff/commuteWalk'
@@ -37,8 +38,10 @@ import { along, facing, onFloor, runOf } from './ownerTrip'
 import { atIt, AT_SIDE, CLOTH_GRIPS, CRATE_GRIPS, goOn, gripAt, handAt, hasIt, hugs, hump, knock, leap, moveOn, newMoves, putAway, setUp, type Moves, type RideEnv } from './rideMoves'
 import { putBack, shows } from './scooterModel'
 import { CRATE_SPOT, SCOOTER, type ScooterOwn } from './scooterNow'
+import { RAIN_NOW } from './shopFront'
 import { shownAt } from './vanModel'
 import { VAN_NOW } from './vanNow'
+import { VAN_WAY } from './vanWay'
 import { SPEED } from './walking'
 import { YARD_PLACE } from './yardPlace'
 import { atStacks } from './doorBoxes'
@@ -106,6 +109,7 @@ export function dropMarketRide(o?: THREE.Object3D) {
   if (r.step !== 'back') { putAway(r.own.bike); SCOOTER.boxAt = null }
   SCOOTER.at = SCOOTER.him = null
   SCOOTER.coming = false
+  asked()
   SCOOTER.keyOut = MARKET.trip.phase !== 'home' && MARKET.trip.phase !== 'leaving'
   ownerAway('market', false)
 }
@@ -133,31 +137,74 @@ const shown = (o: THREE.Object3D | null) => { for (; o; o = o.parent) if (!o.vis
 /** how near someone may be to the way it goes, how far short of them it stops; the street before the shop's front (the floor's z), and no higher than this: upstairs */
 const NEAR = 0.5, SHORT = 1.1, STREET = 4.15, HIGH = 0.6
 /** stood there so long (s), they're letting it by: it needs no more than `near` of them; where each was last, and since when (`outFor`: how long he's been out on it, s) */
-const LETS = { after: 1.2, near: 0.36, moved: 0.04 } as const, STILL = new WeakMap<THREE.Object3D, { x: number; z: number; t: number }>()
+const LETS = { after: 1.2, near: 0.36, moved: 0.04, stood: 0.2 } as const, STILL = new WeakMap<THREE.Object3D, { x: number; z: number; t: number }>()
 let outFor = 0
-function letsIt(o: THREE.Object3D, x: number, z: number) {
+function stoodFor(o: THREE.Object3D, x: number, z: number) {
   const was = STILL.get(o)
-  if (was && was.t <= outFor && Math.hypot(x - was.x, z - was.z) < LETS.moved) return outFor - was.t > LETS.after
+  if (was && was.t <= outFor && Math.hypot(x - was.x, z - was.z) < LETS.moved) return outFor - was.t
   STILL.set(o, { x, z, t: outFor })
-  return false
+  return 0
 }
+/** those in its way as a supplier's driver has them (game/stock/vanHorn's driverDoes): one of the shop's own, somebody walking by, or stood there; and which of them it was, looked at last */
+const WHO = [null, 'ours', 'going', 'stood'] as const, ASKS = { driver: newDriver(), way: null as (typeof WHO)[number] }
 /** how far along its way it may go for whoever's in it; `near` given, for those that near it only, not for who's in the doorway */
 function clearTo(m: Moves, way: 'ride' | 'home', env: RideEnv, near?: number): number {
   const w = m.ways, [from, path, hold] = way === 'ride' ? [w.off, w.ride, w.hold] : [w.from, w.home, w.homeHold], { s, v } = m.roll, door = SCOOTER.own?.door ?? 0
   // (a van coming, or backing in, along the road: that first)
-  let far = v < 0.05 && vanThere(m) && s < hold ? Math.max(s, way === 'ride' ? 0 : hold) : Infinity
-  for (const o of FIGURES.keys()) {
+  let far = v < 0.05 && vanThere(m) && s < hold ? Math.max(s, way === 'ride' ? 0 : hold) : Infinity, who = 0
+  // (the line stepped in for him: not on their way over the road, in there)
+  const aside = VAN_WAY.bike ? kerbOf(VAN_WAY.z) + 0.06 : -Infinity
+  for (const [o, role] of FIGURES) {
     if (o === env.o || !shown(o)) continue
     env.floor.worldToLocal(o.getWorldPosition(P))
     if (P.z < STREET || P.y > HIGH) continue
-    const room = near ?? (letsIt(o, P.x, P.z) ? LETS.near : NEAR)
-    if (!near && s < hold + 0.05 && Math.abs(P.x - door) < CROSS.half + 0.12) far = Math.min(far, hold)
+    const still = stoodFor(o, P.x, P.z), lets = still > LETS.after, room = near ?? (lets ? LETS.near : NEAR)
+    // (someone before the door in its way, stood in line there or not: no further than short of the crossing for them)
+    const lane = !near && s < hold + 0.05 && Math.abs(P.x - door) < CROSS.half + 0.12
+    let to = lane && !lets && P.z > aside ? hold : Infinity
     for (let a = s + SHORT - 0.35; a < s + SHORT + 1.5; a += 0.2) {
       follow(from, path, a, T)
-      if (Math.hypot(P.x - T.x, P.z - T.z) < room) { far = Math.min(far, a - SHORT); break }
+      if (Math.hypot(P.x - T.x, P.z - T.z) < room) { to = Math.min(to, a - SHORT, lane ? hold : Infinity); break }
     }
+    if (to === Infinity) continue
+    far = Math.min(far, to)
+    who = Math.max(who, role !== 'other' || o.userData.staffId || KITCHEN_FOLK.has(o) ? 1 : still > LETS.stood ? 3 : 2)
   }
+  if (!near) ASKS.way = WHO[who]
   return far
+}
+/** a frame of him riding by the door, out or in (item 2022's, as the owner had it of a supplier's truck: 「當排隊的人潮有擋到送貨車輛時，車子會按喇叭。」): nobody sets out over the road before him till he's by; the line
+ * outside stood in his way, he's pulled up short of them, gives them a moment, and one short toot; they step in as they do for the truck (guestbar/vanWay), as far off his side as they'd be off its */
+function asks(r: Ride, dt: number, now: number) {
+  const { m, own, env } = r, W = VAN_WAY, out = r.step === 'ride', w = m.ways, way = out ? 1 : -1
+  if (m.roll.s < (out ? w.past : w.homePast)) VAN_NOW.crossAt = now
+  // (a truck's asking them just now: his turn after it)
+  if (!W.bike && now - W.seen < 400) return
+  const toot = driverDoes(ASKS.driver, ASKS.way, m.roll.v < 0.06, minutesNow() % 1440, dt)
+  if (toot) {
+    if (!W.bike) { W.bike = way; W.toots = W.made.length = 0 }
+    W.toots++; W.tootAt = now
+    scooterHorn(own.floor.localToWorld(HEAR.set(m.at.x + way * BIKE.base, 0.2, m.at.z)), own.wall(), toot.kind === 'hush')
+  }
+  if (!W.bike) return
+  W.seen = now; W.nose = m.at.x + way * BIKE.nose; W.tail = m.at.x - way * BIKE.tail
+  follow(out ? w.off : w.from, out ? w.ride : w.home, out ? w.gone : 0, T)
+  W.z = T.z - BIKE.half + TRUCK.half
+  W.rain = RAIN_NOW.k > 0.1
+  env.o.getWorldPosition(W.cab); W.cab.y += 0.6 * env.o.getWorldScale(HEAR).y
+  W.n = 0
+  for (const o of FIGURES.keys()) {
+    if (o === env.o || !shown(o)) continue
+    own.floor.worldToLocal(o.getWorldPosition(P))
+    if (P.z < STREET || P.y > HIGH) continue
+    const f = (W.folk[W.n++] ??= { x: 0, z: 0 })
+    f.x = P.x; f.z = P.z
+  }
+}
+/** ... and done with that */
+function asked() {
+  ASKS.driver = newDriver(); ASKS.way = null
+  if (VAN_WAY.bike) VAN_WAY.bike = VAN_WAY.toots = 0
 }
 
 /** whether someone's walking by just where it'd stand, wheeled out: so near its middle there */
@@ -167,7 +214,7 @@ function passing(m: Moves, env: RideEnv): boolean {
   for (const o of FIGURES.keys()) {
     if (o === env.o || !shown(o)) continue
     env.floor.worldToLocal(o.getWorldPosition(P))
-    if (P.z > STREET && P.y < HIGH && !letsIt(o, P.x, P.z) && Math.hypot(P.x - x, P.z - z) < PASSING) return true
+    if (P.z > STREET && P.y < HIGH && stoodFor(o, P.x, P.z) <= LETS.after && Math.hypot(P.x - x, P.z - z) < PASSING) return true
   }
   return false
 }
@@ -288,6 +335,7 @@ function to(r: Ride, step: RideStep, cut = false) {
   const { m, env } = r
   r.step = step; r.t = 0
   r.done.clear()
+  asked()
   if (!atIt(step)) return
   if (!cut && step !== 'helmet' && step !== 'heard') { goOn(m, step); return }
   setUp(m, env, step)
@@ -474,6 +522,7 @@ export function marketRide(o: THREE.Object3D, par: THREE.Object3D, dt: number, n
   if (atIt(r.step)) {
     // ---- at the scooter
     const next = moveOn(m, env, dt)
+    if (r.step === 'ride' || r.step === 'come') asks(r, dt, now)
     r.yaw = m.him.yaw
     ud.riding = m.him.sat || r.step === 'mount' || r.step === 'off'
     ud.leanBy = m.him.sat ? 0 : m.him.lean
