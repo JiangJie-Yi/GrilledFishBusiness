@@ -1,5 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
+import { OPEN_AT } from '@/game/world/hours'
 import { crewFor, FIRST, MID_AT, seatHours, SKY_TRADE, STOCK_AT, type Need } from '@/game/staff/rotaPlan'
 import { arrange, atItFor, crewOf, dutyWants, DUTY_HOURS, LAST_ROUND, onShift, openDay, recoverShare, shutDay, WALK_IN, wantsAt, type Rota } from '@/game/staff/shifts'
 
@@ -36,13 +37,14 @@ feature('排班：兩批員工交替輪班', () => {
 
   // (items 1469, 1842 and 1902: each job in for a part of the night of its own, by the auto-run; item 1975, the owner's 「基本工時為8H」: it's a shift of eight hours for everyone, whoever runs
   // the shop, the crew of it by how many are coming: game/staff/rotaPlan's crewFor)
-  scenario('每個人一班 8 小時：廚房與外場各一早一晚，倉儲中班；掌櫃整晚（第 1975 項）', ({ given, then, and, but }) => {
+  scenario('每個人一班 8 小時：廚房與外場各一早一晚，倉儲早班；掌櫃整晚（第 1975、1999 項）', ({ given, then, and, but }) => {
     given('一個客人多、輪到有掌櫃的晚上', (w) => { w.crew = crewFor(44, true) })
     const at = (w: { crew: Need[] }, m: number) => w.crew.filter((n) => dutyWants(n.duty, m % 1440)).map((n) => n.role).sort()
-    then('開門前備料的是二廚、一位外場與掌櫃', (w) => { expect(at(w as never, 15 * 60 + 45)).toEqual(['chef', 'manager', 'server']) })
+    then('開門前備料的是二廚、一位外場、倉儲與掌櫃', (w) => { expect(at(w as never, 15 * 60 + 45)).toEqual(['chef', 'manager', 'server', 'stock']) })
     and('最忙的 21:00 全員都在', (w) => { expect(at(w as never, 21 * 60)).toEqual(['chef', 'manager', 'server', 'server', 'server', 'sous', 'stock']) })
     and('收店的是三廚、一位外場與掌櫃：打烊了還有客人沒付錢，他們留到最後一位走出門', (w) => { for (const m of [28 * 60, 29 * 60 + 20]) expect(at(w as never, m)).toEqual(['manager', 'server', 'sous']) })
-    and('倉儲 17:30 到位（水槽旁的垃圾桶還沒滿過），01:30 走', () => { expect([17.5 * 60 - WALK_IN - 1, 17.5 * 60 - WALK_IN, 60 + 29, 90].map((m) => dutyWants('mid', m))).toEqual([false, true, true, false]) })
+    and('倉儲開門前就到，下午三家送到門口的貨他趕得上搬進去，00:30 走', (w) => { expect([15 * 60 + 45, OPEN_AT, 29, 30].map((m) => at(w as never, m).includes('stock'))).toEqual([true, true, true, false]) })
+    and('自己把倉儲排中班的，17:30 到位，01:30 走', () => { expect([17.5 * 60 - WALK_IN - 1, 17.5 * 60 - WALK_IN, 60 + 29, 90].map((m) => dutyWants('mid', m))).toEqual([false, true, true, false]) })
     but('下雨、客人少的晚上不多叫一位外場，颱風夜連倉儲也不叫', () => {
       expect(crewFor(Math.round(FIRST.guests * SKY_TRADE.rain)).filter((n) => n.role === 'server').length).toBe(2)
       expect(crewFor(MID_AT - 1).filter((n) => n.role === 'server').length).toBe(2)
@@ -51,9 +53,9 @@ feature('排班：兩批員工交替輪班', () => {
   })
   // (item 1975, the owner's brief: 「尖峰 18:00–22:00 要人最多」「重點是尖峰不缺人、收店有人」)
   // (item 1975: told on the hour, the bag out of the bins and his way home were an hour and a half of overtime)
-  scenario('倉儲中班在下班前一小時開始收尾：把垃圾帶出去再走', ({ then, and, but }) => {
-    const mid = atItFor('stock', DUTY_HOURS.mid)
-    then('00:30 起不再接新的事，倒垃圾、走出去', () => { expect(LAST_ROUND).toBe(60); expect([wantsAt(mid, 29, true), wantsAt(mid, 30, true)]).toEqual([true, false]) })
+  scenario('倉儲在下班前一小時開始收尾：把垃圾帶出去再走', ({ then, and, but }) => {
+    const early = atItFor('stock', DUTY_HOURS.early), mid = atItFor('stock', DUTY_HOURS.mid)
+    then('早班 23:30、中班 00:30 起不再接新的事，倒垃圾、走出去', () => { expect(LAST_ROUND).toBe(60); expect([wantsAt(early, 23 * 60 + 29, true), wantsAt(early, 23 * 60 + 30, true), wantsAt(mid, 29, true), wantsAt(mid, 30, true)]).toEqual([true, false, true, false]) })
     and('別的工作做到下班', () => { expect(wantsAt(atItFor('server', DUTY_HOURS.mid), 89, true)).toBe(true) })
     but('倉儲上晚班或整晚的留到打烊，垃圾是收店時才倒', () => { for (const d of ['late', 'all'] as const) expect(wantsAt(atItFor('stock', DUTY_HOURS[d]), 5 * 60, true)).toBe(true) })
   })

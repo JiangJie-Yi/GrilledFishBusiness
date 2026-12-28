@@ -1,8 +1,8 @@
 """The safe upstairs (item 1639, the owner's 「下班後老闆會把錢都收走不會留...都會把錢拿到2樓保險箱儲(紅框位置)」): a small floor safe (金庫) in the
-owner's room, in the corner of the back wall between the chest of drawers and the window (blender/dorm.py: the chest x -1.78..-1.22 against
-the back wall, the window from x -1.15 over its sill at 0.745), under the window's left end, its back off the wall and its side off the chest.
+owner's own place upstairs (item 2031: the front left corner, before the low screen pasted with the old menu, his radio on it, his desk at its right;
+till then under the window by the chest of drawers), its back to the screen, its left side 4 cm off the wall.
 
-Built in the room's own frame (dorm.py's: y up, the back wall's face at z = -1.35, the mats' top at 0.055), as the room is, so it stands where
+Built in the room's own frame (dorm.py's: y up, the mats' top at 0.055), as the room is, so it stands where
 it's drawn with no placing in the game (rooms/DormRoom adds it to the room as it does the wastebasket).
 
 A real one's size: 42 cm wide, 37 deep, 50 tall (a 50 kg household safe); a dark green-grey steel body, its edges rounded, on a black plinth;
@@ -46,10 +46,10 @@ def lin(h):
 
 
 # ---------------------------------------------------------------- where (the room's frame, metres)
-Z0 = -1.35                       # the back wall's face (dorm.py's Z0)
+Z0 = 1.27                        # (behind it the low screen, to z 1.265)
 FLOOR = 0.055                    # the mats' top
-X0, X1 = -1.18, -0.76            # 4 cm off the chest (its right side x -1.22), under the window's left end
-ZB, ZF = Z0 + 0.03, Z0 + 0.40    # its back 3 cm off the wall (clear of the skirting's 1.2 cm), its front
+X0, X1 = -2.56, -2.14            # 4 cm off the left wall
+ZB, ZF = Z0 + 0.03, Z0 + 0.40    # its back 3 cm off the screen, its front
 PLINTH = 0.03                    # the black plinth under it
 Y0, Y1 = FLOOR + PLINTH, FLOOR + 0.50   # the body (its top 19 cm under the window's sill)
 R = 0.018                        # the body's edges rounded

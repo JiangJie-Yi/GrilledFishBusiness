@@ -63,5 +63,9 @@ feature('紅皮書', () => {
       for (const c of CURRENCIES) for (const k of CASH[c].coins) expect(floatOf(c)[k], `${c} ${k}`).toBe(10)
     })
     and('備用金：左邊紙鈔、右邊零錢，每晚補回原樣', (w) => { expect(w.zh).toContain('左邊紙鈔、右邊零錢，每晚補回原樣') })
+    and('工讀生做的事：收桌、洗碗、掃地，倉儲休息時補他的位；不碰火、穿串、收錢（第 2029 項）', () => {
+      const his = RED_BOOK.flatMap((p) => p.pages).flatMap((pg) => pg.steps).filter((s) => s.who === 'part').map((s) => s.text.zh).join('')
+      for (const t of ['收桌', '洗碗', '掃地', '倉儲休息', '補飲料櫃', '火、穿串、收錢都不碰']) expect(his).toContain(t)
+    })
   })
 })

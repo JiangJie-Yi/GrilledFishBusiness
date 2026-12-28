@@ -6,15 +6,18 @@
 // their own. Pure rules; App keeps who's in on each hand's rota (`lives`) and the asking, the office has the buttons.
 // (Item 1975, the owner's 「掌櫃的上班時間會比一般員工多4H，所以多半會要求主動住下來。」: a manager in for the twelve hours has no train home and no evening left: most of them want to, and
 // say so once they've done a night or two of it.)
+// (Item 2029, the owner's 「一般會希望能供住」 of the part-timers: eight in ten of them want to live in, and say so as they come for the job.)
 import type { Role } from '@/data/staff'
 import { unit } from './commute'
 
 /** how many can live upstairs (the staff; the owner's own room aside) */
 export const DORM_CAP = 3
-/** how many of those hired want to live in; (item 1975) and of the managers */
-export const LODGE_WANT = 0.35, MANAGER_WANT = 0.85
-/** (item 1975) the nights a manager's done here before they ask */
+/** how many of those hired want to live in; (item 1975) and of the managers; (item 2029) and of the part-timers */
+export const LODGE_WANT = 0.35, MANAGER_WANT = 0.85, PART_WANT = 0.8
+/** (item 1975) the nights a manager's done here before they ask; (item 2029) a part-timer's the same, taken on without it */
 export const MANAGER_ASKS = 2
+/** those who say so as they come for the job, on their card: so whoever takes them on knows (items 1975, 2029) */
+export const SAYS_FIRST: ReadonlySet<Role> = new Set<Role>(['manager', 'part'])
 /** how fond they must be before they'll ask */
 export const ASK_FROM = 40
 /** days before asking again after a no, or after turning an offer down */
@@ -38,6 +41,13 @@ export const WANT_WHY: Words[] = [
 ]
 /** (item 1975) and the manager's */
 export const MANAGER_WHY: Words = { zh: '一晚做 12 小時，下班時沒有電車，回家也睡不了多久', ja: '一日 12 時間勤務で終電もなく、帰っても寝る時間がない', en: 'Twelve hours a night and no train after: hardly home before it’s time to come back' }
+/** (item 2029) and the part-timers', students and those on a working holiday alike */
+export const PART_WHY: Words[] = [
+  { zh: '外面的房租太貴，想省下來', ja: '外の家賃は高いので、その分を貯めたい', en: 'Rent’s too dear, and they’d rather save it' },
+  { zh: '住得遠，收店後沒有車可以回去', ja: '家が遠く、閉店後は帰る足がない', en: 'Lives far out, with no way home after closing' },
+  { zh: '合租的房子到期了，還沒找到下一間', ja: 'ルームシェアの契約が切れて、次がまだ見つからない', en: 'The shared flat’s lease is up, and nothing new found yet' },
+  { zh: '現在的房間很小，也沒有廚房', ja: '今の部屋は狭くて台所もない', en: 'Their room’s tiny, with no kitchen' },
+]
 /** why they'd rather not */
 export const NOT_WHY: Words[] = [
   { zh: '家就在附近，走路就到', ja: '家がすぐ近く', en: 'Lives just round the corner' },
@@ -45,26 +55,30 @@ export const NOT_WHY: Words[] = [
   { zh: '習慣跟家人住', ja: '家族と暮らすのに慣れている', en: 'Used to living with family' },
 ]
 /** whether they want to live in (theirs from the first: the same every time) */
-export const wantsLodging = (id: string, role?: Role) => unit(id, 'lodge') < (role === 'manager' ? MANAGER_WANT : LODGE_WANT)
+export const wantsLodging = (id: string, role?: Role) => unit(id, 'lodge') < (role === 'manager' ? MANAGER_WANT : role === 'part' ? PART_WANT : LODGE_WANT)
 /** looking after family: they never take it */
 const hasFamily = (id: string, role?: Role) => !wantsLodging(id, role) && Math.floor(unit(id, 'lodgewhy') * NOT_WHY.length) === 1
 /** their reason, either way */
 export const lodgeWhy = (id: string, role?: Role): Words => (!wantsLodging(id, role) ? NOT_WHY[Math.floor(unit(id, 'lodgewhy') * NOT_WHY.length)]
-  : role === 'manager' ? MANAGER_WHY : WANT_WHY[Math.floor(unit(id, 'lodgewhy') * WANT_WHY.length)])
+  : role === 'manager' ? MANAGER_WHY : role === 'part' ? PART_WHY[Math.floor(unit(id, 'lodgewhy') * PART_WHY.length)] : WANT_WHY[Math.floor(unit(id, 'lodgewhy') * WANT_WHY.length)])
 
 /** what lodging keeps on a hand's rota: living in; the day they asked (and it's not been answered); the day they were last turned down or
  * turned an offer down */
 export type Lodging = { lives?: boolean; lodgeAsk?: number; lodgeNo?: number; bond?: number }
 
 /** whether they ask today: wanting it, not living in, not asked already, not turned down (or turning one down) within ASK_AGAIN days, fond
- * enough; (item 1975) a manager once they've been in MANAGER_ASKS nights (`nights`, how many they've worked) */
+ * enough; (item 1975) a manager, (item 2029) or a part-timer, once they've been in MANAGER_ASKS nights (`nights`, how many they've worked) */
 export function asksToday(id: string, r: Lodging, today: number, role?: Role, nights = Infinity) {
-  if (!wantsLodging(id, role) || r.lives || (r.lodgeAsk !== undefined && today - r.lodgeAsk < ASK_REMIND) || (role === 'manager' && nights < MANAGER_ASKS)) return false
+  if (!wantsLodging(id, role) || r.lives || (r.lodgeAsk !== undefined && today - r.lodgeAsk < ASK_REMIND) || (role && SAYS_FIRST.has(role) && nights < MANAGER_ASKS)) return false
   if (r.lodgeNo !== undefined && today - r.lodgeNo < ASK_AGAIN) return false
   return (r.bond ?? 50) >= ASK_FROM
 }
 /** room for one more: `living` how many live in now */
 export const hasRoom = (living: number) => living < DORM_CAP
+/** (item 2029) taking one on who says they'd like to live in: with a bed free, a place upstairs with the job there and then (`offer`); all of them taken, said so (`full`); not one of those
+ * who say so, or they'd rather not: nothing of it */
+export const lodgeAtHiring = (id: string, role: Role, living: number): 'offer' | 'full' | null =>
+  !SAYS_FIRST.has(role) || !wantsLodging(id, role) ? null : hasRoom(living) ? 'offer' : 'full'
 /** their answer to an offer, `roll` the dice (0..1): yes if they wanted it; one with family to look after, never; otherwise the fonder the
  * likelier, from none at 60 to a half at 100 */
 export function takesOffer(id: string, bond: number, roll: number, role?: Role) {

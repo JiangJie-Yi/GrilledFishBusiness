@@ -27,7 +27,7 @@ import { CrateBottles, CrateBoxes, MilkCrate, StockHit } from '@/shops/grill/din
 import { skyNow } from '@/shops/grill/dining/ambient'
 import { getEdit } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
-import { wheelDoorSound } from '@/shops/grill/sounds/restroomSound'
+import { slideDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
 import { BACK_LEAF } from './yardPlace'
 
@@ -94,7 +94,8 @@ export function YardPart({ name, width = 0.0016, leafy = false }: { name: string
 const PANE = new THREE.MeshToonMaterial({ color: '#dfe3dc', emissive: '#ffc983', emissiveIntensity: 0 })
 PANE.name = 'BackDoorPane'
 const PANE_NIGHT = 0.62, PANE_DUSK = 0.32
-/** how long a slide the whole way takes, let go of by a click (s); the rail's place in the sill: its top, how far out from the house's line it runs */
+/** how long a slide the whole way takes, let go of by a click (s); where it stands: its origin, its foot 7.5 mm under that in the sill's groove (blender/backyard.py's
+ * LEAF_Y, FOOT), and how far out from the house's line it runs */
 const SLIDE_S = 0.62
 const RAIL = { y: 0.0105, out: 0.054 }
 const NAME = '後門'
@@ -132,13 +133,13 @@ function BackDoor({ plan }: { plan: YardPlan }) {
     const g = at.current, r = run.current, s = BACK_LEAF
     if (!g) return
     // (set going by the stock keeper's hand: heard as it goes)
-    if (s.run > 0) { wheelDoorSound(s.want > 0.5, nearK(g, camera), s.run); s.run = 0 }
+    if (s.run > 0) { slideDoorSound(s.want > 0.5, nearK(g, camera), s.run); s.run = 0 }
     if (s.hand !== null) { s.k = s.hand; r.to = -1; r.t = r.T } else if (r.to !== s.want) {
       // (wanted the other way, or let go of on its way: off from where it is, easing away and up to its stop, less of a way in less time)
       const far = Math.abs(s.want - s.k)
       r.from = s.k; r.to = s.want; r.t = 0; r.T = SLIDE_S * Math.sqrt(Math.max(0.04, far))
       if (far < 0.005) { s.k = s.want; r.t = r.T }
-      else if (!s.quiet && far > 0.05) wheelDoorSound(r.to > r.from, nearK(g, camera), r.T)
+      else if (!s.quiet && far > 0.05) slideDoorSound(r.to > r.from, nearK(g, camera), r.T)
       s.quiet = false
     }
     if (r.t < r.T) {

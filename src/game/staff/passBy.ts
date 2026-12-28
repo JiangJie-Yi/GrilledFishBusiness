@@ -163,12 +163,15 @@ export function easeOff(p: Passing, x: number, z: number, dt: number) {
  * quicker than they do: just behind them at the door, they'd have walked into them in it, where neither can step aside), nor till the one of the
  * staff in before them is a step on from it; not waited for longer than `most`, with customers coming in one after another.
  * (`ahead`: how soon one's at it, s; `pace`: the least they're taken to walk, stood at it as it's slid open; `on`: the step on, m)
+ * (item 1999: nor in on one with a van's boxes, or its driver, on their way through it or about just in from it (`first`: that far on along their own way (m), `by` to either side of it):
+ * his arms full, there's no stepping aside for him there; waited for longer, `boxes`, and longer yet, `within`, with him in it, or as near it as `step` (m): he's the only one or two of
+ * them, not customers without end)
  */
-export const DOOR_IN = { ahead: 2.4, pace: 1.2, on: 1.3, most: 4 }
+export const DOOR_IN = { ahead: 2.4, pace: 1.2, on: 1.3, most: 4, boxes: 14, first: 6, by: 0.72, step: 1.2, within: 40 }
 /** `goers`: those on a way through it, two numbers each: how far each has to go to it yet (m: 0, in it), how fast they're going; `before`: how far on from
- * outside it the last of the staff to come in is (Infinity: none on their way); `waited`: how long (s) this one has */
-export function doorFree(goers: ArrayLike<number>, before: number, waited: number): boolean {
-  if (before < DOOR_IN.on) return false
+ * outside it the last of the staff to come in is (Infinity: none on their way); `waited`: how long (s) this one has; `boxes`: how far one with a van's boxes, there or about there, has to go to it (Infinity: none about) */
+export function doorFree(goers: ArrayLike<number>, before: number, waited: number, boxes = Infinity): boolean {
+  if (before < DOOR_IN.on || (boxes < Infinity && waited < (boxes < DOOR_IN.step ? DOOR_IN.within : DOOR_IN.boxes))) return false
   if (waited >= DOOR_IN.most) return true
   for (let i = 0; i + 1 < goers.length; i += 2) if (goers[i] < Math.max(goers[i + 1], DOOR_IN.pace) * DOOR_IN.ahead) return false
   return true

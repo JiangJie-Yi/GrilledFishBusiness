@@ -25,6 +25,16 @@ feature('客人頭上的臉：開心是笑臉、有點不開心是平的臉、�
     then('沒有臉', () => { expect(w.f).toBeNull() })
   })
 
+  scenario('供酒加持中（第 2027 項）：等菜的客人也是笑臉；真的等煩了，還是看得出來', ({ given, then, and }) => {
+    given('神棚的金光還亮著，菜還沒來', (w) => { w.m = visit({ taste: null, waited: 30, fuming: 0.1, blessed: true, glad: true }) })
+    then('笑著等', (w) => { expect(faceOf(w.m)).toBe('smile') })
+    and('等過三分之一是平的臉，過七成皺眉', (w) => {
+      expect(faceOf({ ...w.m, fuming: FLAT_FUME })).toBe('flat')
+      expect(faceOf({ ...w.m, fuming: CROSS_FUME })).toBe('cross')
+    })
+    and('金光退了，頭上就沒有臉了（跟平常一樣）', (w) => { expect(faceOf({ ...w.m, glad: false })).toBeNull() })
+  })
+
   scenario('等第一道菜：耐心過三分之一是平的臉（可以安撫他的時候），過七成皺眉，過九成才大怒', ({ given, then, and }) => {
     const w = { at: [] as (Face | null)[] }
     given('同一位客人等到耐心用掉 30%、36%、69%、70%、89%、90%', () => { w.at = [0.3, 0.36, 0.69, 0.7, 0.89, 0.9].map((f) => faceOf(visit({ fuming: f }))) })
@@ -109,6 +119,15 @@ feature('客人頭上的臉：開心是笑臉、有點不開心是平的臉、�
         if (c.waited > WAIT_GRIPE_AT) all.add('wait')
         const now = satisfiedNow(visit({ taste: c.taste, waited: c.waited, gripes: gripes(...c.gripes), sick: c.sick, toilet: c.toilet }))
         expect(now).toBeCloseTo(satisfaction({ id: 1, taste: c.taste, waited: c.waited, walkedOut: false, gripes: [...all] }), 6)
+      }
+    })
+    and('供酒加持中吃過的客人也一樣（第 2027 項）：臉的分數就是他的評價，比沒供酒時開心', () => {
+      for (const c of w.cases) {
+        const at = { taste: c.taste, waited: c.waited, gripes: gripes(...c.gripes), sick: c.sick, toilet: c.toilet }
+        const all = [...c.gripes, ...(c.sick ? ['sick'] : []), ...(c.toilet ? ['toilet'] : []), ...(c.waited > WAIT_GRIPE_AT ? ['wait'] : [])] as Gripe[]
+        const glad = satisfiedNow(visit({ ...at, blessed: true }))
+        expect(glad).toBeCloseTo(satisfaction({ id: 1, taste: c.taste, waited: c.waited, walkedOut: false, gripes: all, blessed: true }), 6)
+        expect(glad).toBeGreaterThanOrEqual(satisfiedNow(visit(at)))
       }
     })
     and('笑臉是 3.6 顆星以上，含淚的臉是給不到 3 顆星，大哭是給不到 2 顆星', () => {

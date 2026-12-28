@@ -3,7 +3,8 @@
 //
 // Pure: portions an hour of each good, an average over the shop's last open hours that forgets the older ones, told by whoever does the ordering as it looks round.
 import { CLOSE_AT, LAST_CALL_MIN, OPEN_AT, inHours } from '@/game/world/hours'
-import { DAY_LEAD, NIGHT_LEAD, UNLOADS } from './deliveries'
+import { DAY_LEAD, LEAD_SPREAD, NIGHT_LEAD } from './deliveries'
+import { allInBy } from './doorStack'
 
 export type Pace = Record<string, number>
 /** how far back the average looks, in open hours: a night and a bit */
@@ -32,24 +33,28 @@ export function likely(rate: number, hours: number, q = 1, margin = MARGIN) {
   return n > 0 ? Math.ceil((n + margin * Math.sqrt(n)) * q - 1e-9) : 0
 }
 
-/** the minute tomorrow's order is wanted at the door: an hour and a half before the shop opens (hours' BUY_AHEAD), so it's all put away by then */
-export const WANTED_AT = OPEN_AT - 90
+/** the minute tomorrow's order is wanted at the door: an hour and three quarters before the shop opens, so it's put away by then. (Item 1999: from 15:00 what three vans bring, put down by the
+ * front door, signed for and carried in by the shop's own, wasn't all of it in the stock room as the doors opened: game/stock/doorStack's allInBy) */
+export const WANTED_AT = OPEN_AT - 105
+/** (item 1999) an evening's van due, how long till what it's brought is all in the stock room: two armfuls put down by the front door, signed for and carried in by one of the shop's own */
+export const NIGHT_IN = allInBy([{ due: 0, lots: 2 }], [0])
 /** the shop's day begins to order this long before that (a van takes an hour): with nobody in to order at closing time, the owner on the phone after lunch */
 export const DAY_FROM = WANTED_AT - DAY_LEAD - 10
 
 /**
  * When the ordering's done, and what for: `close`, at the last call, the night's done, what tomorrow night takes, for tomorrow afternoon; `day`, before the shop
  * opens, the same, what's still wanting of it; `night`, the shop open, only what won't last till a van could come, and only while there's an evening left to sell it in;
- * null, not now
+ * null, not now. `keeper`, till when the stock keeper's in tonight (the night's minutes, on past 24:00; null: none is): the last van's there, and what it's brought carried in, before he's off
  */
 export type BuyPhase = 'close' | 'day' | 'night'
-export function buyPhase(minute: number): BuyPhase | null {
+export function buyPhase(minute: number, keeper: number | null = null): BuyPhase | null {
   const m = ((Math.floor(minute) % 1440) + 1440) % 1440
   if (m >= DAY_FROM && m < OPEN_AT) return 'day'
   if (!inHours(m)) return null
   const left = hoursLeft(m)
   if (left <= 0) return 'close'
-  return left * 60 >= NIGHT_LEAD + UNLOADS + 30 ? 'night' : null
+  if (keeper !== null && (m < OPEN_AT ? m + 1440 : m) + NIGHT_LEAD + LEAD_SPREAD + NIGHT_IN > keeper) return null
+  return left * 60 >= NIGHT_LEAD + NIGHT_IN + 30 ? 'night' : null
 }
 /** the hours still to go till the last call (0 from then on) */
 export const hoursLeft = (minute: number) => {
@@ -59,10 +64,10 @@ export const hoursLeft = (minute: number) => {
 /** a night's open hours, to the last call */
 export const NIGHT_HOURS = ((CLOSE_AT - OPEN_AT + 1440) % 1440) / 60 - LAST_CALL_MIN / 60
 /** what an order's for at this minute (buyPhase): the hours it has to last once it's in, and how long before that it comes */
-export function buyPlan(minute: number, closing = false): { phase: BuyPhase; hours: number; lead: number } | null {
-  const phase = closing ? 'close' : buyPhase(minute)
+export function buyPlan(minute: number, closing = false, keeper: number | null = null): { phase: BuyPhase; hours: number; lead: number } | null {
+  const phase = closing ? 'close' : buyPhase(minute, keeper)
   if (!phase) return null
-  const lead = (phase === 'night' ? NIGHT_LEAD + UNLOADS : 0) / 60
+  const lead = (phase === 'night' ? NIGHT_LEAD + NIGHT_IN : 0) / 60
   return { phase, lead, hours: phase === 'night' ? Math.max(0, hoursLeft(minute) - lead) : NIGHT_HOURS }
 }
 /** the minute an order put down now is wanted no sooner than (absolute minutes): at closing time (or `closing`: the shop shutting up early), tomorrow afternoon's */

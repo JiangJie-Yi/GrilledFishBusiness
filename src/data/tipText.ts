@@ -4,6 +4,7 @@
 import type { Lang } from './i18n'
 import { CONSOLE_NAME, GAMES, GAME_NAMES } from './dormGames'
 import { TV_LIST } from './tvChannels'
+import { RICE_KINDS } from './rice'
 
 /** (item 2010, the owner's 「有6成比例的活動地點都在後院」) the cats that live in the yard behind, each of the four by its coat, and what one's at as it's pointed at: at home there, round at the
  * front (items 1192, 1204, 1281, 1974), two of them at it (item 1208) */
@@ -29,9 +30,6 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   // ---- names
   '2F 員工休息室／倉庫': ['2F 休憩室／倉庫', '2F staff room / store'],
   '【下駄箱】': ['【下駄箱】', '[Shoe cupboard]'],
-  // (item 1952: the rice bin and the sacks by it)
-  '【常溫食材】白米桶': ['【常温食材】米びつ', '[Larder] Rice bin'],
-  '【常溫食材】白米袋': ['【常温食材】米袋', '[Larder] Rice sacks'],
   '【廊燈】神前廊燈': ['【灯籠】神前灯籠', '[Lantern] Shrine lantern'],
   // (item 1260: the stone lantern before the way in, its paper lit with the door's lanterns)
   '【門口】石燈籠': ['【入口】石灯籠', '[Entrance] Stone lantern'],
@@ -615,8 +613,10 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   空的玻璃瓶丟這裡: ['空きびんはここへ', 'Empty glass bottles go in here'],
   點一下打開蓋子: ['クリックでふたを開ける', 'Click to open the lid'],
   '閒人勿進・禁止進入': ['関係者以外立入禁止', 'Staff only · no entry'],
+  保溫中: ['保温中', 'Keeping warm'],
   '衛生紙與清潔用品・點一下看耗材': ['ティッシュと掃除用品・クリックで消耗品を見る', 'Tissues and cleaning supplies · click for supplies'],
-  點一下供清酒: ['クリックで御神酒を供える', 'Click to offer sake'],
+  '清酒沒有了，點一下去補貨': ['日本酒が切れています。クリックで補充へ', 'Out of sake: click to restock'],
+  '已經供上了，祝福還在': ['お供え済み、ご加護が続いています', 'Already offered: the blessing is on'],
   點一下看常溫區的庫存: ['クリックで常温の在庫', 'Click for the larder'],
   點一下看常溫區的清酒: ['クリックで常温の日本酒', 'Click for the sake in the larder'],
   麻袋空了: ['麻袋は空', 'The sack’s empty'],
@@ -625,12 +625,6 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下看庫存: ['クリックで在庫', 'Click for the stock'],
   做飯糰的主食: ['おにぎりのご飯', 'The rice for the rice balls'],
   煮飯的米: ['ご飯を炊く米', 'The rice for the cooker'],
-  煮飯從這裡量米: ['ご飯の米はここから量る', 'The rice for the cooker is measured out here'],
-  桶裡沒有米了: ['米びつは空', 'The bin’s empty'],
-  旁邊沒有米袋了: ['そばに米袋はない', 'no sacks by it'],
-  '煮飯從這裡量米，快沒了就再開一袋倒進來': ['ご飯の米はここから量り、減ったら次の袋を開けて移す', 'Measured out here for the cooker; low, the next sack’s opened and poured in'],
-  米桶快沒了就剪開倒進去: ['米びつが減ったら袋を開けて移す', 'Opened and poured into the bin as it runs low'],
-  都倒進米桶了: ['全部米びつに移した', 'All poured into the bin'],
   點一下開常溫區補貨: ['クリックで常温を補充', 'Click to restock in the larder'],
   白米已耗盡: ['白米が切れた', 'Out of rice'],
   點一下開常溫區進貨: ['クリックで常温から仕入れ', 'Click to buy in the larder'],
@@ -742,6 +736,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下請人出來吹吹風: ['クリックで誰かに涼みに出てもらう', 'Click to ask someone out for some air'],
   有人要出來吹風了: ['誰かが涼みに出てくる', "Someone's coming out"],
   現在沒有人有空出來: ['今は誰も手が空いていない', 'Nobody is free just now'],
+  '有人正要走過去，等一下': ['人が通るところ。少し待って', 'Someone is going through'],
   曬著的衣服: ['干してある洗濯物', 'The washing'],
   點一下請人收進來: ['クリックで取り込んでもらう', 'Click to have it taken in'],
   有人要去收了: ['誰かが取り込みに行く', "Someone's on their way"],
@@ -1028,9 +1023,12 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^一般垃圾滿了 (\d+)%，等倉儲來倒$/, (m) => `燃えるゴミが一杯 ${m[1]}%、倉庫係を待つ`, (m) => `Rubbish full ${m[1]}%: waiting for the stock keeper`],
   [/^資源回收 (\d+)%（寶特瓶 (\d+)、空罐 (\d+)、玻璃瓶 (\d+)）$/, (m) => `資源ごみ ${m[1]}%（ペット ${m[2]}・缶 ${m[3]}・びん ${m[4]}）`, (m) => `Recycling ${m[1]}% (${m[2]} PET, ${m[3]} cans, ${m[4]} glass)`],
   [/^資源回收滿了 (\d+)%，等倉儲來倒$/, (m) => `びん・かんが一杯 ${m[1]}%、倉庫係を待つ`, (m) => `Recycling full ${m[1]}%: waiting for the stock keeper`],
+  // (the shrine's flask (item 2027): how many bottles of sake there are to offer)
+  [/^點一下供清酒（用 1 瓶，剩 (\d+) 瓶）$/, (m) => `クリックで日本酒を供える（1本使用、残り ${m[1]} 本）`, (m) => `Click to offer sake (uses 1 bottle, ${m[1]} left)`],
   [/^點抽屜推回去$/, () => '引き出しをクリックで戻す', () => 'Click the drawer to push it in'],
   [/^煮飯中⋯⋯還要 (\d+) 秒$/, (m) => `炊飯中……あと ${m[1]} 秒`, (m) => `Cooking… ${m[1]} s to go`],
-  [/^保溫中，還有 (\d+)\/(\d+) 份飯$/, (m) => `保温中、残り ${m[1]}/${m[2]} 人前`, (m) => `Keeping warm: ${m[1]} of ${m[2]} portions left`],
+  // (item 2021: which rice is in it, and how much, by the weight it went in raw: it was in portions)
+  [/^([^\s・]+)飯剩 ([\d.]+ k?g)（生米重）$/, (m) => `${riceBy(m[1])?.ja ?? m[1]} 残り ${m[2]}（生米）`, (m) => `${riceBy(m[1])?.en ?? m[1]}, ${m[2]} left (dry weight)`],
   // (the miso pot, as the rice cooker (item 260))
   [/^加熱中⋯⋯還要 (\d+) 秒$/, (m) => `温め中……あと ${m[1]} 秒`, (m) => `Heating… ${m[1]} s to go`],
   [/^熱騰騰的，還有 (\d+)\/(\d+) 碗$/, (m) => `熱々、残り ${m[1]}/${m[2]} 杯`, (m) => `Piping hot: ${m[1]} of ${m[2]} bowls left`],
@@ -1109,12 +1107,11 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^洗碗機滿了（(\d+) 個）$/, (m) => `食洗機は満杯（${m[1]} 枚）`, (m) => `The washer’s full (${m[1]})`],
   [/^放進去了（裡面 (\d+) 個）$/, (m) => `入れた（中に ${m[1]} 枚）`, (m) => `In it goes (${m[1]} inside)`],
   [/^還有 (\d+) 個髒盤，拖下一個到水裡$/, (m) => `汚れた皿はあと ${m[1]} 枚、次を水へ`, (m) => `${m[1]} dirty left: drag the next one into the water`],
-  // (item 1952: the warm bag's packed takeaways; the rice in its bin (in 合: a rice cooker's cup) and the sacks still sewn up)
+  // (item 1952: the warm bag's packed takeaways. Item 2021: the bin's and the sacks' own words are data/riceText's, said in the page's language)
   [/^裡面有 (\d+) 袋打包好的外帶$/, (m) => `包んだお持ち帰り ${m[1]} 袋`, (m) => `${m[1]} packed takeaway${m[1] === '1' ? '' : 's'} in it`],
-  [/^桶裡還有 (\d+) 合$/, (m) => `残り ${m[1]} 合`, (m) => `${m[1]} cups left in the bin`],
-  [/^旁邊 (\d+) 袋沒開$/, (m) => `未開封 ${m[1]} 袋`, (m) => `${m[1]} unopened sack${m[1] === '1' ? '' : 's'} by it`],
-  [/^還有 (\d+) 袋沒開（一袋 5 公斤，(\d+) 合）$/, (m) => `未開封 ${m[1]} 袋（1 袋 5 kg、${m[2]} 合）`, (m) => `${m[1]} unopened (5 kg, ${m[2]} cups each)`],
 ]
+/** (item 2021) a rice by its Chinese name */
+function riceBy(zh: string) { return Object.values(RICE_KINDS).find((r) => r.zh === zh) }
 
 /** the bowls and chopsticks waiting for the washer, as the sink says them (game/service/ware's sinkWareSays in Chinese: 「飯碗 3、筷子 2」), in
  * Japanese or English (item 1059) */

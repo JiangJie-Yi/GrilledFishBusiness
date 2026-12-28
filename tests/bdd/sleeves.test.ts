@@ -22,6 +22,8 @@ function staff() {
   root.updateMatrixWorld(true)
   return { root, hands, waist, arms }
 }
+/** (`arm.t` -1, as before its first frame: the sleeve's there at once. Five seconds back, it was only with the test's own process under 5 s old, and a tenth of a second on its way with it older: it
+ * failed whenever the computer was busy) */
 /** where the right sleeve's cuff is in the world, and how far that is from its hand's wrist (the hand's rest wrist carried as it is) */
 function reach(f: ReturnType<typeof staff>) {
   f.root.updateMatrixWorld(true)
@@ -43,7 +45,7 @@ feature('員工與客人的短袖跟著手擺（第 1729 項）', () => {
   scenario('手往前伸，袖口跟著往前', ({ given, when, then }) => {
     let f: ReturnType<typeof staff>, was: number
     given('員工站著', () => { f = staff(); was = reach(f).cuff.z })
-    when('右手往前伸 20 公分、抬高 15 公分', () => { f.hands.R.position.set(REST.R[0] - 0.05, REST.R[1] + 0.15, REST.R[2] + 0.2); f.arms[1].arm!.t -= 5 })
+    when('右手往前伸 20 公分、抬高 15 公分', () => { f.hands.R.position.set(REST.R[0] - 0.05, REST.R[1] + 0.15, REST.R[2] + 0.2); f.arms[1].arm!.t = -1 })
     then('袖口往前超過 5 公分', () => { expect(reach(f).cuff.z - was).toBeGreaterThan(0.05) })
   })
   scenario('彎腰的時候，袖子的肩膀跟著腰一起往前', ({ given, when, then }) => {
@@ -52,12 +54,12 @@ feature('員工與客人的短袖跟著手擺（第 1729 項）', () => {
     when('腰往前彎 0.7 弧度，手也跟著往前到地上', () => {
       f.waist.rotation.x = 0.7
       f.hands.R.position.set(REST.R[0], 0.1, 0.35)
-      f.arms[1].arm!.t -= 5
+      f.arms[1].arm!.t = -1
     })
     then('肩膀往前超過 10 公分，袖口離手腕比站著時近', () => {
       const r = reach(f)
       expect(r.shoulder.z - was.z).toBeGreaterThan(0.1)
-      const straight = staff(); straight.hands.R.position.set(REST.R[0], 0.1, 0.35); straight.arms[1].arm!.t -= 5
+      const straight = staff(); straight.hands.R.position.set(REST.R[0], 0.1, 0.35); straight.arms[1].arm!.t = -1
       expect(r.gap).toBeLessThan(reach(straight).gap + 1e-6)
     })
   })

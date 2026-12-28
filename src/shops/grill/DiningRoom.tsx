@@ -36,6 +36,7 @@ import { ExitSign } from './dining/exitSign'
 import { GENKAN_SWITCH, SWITCH_STEP, WC_POST_FACE, LightSwitch, DoubleSwitch } from './dining/switches'
 import { RiceSacks } from './dining/riceSacks'
 import { RiceBin } from './dining/riceBin'
+import { RICE_SPOTS } from './dining/riceSpots'
 import { DoorTv } from './dining/doorTv'
 
 /** (item 1126) the dark rail's foot under the frieze, in ROOM_K's measure (the wall's 2.3 less the beam's 0.1, the frieze, and the rail's
@@ -536,9 +537,10 @@ function ShopPropsImpl({ counters }: { counters: Counter[] }) {
           (none against the side wall: the two drinks fridges stand there) */}
       {/* (its place and turn outside its batch: the object axes in edit mode follow the turn of what's inside a piece down to its first group
           of more than one thing, and a batch is two (the owner saw its object and world places read the same)) */}
-      {/* (the sacks of rice beside the sake, between it and the willow (the owner's circle); item 1952: the bin they're poured into stood before them, its front to the room) */}
+      {/* (the sacks of rice beside the sake, between it and the willow (the owner's circle); item 1952: the bin they're poured into stood before them, its front to the room; item 2021: laid out by
+          one table, dining/riceSpots) */}
       <Movable id="ricesacks" label="白米袋"><group position-y={RICE_MAT.t}><RiceSacks c={c0} /></group></Movable>
-      <Movable id="ricebin" label="白米桶"><group position-y={RICE_MAT.t}><group position={at(2.84, 2.94)} rotation-y={face - 2.2}><RiceBin /></group></group></Movable>
+      <Movable id="ricebin" label="白米桶"><group position-y={RICE_MAT.t}><group position={at(...RICE_SPOTS.bin)} rotation-y={face - 2.2}><RiceBin /></group></group></Movable>
       <Movable id="willow" label="柳樹">
         <group position={at(3.55, 2.95)} rotation-y={1.4} scale={0.9}><StaticBatch plain><WillowModel /></StaticBatch></group>
       </Movable>

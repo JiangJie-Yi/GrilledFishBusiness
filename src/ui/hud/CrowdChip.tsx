@@ -13,7 +13,7 @@ import { usePanelSound } from '@/ui/kit/uiSound'
 import { useEsc } from '@/ui/kit/useEsc'
 import { useCrowdNow } from '@/ui/kit/crowdStore'
 // (each buff's name and how it's got: in ./crowdWords since item 1775, the cards stamped for a buff saying its name as this does)
-import { WORDS } from './crowdWords'
+import { blessDoes, WORDS } from './crowdWords'
 
 function CrowdChipImpl({ lang }: { lang: Lang }) {
   const { n, cap, mask, seats, her, him, herBy, himBy } = useCrowdNow()
@@ -58,6 +58,8 @@ function CrowdChipImpl({ lang }: { lang: Lang }) {
                 <span className="crowd-row-name">{w(WORDS[b.id].name)}</span>
                 <span className="crowd-row-pct">{`+${b.pct}%`}</span>
                 <span className="crowd-row-how">{w(WORDS[b.id].how)}</span>
+                {/* (item 2027: more coming in is only one of the four things the shrine's brings) */}
+                {b.id === 'blessed' && <span className="crowd-row-does">{blessDoes(lang).map((d) => <i key={d}>{d}</i>)}</span>}
               </div>
             )
           })}

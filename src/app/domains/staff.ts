@@ -8,8 +8,10 @@ import { type Rota, type Shift, worksOn } from '@/game/staff/shifts'
 import { CANDIDATES, handsOf, ROLLS_PER_DAY, refreshApplicants } from '@/game/staff/hiring'
 import { weekPlanned } from '@/game/staff/rotaPlan'
 import { atCounter, counterShift } from '@/game/staff/counterCrew'
+import { BLESS_AIR } from '@/game/play/blessing'
 import { dutyDay, STAFF_BOND, CREW_BONDS, ATMOS, moodFor, URGED, SHOP, LODGERS, COMPANION, LATE } from '@/game/world/shopState'
 import { NATURE_PRAISED } from '@/data/natureLines'
+import { PART_PRAISED } from '@/data/partLines'
 import { linesFor } from '@/data/commuteLines'
 import { heardBy, staffIn } from '@/game/staff/hearers'
 import { rotaDay } from '@/app/core/rotaDay'
@@ -79,7 +81,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   const { lang, langRef, talk } = chatCore
   const { book, cash } = moneyCore
   const { ai, hired, hiredOf, hoursToday, newDay, setHired, staffOf } = shopCore
-  const { sayStaff } = shopDayPart
+  const { blessed, sayStaff } = shopDayPart
   // (the owner's own tiredness (item 444, game/bossStamina): kept in its own key, brought back as the page loads; ticked with the staff's;
   // item 1671: kept at the save points with the rest of the game, device's)
   const [bossFatigue, setBossFatigue] = useState(() => {
@@ -145,8 +147,9 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     }
     const pairBonds: number[] = []
     for (let i = 0; i < who.length; i++) for (let j = i + 1; j < who.length; j++) pairBonds.push(pairNow(pairs, who[i].id, who[j].id, natureOf(who[i]), natureOf(who[j])))
-    return atmosphere(on, pairBonds)
-  }, [hired, pairs, ai])
+    // (item 2027, the owner's 「店內氣氛也會變得比較好」: and warmer with Ebisu's blessing on the shop)
+    return Math.min(100, atmosphere(on, pairBonds) + (blessed ? BLESS_AIR : 0))
+  }, [hired, pairs, ai, blessed])
   useEffect(() => {
     STAFF_BOND.clear()
     CREW_BONDS.clear()
@@ -195,7 +198,8 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
       return { ...h, [dishId]: { ...h[dishId], [w.id]: { ...x, bond, praised: today, bondLog: bondLogged(x.bondLog, { d: today, k: 'praise', v: bond - bondOf(x.bond) }) } } }
     })
     // (item 1969: as one like them would take it, mostly; else what anyone says)
-    const pool = Math.random() < 0.75 ? linesFor(NATURE_PRAISED[nature], heardBy(true, staffIn(w.id)))[lang] : lang === 'ja' ? ['ありがとうございます！頑張ります。', '恐縮です、えへへ。', '店長にそう言ってもらえると嬉しいです。']
+    // (item 2029: a part-timer's half the time as one that young would)
+    const pool = w.role === 'part' && Math.random() < 0.5 ? PART_PRAISED[lang] : Math.random() < 0.75 ? linesFor(NATURE_PRAISED[nature], heardBy(true, staffIn(w.id)))[lang] : lang === 'ja' ? ['ありがとうございます！頑張ります。', '恐縮です、えへへ。', '店長にそう言ってもらえると嬉しいです。']
       : lang === 'en' ? ['Thanks, boss! I will keep at it.', 'Oh, you flatter me.', 'That makes my day, boss.']
         : ['謝謝老闆！我會繼續加油的。', '老闆過獎了，嘿嘿。', '被老闆這樣說，今天值得了。']
     talk('staff', `${personName(w, lang)}${lang === 'en' ? ': ' : '：'}「${pool[Math.floor(Math.random() * pool.length)]}」`)
@@ -432,13 +436,22 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     const hands = (CANDIDATES[dishId] ?? []).filter((x) => atCounter(x.role) && h[dishId]?.[x.id]).map((x) => ({ role: x.role, shift: h[dishId][x.id].shift }))
     return counterShift(role, hands, short) ?? short
   }
-  const hire = (dishId: string, ws: Hand[]) => setHired((h) => {
+  /** taken on; (item 2029) `lodged`, with a place upstairs there and then, as they'd said they'd like as they came for the job (lodging's lodgeAtHiring): as many as there are beds */
+  const hire = (dishId: string, ws: Hand[], lodged = false) => {
+    if (lodged) for (const w of ws.slice(0, Math.max(0, DORM_CAP - lodgerCount(dishId)))) {
+      const name = personName(w, lang)
+      talk('staff', tl(lang, `雇用了${name}，並答應供住二樓。${name}：「謝謝老闆！行李不多，今天就能搬進來。」`, `${name}を住み込みで雇った。${name}「ありがとうございます！荷物は少ないので、今日から入れます。」`,
+        `Took on ${name}, with a place upstairs. ${name}: "Thank you, boss! I haven't much, I can move in today."`))
+    }
+    setHired((h) => hiredWith(h, dishId, ws, lodged))
+  }
+  const hiredWith = (h: typeof hired, dishId: string, ws: Hand[], lodged: boolean) => {
     const next = { ...h, [dishId]: { ...(h[dishId] ?? {}) } }
-    for (const w of ws) next[dishId][w.id] = { fatigue: 0, shift: shiftFor(dishId, w.role, next) }
+    for (const w of ws) next[dishId][w.id] = { fatigue: 0, shift: shiftFor(dishId, w.role, next), ...(lodged && hasRoom(Object.values(next[dishId]).filter((r) => r.lives).length) ? { lives: true } : {}) }
     // (item 1858: their week made out among the rest of the crew's, where their job's short)
     next[dishId] = weekPlanned(next[dishId], handsOf(CANDIDATES[dishId] ?? [], next[dishId]), BOOK_DAYS.days, rotaDay(!!ai), (d) => weatherOf(d).sky, { open: !!ai, only: ws.map((w) => w.id) })
     return next
-  })
+  }
   /** the kitchen's cooking as the simulation needs it: the owner is the head chef; a hired chef (or, failing that,
    * the sous chef) is the hand that works alongside, and every cook in the kitchen speeds things up */
   const chefOf = (dishId: string): Chef => {
