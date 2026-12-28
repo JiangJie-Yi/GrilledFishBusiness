@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import type { Seasoning } from '@/data/menu'
 import { gapDeg, RING_AZ } from '@/game/kitchen/fireSlots'
 import { NEXT_TO } from '@/game/kitchen/handful'
-import { askDab, dabS, legOf, mostFirst, newDabs, roundOf, saltHolds, stepDabs, type Dab, type DabAt, type DabHow, type DabLot, type DabRound } from '@/game/staff/dabs'
+import { askDab, dabS, legOf, mostFirst, newDabs, paceBy, roundOf, saltHolds, stepDabs, type Dab, type DabAt, type DabHow, type DabLot, type DabRound } from '@/game/staff/dabs'
 import { ownRush } from './rush'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { DAB_AT } from '@/scene/people/crewMotionStore'
@@ -250,9 +250,9 @@ export function dabFrom(f: THREE.Object3D, out: THREE.Vector3) {
 }
 
 /** whether he's at his fire (this frame), and in his place at it (come home to it for the last handful); how hard pressed he is, and how long he's at one by that */
-let there = false, placed = false, pressed = 0
+let there = false, placed = false, pressed = 0, pace = 0
 const shown = (one: Dab<Piece, Spice>) => one.kinds[0] === 'salt' && (SHOWN.has(one.on.id) || !!one.also?.some((x) => SHOWN.has(x.on.id)))
-const longFor = (how: DabHow, one: Dab<Piece, Spice>) => dabS(pressed, how) * (shown(one) ? SHOWN_S : 1)
+const longFor = (how: DabHow, one: Dab<Piece, Spice>) => dabS(pace, how) * (shown(one) ? SHOWN_S : 1)
 const ROW = {
   /** (item 2025) whether a pinch waits a little for others to go with it: raw ones ready to go up, and a place for them */
   holds: (one: Dab<Piece, Spice>) => {
@@ -281,7 +281,7 @@ export function handDabs(f: THREE.Object3D, dt: number, free: boolean, here: boo
   there = here; pressed = busy
   // (once he's begun it, his hand's away at the pot, or up over the fire)
   if (HEARTH.last && D.now?.on !== OVER_FIRE) { f.worldToLocal(Q.copy(G.fingers)); placed = Math.hypot(Q.x - HOME.x, Q.z - HOME.z) < 1 }
-  if (!D.now || D.t === 0) roundOf(busy, ROUND_NOW)
+  if (!D.now || D.t === 0) roundOf(pace = paceBy(busy, D.line.length - 1), ROUND_NOW)
   mostFirst(D, far)
   const begun = stepDabs(D, dt, free, longFor, whereIs, lot, DAB_AT, ROUND_NOW, ROW)
   if (!D.now) { if (was) { G.dabUntil = 0; G.dabHandOn = false; letGoOf() } return false }
