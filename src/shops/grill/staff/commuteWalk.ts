@@ -45,6 +45,8 @@ export type Trip = {
   most?: number
   /** (staff/tripDoor) at one just now, not by it yet; and their hand on it */
   atDoor?: boolean; hand?: TripDoor
+  /** (item 2039) at the front door, stood in line behind someone else on their way in at it: that one goes first */
+  lined?: boolean
   /** going out: how long (s) they've been in the doorway, fading */
   door?: number
   /** (item 1393) off today with others coming in (offTrip): not set off till those on their way in are in at their places; how long (s) they've
@@ -210,7 +212,9 @@ export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.V
     COMMUTERS.delete(tr.id)
     return { p: tr.way[0].clone(), yaw: null, vis: 0, shown: false, nod: 0, stretch: false, walking: false }
   }
-  if (st === undefined && (tr.dir === 'in' ? tr.d - inLen : tr.len - doorLen - tr.d) * ground.perM < DOOR_NEAR) ON_WAY.door = performance.now()
+  // (item 2039: not while they're stood behind a customer at it: he let whoever of the staff's at it by first, they stood in line for him to go in, and neither did till he'd
+  // walked out unfed, everyone after them kept outside)
+  if (st === undefined && !tr.lined && (tr.dir === 'in' ? tr.d - inLen : tr.len - doorLen - tr.d) * ground.perM < DOOR_NEAR) ON_WAY.door = performance.now()
   const atDoor = tr.dir === 'out' && tr.d >= tr.len - doorLen - 1e-4
   if (atDoor && tr.nod < NOD_S) {
     // (turned back to the room, a nod: then through the door)
