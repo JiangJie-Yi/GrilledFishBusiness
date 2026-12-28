@@ -95,11 +95,12 @@ feature('一班 8 小時：備料與收店都算在裡面，中間的休息不�
     and('備料那 45 分有薪水、休息那 45 分沒有，22:00 以後多 25%', (w) => {
       expect(w.p.rest).toBe(45)
       // (a minute's paid as the clock stands at its end)
-      expect(Math.abs(w.p.pay - 1000 * (PREP_PAID / 60 + 5.5 + 1.75 * 1.25))).toBeLessThan(5)
+      expect(Math.abs(w.p.pay - 1000 * (45 / 60 + 5.5 + 1.75 * 1.25))).toBeLessThan(5)
     })
   })
-  scenario('更早來也只付開門前的 45 分', ({ then }) => {
-    then('15:00 就到的人，16:31 領到 46 分鐘的薪水', () => { expect(crewPay([{ wage: 1000, since: day(15) }], 1, day(16, 31)).each[0].min).toBe(PREP_PAID + 1) })
+  scenario('開門前的準備照到的時間付，最多一小時', ({ then, and }) => {
+    then('最先到的廚師 15:34 打卡，16:31 領到 57 分鐘的薪水', () => { expect(crewPay([{ wage: 1000, since: day(15, 34) }], 1, day(16, 31)).each[0].min).toBe(57) })
+    and('15:00 就到的人領到 61 分鐘', () => { expect(crewPay([{ wage: 1000, since: day(15) }], 1, day(16, 31)).each[0].min).toBe(PREP_PAID + 1); expect(PREP_PAID).toBe(60) })
   })
   scenario('沒有休息、多做的那一段算加班', ({ then }) => {
     then('同一班中間不休息，00:30 下班時有 45 分鐘加班', () => { expect(works(day(15, 45), day(24, 30)).overMin).toBeCloseTo(45, 6) })

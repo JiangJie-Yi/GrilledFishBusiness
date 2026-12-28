@@ -89,8 +89,11 @@ export const isNightWork = (minute: number) => {
   const m = ((Math.floor(minute) % 1440) + 1440) % 1440
   return m >= PAY.nightFrom || m < PAY.nightTo
 }
-/** (item 1975) the getting ready before the doors open is work and paid as it is: up to so many minutes of it, from each one's own clocking in */
-export const PREP_PAID = 45
+/** (item 1975) the getting ready before the doors open is work and paid as it is: up to so many minutes of it, from each one's own clocking in. (Item 1965: an hour, the kitchen's cook in
+ * before all the rest, up to 56 minutes ahead of the doors: with 45 the last of it was for nothing) */
+export const PREP_PAID = 60
+/** and what the roster's estimates count on for it (game/staff/rotaPlan): as much as most of them come to */
+export const PREP_PLAN = 45
 /** what an hour's pay is multiplied by at this minute of the day, `worked` minutes into the day's work: 1, 1.25 or 1.5 */
 export const payRate = (minute: number, worked: number) => 1 + (worked > PAY.day ? PAY.over : 0) + (isNightWork(minute) ? PAY.night : 0)
 /** what the staff on duty (`perHour`: their hourly wages together) are paid for `minutes` of the shop's clock at this minute of the day,

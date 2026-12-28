@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
-  BURN_MIN, DARK_FROM, GUTTER_MIN, HAND_LEAST, HAND_LIGHT, HAND_OPEN, HAND_SNUFF, HAND_WAIT, LIGHT_BEATS, LIGHT_CHANGE, LIGHT_FRESH, LIGHT_FROM,
+  BURN_MIN, DARK_FROM, GO_BEFORE, GUTTER_MIN, goMinute, goesOut, HAND_LEAST, HAND_LIGHT, HAND_OPEN, HAND_SNUFF, HAND_WAIT, LIGHT_BEATS, LIGHT_CHANGE, LIGHT_FRESH, LIGHT_FROM,
   LIGHT_S, NEW_CANDLE, OPEN_SETTLE_MS, OUT_AT, OVERDUE_MIN, SWAP_NEW, absMin, beatFrom, beatsS, boxHeld, boxUpAt, burningAt, burntPct, candleDue,
   caughtAt, changePlan, doorOpenAt, drawerAt, flameLeft, glowWarmth, handPlan, holdsFire, leftAt, lightBeat, lightCandle, lightPlan, matchAt,
   matchHeld, mayGoOut, newCandle, nightOf, overdue, readCandle, snuffAt, snuffCandle, swapAt, swapParts, waitingAt, wantsNew, wispAt, writeCandle,
@@ -44,6 +44,21 @@ feature('門口石燈籠裡是蠟燭，由老闆每天傍晚走出去親手點�
     then('16:59 還不用去', () => { expect(candleDue(3, at(16, 59), NEW_CANDLE)).toBe(false) })
     and('02:30 店已經關了，沒點就算了', () => { expect(candleDue(4, at(2, 30), NEW_CANDLE)).toBe(false); expect(candleDue(4, at(5, 30), NEW_CANDLE)).toBe(false) })
     and('白天不去', () => { expect(candleDue(4, at(10), NEW_CANDLE)).toBe(false) })
+  })
+  // (item 1965: at the dusk he was held at his fire till a quarter past five, then away for 24 minutes with the evening's first fish on his board)
+  scenario('老闆在黃昏前二十五分、門剛開的時候出門，走到、劃好火柴剛好是黃昏', ({ then, and, but }) => {
+    const go = LIGHT_FROM - GO_BEFORE
+    then('16:35 起就出門，第一批魚還沒上砧板', () => { expect(go).toBe(at(16, 35)); expect(goesOut(3, go, NEW_CANDLE)).toBe(true); expect(goesOut(3, at(16, 59), NEW_CANDLE)).toBe(true) })
+    and('16:34 還太早', () => { expect(goesOut(3, go - 1, NEW_CANDLE)).toBe(false) })
+    and('開門後先等第一批坐定，走過去加點上又要一刻鐘左右：不會在大太陽底下亮著', () => { expect(GO_BEFORE).toBeLessThanOrEqual(25); expect(beatFrom(LIGHT_BEATS, 'catch')).toBeLessThan(GO_BEFORE) })
+    and('要不要換新的，照整晚夠不夠燒算：全新的不換，剩一半的換', () => {
+      expect(lightPlan(NEW_CANDLE, 3, goMinute(go), 5, 5)).toEqual({ ok: true, fresh: false }); expect(lightPlan({ left: 0.5, litAt: null, night: 2 }, 3, goMinute(go), 5, 5)).toEqual({ ok: true, fresh: true })
+    })
+    but('提早點上了，黃昏一到不會再出來一趟；玩家白天自己點著的也不去', () => {
+      const c = lightCandle(NEW_CANDLE, 3, at(16, 58), false)
+      expect(goesOut(3, at(16, 59), c)).toBe(false); expect(goesOut(3, LIGHT_FROM, c)).toBe(false); expect(goesOut(3, at(23), c)).toBe(false)
+    })
+    and('其他時候照舊：白天不去、黃昏以後沒點就去', () => { for (const m of [at(10), at(17), at(21), at(1)]) expect(goesOut(4, m, NEW_CANDLE)).toBe(candleDue(4, m, NEW_CANDLE)) })
   })
   scenario('點了的蠟燭整夜亮著，天亮燒完自己熄', ({ then, and, but }) => {
     then('第 3 晚點的，當晚與凌晨都亮著', () => { expect(burns(litOn(3), 3, at(18))).toBe(true); expect(burns(litOn(3), 4, at(6, 29))).toBe(true) })

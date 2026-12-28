@@ -32,19 +32,25 @@ export function unit2(a: number, b: number) {
  * place before the doors open (half an hour's work for two); come in last, as they could, the doors opened on a bar half laid. (Item 1965) and those in `next` right after
  * them, the cook with the counter to set out and the soup to make, these two lots in by FIRST_BY however few are down for the early shift: one server and one cook, the cook came in at the very
  * minute the doors opened, and the first customers' orders waited an hour and more for them to be ready. (Item 1999) Those in `ahead` before everyone: the stock keeper, what the vans have
- * brought that afternoon stood by the front door to be carried in (one of the servers' lot, he was the sixth in, at seven past four, and the last of it was in at six to five) */
-export const ARRIVE_FROM = 15 * 60 + 40
+ * brought that afternoon stood by the front door to be carried in (one of the servers' lot, he was the sixth in, at seven past four, and the last of it was in at six to five).
+ * (Item 1965 again) That cook (`next`) before all of them, in by COOK_BY, the rest from FLOOR_FROM as they were: third in, at his place between four and twenty past, he'd the counter's twenty-four minutes
+ * of work, the soup's eight and the plates' ten before him, was at it still with the doors open, and went for the first customers' food at a quarter past five */
+export const ARRIVE_FROM = 15 * 60 + 25
+export const COOK_BY = 15 * 60 + 35
+export const FLOOR_FROM = 15 * 60 + 40
 export const ARRIVE_TO = 16 * 60 + 25
 export const FIRST_BY = 16 * 60 + 5
 export function arrivalsOf(ids: readonly string[], day: number, first?: ReadonlySet<string>, next?: ReadonlySet<string>, ahead?: ReadonlySet<string>): Map<string, number> {
-  const lead = (id: string) => (ahead?.has(id) ? -1 : first?.has(id) ? 0 : next?.has(id) ? 1 : 2)
+  const lead = (id: string) => (next?.has(id) ? -2 : ahead?.has(id) ? -1 : first?.has(id) ? 0 : 2)
   const order = [...ids].sort((a, b) => lead(a) - lead(b) || unit(a, `arrive${day}`) - unit(b, `arrive${day}`) || (a < b ? -1 : 1))
-  const even = (ARRIVE_TO - ARRIVE_FROM) / Math.max(1, order.length), n = next ? order.filter((id) => lead(id) < 2).length : 0
-  // (those two lots' slots no longer than has them all in by FIRST_BY, the rest's over what's left of it)
-  const early = n > 0 ? Math.min(even, (FIRST_BY - ARRIVE_FROM) / n) : even, late = order.length > n ? (ARRIVE_TO - ARRIVE_FROM - early * n) / (order.length - n) : early
+  // (the kitchen's own, `c` of them, in a window of their own before the floor's)
+  const c = order.filter((id) => lead(id) === -2).length, cook = (COOK_BY - ARRIVE_FROM) / Math.max(1, c)
+  const even = (ARRIVE_TO - FLOOR_FROM) / Math.max(1, order.length), n = next ? order.filter((id) => lead(id) < 2).length : 0
+  // (the slots of the floor's early ones no longer than has them all in by FIRST_BY, the rest's over what's left of it)
+  const early = n > 0 ? Math.min(even, (FIRST_BY - FLOOR_FROM) / n) : even, late = order.length > n ? (ARRIVE_TO - FLOOR_FROM - early * (n - c)) / (order.length - n) : early
   return new Map(order.map((id, k) => {
-    const slot = k < n ? early : late, from = k < n ? early * k : early * n + late * (k - n)
-    return [id, ARRIVE_FROM + from + slot * 0.5 + (unit(id, `arriveJ${day}`) - 0.5) * slot * 0.5]
+    const slot = k < c ? cook : k < n ? early : late, from = k < c ? ARRIVE_FROM + cook * k : FLOOR_FROM + (k < n ? early * (k - c) : early * (n - c) + late * (k - n))
+    return [id, from + slot * 0.5 + (unit(id, `arriveJ${day}`) - 0.5) * slot * 0.5]
   }))
 }
 /** seconds each one finishes up for before they set off (a wipe of the counter, the last bowl to the sink, a stretch): 0.5 to 4 */

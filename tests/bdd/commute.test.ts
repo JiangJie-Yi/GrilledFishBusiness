@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { ARRIVE_LATE, comeInNow, LODGERS, ON_DUTY, PREP_CREW, SHOP } from '@/game/world/shopState'
-import { ARRIVE_FROM, ARRIVE_TO, FIRST_BY, arrivalsOf, commuteOf, delayOf, lineOf, paceOf, talkersOf, yieldTo } from '@/game/staff/commute'
+import { ARRIVE_FROM, ARRIVE_TO, COOK_BY, FIRST_BY, FLOOR_FROM, arrivalsOf, commuteOf, delayOf, lineOf, paceOf, talkersOf, yieldTo } from '@/game/staff/commute'
 import { OPEN_AT } from '@/game/world/hours'
 import { BREAK_BACK, BREAK_GO, CLOSE_DORM, CLOSE_HOME, LAST_ORDER, linesFor, NEW_HERE, NIGHT_OFF_CALL, OPEN_DORM, OPEN_HOME, SHIFT_DONE, SHIFT_IN, STAND_IN_OFF, TAKES_OVER, type Heard, type Spoken } from '@/data/commuteLines'
 import { NATURE_PRAISED, NATURE_SELF } from '@/data/natureLines'
@@ -143,7 +143,7 @@ feature('開店前員工陸續進店（第 1117 項：「再還未營業前員�
   const crew = ['chef-a', 'chef-b', 'sous-c', 'server-d', 'server-e', 'cashier-f', 'stock-g']
   scenario('每個人都在開店前到，有時間準備', ({ then, and }) => {
     then('每個人到的時間都在 15:40～16:25 之間', () => {
-      for (let day = 1; day < 30; day++) for (const m of arrivalsOf(crew, day).values()) { expect(m).toBeGreaterThanOrEqual(ARRIVE_FROM); expect(m).toBeLessThanOrEqual(ARRIVE_TO) }
+      for (let day = 1; day < 30; day++) for (const m of arrivalsOf(crew, day).values()) { expect(m).toBeGreaterThanOrEqual(FLOOR_FROM); expect(m).toBeLessThanOrEqual(ARRIVE_TO) }
     })
     and('最晚到的也比開店早', () => { for (let day = 1; day < 30; day++) expect(Math.max(...arrivalsOf(crew, day).values())).toBeLessThan(OPEN_AT) })
   })
@@ -185,19 +185,22 @@ feature('開店前員工陸續進店（第 1117 項：「再還未營業前員�
       }
     })
   })
-  // (item 1965: one server and one cook on the early shift: the cook came in at the very minute the doors opened, the counter still to be set out and the soup to be made)
-  scenario('準備廚房的那位廚師跟在外場後面到：早班只有一位外場、一位廚師時也一樣', ({ then, and }) => {
+  // (item 1965: one server and one cook on the early shift: the cook came in at the very minute the doors opened, the counter still to be set out and the soup to be made; and again: third in, at
+  // twenty past four, he was at it till five, and the first customers' food was fetched at a quarter past)
+  scenario('準備廚房的那位廚師最先到，門一開就能去拿第一張單的料：早班只有一位外場、一位廚師時也一樣', ({ then, and }) => {
     const floor = new Set(['server-d']), cook = new Set(['chef-a'])
-    then('外場先到，廚師第二個到，都在 16:05 以前', () => {
+    then('擺飯糰台 24 分、煮湯 8 分、拿盤子 10 分，加上走進來 10 分，開店前都做得完', () => { expect(OPEN_AT - COOK_BY).toBeGreaterThanOrEqual(24 + 8 + 10 + 10) })
+    and('廚師 15:35 以前到，外場第二個，16:05 以前', () => {
       for (let day = 1; day < 31; day++) {
         const t = arrivalsOf(['chef-a', 'server-d'], day, floor, cook)
-        expect(t.get('server-d')!, `第 ${day} 天`).toBeLessThan(t.get('chef-a')!); expect(t.get('chef-a')!).toBeLessThan(FIRST_BY); expect(FIRST_BY).toBe(16 * 60 + 5)
+        expect(t.get('chef-a')!, `第 ${day} 天`).toBeLessThan(COOK_BY); expect(COOK_BY).toBe(15 * 60 + 35)
+        expect(t.get('server-d')!).toBeGreaterThan(t.get('chef-a')! + 2); expect(t.get('server-d')!).toBeLessThan(FIRST_BY); expect(FIRST_BY).toBe(16 * 60 + 5)
       }
     })
-    and('人多的晚上：外場、那位廚師、其他人，還是一個接一個到，都在開店前', () => {
+    and('人多的晚上：那位廚師、外場、其他人，還是一個接一個到，都在開店前', () => {
       for (let day = 1; day < 31; day++) {
         const t = arrivalsOf(crew, day, new Set(['server-d', 'server-e']), cook), by = [...t].sort((a, b) => a[1] - b[1])
-        expect(by[2][0]).toBe('chef-a')
+        expect(by[0][0]).toBe('chef-a'); expect(new Set([by[1][0], by[2][0]])).toEqual(new Set(['server-d', 'server-e']))
         for (let k = 1; k < by.length; k++) expect(by[k][1] - by[k - 1][1]).toBeGreaterThan(2)
         expect(by[by.length - 1][1]).toBeLessThanOrEqual(ARRIVE_TO); expect(by[0][1]).toBeGreaterThanOrEqual(ARRIVE_FROM)
       }
@@ -211,6 +214,12 @@ feature('開店前員工陸續進店（第 1117 項：「再還未營業前員�
         const t = arrivalsOf(crew, day, floor, undefined, keeper), by = [...t].sort((a, b) => a[1] - b[1])
         expect(by[0][0], `第 ${day} 天`).toBe('stock-g'); expect(by[0][1]).toBeLessThan(15 * 60 + 50)
         expect(new Set([by[1][0], by[2][0]])).toEqual(floor)
+      }
+    })
+    and('有廚師要先準備的話：廚師、倉儲、外場', () => {
+      for (let day = 1; day < 31; day++) {
+        const by = [...arrivalsOf(crew, day, floor, new Set(['chef-a']), keeper)].sort((a, b) => a[1] - b[1])
+        expect([by[0][0], by[1][0]], `第 ${day} 天`).toEqual(['chef-a', 'stock-g']); expect(by[1][1]).toBeLessThan(15 * 60 + 50); expect(new Set([by[2][0], by[3][0]])).toEqual(floor)
       }
     })
     and('沒有倉儲的晚上，順序跟以前一樣', () => {

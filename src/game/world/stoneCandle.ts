@@ -124,6 +124,17 @@ export function candleDue(day: number, minute: number, c: Candle): boolean {
 }
 
 /**
+ * (item 1965, game minutes) he sets out for it so long before the dusk: once the doors are open and the first in sat down, and with the walk there and his matches it's lit as the dusk comes (LIGHT_FROM),
+ * not in the daylight (item 1383). Setting out at the dusk itself he was held at his fire till it was overdue, and then away from it from a quarter past five for half an hour and more, the evening's
+ * first fish on his board with nobody to put it on; before, there's nothing on it yet
+ */
+export const GO_BEFORE = 25
+/** the minute his setting out goes by: just before the dusk, as at the dusk (a candle's enough for the night, or it isn't) */
+export const goMinute = (minute: number) => (minute >= LIGHT_FROM - GO_BEFORE && minute < LIGHT_FROM ? LIGHT_FROM : minute)
+/** whether it's time he set out for it */
+export const goesOut = (day: number, minute: number, c: Candle) => candleDue(day, goMinute(minute), c) && !burningAt(c, absMin(day, minute))
+
+/**
  * (item 1383) how its glow's colour stands at a moment, lit: 0 a pale gold, as he lights it with the sky still light (dusk), deepening (eased
  * in and out) to 1, a deep amber, as the dark comes (night), and held there through it; 0 by day (item 1388: lit by hand); on to 2, a
  * guttering orange-red, as it burns down (`flame`, flameLeft: its last GUTTER_MIN minutes; item 1383 had them the last before daybreak)
