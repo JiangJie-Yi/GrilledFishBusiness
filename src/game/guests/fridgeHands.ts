@@ -95,10 +95,13 @@ export type Who = 'folk' | 'owner'
 /** where they stand to pull a leaf open: `x` from the front's middle, before the other one, their head out of the way of its swing; `z` out from it, their
  * back clear of whoever's sat at the bar behind them; and stepped over before the opening, between the leaf stood open and the shut one's edge (`in`). (The
  * first go was measured by the belly alone: the head went a hand's breadth through the open leaf as they reached in) */
-export const STAND = { folk: { x: 0.3, z: 0.41, in: -0.05 }, owner: { x: 0.28, z: 0.46, in: -0.04 } } as const
-export const standAt = (leaf: Leaf, step = 0, who: Who = 'folk'): [number, number] => {
+// (item 2012: and closer in with the step, `near`, their head just clear of the shut leaf's front: an arm as short as theirs is in there with their shoulder)
+export const STAND = { folk: { x: 0.3, z: 0.41, in: -0.05, near: 0.39 }, owner: { x: 0.28, z: 0.46, in: -0.04, near: 0.45 } } as const
+/** how much nearer one `size` of a grown-up's in (their head's smaller, their arm shorter) */
+export const nearIn = (who: Who, size = 0.82) => STAND[who].near - Math.max(0, 0.82 - size) * 0.3
+export const standAt = (leaf: Leaf, step = 0, who: Who = 'folk', size = 0.82): [number, number] => {
   const P = STAND[who]
-  return [(leaf === 0 ? 1 : -1) * (P.x + (P.in - P.x) * step), P.z]
+  return [(leaf === 0 ? 1 : -1) * (P.x + (P.in - P.x) * step), P.z + (nearIn(who, size) - P.z) * step]
 }
 /** and their head's middle there */
 export const headAt = (leaf: Leaf, step = 0, who: Who = 'folk'): [number, number] => {

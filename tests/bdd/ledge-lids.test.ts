@@ -55,7 +55,7 @@ feature('調味料的木蓋', () => {
   scenario('兩隻手從中間往兩邊一個一個蓋，不跳、不搶同一個', ({ given, then, and }) => {
     const dt = 1 / 120, hand = { right: [] as number[][], left: [] as number[][] }
     given('從頭蓋到完', () => { for (let t = 0; t <= LIDS_S; t += dt) for (const right of [true, false]) { const o = [0, 0, 0, 0], k = lidsHand(t, right, o); (right ? hand.right : hand.left).push([...o, k]) } })
-    then('四秒左右蓋完九個', () => { expect(LIDS_S).toBeGreaterThan(3); expect(LIDS_S).toBeLessThan(5); expect(lidsUp(0)).toBe(0); expect(lidsUp(LIDS_S)).toBe(9) })
+    then('七秒左右蓋完九個（第 2012 項：手臂短，先右手那一邊、再左手那一邊）', () => { expect(LIDS_S).toBeGreaterThan(3); expect(LIDS_S).toBeLessThan(7.5); expect(lidsUp(0)).toBe(0); expect(lidsUp(LIDS_S)).toBe(9) })
     and('手的動作連續，沒有一格跳太遠', () => { for (const w of [hand.right, hand.left]) for (let i = 1; i < w.length; i++) expect(Math.hypot(...[0, 1, 2].map((c) => w[i][c] - w[i - 1][c])) / dt).toBeLessThan(4) })
     and('拿著的那個就在手邊', () => {
       LID_FROM.forEach((f, i) => {

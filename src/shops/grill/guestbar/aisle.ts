@@ -121,6 +121,9 @@ type Squeeze = { a0: number; a1: number; lay: number }
 export function aisleSqueeze(boxes: WallKeep['boxes'], line: number, stools: number, half: number): Squeeze[] {
   const out: Squeeze[] = []
   for (const b of boxes) {
+    // (item 2012: out past the stools' backs it's nothing against the aisle's wall. The cats' stand's key, back on its ring by the till, was still measured as the stand's: from there to the till the
+    // aisle was kept half way between it and the stools, which was in the bar, and once the chest had been looked into every server on the first counter's side went along inside it till closing)
+    if (b.front > stools) continue
     const clear = wallClear(b, half)
     if (clear <= line + 0.01) continue
     const lay = Math.min(clear, (b.front + stools) / 2)

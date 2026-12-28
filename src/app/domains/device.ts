@@ -16,6 +16,7 @@ import { SERVICE, KAKUBAT, LATE_GRIPE, TILL_CASH } from '@/shops/grill/bar'
 import { KINDLED } from '@/shops/grill/kitchen/kindled'
 import type { Role } from '@/data/staff'
 import { SPEAKERS, CREW_ROLES, SHOP } from '@/game/world/shopState'
+import { PART_FOLK, partKind } from '@/game/staff/partWords'
 import { setCharms } from '@/game/staff/charm'
 import { setNatures } from '@/game/staff/nature'
 import { setVoices } from '@/game/world/speechPace'
@@ -92,7 +93,7 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
   {
     const crew = staffOf(DISHES[active].id), all = hiredOf(DISHES[active].id)
     const roleName: Record<Role, [string, string, string]> = { chef: ['二廚', '二番手', 'Second cook'], sous: ['三廚', '追い回し', 'Third cook'], server: ['外場', 'ホール', 'Server'],
-      cashier: ['收銀', 'レジ', 'Cashier'], stock: ['倉儲', '仕入れ', 'Stock'], manager: ['掌櫃', '番頭', 'Manager'] }
+      cashier: ['收銀', 'レジ', 'Cashier'], stock: ['倉儲', '仕入れ', 'Stock'], manager: ['掌櫃', '番頭', 'Manager'], part: ['工讀生', 'アルバイト', 'Part-timer'] }
     const tag = (r: Role, name: string) => `${roleName[r]?.[lang === 'ja' ? 1 : lang === 'en' ? 2 : 0] ?? ''} ${name}`.trim()
     // (none taken off it: one let go says goodbye and walks out by their name still (item 1393))
     const bossRole = lang === 'ja' ? '店主' : lang === 'en' ? 'Owner' : '老闆'
@@ -106,6 +107,9 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     // (and each one's job, for who says what (crewTalk, item 372))
     CREW_ROLES.clear()
     for (const w of all) CREW_ROLES.set(w.id, w.role)
+    // (item 2029: and of the part-timers, what each is the rest of the day, and whether they've a room upstairs)
+    PART_FOLK.clear()
+    for (const w of all) if (w.role === 'part') PART_FOLK.set(w.id, { kind: partKind(w.note), upstairs: !!hired[DISHES[active].id]?.[w.id]?.lives })
     for (const [id, w] of HOUSE_STAFF) CREW_ROLES.set(id, w.role)
     // (item 1549: the manager's, with no cashier on: he's in the chair then)
     const cashier = crew.find((w) => w.role === 'cashier') ?? crew.find((w) => w.role === 'manager')

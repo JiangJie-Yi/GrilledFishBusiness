@@ -20,7 +20,8 @@ function homeOf(seed: number, ctx: HomeCtx, ids: readonly string[], rain: (day: 
 function run(h: Home, ctx: HomeCtx, s: number, rain: (day: number, minute: number) => number, each: (t: number) => void) {
   for (let t = 0; t < s; t += DT) { ctx.minute += DT; ctx.rain = rain(3, ctx.minute); stepHome(h, DT, ctx); each(t) }
 }
-const inBasket = (h: Home) => h.wash.clothes + h.wash.towels
+/** (item 2031: in the machine of a morning, in its basket once it's been taken out) */
+const inBasket = (h: Home) => h.wash.clothes + h.wash.towels + h.wash.drum
 
 feature('二樓的陽台與曬衣服（第 2015 項）', () => {
   scenario('幾點曬、幾點收，看當天的天氣', ({ then, and }) => {
@@ -137,7 +138,7 @@ feature('二樓的陽台與曬衣服（第 2015 項）', () => {
   scenario('該收的時候樓上沒有人：不會一直掛到半夜', ({ given, when, then, and }) => {
     given('中午衣服都掛在外面，兩個人在樓上', (w) => { w.ctx = ctxOf({ minute: 12 * 60 + 40 }); w.h = homeOf(11, w.ctx, ['a', 'b']); expect(w.h.line.out).toBe(WASH_ALL) })
     when('時間一下子跳到四點，兩個人馬上下樓上班', (w) => { w.ctx.minute = 16 * 60; for (const id of ['a', 'b']) callAway(w.h, id); run(w.h, w.ctx, 1, DRY, () => {}); for (const id of ['a', 'b']) leaveHome(w.h, id); run(w.h, w.ctx, 1, DRY, () => {}) })
-    then('衣服已經收進來：毛巾在架子上、衣服摺好，一件不少', (w) => { expect(w.h.line).toMatchObject({ out: 0, done: true }); expect(w.h.wash).toEqual({ clothes: 0, towels: 0, piled: 5, hung: 4 }) })
+    then('衣服已經收進來：毛巾在架子上、衣服摺好，一件不少', (w) => { expect(w.h.line).toMatchObject({ out: 0, done: true }); expect(w.h.wash).toEqual({ clothes: 0, towels: 0, piled: 5, hung: 4, drum: 0 }) })
     and('跳了時間、但還有人在樓上：由他去收，不是憑空不見', () => {
       const ctx = ctxOf({ minute: 12 * 60 + 40 }), h = homeOf(11, ctx, ['a', 'b'])
       ctx.minute = 16 * 60; callAway(h, 'a'); let one = true, was = WASH_ALL

@@ -49,22 +49,17 @@ export const shortOf = (x: number) => x - 0.42 - TRUCK.nose
 
 /** so long before it's due it comes in at the road's end (the shop's minutes: a second each), to be standing there about when it was said */
 export const SETS_OFF = 5
-/** the van to be at the door just now: the first that's due, one at a time (null: none is) */
-export const calledFor = (list: readonly Order[], now: number): Order | null => {
-  const o = list[0]
-  return o && now >= o.due - SETS_OFF ? o : null
-}
 
 // ---- its load
 /** what each kind weighs to him; at the most he takes ARMS' worth at a time: two boxes, one on the other, or one heavy one */
 export const HEFT: Record<BoxKind, number> = { foam: 1, carton: 1, crate: 1, coal: 2, jug: 2 }
 export const ARMS = 2
-/** the lots an order's boxes still to come in go in by, in turn: each their places in the order, the lower one first */
+/** the lots an order's boxes still on their van go by, in turn: each their places in the order, the lower one first */
 export function lotsOf(boxes: readonly Box[]): number[][] {
   const lots: number[][] = []
   let load = ARMS
   boxes.forEach((b, k) => {
-    if (b.in) return
+    if (b.in || b.door !== undefined) return
     const w = HEFT[b.kind]
     if (load + w > ARMS) { lots.push([]); load = 0 }
     lots[lots.length - 1].push(k)

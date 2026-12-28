@@ -42,10 +42,11 @@ export const lidsAlone = (s: { p: number; letGoS: number; waitedS: number; at: b
 
 /** his right hand's, then his left's (he faces the fire: his right the lemon's end), from the middle of the row out */
 const HANDS = [[4, 5, 6, 7, 8], [3, 2, 1, 0]] as const
-/** his hands to the first of them, from one to the next by the same hand, how far his left's behind his right, how long one's on its way, his hands back (s) */
-const LEAD = 0.36, EACH = 0.7, BEHIND = 0.35, GOES = 0.52, BACK = 0.34
-/** when each is taken hold of, putting them on */
-export const LID_FROM: readonly number[] = LID_SPOTS.map((_, i) => { const h = i > 3 ? 0 : 1; return LEAD + h * BEHIND + HANDS[h].indexOf(i as never) * EACH })
+/** his hands to the first of them, from one to the next by the same hand, how long one's on its way, his hands back (s) */
+const LEAD = 0.36, EACH = 0.7, GOES = 0.52, BACK = 0.34
+/** when each is taken hold of, putting them on (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」: his right hand's all of them first, then his left's, him leant over to that side for them; the two
+ * of them out to the row's two ends at once, his sleeves were drawn out to it) */
+export const LID_FROM: readonly number[] = LID_SPOTS.map((_, i) => { const h = i > 3 ? 0 : 1; return LEAD + h * HANDS[0].length * EACH + HANDS[h].indexOf(i as never) * EACH })
 /** the whole of putting them on, or taking them down (the same back to front) */
 export const LIDS_S = Math.max(...LID_FROM) + GOES + BACK
 
@@ -97,7 +98,7 @@ export function lidsHand(p: number, right: boolean, out: number[]): number {
   }
   for (let n = 0; n < 4; n++) out[n] = A[n]
   const first = LID_FROM[mine[0]], last = LID_FROM[mine[mine.length - 1]] + GOES
-  return Math.min(ease(p / first), 1 - ease((p - last) / BACK))
+  return Math.min(ease((p - first + LEAD) / LEAD), 1 - ease((p - last) / BACK))
 }
 /** a cap let go of on its tongue sways a moment (radians, about the tongue; `s` since) */
 export const SWAY_S = 0.9

@@ -8,25 +8,27 @@ import type { Look, Role } from './staff'
  * 三廚, a woman too) a white kappōgi under a white tenugui cap; the floor and the till a navy samue with a pale grid in its weave under a
  * white tenugui band, the women a plum kimono with little pale pink flowers, a gold obi and their hair up in a bun; the stock keeper khaki
  * work clothes under the band, his clipboard in hand; the manager (item 1549) a merchant's striped kimono to his ankles, a narrow obi and the
- * navy apron with the shop's name, his own hair (a woman's up in a bun). Their hair's their picture's, lock for lock (item 1924,
+ * navy apron with the shop's name, his own hair (a woman's up in a bun); the part-timers (item 2029) the shop's T-shirt, green as young leaves with its fish on it, a towel round the
+ * neck, a beginner's card on the chest, the floor's short apron over jeans, a spotted green bandana round the brow (a woman's hair in a high tail tied yellow). Their hair's their picture's, lock for lock (item 1924,
  * blender/crewhair.py): a woman's to her jaw, a fringe, a long lock either side, a tail tied red over her shoulder under a cap or a band. What's their own, by a hash of their id (always the same person): their skin, their
  * hair's colour (an older one's grey) and glasses on some. Nothing the one draws that the other hasn't: no moustaches, earrings or
  * thinning hair in the pictures, none of which the figures have.
  */
-export type CrewVariant = 'chef' | 'chefF' | 'server' | 'serverF' | 'stock' | 'stockF' | 'manager' | 'managerF'
+export type CrewVariant = 'chef' | 'chefF' | 'server' | 'serverF' | 'stock' | 'stockF' | 'manager' | 'managerF' | 'part' | 'partF'
 /** which of the figures' models a job and a sex is dressed as (the till's the floor's: the same samue or kimono; the manager his own) */
 export const variantOf = (role: Role, female: boolean): CrewVariant =>
   role === 'chef' || role === 'sous' ? (female ? 'chefF' : 'chef') : role === 'stock' ? (female ? 'stockF' : 'stock') : role === 'manager' ? (female ? 'managerF' : 'manager')
-    : female ? 'serverF' : 'server'
+    : role === 'part' ? (female ? 'partF' : 'part') : female ? 'serverF' : 'server'
 
 /**
  * Each model's clothes, as its pictures are made in blender/boss.py (its cloth's colour as painted, sRGB): the coat, its collar's wide bands
  * crossed on the chest, the under-collar at the neck (the trousers' cloth), what's on the head (a cap, a band, the hair in a bun), and
  * what's on the cloth (the samue's pale grid, the kimono's flowers and its obi); the stock keeper's clipboard; the manager's stripes, his plain
- * narrow obi (`kaku`: a kimono to the ankles as the obi's is, with no cords on it) and his own hair (`hair`: nothing on his head)
+ * narrow obi (`kaku`: a kimono to the ankles as the obi's is, with no cords on it) and his own hair (`hair`: nothing on his head); the part-timers' T-shirt (`tee`: a round neck, ribbed in the
+ * collar's colour, its fish, their towel and their card with it) and their bandana's cloth (`bandana`: in place of the white tenugui)
  */
 export type Wear = { coat: string; collar: string; neck: string; head: 'cap' | 'band' | 'bun' | 'hair'; grid?: boolean; flowers?: boolean; obi?: string; clip?: boolean
-  stripes?: string; kaku?: string }
+  stripes?: string; kaku?: string; tee?: true; bandana?: string }
 export const WEAR: Record<CrewVariant, Wear> = {
   chef: { coat: '#f5f0e6', collar: '#d8cfbd', neck: '#334066', head: 'cap' },
   chefF: { coat: '#f5f0e6', collar: '#d8cfbd', neck: '#334066', head: 'cap' },
@@ -36,6 +38,8 @@ export const WEAR: Record<CrewVariant, Wear> = {
   stockF: { coat: '#6d7a49', collar: '#5a5c40', neck: '#33332e', head: 'band', clip: true },
   manager: { coat: '#4d382b', collar: '#231d19', neck: '#cfc7b8', head: 'hair', stripes: '#9e805c', kaku: '#292b38' },
   managerF: { coat: '#4d382b', collar: '#231d19', neck: '#cfc7b8', head: 'bun', stripes: '#9e805c', kaku: '#a8853d' },
+  part: { coat: '#87a845', collar: '#6c8a30', neck: '#6c8a30', head: 'band', tee: true, bandana: '#3d6633' },
+  partF: { coat: '#87a845', collar: '#6c8a30', neck: '#6c8a30', head: 'band', tee: true, bandana: '#3d6633' },
 }
 /** the band's and the cap's cloth: white tenugui, a little warm */
 export const TENUGUI = '#f2f0e6'

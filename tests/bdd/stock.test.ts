@@ -10,7 +10,8 @@ const ayuSet: Entry = { key: 'ayu', shop: 'grilledfish', name: '鹽烤香魚套�
 feature('庫存與出餐', () => {
   scenario('庫存足夠時可以出餐，並且扣掉庫存', ({ given, when, then, and }) => {
     given('倉庫有一份套餐要用的所有食材', (w) => {
-      w.stock = { ExtraFish: 1, Onigiri: 1, Shishito: 1, KingOyster: 1, Potato: 1, MisoSoup: 1, [NORI]: 1, [FOIL]: 1 }
+      // (item 2021: the ball's rice by its weight: 50 g, 0.6 of a portion)
+      w.stock = { ExtraFish: 1, Onigiri: 0.6, Shishito: 1, KingOyster: 1, Potato: 1, MisoSoup: 1, [NORI]: 1, [FOIL]: 1 }
     })
     when('客人點了鹽烤香魚套餐', (w) => { w.next = takeStock(ayuSet, w.stock) })
     then('可以出餐', (w) => { expect(w.next).not.toBeNull() })

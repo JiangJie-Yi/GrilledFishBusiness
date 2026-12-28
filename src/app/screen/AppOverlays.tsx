@@ -19,6 +19,7 @@ import { SafeBox } from '@/ui/panels/SafeBox'
 import { TreasureBox } from '@/ui/panels/TreasureBox'
 import { TreasureFound } from '@/ui/hud/TreasureFound'
 import { MeterPanel } from '@/shops/grill/decor/MeterPanel'
+import { SackCard } from '@/shops/grill/stock/SackCard'
 import { StartOver } from '@/ui/panels/StartOver'
 import { dutyDay, ON_DUTY, SPEAKERS, URGED } from '@/game/world/shopState'
 import { canPraise, bondOf, PRAISE_AFTER_H } from '@/game/staff/affinity'
@@ -111,6 +112,8 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
       <RedBook lang={lang} />
       {/* (item 1874: the electricity and the water meters', by a click on either; item 1879: the chest's under the beckoning cats) */}
       <MeterPanel lang={lang} />
+      {/* (item 2021: an opened sack of rice's, by a click on it) */}
+      <SackCard lang={lang} />
       <TreasureBox lang={lang} />
       <SafeBox lang={lang} />
       <TreasureFound lang={lang} />

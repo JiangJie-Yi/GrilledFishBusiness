@@ -10,6 +10,7 @@ import { KIND_SCALE, PLATE_R } from '@/shops/grill/kitchen/plateWare'
 import { HAND_MS } from '@/shops/grill/rooms/Restroom'
 import { STACK_CAP } from '@/game/service/plates'
 import { type Wares } from '@/game/service/ware'
+import { WALKERS } from './partTurn'
 import { dollopAt } from '@/game/service/suds'
 import { TAP_OFF_S } from '@/game/service/handWash'
 import { DOOR_STOPS } from '@/game/world/doorGround'
@@ -236,10 +237,10 @@ export const SINK_BOWLS_SHOWN = 6, POT_PAIRS_SHOWN = 8, POT_RENGE_SHOWN = 5
 /** (item 600) a nested bowl's rise over the one under it */
 export const BOWL_NEST = 0.012
 /** each server's two hands while clearing (the world), and the scratch for finding them */
-export const CLEAR_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
+export const CLEAR_HANDS = WALKERS.map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
 /** each server's hands as they put what they've cleared into the sink (item 590): down into the basin over the counter, not the tray held out
  * before them at their waist, through the curtain under the counter and into the cabinet */
-export const SINK_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
+export const SINK_HANDS = WALKERS.map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
 export const CLEAR_SIDE = new THREE.Vector3()
 /** the hands at their sides (StaffFigure's REST), their own frame: one with nothing in it as the other's at the stock room's hooks, or wiping the bar */
 export const HAND_DOWN = { L: new THREE.Vector3(-0.31, 0.26, 0.05), R: new THREE.Vector3(0.31, 0.26, 0.05) }
@@ -270,7 +271,7 @@ export function frontOf(at: THREE.Vector3, stand: THREE.Vector3, thing: THREE.Ve
   return at.clone().setY(0).addScaledVector(into, -at.clone().sub(stand).setY(0).dot(into))
 }
 /** what stands on the kitchen's floor that a server crossing it to the racks goes round (with the cook's table) */
-export const KITCHEN_BLOCKS = new Set(['warmer', 'prepcounter', 'ricetub', 'misopot', 'denkinabe', 'fryer', 'freezer', 'platerack', 'platerack2', 'lowrack', 'sink', 'sink-bin', 'sink-food-bin', 'produce', 'vegcrate', 'vegcrate2', 'vegbasket', 'coalsack', 'servecounter'])
+export const KITCHEN_BLOCKS = new Set(['warmer', 'prepcounter', 'ricetub', 'misopot', 'denkinabe', 'fryer', 'freezer', 'platerack', 'platerack2', 'lowrack', 'sink', 'sink-bin', 'sink-food-bin', 'produce', 'vegcrate', 'vegcrate2', 'vegbasket', 'coalsack', 'servecounter', 'ricescreen'])
 /** how much room is left round each of them for a server to pass (the bar's units) */
 export const PASS_ROOM = 0.13
 /** what stands up off one of them as high as a head (by its name), and how much room is left round it (item 591): PASS_ROOM is room for a

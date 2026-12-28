@@ -15,8 +15,8 @@ const FROZEN = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shis
 const AMBIENT = new Set(['Sake', 'Potato', 'SweetPotato', 'Onigiri', 'Onion', 'Gobo', 'Tomato', 'Cucumber', 'Eggplant', 'Piman', 'Paprika', 'GrilledCorn',
   'season:salt', 'season:peanut', 'season:shichimi', 'charcoal', 'supply:fryoil', 'supply:batter'])
 
-/** where a food is kept (anything not named frozen or at room temperature is chilled) */
-export const storageOf = (id: string): Storage => (FROZEN.has(id) ? 'frozen' : AMBIENT.has(id) ? 'ambient' : 'chilled')
+/** where a food is kept (anything not named frozen or at room temperature is chilled; item 2021: a bag of any rice, by the bin) */
+export const storageOf = (id: string): Storage => (FROZEN.has(id) ? 'frozen' : AMBIENT.has(id) || id.startsWith('rice:') ? 'ambient' : 'chilled')
 
 /** the panel's sections, in order: their names and the temperature on each one's display */
 export const STORAGES: { id: Storage; zh: string; ja: string; en: string; temp: string }[] = [
@@ -33,8 +33,9 @@ type Names = { zh: string; ja: string; en: string }
 const STOCK_NAMES: Record<string, Names & { has?: Partial<Names> }> = {
   // (the kitchen's dishes' own food (items 461, 469): their eggs, oil and nori kept apart, as supplies)
   Tamagoyaki: { zh: '玉子燒高湯', ja: '玉子焼きの出汁', en: 'Tamagoyaki dashi', has: { zh: '柴魚高湯、砂糖、醬油' } },
+  // (item 2021: all but the rice of them, which is the shop's own out of its bin)
   Omurice: { zh: '雞肉炒飯料', ja: 'チキンライスの具', en: 'Chicken rice fixings', has: { zh: '雞肉、洋蔥、番茄醬' } },
-  HandRoll: { zh: '手卷料', ja: '手巻きの具', en: 'Hand roll fixings', has: { zh: '醋飯、小黃瓜、鮭魚', ja: '酢飯、きゅうり、鮭' } },
+  HandRoll: { zh: '手卷料', ja: '手巻きの具', en: 'Hand roll fixings', has: { zh: '壽司醋、小黃瓜、鮭魚', ja: 'すし酢、きゅうり、鮭' } },
   EggDropSoup: { zh: '蛋花湯湯底', ja: 'かき玉汁の出汁', en: 'Egg-drop soup stock', has: { zh: '高湯、蔥' } },
   // (item 1673: the small plates' own, as they're bought in: the edamame boiled and frozen in their pods, the tofu silken, the pickles made)
   Edamame: { zh: '鹽水毛豆（冷凍）', ja: '塩ゆで枝豆（冷凍）', en: 'Salted edamame (frozen)' },
@@ -46,7 +47,8 @@ const STOCK_NAMES: Record<string, Names & { has?: Partial<Names> }> = {
   // own kept (the frozen fries and the pack of tempura's makings aren't bought any more); a sweet potato sliced for the tempura, its slices
   // kept in water in the fridge for the next plates: game/money/economy's CUTS)
   'cut:SweetPotato': { zh: '地瓜片（已切）', ja: 'さつまいも（切り置き）', en: 'Sliced sweet potato' },
-  Onigiri: { zh: '越光米（袋裝）', ja: 'コシヒカリ（袋）', en: 'Koshihikari rice (bag)' },
+  // (item 2021: whichever of the seven rices it is: data/rice)
+  Onigiri: { zh: '白米', ja: '白米', en: 'Rice' },
   // (the vegetables as they're kept, raw: the dish is the grilled one)
   Onion: { zh: '洋蔥', ja: '玉ねぎ', en: 'Onion' },
   Negi: { zh: '日本大蔥', ja: '長ねぎ', en: 'Negi (Japanese leek)' },

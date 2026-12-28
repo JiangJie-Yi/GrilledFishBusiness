@@ -9,15 +9,15 @@ import type { Role } from './staff'
  * more than one: all of them
  */
 export type Heard = 'nobody' | 'owner' | 'one' | 'all'
-/** (`floor`: said by the floor's (外場) in place of the rest: a cook first in had come to open the floor as well) */
-type Words = Record<Lang, readonly string[]> & { floor?: Record<Lang, readonly string[]> }
+/** (`floor`: said by the floor's (外場) in place of the rest: a cook first in had come to open the floor as well; item 2029: `part`, by a part-timer) */
+type Words = Record<Lang, readonly string[]> & { floor?: Record<Lang, readonly string[]>; part?: Record<Lang, readonly string[]> }
 /** what's said, to all of them there; `to`: to fewer than that, where it's put otherwise; `guests`: said to the customers, not to the staff */
 export type Spoken = Words & { to?: Partial<Record<Exclude<Heard, 'all'>, Words>>; guests?: true }
 type Lines = Spoken
 /** the words for those there to hear it, one of `role` saying them */
 export function linesFor(pool: Spoken, heard: Heard, role?: Role): Record<Lang, readonly string[]> {
   const v = (heard !== 'all' && pool.to?.[heard]) || pool
-  return (role === 'server' && v.floor) || v
+  return (role === 'server' && v.floor) || (role === 'part' && v.part) || v
 }
 
 /** going home, on the way to the front door (item 1983: nothing in it that isn't so every night: it said how many had been in and how cold it was out, whatever the night) */
@@ -25,11 +25,21 @@ export const CLOSE_HOME: Lines = {
   zh: ['老闆，那我先走囉！大家辛苦了～', '站了一整晚，腳好痠啊…明天見！', '時間不早了，大家路上小心喔！'],
   ja: ['じゃあ店長、お先に失礼します！みなさんお疲れさまでした～', 'ずっと立ちっぱなしで足パンパン…また明日！', 'もうこんな時間ですね。みなさん気をつけて！'],
   en: ["I'm off then, boss! Good work, everyone~", 'On my feet all night and they ache... See you tomorrow!', "It's late. Take care on the way home, everyone!"],
+  part: {
+    zh: ['大家辛苦了！我先走囉～', '下班下班！回家洗澡睡覺去～', '今天也學到好多，謝謝大家！'],
+    ja: ['みなさんお疲れさまでした！お先でーす～', '終わった終わった！帰ってお風呂入って寝よう～', '今日もいろいろ勉強になりました。ありがとうございました！'],
+    en: ["Good work, everyone! I'm off~", "Done, done! Home, a bath and bed~", 'I learned a lot again today. Thank you, everyone!'],
+  },
   to: {
     owner: {
       zh: ['老闆，那我先走囉！今天辛苦了～', '站了一整晚，腳好痠啊…明天見！', '時間不早了，老闆也早點休息喔！'],
       ja: ['じゃあ店長、お先に失礼します！お疲れさまでした～', 'ずっと立ちっぱなしで足パンパン…また明日！', 'もうこんな時間ですね。店長も早く休んでくださいね！'],
       en: ["I'm off then, boss! Good work today~", 'On my feet all night and they ache... See you tomorrow!', "It's late. Get some rest too, boss!"],
+      part: {
+        zh: ['老闆辛苦了！我先走囉～', '下班下班！回家洗澡睡覺去～', '今天也學到好多，謝謝老闆！'],
+        ja: ['店長、お疲れさまでした！お先でーす～', '終わった終わった！帰ってお風呂入って寝よう～', '今日もいろいろ勉強になりました。店長、ありがとうございました！'],
+        en: ["Good work, boss! I'm off~", 'Done, done! Home, a bath and bed~', 'I learned a lot again today. Thanks, boss!'],
+      },
     },
   },
 }
@@ -101,6 +111,11 @@ export const OPEN_HOME: Lines = {
     ja: ['みなさん、お疲れさまです～！今日もホールは任せてください！', 'みなさんお疲れさまです、卓の調味料を補充してきます。'],
     en: ["Hi, everyone~! Leave the floor to me again today!", "Hello, all. I'll top up the condiments on the counters first."],
   },
+  part: {
+    zh: ['大家好～！今天也請多多指教！', '我來了！先掃地，還是先擦檯面？'],
+    ja: ['みなさん、お疲れさまです～！今日もよろしくお願いします！', 'お疲れさまです！床と台、どっちから掃除しましょう？'],
+    en: ['Hi, everyone~! Good to be here again!', "I'm here! Floor first, or the counters?"],
+  },
   to: {
     owner: {
       zh: ['老闆好！路上買了咖啡，今天也請多指教！', '老闆，我來了～今天我第一個到！'],
@@ -110,6 +125,11 @@ export const OPEN_HOME: Lines = {
         zh: ['老闆好～！我來開外場囉！', '老闆好！路上買了咖啡，今天也請多指教！', '老闆，我來了～今天我第一個到！'],
         ja: ['店長、お疲れさまです～！ホール開けますね！', '店長、お疲れさまです！コーヒー買ってきました、今日もよろしくお願いします！', '店長、お疲れさまです～今日は一番乗りですね！'],
         en: ["Hi, boss~! I'll get the floor open!", 'Hi, boss! Picked up coffee on the way. Here we go again!', "Hi, boss~ First one in today!"],
+      },
+      part: {
+        zh: ['老闆好！今天也請多多指教！', '老闆，我來了！先掃地，還是先擦檯面？', '老闆，今天我第一個到耶！'],
+        ja: ['店長、お疲れさまです！今日もよろしくお願いします！', '店長、来ました！床と台、どっちから掃除しましょう？', '店長、今日は自分が一番乗りです！'],
+        en: ['Hi, boss! Good to be here again!', "I'm here, boss! Floor first, or the counters?", "First one in today, boss! That's me!"],
       },
     },
     one: {
@@ -168,11 +188,21 @@ export const SHIFT_IN: Lines = {
     ja: ['みなさんお疲れさまです、ホール入ります！', 'お疲れさまです！ホール、どこから入りましょう？'],
     en: ["Evening, all. I'll join you on the floor!", "Hi, everyone, I'm here! Where on the floor first?"],
   },
+  part: {
+    zh: ['大家辛苦了，收盤洗碗我來幫忙！', '我到了！碗盤放著，我來！'],
+    ja: ['みなさんお疲れさまです、片付けと洗い物、手伝います！', '来ました！お皿は置いといてください、やります！'],
+    en: ["Evening, all. I'll help clear and wash up!", "I'm here! Leave the plates, I'll do them!"],
+  },
   to: {
     owner: {
       zh: ['老闆，我來上班囉！', '老闆，我到了，有什麼先做的？'],
       ja: ['店長、お疲れさまです。入ります！', '店長、お疲れさまです！何から手伝いましょう？'],
       en: ["Evening, boss. I'm on now!", "I'm here, boss! What's first?"],
+      part: {
+        zh: ['老闆，我來上班囉！碗盤交給我！', '老闆，我到了！先收哪邊？'],
+        ja: ['店長、お疲れさまです！お皿は任せてください！', '店長、来ました！どこから片付けましょう？'],
+        en: ["Evening, boss! Leave the plates to me!", "I'm here, boss! Which side do I clear first?"],
+      },
     },
     one: {
       zh: ['辛苦了，我來上班囉！', '我到了！有什麼先做的？'],

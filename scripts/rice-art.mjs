@@ -1,7 +1,6 @@
 // What's printed on the rice's sacks, the rice bin and the takeaways' warm bag (item 1952, the owner's 「把原本的保溫桶改成白米桶…然後原本的保溫桶改成
-// 保溫袋(圖4)，也就是外送用的那種，看要挑哪一間品牌去改，米袋模型記得優化一下」), drawn as vectors: the two sacks' brands (ヒバチヒカリ, a rice of the shop's own
-// name; おかわり米, a second helping), both the shop's own and nobody's trade mark; the mark burnt into the bin and the figures by its window; the
-// bag of とどけ丸, one of the four delivery apps made up for the game (data/platforms), a fishing boat's name and its flags. Transparent, but
+// 保溫袋(圖4)，也就是外送用的那種，看要挑哪一間品牌去改，米袋模型記得優化一下」), drawn as vectors: the faces of the seven rices' sacks (item 2021), by the names of their varieties; the mark burnt into the bin
+// and the figures by its window; the bag of とどけ丸, one of the four delivery apps made up for the game (data/platforms), a fishing boat's name and its flags. Transparent, but
 // for the ink: blender/ricesacks.py, ricebin.py and warmbag.py lay them on the cloth and the wood.
 //
 //   node scripts/rice-art.mjs   → shots/rice-art/*.png (made again whenever they're wanted, so not kept in git)
@@ -55,51 +54,57 @@ const save = async (name, w, h, body, defs = '') => {
   console.log(name, w, h)
 }
 
-// ---- the sacks: each face 512 by 800, its long way up the picture
-const INDIGO = '#20407a', RED = '#c3301c', GOLD = '#c58f26', INK = '#1c1512', CREAM = '#fbf3df', GREEN = '#3f7a3a'
-/** ヒバチヒカリ: a red sun, the name down it in two lines of the brush, ears of rice either side, the shop's hibachi under it */
-await save('sack-hibachi', 512, 800, `
-  <rect x="34" y="70" width="444" height="660" rx="4" fill="none" stroke="${INDIGO}" stroke-width="9"/>
-  <rect x="49" y="85" width="414" height="630" fill="none" stroke="${INDIGO}" stroke-width="2.5"/>
-  <rect x="49" y="85" width="414" height="58" fill="${INDIGO}"/>${text('新潟県産　精米', 256, 126, 35, CREAM, { gap: 3 })}
-  <circle cx="256" cy="335" r="168" fill="${RED}"/>
-  ${ear(98, 640, 330, 62, GOLD, GREEN)}${ear(74, 640, 230, 40, GOLD, GREEN)}${ear(414, 640, 330, -62, GOLD, GREEN)}${ear(438, 640, 230, -40, GOLD, GREEN)}
-  ${['ヒバチ', 'ヒカリ'].map((w, k) => [...w].map((c, i) => bold(c, 326 - k * 140, 270 + i * 118, 132, INK, 0.05, {}).replace('<text', `<text`)).join('')).join('')}
-  <g transform="translate(256 632)">
-    <path d="M-66,-22 Q-80,16 -50,42 L50,42 Q80,16 66,-22 Z" fill="${INDIGO}"/><rect x="-78" y="-34" width="156" height="17" rx="8" fill="${INDIGO}"/>
-    <path d="M-62,2 q15.5,-15 31,0 t31,0 t31,0 t31,0" fill="none" stroke="${CREAM}" stroke-width="5"/><rect x="-46" y="42" width="20" height="9" fill="${INDIGO}"/><rect x="26" y="42" width="20" height="9" fill="${INDIGO}"/>
-    <path d="M-44,-36 l12,-13 l13,8 l12,-14 l15,13 l12,-9 l13,15 Z" fill="${INK}"/><path d="M-30,-37 l9,-7 l9,7 Z M4,-37 l9,-8 l10,8 Z" fill="${RED}"/>
-  </g>
-  <rect x="49" y="691" width="414" height="24" fill="${RED}"/>${text('コシヒカリ', 66, 710, 19, CREAM, { anchor: 'start', gap: 2 })}${text('正味 5kg', 446, 710, 19, CREAM, { anchor: 'end', gap: 1 })}`)
-
-/** おかわり米: a red band, the name in the brush, a bowl heaped with rice and pleased about it, a green band at its foot */
-const heap = (() => {
-  // (the heap's grains: short strokes, each its own way, none on another (a new one only where there's room))
-  let s = '', a = 9
-  const r = () => { a = (a * 16807) % 2147483647; return a / 2147483647 }, at = []
-  for (let i = 0; i < 2600 && at.length < 118; i++) {
-    const x = 128 + r() * 256, y = 364 + r() * 108
-    if (((x - 256) / 124) ** 2 + ((y - 478) / 110) ** 2 > 1 || at.some(([p, q]) => (p - x) ** 2 + (q - y) ** 2 < 15.5 ** 2)) continue
-    at.push([x, y])
-    s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="8.6" ry="4.2" transform="rotate(${f(r() * 180)} ${f(x)} ${f(y)})" fill="#ffffff" stroke="#cfc4ab" stroke-width="1.8"/>`
-  }
-  return s
-})()
-// (all of it in the upper four fifths: the rest goes under the sack's foot as it's stood)
-await save('sack-okawari', 512, 800, `
-  <rect x="0" y="52" width="512" height="70" fill="${RED}"/><rect x="0" y="129" width="512" height="7" fill="${RED}"/>
-  ${text('コシヒカリ', 256, 104, 49, CREAM, { gap: 8 })}
-  ${[...'おかわり'].map((c, i) => bold(c, 82 + i * 90, 244 + Math.abs(i - 2) ** 2 * 4, 102, INK, 0.055)).join('')}
-  <circle cx="440" cy="212" r="45" fill="${RED}"/>${bold('米', 440, 239, 74, CREAM, 0.05)}
-  <g transform="translate(20.5 4) scale(0.92)">
-  <path d="M206,306 q-16,-15 0,-30 M256,298 q16,-15 0,-30 M306,306 q-16,-15 0,-30" fill="none" stroke="#9b8f7c" stroke-width="6" stroke-linecap="round" transform="translate(0 22)"/>
-  <path d="M120,478 Q132,360 256,356 Q380,360 392,478 Z" fill="#ffffff" stroke="${INK}" stroke-width="6"/>${heap}
-  <path d="M96,474 H416 Q412,598 314,622 V640 H198 V622 Q100,598 96,474 Z" fill="${RED}" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>
-  <path d="M100,496 H412" stroke="${CREAM}" stroke-width="7"/>
-  <circle cx="212" cy="544" r="9" fill="${INK}"/><circle cx="300" cy="544" r="9" fill="${INK}"/><path d="M232,560 q24,24 48,0" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>
-  <ellipse cx="182" cy="564" rx="15" ry="9" fill="#f0917d"/><ellipse cx="330" cy="564" rx="15" ry="9" fill="#f0917d"/>
-  <path d="M452,392 L330,470" stroke="${GOLD}" stroke-width="12" stroke-linecap="round"/><path d="M470,424 L342,482" stroke="${GOLD}" stroke-width="12" stroke-linecap="round"/></g>
-  <rect x="0" y="606" width="512" height="56" fill="${GREEN}"/>${text('もう一杯、いけます。', 28, 643, 26, CREAM, { anchor: 'start' })}${text('5kg', 484, 646, 36, CREAM, { anchor: 'end' })}`)
+// ---- the sacks (item 2021, the owner's 「也用不同的包裝袋」): each face 512 by 1024, its mouth at the top. The seven rices of data/rice, each its own: the name in two columns down the middle (where
+// it's seen both lying and stood open, its neck rolled down over what's above it), where it's from and what it weighs down either side; over that a mark of its own; bands across its two
+// ends. The names are the varieties' own, and nobody's trade mark; the marks are drawn for the shop.
+const RED = '#c3301c', GOLD = '#c58f26', INK = '#1c1512', CREAM = '#fbf3df', GREEN = '#3f7a3a'
+/** the name's two columns, read from the right, `size` a letter; brush or block */
+const name2 = (a, b, ink, { size = 142, brush = true, top = 520, k = 0.05, weight = 900 } = {}) => [a, b].map((w, i) => [...w].map((c, j) => {
+  const x = 256 + (i ? -1 : 1) * size * 0.56, y = top + j * size
+  return brush ? bold(c, x, y, size * 0.96, ink, k) : text(c, x, y - size * 0.03, size * 0.94, ink, { weight, stroke: ink, sw: size * 0.03 })
+}).join('')).join('')
+/** down either side: where it's from on the right; its weight, and the day it was milled, on the left */
+const sides = (from, kg, ink, { size = 40, seal = RED, paper = CREAM } = {}) => {
+  const n = [...from].length, step = Math.min(1.08, 400 / (n * size))
+  return `${down(from, 466, 438, size, ink, { step })}${text(`${kg}`, 46, 470, 62, ink, { weight: 900 })}${text('kg', 46, 508, 34, ink, { weight: 900 })}
+  <rect x="22" y="640" width="48" height="168" rx="5" fill="${seal}"/>${down('精米', 46, 678, 36, paper, { step: 1.0 })}${text('20', 46, 754, 31, paper)}${text('日', 46, 792, 32, paper)}`
+}
+/** a band right across, and a line by it */
+const band = (y, h, ink, line = 0) => `<rect x="0" y="${y}" width="512" height="${h}" fill="${ink}"/>${line ? `<rect x="0" y="${y + h + line}" width="512" height="${line}" fill="${ink}"/>` : ''}`
+/** 日之光: jute, black letters, a red sun coming up over its fields */
+await save('sack-hino', 512, 1024, `${band(74, 46, '#c8402c', 8)}${band(908, 40, '#c8402c')}
+  <path d="M96,384 a160,160 0 0 1 320,0 Z" fill="#c8402c"/>${[-75, -50, -25, 0, 25, 50, 75].map((a) => `<path d="M-7,-176 L7,-176 L4,-206 L-4,-206 Z" fill="#c8402c" transform="translate(256 384) rotate(${a})"/>`).join('')}
+  <path d="M60,384 H452" stroke="${INK}" stroke-width="9"/>${name2('ひの', 'ひかり', INK, { k: 0.07 })}${sides('大阪府産', 5, INK, { seal: INK })}`)
+/** 絹光米: white, printed: a deep blue field with the sheen of silk across it */
+await save('sack-kinunose', 512, 1024, `<rect x="0" y="0" width="512" height="392" fill="#2f6ea5"/>${Array.from({ length: 15 }, (_, i) => `<path d="M${-240 + i * 56},392 C${-150 + i * 56},280 ${-60 + i * 56},250 ${30 + i * 56},0" fill="none" stroke="#fff" stroke-opacity="${0.2 + 0.24 * (i % 3)}" stroke-width="${4 + (i % 4) * 5}"/>`).join('')}
+  <circle cx="256" cy="282" r="82" fill="#fff"/>${bold('能勢', 256, 308, 74, '#22507d', 0.05)}<rect x="0" y="392" width="512" height="10" fill="#22507d"/>
+  ${name2('キヌ', 'ヒカリ', '#22507d', { brush: false })}${sides('大阪府産', 5, '#22507d', { seal: '#2f6ea5', paper: '#fff' })}${band(868, 156, '#2f6ea5')}`)
+/** 絹娘: pink paper, tied across with a red and white cord in a bow */
+await save('sack-kinumusume', 512, 1024, `${band(60, 26, '#c25b78', 9)}${band(906, 42, '#c25b78', 8)}
+  ${[[-9, '#fff'], [0, '#b3324f'], [9, '#fff'], [18, '#b3324f']].map(([d, c]) => `<path d="M0,${296 + d} H512" stroke="${c}" stroke-width="7"/>`).join('')}
+  ${[[1, 0], [-1, 0], [0.62, 26], [-0.62, 26]].map(([s, r], i) => `<g transform="translate(256 300) rotate(${s > 0 ? -r : r})">${[0, 11].map((q) => `<path d="M0,0 C${s * (70 + q)},${-96 - q} ${s * (176 + q)},${-60 - q} ${s * (150 + q)},${2} C${s * (128 + q)},${52 + q * 0.6} ${s * 58},${40 + q} 0,0 Z" fill="none" stroke="${(i + (q ? 1 : 0)) % 2 ? '#fff' : '#b3324f'}" stroke-width="9"/>`).join('')}</g>`).join('')}
+  <circle cx="256" cy="300" r="21" fill="#b3324f" stroke="#fff" stroke-width="6"/><path d="M246,318 q-30,40 -64,62 M266,318 q30,40 64,62" fill="none" stroke="#b3324f" stroke-width="9" stroke-linecap="round"/>
+  ${name2('きぬ', 'むすめ', '#8c2743')}${sides('大阪府産', 5, '#8c2743', { seal: '#b3324f', paper: '#fff' })}`)
+/** 龍之瞳, its variety's own name on the bag: black, in gold: one great grain of it in the light */
+await save('sack-inochi', 512, 1024, `${band(66, 14, '#d9b45a', 7)}${band(104, 30, '#b0302a')}${band(900, 14, '#d9b45a', 7)}
+  <circle cx="256" cy="274" r="112" fill="none" stroke="#d9b45a" stroke-width="7"/><circle cx="256" cy="274" r="98" fill="none" stroke="#d9b45a" stroke-width="2.5"/>
+  <g transform="translate(256 274) rotate(-32)"><path d="M-84,4 C-80,-34 -34,-46 16,-43 C62,-40 86,-22 84,2 C82,28 44,42 -6,43 C-52,44 -86,34 -84,4 Z" fill="#fff6dc" stroke="#d9b45a" stroke-width="6"/><path d="M-50,-14 C-24,-30 24,-31 54,-18" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/><path d="M-62,14 C-20,30 34,28 66,12" fill="none" stroke="#e0c98c" stroke-width="6" stroke-linecap="round"/></g>
+  ${name2('いのち', 'の壱', '#e3c06a', { k: 0.06 })}${sides('大阪・河内長野', 2, '#e3c06a', { size: 36, seal: '#b0302a' })}`)
+/** 水鏡: the colour of the lake, its rings going out over it, the moon in them */
+await save('sack-mizukagami', 512, 1024, `${band(70, 34, '#2b8f95', 8)}
+  <circle cx="256" cy="212" r="54" fill="#fffdf0"/><path d="M92,268 H420" stroke="#11575d" stroke-width="5"/>
+  ${[[0, 60, 9], [26, 118, 7], [56, 176, 6], [90, 236, 5]].map(([d, r, w]) => `<ellipse cx="256" cy="${300 + d * 0.62}" rx="${r}" ry="${f(r * 0.2)}" fill="none" stroke="#2b8f95" stroke-width="${w}"/>`).join('')}<ellipse cx="256" cy="298" rx="42" ry="7" fill="#fffdf0"/>
+  ${name2('みず', 'かがみ', '#11575d', { k: 0.045 })}${sides('滋賀県産', 5, '#11575d', { seal: '#2b8f95', paper: '#fff' })}
+  ${[0, 1, 2].map((i) => `<path d="M${-40 - i * 24},${892 + i * 26} ${Array.from({ length: 10 }, () => 'q16,-20 32,0 t32,0').join(' ')}" fill="none" stroke="#2b8f95" stroke-width="${11 - i * 2.5}"/>`).join('')}`)
+/** 越光: gold, the ears bowed over with it, the morning mist of 丹波篠山 between its hills */
+await save('sack-koshi', 512, 1024, `${band(66, 54, '#2f5d3a', 8)}${band(900, 48, '#2f5d3a')}
+  <path d="M0,392 V318 Q70,232 150,292 Q226,196 306,276 Q392,214 512,322 V392 Z" fill="#2f5d3a"/><path d="M-10,338 q60,-18 128,2 t132,-4 t128,6 t140,-8 V360 q-70,16 -132,2 t-130,4 t-126,-4 t-140,6 Z" fill="${CREAM}" fill-opacity="0.92"/>
+  ${ear(150, 398, 268, 96, '#fff0bd', '#fff0bd')}${ear(362, 398, 268, -96, '#fff0bd', '#fff0bd')}
+  ${name2('コシ', 'ヒカリ', INK, { k: 0.075 })}${sides('兵庫・丹波篠山', 5, INK, { size: 36, seal: '#a3241a' })}`)
+/** 絹光（京都・滋賀）: ten kilos in plain brown paper, what it is in big figures on a purple ground */
+await save('sack-kinukyo', 512, 1024, `<rect x="0" y="150" width="512" height="226" fill="#5a4a9c"/>${text('10', 176, 334, 208, '#fff', { weight: 900, stroke: '#fff', sw: 6, gap: -6 })}${text('kg', 372, 330, 122, '#fff', { weight: 900 })}
+  ${band(78, 20, '#5a4a9c', 9)}${band(890, 20, '#5a4a9c', 9)}${band(932, 20, '#5a4a9c')}
+  ${name2('きぬ', 'ひかり', '#2c2015', { brush: false })}${sides('京都・滋賀産', 10, '#2c2015', { size: 38, seal: '#5a4a9c', paper: '#fff' })}`)
 
 // ---- the bin: 米 burnt into its front in a ring, the shop's name under it; the figures up the brass by its window (升, 1 to 4)
 await save('bin-mark', 256, 320, `<circle cx="128" cy="128" r="112" fill="none" stroke="#000" stroke-width="13"/>${bold('米', 128, 184, 158, '#000', 0.05)}${text('火鉢', 128, 298, 46, '#000', { font: BRUSH, weight: 400, stroke: '#000', sw: 1.6, gap: 10 })}`)
