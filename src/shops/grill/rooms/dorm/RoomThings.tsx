@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { SKY_WORD } from '@/data/dutyText'
 import type { SoloAct } from '@/game/staff/dormActs'
 import { OWN_X } from '@/game/staff/dormChores'
-import { askFor, washBy } from '@/game/staff/dormHome'
+import { airNow, askFor, washBy } from '@/game/staff/dormHome'
 import { TABLE } from '@/game/staff/dormPlaces'
 import { SPIN, nextStation, press, type Deed, type Rang, type ThingId } from '@/game/staff/dormThings'
 import { pressTip, thingTip, type Tip } from '@/game/staff/dormTips'
@@ -18,6 +18,7 @@ import { Steam } from '@/scene/effects/Steam'
 import { sayTip, setTip } from '@/scene/interact/hoverTip'
 import { heard } from '@/scene/interact/sfx'
 import { FLOOR } from '@/scene/props/floors'
+import { HOME_VISIT } from '@/shops/grill/bar'
 import { clickSound, deedSound, hushRoom, roomHeard, type RoomHeard } from '@/shops/grill/sounds/roomSound'
 import { langNow } from '@/shops/grill/staff/Boss'
 import { getClock } from '@/ui/kit/clockStore'
@@ -27,6 +28,7 @@ import { AT_HOME, HOME_CTX } from './homeNow'
 import { LITS, makeLit, type LitId } from './lit'
 import { dockedVac } from './LooseThings'
 import { NAP, ROOM } from './roomState'
+import { WASH } from './washNow'
 
 type Box = readonly [x0: number, x1: number, y0: number, y1: number, z0: number, z1: number]
 /** one of them for the pointer: where it is (the room's metres), which wall it goes away with, when it's there at all; `one`: which of several (the puddings'); `side`: its front's to the room's right, not to be pointed at
@@ -167,7 +169,9 @@ function click(s: Spot, at: THREE.Vector3): Tip | null {
   if (s.id === 'ledger' || s.id === 'calendar') { window.dispatchEvent(new CustomEvent('jgs-office', { detail: s.id === 'ledger' ? 'ledger' : 'rota' })); return null }
   if (p.hand) { washBy(AT_HOME.h, p.hand); ROOM.heard?.(p.hand, '') }
   const who = p.act ? askFor(AT_HOME.h, p.act as SoloAct, HOME_CTX, p.who) : null
-  return pressTip(s.id, p, t, a, who, langNow(), nameOf, tomorrow())
+  const tip = pressTip(s.id, p, t, a, who, langNow(), nameOf, tomorrow())
+  // (item 2015: nobody living in, the washing's the owner's own: up to hang it out)
+  return p.act === 'air' && !who && airNow(AT_HOME.h) ? { ...tip, hint: HOME_VISIT.on && HOME_VISIT.errand ? '老闆正在曬' : WASH.free ? '老闆這就上來曬' : '老闆一有空就上來曬' } : tip
 }
 
 /** where what's done, or come about by itself, is heard from */

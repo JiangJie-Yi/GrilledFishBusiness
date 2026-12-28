@@ -3,7 +3,7 @@ import { CREW_LOAD, SPEAKERS } from '@/game/world/shopState'
 import { facedBy } from '@/game/staff/nerve'
 import { hearsCross } from '@/shops/grill/till/paying'
 import { SAVE_KEY, RESUME_KEY, GAME_KEY, SAVING } from '@/app/saved'
-import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, SUPPLIES, type DrinkId, DRINKS, ONIGIRI_TRAY } from '@/shops/grill/bar'
+import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, SOUP, SUPPLIES, type DrinkId, DRINKS, ONIGIRI_TRAY } from '@/shops/grill/bar'
 import { CARE } from '@/shops/grill/kitchen/counterStore'
 import { RICE_BIN, riceNow } from '@/shops/grill/kitchen/riceStore'
 import { SOUP_DAYS } from '@/shops/grill/kitchen/soupStore'
@@ -25,7 +25,8 @@ import { startingSupplies } from '@/game/stock/supplies'
 import { useRef, useEffect, useCallback } from 'react'
 import { BOSS_FX } from '@/shops/grill/staff/Boss'
 import { tl, nameIn } from '@/data/i18n'
-import { calmSideOf, lessOwed, treatSide } from '@/game/guests/calmSide'
+import { calmSideOf, lessOwed, treatSide, whyNoSide } from '@/game/guests/calmSide'
+import { soupReady } from '@/game/kitchen/soup'
 import { cardFee, platformCut } from '@/game/money/costs'
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
 import { drawerTotal, floatOf, refundFor } from '@/game/money/till'
@@ -177,11 +178,14 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     // booked as the cook takes its food up (`takeSide`: the one promised, or with none of it left by then another), not at the press of the button; those promised
     // and not begun on yet (`owed`) counted out)
     const menuNow = () => Object.values(menuByRef.current).flat()
-    const given = (stock: typeof stockRef.current) => (m: readonly Entry[]) => calmSideOf(m, stock, riceNow())
-    CALM_ASK.sideNow = (not = [], owed = []) => { const m = menuNow(); return treatSide(m, not, given(lessOwed(stockRef.current, m, owed))) }
+    const given = (stock: typeof stockRef.current) => (m: readonly Entry[], fit?: (e: Entry) => boolean) => calmSideOf(m, stock, riceNow(), fit)
+    const soupHot = () => soupReady(SOUP.pot, SOUP.left)
+    CALM_ASK.sideNow = (not = [], owed = []) => { const m = menuNow(); return treatSide(m, not, given(lessOwed(stockRef.current, m, owed)), soupHot()) }
+    CALM_ASK.sideWhy = (not = []) => whyNoSide(menuNow(), given(stockRef.current), soupHot(), not)
     CALM_ASK.takeSide = (dish, not = [], only = false) => {
       const m = menuNow(), lang = langRef.current, of = given(stockRef.current)
-      const s = treatSide(m.filter((e) => e.parts[0].id === dish), [], of) ?? (only ? null : treatSide(m, not, of))
+      // (the soup promised is there to be ladled as it's asked for here)
+      const s = treatSide(m.filter((e) => e.parts[0].id === dish), [], of, true) ?? (only ? null : treatSide(m, not, of, soupHot()))
       if (!s) return null
       shiftStockRef.current(s.take)
       book('food', s.cost, 'calmSide')
@@ -225,7 +229,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       if (card) { setPaidTick((n) => n + 1); book('cardFee', cardFee(amount)) }
       else book('tillIn', amount)
     }
-    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.sideNow = null; CALM_ASK.takeSide = null; CALM_ASK.onSide = null; CALM_ASK.onTreat = null; SIDE_SALE.sell = () => false; SUPPLIES.again = () => true }
+    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.sideNow = null; CALM_ASK.sideWhy = null; CALM_ASK.takeSide = null; CALM_ASK.onSide = null; CALM_ASK.onTreat = null; SIDE_SALE.sell = () => false; SUPPLIES.again = () => true }
   }, [langRef, sellSideRef, bills, owing, setPaidTick, book, setLedger, menuByRef, stockRef, shiftStockRef])
   /** a customer walked out: take back the price of what they didn't eat */
   const refund = (ids: string[], d: DishInfo, guest?: number, why?: string) => {

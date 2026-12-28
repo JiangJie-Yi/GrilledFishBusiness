@@ -10,7 +10,7 @@ import { AIR, AIRS, BRING, CHORES, DROP, DROP_AT, FOLD_S, HANG_S, LEAVES, ON_TAB
 import { THREE_SCENES, UNSEEN, placesOf, wayOf, type SceneAct, type SweetId } from './heartScenes'
 import { ERRANDS, ERRAND_ACTS, ROOM_ACTS, stairAt } from './dormChores'
 import type { Deed, Due } from './dormThings'
-import { WET, sinceTen, washAt, type WashPlan } from './dormWash'
+import { LEFT_TO_HIM, WET, lastOut, sinceTen, washAt, type WashNow, type WashPlan } from './dormWash'
 
 type Side = 0 | 1 | 2
 /** the two at something together (three, in some of game/staff/heartScenes'): who, whether they're all there yet, how long they've been at it and are to be */
@@ -60,6 +60,8 @@ export type HomePerson = {
   due: boolean
   /** the game they've on by themselves (the act `practice`); what the player's asked them to next, or the room has (item 2031) */
   game: GameId; wish: SoloAct | null
+  /** (item 2015) in a hurry: their steps, and what they're at, so many times as quick (the owner, up from the shop for the washing) */
+  pace?: number
 }
 /** the washing today: how many clothes and towels are in the basket yet, how many clothes are folded and piled by it, towels hung out; (item 2031) how many pieces of it are in the machine */
 export type Wash = { clothes: number; towels: number; piled: number; hung: number; drum: number }
@@ -79,6 +81,8 @@ export type Home = { who: Map<string, HomePerson>; rnd: () => number; t: number
   /** (item 2031) what the player's asked for that nobody's been free to do yet: what, by whom if it's to be a certain one of them, since when (`t`'s) ; how long something about the room's been waiting to be
    * seen to with nobody at it (s), and since that was last looked into */
   wants: { act: SoloAct; who?: string; at: number }[]; wait: number; tend: number
+  /** (item 2015) what of the washing the owner's come up the stair for, not at it yet */
+  forHim: 'air' | 'bringIn' | null
   /** the clock's minute of the day, as last told */
   minute: number }
 /** the owner's id in the room */
@@ -112,37 +116,39 @@ export function mulberry(seed: number) {
 const BASKET_FULL: Readonly<Wash> = { clothes: CLOTHES, towels: TOWELS, piled: 0, hung: 0, drum: 0 }
 /** (item 2031) all of it in the machine yet, of a morning */
 const DRUM_FULL: Readonly<Wash> = { clothes: 0, towels: 0, piled: 0, hung: 0, drum: WASH_ALL }
-export const newHome = (seed = 1): Home => ({ who: new Map(), rnd: mulberry(seed), t: 0, day: -1, done: {}, wash: { ...BASKET_FULL }, line: { out: 0, done: true, plan: null }, guests: [], kept: new Set(), picked: null, shared: [], seen: new Set(), wants: [], wait: 0, tend: 0, minute: 0 })
+export const newHome = (seed = 1): Home => ({ who: new Map(), rnd: mulberry(seed), t: 0, day: -1, done: {}, wash: { ...BASKET_FULL }, line: { out: 0, done: true, plan: null }, guests: [], kept: new Set(), picked: null, shared: [], seen: new Set(), wants: [], wait: 0, tend: 0, forHim: null, minute: 0 })
 /** another day up there: a new basket of washing, the housework to be done again (for when nobody's there to see it change). `minute`: the room first looked at
  * part of the way through one, what's likely done of it by then. (Item 2015) `plan`: the hours for the washing out on the balcony (dormWash's washDay; null: it dries indoors), `stays`: somebody's up here
- * for the day */
-export function newDay(h: Home, day: number, minute = 0, plan: WashPlan | null = null, stays = false) {
+ * for the day; `now`: how it stands, as they (or the owner) have seen to it with nobody looking (dormWash's washGoes), rather than by the hours alone */
+export function newDay(h: Home, day: number, minute = 0, plan: WashPlan | null = null, stays = false, now: WashNow | null = null) {
   if (h.day === day) return
   h.day = day
   h.done = {}
   h.seen.clear()
   h.wants.length = 0; h.wait = 0
-  const late = minute >= 14 * 60 || minute < 10 * 60, at = plan ? washAt(plan, minute, stays) : 'in'
+  const late = minute >= 14 * 60 || minute < 10 * 60, seen = now?.day === day ? now : null, at = !plan ? 'in' : seen ? (seen.done ? 'in' : seen.out ? 'line' : 'basket') : washAt(plan, minute, stays)
   // (item 2031: in the machine of a morning, till it's hung out or, of a wet day, taken out to its basket)
   h.wash = { ...(at === 'basket' || (!plan && !late && sinceTen(minute) < OUT_OF_IT) ? DRUM_FULL : BASKET_FULL) }
-  h.line = { out: at === 'line' ? WASH_ALL : 0, done: at === 'in', plan }
+  h.line = { out: at === 'line' ? seen?.out ?? WASH_ALL : 0, done: at === 'in', plan }
   // (out there, or to go out yet: none of it folded, no towel over the rack)
-  if (at === 'line') h.wash.clothes = h.wash.towels = 0
+  if (at === 'line') intoBasket(h)
   if (late && at === 'in' && h.rnd() < 0.8) { h.done.towels = 1; h.wash.towels = 0; h.wash.hung = 4 }
   if (late && at === 'in' && h.rnd() < (plan ? 0.9 : 0.5)) { h.done.fold = 1; h.wash.piled = h.wash.clothes; h.wash.clothes = 0 }
   if (late && h.rnd() < 0.6) h.done.vacuum = 1
 }
 
 // ---------------------------------------------------------------- (item 2015) the washing out on the balcony, in again
-/** it's worth hanging out with this long yet for it to dry (minutes); long past when it was to come in: whoever's about sees to it, whatever they're at */
-const DRY_LEAST = 60, OVERDUE = 3
-const inAt = (p: WashPlan, ctx: HomeCtx) => (ctx.stays ? p.dusk : p.in)
+/** long past when it was to come in (minutes): whoever's about sees to it, whatever they're at */
+const OVERDUE = 3
+/** when it's theirs to take in: with one of them off, at dusk; with them all off to work it's the owner's (dormWash's ownersWash), up here with it out there still long after that whoever's first; at once,
+ * the player's asked for it to be */
+const inAt = (p: WashPlan, ctx: HomeCtx) => (p.asked ? p.in : ctx.stays ? p.dusk : p.in + LEFT_TO_HIM)
 /** what's to be done about it just now: hung out, taken in; (item 2031) of a wet day out of the machine, to dry indoors; null: nothing, or not yet */
 export function washDue(h: Home, ctx: HomeCtx): 'air' | 'bringIn' | 'unload' | null {
   const l = h.line, p = l.plan
   if (h.wash.drum && (l.done || !p)) return !ctx.room || ctx.room.washed() ? 'unload' : null
   if (l.done || !p) return null
-  const m = sinceTen(ctx.minute), wet = (ctx.rain ?? 0) >= WET, still = !wet && m >= p.out && m < Math.min(inAt(p, ctx), p.wet) - DRY_LEAST
+  const m = sinceTen(ctx.minute), wet = (ctx.rain ?? 0) >= WET, still = !wet && !p.own && m >= p.out && m < lastOut(p, !!ctx.stays)
   if (l.out && (wet || m >= inAt(p, ctx))) return 'bringIn'
   // (item 2031: once the machine's done with it)
   if (h.wash.drum && ctx.room && !ctx.room.washed()) return null
@@ -159,14 +165,16 @@ const ARMFULS: ReadonlySet<HomeAct> = new Set<HomeAct>([...AIRS, 'unload', 'load
 /** whoever's at it, or about to be */
 const atWash = (h: Home, but?: HomePerson) => { for (const q of h.who.values()) if (q !== but && ((q.act && AT_WASH.has(q.act)) || (q.wish && AT_WASH.has(q.wish)))) return q; return null }
 const AT_WASH: ReadonlySet<HomeAct> = new Set<HomeAct>([...AIRS, 'unload'])
-/** nobody left up here to take it in, this long past its hour (minutes): it's been seen to, by whoever went down last */
-const LEFT_OUT = 30
-/** in again without anybody seen at it: the towels over their rack, the clothes folded (the clock put on from noon to four, those up here down the stair at once: it hung out there till midnight, rain or no) */
-function seenTo(h: Home) {
-  h.line.out = 0; h.line.done = true
-  h.wash = { clothes: 0, towels: 0, piled: CLOTHES, hung: TOWELS, drum: 0 }
-  h.done.towels = h.done.fold = 1
+/** (item 2015) how it stands put right as the room's looked at again, or with hours of the day skipped: seen to meanwhile (`now`, dormWash's washGoes) by them, or by the owner, up the stair and down again; in
+ * again, the towels are over their rack and the clothes folded. Not with somebody at it just now */
+export function washSeen(h: Home, now: WashNow) {
+  const l = h.line
+  if (!l.plan || now.day !== h.day || (now.out === l.out && now.done === l.done) || atWash(h)) return
+  l.out = now.out; l.done = now.done
+  if (l.done) { h.wash = { clothes: 0, towels: 0, piled: CLOTHES, hung: TOWELS, drum: 0 }; h.done.towels = h.done.fold = 1 } else if (l.out) { h.wash.drum = 0; intoBasket(h) }
 }
+/** (item 2015) the owner up for the washing with the shop to be got ready: so many times everybody's pace at it */
+const IN_HASTE = 1.6
 /** whether there's anybody up here who'd see to a thing (not the owner, not on their way out) */
 const someoneUp = (h: Home) => { for (const q of h.who.values()) if (q.id !== OWNER_AT_HOME && !q.due) return true; return false }
 /** somebody sees to it as it falls due: whoever's out there already, or with nothing on, or at a thing one can leave; with the rain on it, or late, whoever there is. Never the owner */
@@ -177,7 +185,7 @@ function tendWash(h: Home, ctx: HomeCtx) {
   if ((l.done || !p) && !h.wash.drum) return
   const due = washDue(h, ctx), at = atWash(h)
   // (never got out in time: it dries indoors)
-  if (!due) { if (p && !l.done && !l.out && !at && sinceTen(ctx.minute) >= Math.min(inAt(p, ctx), p.wet) - DRY_LEAST) l.done = true; return }
+  if (!due) { if (p && !l.done && !l.out && !at && !h.forHim && sinceTen(ctx.minute) >= lastOut(p, !!ctx.stays)) l.done = true; return }
   if (at) {
     // (rain on it with some of it still in their arms: what's hung taken down on top of that, there and then)
     if (due === 'bringIn' && at.act === 'air' && !at.wish && !at.due) {
@@ -192,7 +200,8 @@ function tendWash(h: Home, ctx: HomeCtx) {
     const k = q.act === 'breeze' ? 0 : !q.act ? 1 : askable(q) ? 2 : !rush ? 9 : q.act === 'nap' || q.call ? 5 : q.pair || q.next ? 4 : 3
     if (k < best) { best = k; who = q }
   }
-  if (!who) { if (due === 'bringIn' && p && !someoneUp(h) && sinceTen(ctx.minute) >= Math.min(inAt(p, ctx), p.wet) + LEFT_OUT) seenTo(h); return }
+  // (nobody up here to: it hangs there till the owner's up for it, or the first of them back from work)
+  if (!who) return
   endPair(who)
   who.wish = due
   closeUp(who)
@@ -284,12 +293,19 @@ function did(h: Home, p: HomePerson, d: Deed, ctx: HomeCtx) {
   ctx.room?.did(p.id, d)
 }
 
-/** (the player's click on it out there) taken in now, by whoever's free first; whether there's anybody up here to */
+/** (the player's click on it out there) taken in now, by whoever's free first; whether there's anybody up here to (else it's for the owner to come up for: dormWash's ownersWash) */
 export function askIn(h: Home): boolean {
   const p = h.line.plan
   if (!p || !h.line.out) return false
-  p.in = p.dusk = Math.min(p.in, sinceTen(h.minute))
+  p.in = Math.min(p.in, sinceTen(h.minute)); p.asked = true
   return someoneUp(h)
+}
+/** (the player's click on the machine, what's in it clean and nobody living in) the owner's own to hang out, now: he's up for it as soon as he's free (dormWash's ownersWash); whether there's any for him to */
+export function airNow(h: Home): boolean {
+  const p = h.line.plan, m = sinceTen(h.minute)
+  if (!p?.own || h.line.done || h.line.out || m >= lastOut(p, false) || someoneUp(h)) return false
+  p.out = Math.min(p.out, m)
+  return true
 }
 /** (the player's click on the balcony's rail) one of them asked out there for some air: who; null: nobody free to, it's raining, or there's somebody out there */
 export function askOut(h: Home, ctx: HomeCtx): string | null {
@@ -305,7 +321,7 @@ export function doorway(h: Home, others: Iterable<Pt> = []): 'through' | 'out' |
   for (const q of h.who.values()) {
     if (Math.abs(q.x - mid) < IN_DOOR) return 'through'
     if (q.x > mid) out = true
-    if (q.way && crosses(q.way, mid)) for (let s = 0; s <= DOOR_AHEAD; s += 0.15) { alongWay(q.way, Math.min(q.len, q.s + s), A); if (Math.abs(A.x - mid) < DOOR_NEAR) return 'through' }
+    if (q.way && crosses(q.way, mid)) for (let s = 0; s <= DOOR_AHEAD * (q.pace ?? 1); s += 0.15) { alongWay(q.way, Math.min(q.len, q.s + s), A); if (Math.abs(A.x - mid) < DOOR_NEAR) return 'through' }
   }
   for (const o of others) { if (o.x > mid - 0.1 && o.x < mid + 0.6) return 'through'; if (o.x > mid) out = true }
   return out ? 'out' : null
@@ -438,7 +454,7 @@ const askable = (q: HomePerson) => !q.due && !q.call && !q.next && !q.wish && !q
 type Choice = { act: SoloAct } | { act: PairAct; ids: readonly string[] }
 /** what they'd do next */
 function choose(h: Home, p: HomePerson, ctx: HomeCtx, any = false, no?: ReadonlySet<HomeAct>): Choice | null {
-  const now = nowOf(h, p, ctx), me = { ...ctx.of(p.id) }, owner = p.id === OWNER_AT_HOME, can = (q: HomePerson) => (any ? !q.pair && !q.next && !q.due : askable(q))
+  const now = nowOf(h, p, ctx), me = { ...ctx.of(p.id) }, owner = p.id === OWNER_AT_HOME, can = (q: HomePerson) => !q.pace && (any ? !q.pair && !q.next && !q.due : askable(q))
   const list: [Choice, number][] = [], seat = p.seat >= 0 ? p.seat : seatFor(h, p)
   // (something between two of them still to be seen today: the open mat's left for it, mostly)
   const kept = sceneDue(h, ctx) ? MAT_KEPT : 1
@@ -518,8 +534,13 @@ function goOn(h: Home, p: HomePerson, ctx: HomeCtx) {
   const wish = p.wish
   if (wish) { p.wish = null; if (!AIRS.has(wish) && able(wish, ctx)) { beginSolo(h, p, wish, ctx); return } }
   // (item 2015: the washing to go out, or to come in, and nobody at it yet)
-  const wash = p.id === OWNER_AT_HOME ? null : washDue(h, ctx)
+  // (the owner only as he's come up the stair for it, and there's something of it to do yet)
+  const his = p.id === OWNER_AT_HOME ? h.forHim : null
+  if (his) h.forHim = null
+  const wash = p.id !== OWNER_AT_HOME ? washDue(h, ctx) : his && !h.line.done && (his === 'air' ? h.line.out < WASH_ALL : h.line.out > 0) ? his : null
   if (wash && !atWash(h, p)) { beginSolo(h, p, wash, ctx); return }
+  // (that done, he's off down again: nothing else begun)
+  if (p.pace) { p.act = null; p.pair = null; p.n = 0; p.t = 0; p.beats = [{ stance: 'stand', pose: 'idle', s: 1 }]; return }
   // (item 2031: what the player's asked for with nobody free to; what there is about the room to be seen to)
   const w = p.id === OWNER_AT_HOME || !h.wants.length ? -1 : h.wants.findIndex((x) => (!x.who || x.who === p.id) && able(x.act, ctx) && !inUse(x.act, placesTaken(h, p, [])))
   if (w >= 0) { beginSolo(h, p, h.wants.splice(w, 1)[0].act, ctx); return }
@@ -565,8 +586,15 @@ export function enterHome(h: Home, id: string, k: number, from: Pt | null, ctx: 
   const at = from ?? spotAt(`seat${k}` as SpotId)
   const p: HomePerson = { id, k, x: at.x, z: at.z, yaw: from ? -Math.PI / 2 : spotAt(`seat${k}` as SpotId).yaw, stance: 'stand', low: 0, act: null, beats: [], n: 0, t: 0, way: null, len: 0, s: 0, goal: null, moving: false,
     hold: null, seat: -1, pair: null, side: 0, next: null, last: [], seed: h.rnd(), r: h.rnd(), held: 0, look: 0, off: false, ox: 0, oz: 0, call: false, due: false, game: 'race', wish: null }
+  // (item 2015: the owner up for the washing: straight to it, no dawdling; the room only now looked at, out at the pole with it)
+  const his = id === OWNER_AT_HOME && !!h.forHim
+  if (his) p.pace = IN_HASTE
   h.who.set(id, p)
-  if (from) { goOn(h, p, ctx); return p }
+  if (from || his) {
+    goOn(h, p, ctx)
+    if (!from && p.act && AIRS.has(p.act)) { if (p.act === 'air') h.wash.drum = h.wash.clothes = h.wash.towels = 0; midway(h, p, 0.05) }
+    return p
+  }
   if (!ctx.table) { idle(h, p, ctx, 1); return p }
   const c = choose(h, p, ctx, true)
   if (!c) { goOn(h, p, ctx); return p }
@@ -758,8 +786,8 @@ export const sidling = (p: HomePerson) => !!p.way && p.len < 0.45 && !!p.act && 
 
 function walk(h: Home, p: HomePerson, dt: number) {
   const b = p.beats[p.n], round = !!b?.round
-  // (gathering way as they set off, slowing as they come to it; held back behind someone right before them)
-  const top = round ? ROUNDS : p.hold === 'vacuum' ? WITH_VACUUM : WALK
+  // (gathering way as they set off, slowing as they come to it; held back behind someone right before them; one in haste into their stride a little on: the balcony's door is open for them by then)
+  const top = (round ? ROUNDS : p.hold === 'vacuum' ? WITH_VACUUM : WALK) * (p.pace ? 1 + (p.pace - 1) * Math.min(1, p.s / 0.7) : 1)
   let v = top * Math.min(1, 0.35 + p.s / 0.25, 0.3 + (p.len - p.s) / 0.22)
   for (const q of h.who.values()) {
     if (q === p) continue
@@ -852,7 +880,7 @@ function stepOne(h: Home, p: HomePerson, dt: number, ctx: HomeCtx) {
     if (p.low < 1) return
   }
   const was = p.t
-  p.t += dt
+  p.t += dt * (p.pace ?? 1)
   if (b.pose === 'take' && was < TAKEN_AT && p.t >= TAKEN_AT) p.hold = b.hold ?? null
   else if ((b.pose === 'put' || b.pose === 'toss') && was < PUT_AT && p.t >= PUT_AT) p.hold = null
   else if (b.pose === 'grab' && was < 0.6 && p.t >= 0.6) p.hold = 'vacuum'
@@ -863,7 +891,8 @@ function stepOne(h: Home, p: HomePerson, dt: number, ctx: HomeCtx) {
   else if (b.pose === 'drop' && was < DROP_AT && p.t >= DROP_AT) {
     p.hold = null
     intoBasket(h)
-    if (!h.line.out && p.act === 'bringIn') { h.line.done = true; if (!p.wish) p.wish = (ctx.rain ?? 0) >= WET ? 'towels' : 'fold' }
+    // (the owner leaves it in its basket: he's wanted at his fire)
+    if (!h.line.out && p.act === 'bringIn') { h.line.done = true; if (!p.wish && p.id !== OWNER_AT_HOME) p.wish = (ctx.rain ?? 0) >= WET ? 'towels' : 'fold' }
   }
   // (item 2031: a thing of the room's done to: what's in their hands from then on, what's come of it)
   if (b.does || b.takes !== undefined) {

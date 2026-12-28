@@ -22,7 +22,9 @@ export const CLOTHES = 5, TOWELS = 4, WASH_ALL = CLOTHES + TOWELS
 export const LINE = { x: 2.7, y: 0.8 } as const
 export const alongLine = (n: number) => (n < CLOTHES ? 1.06 - 0.235 * n : -0.13 - 0.27 * (n - CLOTHES))
 /** which of the model's shapes it is (blender/dormlife.py) */
-export const dryShape = (n: number) => (n < CLOTHES ? `DryShirt${n % 4}` : `DryTowel${n - CLOTHES}`)
+export const dryShape = (n: number, own = false) => (n < CLOTHES ? `DryShirt${own ? HIS[n] : n % 4}` : `DryTowel${n - CLOTHES}`)
+/** (`own`: the owner's washing, nobody living in: his happi coats, his T-shirts, an apron) */
+const HIS = [4, 0, 4, 2, 0] as const
 /** one of them as they stand: their round body's half width, and with their hands at their sides */
 export const BODY_R = 0.216
 export const HANDS_R = 0.3
