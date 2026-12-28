@@ -56,7 +56,7 @@ import { dropTip, FIGURE_CURSOR, type Tip } from '@/scene/interact/hoverTip'
 import { TILL_MIND, counterSeat, overTill, seatTaken, tillMindOver, tillSeatFor, type TillSeat } from '@/game/money/ownerTill'
 import { chairBody, chairHop, chairOffYaw, newChairBody, sideOver, sideUp, STOOL_PULL_S, STOOL_TUCK, stoolPullK, type CounterSeat } from '@/game/staff/counterCrew'
 import { PEOPLE_SCALE } from '@/shops/grill/guestbar/fixedSizes'
-import { dormDoing } from '@/game/staff/dormLife'
+import { CLIMB_S, dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
 import { RICE_GO_AFTER_MS, riceErrandDue, riceSayNow } from '@/game/kitchen/rice'
 import { livingUpstairs, upFutonOf } from '@/game/staff/bossBedUp'
@@ -5119,6 +5119,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           SAFE_TRIP.on = false
           backDown(); bd.safeBack = true
           STAFF_DOOR_HOLD.until = performance.now() + 900
+        } else if (wash && st.put && !BOSS_BED.wanted && st.t >= safeStartS('down', st.walk)) {
+          // (item 2015: the washing's hour come by the time he's back at the stair's head: on to it first, he's up there as it is (the clock put on to four with last night's money in his bag still))
+          SAFE_TRIP.on = false
+          bd.phase = 'visiting'; bd.t = 0; bd.safeBack = true
+          Object.assign(HOME_VISIT, { on: true, t: CLIMB_S, leave: false, left: 0, gone: false, errand: wash, late: 0, len: WASH_MOST_S, asked: -1e9, at: performance.now(), last: ckNow.day * 1440 + ckNow.minute, game: false, talk: null })
         }
       } else if (bd.phase === 'visiting') {
         // (item 1960: up with those living in, at something with them (rooms/dorm/OwnerVisit draws him: he's one of the room's people); his time up, or wanted down here (the shop

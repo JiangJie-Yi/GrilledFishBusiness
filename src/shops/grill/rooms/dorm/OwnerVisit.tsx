@@ -75,7 +75,8 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
       // (item 2015: up for the washing: straight to it)
       H.forHim = V.leave ? null : V.errand
       if (V.t < CLIMB_S) s.mode = 'climb'
-      else { enterHome(H, ID, visitSeat(living), null, HOME_CTX); s.mode = 'home' }
+      // (just at the stair's head: come from the safe, on to the washing (staff/Boss))
+      else { enterHome(H, ID, visitSeat(living), V.t < CLIMB_S + 0.2 ? STAIR_TOP : null, HOME_CTX); s.mode = 'home' }
     }
     /** stood, or sat (`low` of the way down onto it), at (x, z) */
     const place = (x: number, z: number, low: number) => { const k = low * low * (3 - 2 * low); o.position.set(x, floor + (AT_HOME.table ? footOver(x, z) : 0) - 0.03 * k, z) }
