@@ -2376,7 +2376,8 @@ export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, sta
    * board): Roasting's, each frame. Shut, his tongs only to something over a lit fire and his fan only to a lit one (Boss); what he mutters
    * of the fire or what's on it only so (data/bossLines' cues, item 1234). And how many are on the big chopping board (raw, waiting their
    * turn, or being got ready there): he wipes it down only bare */
-  /** (item 2025) `waits`: how many things wait for his hands this moment: raw and ready on the board (`raw`), done on the fire, still to be seasoned */
+  /** (item 2025) `waits`: how many things wait for his hands this moment: raw on the board (`raw`, item 1965's too: what lies there ready for him to put on, not what's still in its store or being
+   * got ready), done on the fire, still to be seasoned */
   lit: false, over: 0, onBoard: 0, waits: 0, raw: 0,
   /** (item 1829, the owner's 「目前的動作太過拘束、死板，尤其是正在燒烤的時候」) what of his work with a skewer he acts out (game/staff/crewMotions: put on
    * the fire, taken off it, turned over where it stands), how far on he is with it (0..1, game/staff/fireActs), how free his tongs' hand is (0 as they

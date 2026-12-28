@@ -24,7 +24,7 @@ export function RiceShelf({ lang, stock, cash, onBuy, taste }: {
   lang: Lang
   /** all the shop's stock; what may be spent on it */
   stock: Record<string, number>; cash: number
-  onBuy: (id: string, n: number) => number | void
+  onBuy: (id: string, n: number) => number | 'asked' | void
   taste: Taste
 }) {
   useRiceLeft()
@@ -54,7 +54,7 @@ export function RiceShelf({ lang, stock, cash, onBuy, taste }: {
 
 /** one of them (drawn again only as something of its own changes: not for each bowl dished up, as the bin's is) */
 const Bay = memo(function Bay({ lang, id, price, each, can, room, usual, sewn, open, due, tip, onBuy }: {
-  lang: Lang; id: RiceId; price: string; each: string; can: boolean; room: boolean; usual: boolean; sewn: number; open: number; due: number; tip: string; onBuy: (id: string, n: number) => number | void
+  lang: Lang; id: RiceId; price: string; each: string; can: boolean; room: boolean; usual: boolean; sewn: number; open: number; due: number; tip: string; onBuy: (id: string, n: number) => number | 'asked' | void
 }) {
   const r = RICE_KINDS[id], ui = shelfUi(lang)
   return (

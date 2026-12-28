@@ -66,7 +66,12 @@ import { livingUpstairs, upFutonOf } from '@/game/staff/bossBedUp'
 import { CALL_MORE, PHONE_CALLS, type CallScript } from '@/data/phoneCalls'
 import { CALLED, callsMarket } from '@/game/people/phoneActs'
 import { callFits, callLen } from '@/game/guests/guestCalls'
-import { CREW_PHONE, deal, dealFit, newPack } from '@/game/staff/idleActs'
+import { CREW_PHONE, deal, dealFit, newPack, type CrewPhone } from '@/game/staff/idleActs'
+import { callS, hungUpAt, orderCall, partOf, toldOf, vansOf } from '@/game/stock/stockTake'
+import type { Van } from '@/game/stock/deliveries'
+import { orderWords } from '@/data/deliveryText'
+import { goodsSaid, hangUp, ON_ORDER, ringUp, TAKING } from '@/shops/grill/stock/onOrder'
+import { MARKET } from '@/shops/grill/stock/marketNow'
 import { phoneStep, PHONE_STEP } from '@/scene/people/crewPhone'
 import { SAURY_MONTHS, skyTomorrow } from '@/game/staff/bossPhone'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S, changeS, nightwearAt, tieBeat, tieS,
@@ -138,7 +143,7 @@ import { keepBook, LEDGER, nibAt, PEN_LEN } from './bossLedger'
 import { makeBossPhone, paintBossPhone, showBossPhone } from './bossPhone'
 import { cellHands, cellHead, cellPlace, cellUndo, newBossCell } from './bossCell'
 import { heardAt } from '@/game/staff/crewMood'
-import { crewLoud, crewPace, holdFor, mouthAt, mouthOf, typedMs, type Syllable } from '@/game/world/speechPace'
+import { crewLoud, crewPace, crewWord, holdFor, mouthAt, mouthOf, typedMs, type Syllable } from '@/game/world/speechPace'
 import { faceTime } from '@/scene/kit/speed'
 import { Typed } from '@/ui/kit/Typed'
 import { FigureHit, GRABBING } from '@/scene/people/FigureHit'
@@ -975,6 +980,10 @@ const TONGS_RATE = 14
 const REST_HAND = { turn: 0.75, reach: 1.15, on: 1.4, round: 1.9, over: 0.075, tip: 0.3, most: 4000, last: 1200 }
 /** what else he'd do with that hand, or turned from his fire: once they're down */
 const TONGS_WAIT = new Set<string>(['phone', 'book', 'drink', 'taste', 'wipe', 'stretch', 'wave', 'look'])
+/** (item 1977) what he leaves for the phone when there's stock to be rung in and no manager to hand it to: his round's own; and what else has him up and about in the shop, back in a minute
+ * (the drawer counted, his prayer, a cat at the door), not on his way to bed or up in the room */
+const RINGS_FROM = new Set<string>(['tongs', 'fan', 'phone', 'book', 'wipe', 'stretch', 'wave', 'look', 'idle', 'walk', 'run'])
+const SOON_BACK = new Set<string>(['toTill', 'till', 'toPray', 'pray', 'fromPray', 'toCat', 'cat', 'back'])
 /** scratch for it: what's so, the hand's beat, where they lie in his frame and how they're turned there, his hand on its way and where he has it otherwise, how
  * they hang from it there, the way their tips go up */
 const REST_IS: TongsNow = { want: false, near: false, seen: true, free: true, apart: false }, REST_BEAT = tongsBeatOf()
@@ -2608,7 +2617,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   const phoneRef = useRef<THREE.Group>(null)
   const feed = useRef<{ face: CrewFace; faceTill: number; on: boolean; line: ReturnType<typeof phoneLine> | null }>({ face: 'happy', faceTill: 0, on: false, line: null })
   // (item 1951: how many times he's had it out, a call to the market now and then instead (`call`; what's said of it so far), how long this time is (s))
-  const cellNow = useRef({ nth: 0, len: 0, call: null as CallScript | null, line: 0, beat: -9, packs: newPack(), more: newPack() })
+  // (`order`: the stock being rung in, by its own beats (item 1977: game/stock/stockTake): its suppliers, the one told last, whether it's hung up; `asked`: when what he said he'd get to
+  // was asked for)
+  const cellNow = useRef({ nth: 0, len: 0, call: null as CallScript | null, line: 0, beat: -9, packs: newPack(), more: newPack(), asked: -1, order: null as { e: CrewPhone; vans: Van[]; told: number; hung: boolean } | null })
+  /** (item 1977) whether there's stock for him to ring in (no manager free to be handed it), or he's at it */
+  const ringsHim = () => ON_ORDER.orders.asked?.by === 'owner' || !!cellNow.current.order
   // (his order book (item 1238): it and his pen; whether it's out, when he last said something off it; whether his staff are in, looked at
   // twice a second)
   const bookRef = useRef<THREE.Group>(null)
@@ -2661,6 +2674,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       if (bookNow.current.on && !doing) { h = window.setTimeout(next, 1500); return }
       // (nor out to the cat at the door and back (item 1204): what he says to it is what he says then)
       if (catTrip.current) { h = window.setTimeout(next, 1500); return }
+      // (item 1977: nor with the stock to be rung in, or as he rings it: he said he'd go and wash the rice as he took his phone out for it, and put it away again)
+      if (ringsHim()) { h = window.setTimeout(next, 800); return }
       // (nor with two cats yowling at each other out front (item 1208): not "how quiet it is out there" over it)
       if (CAT_FIGHT.on) { h = window.setTimeout(next, 1500); return }
       // (item 1580: nor while he's out on one of the plater's jobs (his rice of an afternoon; the plates with no third cook): drawn out
@@ -3986,7 +4001,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // goes out to it the way the crew go out (BOSS_BED.cat): through the first counter's gate, along the aisle, out of the door and down its
     // steps, along the street's edge to it; crouches by it, puts the fish down before it, strokes its head as it eats, and comes back in
     const upDue = !!NIGHT_WITH.id && NIGHT_WITH.day !== nightGone.current && dormDoing(ckNow.minute) === 'sleep'
-    const catFree = !edit && !open && !shutting && !hourEnded && bd.phase === 'off' && !away.current && !carry.current && !sit.current && !hourDue && !upDue
+    // (item 1977: nor with stock to be rung in: that first, a few seconds of it)
+    const catFree = !edit && !open && !shutting && !hourEnded && bd.phase === 'off' && !away.current && !carry.current && !sit.current && !hourDue && !upDue && !ringsHim()
       && !TILL_DUE.on && !TO_BED.now && Math.hypot(s.x, s.z) < 0.05 && !OWNER_OUT.on && OWNER_OUT.by === null && !BOSS_TASTE.at && !BOSS_DRINK.at
       && !atHearth() && noKeys(keys.current) && !!m.parent && !!BOSS_BED.frame && !!BOSS_BED.cat && !SELF_GRILL.on && handsIn
     CAT_FEED.free = catFree
@@ -5590,9 +5606,16 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     } else if (!edit && (act === 'tongs' || act === 'fan')) act = fireAct(act, open, OWNER_GRILL.lit, OWNER_GRILL.over, false)
     // (item 1360: his phone's had him, his own fish left on the fire (Roasting's runSelfGrill, now and then): turned from it, on his phone)
     if (!edit && SELF_GRILL.phone) act = 'phone'
+    // (item 1977, its second stage: the stock's to be ordered and there's no manager free to be handed it: turned from what he's at to ring it in himself, his hands free (as they were a frame
+    // ago, below), his round waiting for him)
+    const ringsIn = !edit && TAKING.owner === 'free' && ringsHim()
+    if (ringsIn && RINGS_FROM.has(act)) {
+      act = 'phone'
+      s.t = Math.max(0, s.t - dt)
+    }
     // (item 1580: said he'll go and wash the rice (from over his book or his phone, as the line's read out): put away, looking round, as
     // GuestBar3D's walker comes to take him out on it (RICE_GO_AFTER_MS on, a moment over); held up there longer, back to it meanwhile)
-    if (!edit && RICE_ERRAND.saidAt > 0 && !RICE_ERRAND.on && performance.now() - RICE_ERRAND.saidAt < RICE_GO_AFTER_MS + RICE_LOOK_OVER_MS
+    if (!edit && !ringsIn && RICE_ERRAND.saidAt > 0 && !RICE_ERRAND.on && performance.now() - RICE_ERRAND.saidAt < RICE_GO_AFTER_MS + RICE_LOOK_OVER_MS
       && (act === 'book' || act === 'phone')) act = 'look'
     // (item 1606: out of the research view's way, at his book there (or as shutAct has him: his phone with the place to himself, a look round,
     // a stretch); his tongs, his fan and the board's cloth are for his place. Back from it, his round's run home next)
@@ -5662,7 +5685,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (kk.was && !driving && onRound(s.x, s.z)) away.current = { since: performance.now(), stay: DRIVE_GRACE, keys: true, round: true }
     kk.was = driving
     // (item 1836: at his place by the hood's cord with nothing else of his on; he sets out for it once his fan's not in his hand nor on its way)
-    const cordFree = !edit && !bedOn && !asideTo && !carry.current && !sit.current && !away.current && !OWNER_OUT.on && Math.hypot(s.x, s.z) < 0.05
+    const cordFree = !edit && !bedOn && !asideTo && !carry.current && !sit.current && !away.current && !OWNER_OUT.on && !ringsIn && Math.hypot(s.x, s.z) < 0.05
     // (item 2023: a customer kept waiting seen to from where he stands (guestbar/calmRun): a bow to them, how far into it he is, his round held meanwhile; or a word, a hand up to them)
     const facesThem = !edit && !bedOn && !asideTo && !carry.current && !sit.current && !driving && !ask && !OWNER_OUT.on, bows = facesThem ? ownerCalmT('sorry') : -1, hails = facesThem ? ownerCalmT('greet') : -1
     // (no longer walked by the keys: the gates no longer swing for him (item 802))
@@ -5979,7 +6002,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (item 1541: the line chosen as he took it out, its app on the screen since; item 1619: not over his word on being put down, still up
       // to be read (put down off his round he takes his phone out, and what he read off it came over 「我是老闆，不是招財貓啊。」 half a second
       // after it was whole): that time he reads it to himself)
-      if (onPhone && !cellNow.current.call && s.t > 3.2 && s.t - dt <= 3.2 && !CAT_FIGHT.on && performance.now() > OWNER_CHAT.until && performance.now() > movedBy.current.quietTill) {
+      if (onPhone && !cellNow.current.call && !cellNow.current.order && s.t > 3.2 && s.t - dt <= 3.2 && !CAT_FIGHT.on && performance.now() > OWNER_CHAT.until && performance.now() > movedBy.current.quietTill) {
         const l = (feed.current.line ??= phoneLine(Math.random(), bossNow(false, talkWas.current), saidLast.current.phone))
         saidLast.current.phone = l.zh
         OWNER_CHAT.selfAt = performance.now()
@@ -6519,8 +6542,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         m.parent.worldToLocal(own.localToWorld(REST_AT))
         rh.turn = Math.atan2(REST_AT.x - s.x, REST_AT.z - s.z) * REST_HAND.turn
       }
-      // (what the floor's jobs wait for as they ask for him: his hands empty, or he's not to be seen here)
-      OWNER_DUE.clear = !REST_IS.seen || (tongsDone(ts) && !OWNER_GRILL.toDo && !fs.move && fs.at !== 'hand' && !cordPull.current && act !== 'lids' && act !== 'bow')
+      // (what the floor's jobs wait for as they ask for him: his hands empty, or he's not to be seen here; item 1977: and the stock there is for him to ring in rung in: that before the next of
+      // them, home from the last)
+      OWNER_DUE.clear = !ringsHim() && (!REST_IS.seen || (tongsDone(ts) && !OWNER_GRILL.toDo && !fs.move && fs.at !== 'hand' && !cordPull.current && act !== 'lids' && act !== 'bow'))
     }
 
     // ---- (item 1829, the owner's 「目前的動作太過拘束、死板，尤其是正在燒烤的時候」) what he acts out over it (staff/bossActing): the whole of him first, before
@@ -6547,8 +6571,41 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
 
     // ---- his phone (item 1951: a spell at it by everybody's own table of it; now and then a call to the market instead, its lines as he comes to them; anything else for him to be at and
     // it's on its way to his pocket as his hands go to that (scene/people/crewPhone's phoneStep))
-    const cn = cellNow.current
-    if (act === 'phone' && !CREW_PHONE.has('owner')) {
+    const cn = cellNow.current, toRing = ON_ORDER.orders.asked?.by === 'owner' ? ON_ORDER.orders.asked : null
+    // (item 1977: how he is to ring an order in: free, at what he can leave (stood out of the research view's way, what's on the fire is the player's; his own fish on it, while that wants
+    // nothing of his hands: his phone's had him by it before); down at the market; gone to bed or upstairs; else his hands are full. Asked to, his phone out for it (up from what he was
+    // reading on it to his ear, if it's in his hand), each supplier told what's wanted of them, hung up: ordered. Taken from it in the middle, it's put through as it is. Asked with his
+    // hands full, he says he'll get to it)
+    if (!edit) {
+      TAKING.ownerAt = performance.now()
+      TAKING.owner = MARKET.trip.phase === 'away' ? 'market' : bedOn && !SOON_BACK.has(bd.phase) ? 'off'
+        : !bedOn && !sat && !carry.current && !driving && !ask && !OWNER_OUT.on && !TORCH.light && (SELF_GRILL.on ? OWNER_GRILL.over > 0 && !OWNER_GRILL.toDo : asideTo || !OWNER_GRILL.over) && RINGS_FROM.has(act) ? 'free' : 'busy'
+      if (toRing && toRing.call === null && cn.asked !== toRing.at) {
+        cn.asked = toRing.at
+        const l = orderWords(lang).busy
+        if (TAKING.owner === 'busy' && MARKET.trip.phase !== 'coming') STAFF_TALK.push(crewWord(performance.now() + 0.4, 'owner', l[Math.floor(Math.random() * l.length)], 1800))
+      }
+    }
+    if (toRing && !cn.order && act === 'phone' && TAKING.owner === 'free') {
+      ringUp()
+      const vans = vansOf(toRing.goods), n = vans.length
+      cn.call = null
+      cn.order = { vans, told: -1, hung: false, e: { seed: Math.floor(Math.random() * 1e6), at: CREW_PHONE.has('owner') ? orderCall(n)[0][1] : 0, len: callS(n), habit: 'any', own: true, call: 'out', who: CALLED.market, round: orderCall(n) } }
+      CREW_PHONE.set('owner', cn.order.e)
+    }
+    const ro = cn.order
+    if (ro) {
+      // (out of the research view's way with it at his ear, the player just come to the grill)
+      const there = (act === 'phone' || (act === 'walk' && !!asideTo)) && CREW_PHONE.get('owner') === ro.e, told = toldOf(ro.vans.length, ro.e.at).n
+      if (there) TAKING.seen = performance.now()
+      if (there && told > ro.told && toRing) {
+        ro.told = told
+        OWNER_CHAT.selfAt = performance.now()
+        setSay({ text: orderWords(lang).call(ro.vans[told], goodsSaid(partOf(toRing.goods, ro.vans[told]), lang, 2), minutesNow() % 1440), key: Date.now() })
+      }
+      if (!ro.hung && (!there || ro.e.at >= hungUpAt(ro.vans.length))) { ro.hung = true; if (toRing) hangUp() }
+      if (!there || ro.e.at >= ro.e.len) { CREW_PHONE.delete('owner'); cn.order = null }
+    } else if (act === 'phone' && !CREW_PHONE.has('owner')) {
       const seed = Math.floor(Math.random() * 1e6), calls = !SELF_GRILL.phone && callsMarket(cn.nth++)
       const one = calls ? dealFit(cn.packs, PHONE_CALLS.market.length, (i) => callFits(PHONE_CALLS.market[i], getClock().minute), Math.random) : -1
       cn.call = one >= 0 ? PHONE_CALLS.market[one] : null

@@ -5,6 +5,8 @@ import { Brand } from '@/ui/art/Brand'
 import { Suspense, useCallback } from 'react'
 import { specialNames } from '@/game/kitchen/daySpecial'
 import { useSpecial } from '@/shops/grill/stock/specialNow'
+import { useOwed } from '@/shops/grill/stock/onOrder'
+import { deliverySays } from '@/data/deliveryText'
 import { askOpen, askTab, focusOffice, type AskLink } from '@/ui/kit/officeFocus'
 import { Reputation, Office } from '@/app/lazyPanels'
 import { ReviewPop } from '@/ui/panels/ReviewPop'
@@ -77,6 +79,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const { dayLog } = dayLogPart
   const { clockDay, lateNow } = shopDayPart
   const vigor = useSpecial((s) => s.kept.vigor), special = useSpecial((s) => s.kept.up)
+  const owed = useOwed()
   const { atmosNow, bossFatigue, changePay, gift, giveMeal, giveTrip, hire, lodge, lodgerCount, mealDay, tripDay, pairs, ties, payOf, praise, rollApplicants, rolls, setStaffPop, stay, three, hearts } = staffPart
   const { closeRating, onBuyReviews, openRating, reviewPop, toggleRating } = guestsPart
   const { ignite, openLedger, opened, owner, setAsking, setSpotOn, tillSum, toggleTill } = ownerTillPart
@@ -159,7 +162,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
         {/* (counting up as money comes in, what came in floating out of it: item 209) */}
         {/* (item 1614, the owner's 「老闆說營業額還不錯，但財務是赤字」: the two side by side read as one sum, the till's 17,557 against the cash's
             -10,948, the float in it, kept in the drawer for change: each says what it holds and what it leaves out) */}
-        <CashChip cash={cash} open={!!office} onClick={openLedger} lang={lang}
+        <CashChip cash={cash} held={owed ? deliverySays(lang).held(money(owed)) : undefined} open={!!office} onClick={openLedger} lang={lang}
           title={tl(lang, '現金（不含收銀機裡的錢；點一下看帳簿，再點一下關上）', '現金（レジの中のお金は含まない。クリックで帳簿、もう一度で閉じる）', "Cash (not counting the till's; click for the ledger, again to close it)")}
           tillRead={tillSum} tillOpen={tillOpen} onTill={toggleTill}
           tillTitle={tl(lang, `收銀機裡的錢，含找零 ${floatText()}（點一下打開收銀機；取出來或老闆收店時收起來，才算進現金）`,

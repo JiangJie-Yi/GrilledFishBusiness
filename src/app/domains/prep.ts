@@ -4,7 +4,7 @@ import { useRef, useState, useEffect } from 'react'
 import { SUPPLIES } from '@/shops/grill/bar'
 import { CHARCOAL, crateRefill, dabFrom, supplyName, seasonId } from '@/game/stock/supplies'
 import { tl } from '@/data/i18n'
-import { stockBudget } from '@/game/money/economy'
+import { useBudget } from '@/shops/grill/stock/onOrder'
 import { dutyList, seatCrew, tempPay, type Placed } from '@/game/staff/handover'
 import { BREAKS } from '@/game/staff/mealBreak'
 import { dutyDay } from '@/game/world/shopState'
@@ -101,7 +101,7 @@ export function usePrep(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   // the stock keeper (倉儲) at each shop goes round now and then and orders in whatever its menu is running low on:
   // a quicker one checks more often, a tired one less often, a skilled one gets a better price
   // (item 1645: what the stock keeper may spend, past nought on the suppliers' credit (game/money/economy's stockBudget))
-  const budget = stockBudget(savings)
+  const budget = useBudget(savings)
   const restockRef = useRef({ budget, menuBy, hired, active, lang })
   restockRef.current = { budget, menuBy, hired, active, lang }
   const lastRound = useRef<Record<string, number>>({})

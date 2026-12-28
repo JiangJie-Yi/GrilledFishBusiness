@@ -24,7 +24,7 @@ const Level = ({ k, className }: { k: number; className: string }) => <span clas
 /** a name as the table has it: in English a capital to it, though it's a word in a sentence elsewhere (toilet rolls) */
 const nameOf = (id: string, lang: Lang) => { const n = supplyName(id, lang) ?? id; return lang === 'en' ? n[0].toUpperCase() + n.slice(1) : n }
 
-function Row({ lang, row, stock, cash, onBuySupply }: { lang: Lang; row: SupplyRow; stock: Readonly<Stock>; cash: number; onBuySupply: (id: string, packs: number) => number | void }) {
+function Row({ lang, row, stock, cash, onBuySupply }: { lang: Lang; row: SupplyRow; stock: Readonly<Stock>; cash: number; onBuySupply: (id: string, packs: number) => number | 'asked' | void }) {
   const now = supplyNow(row.id, stock, lang), state = supplyState(row, now)
   const unit = row.unit[lang === 'ja' ? 1 : lang === 'en' ? 2 : 0], some = (n: number | string) => (unit ? `${n} ${unit}` : `${n}`)
   const per = perNight(USED.nights, row), lasts = nightsLeft(now.have + (now.open ?? 0), per)
@@ -59,7 +59,7 @@ function Row({ lang, row, stock, cash, onBuySupply }: { lang: Lang; row: SupplyR
   )
 }
 
-export function SupplyTable({ lang, stock, cash, onBuySupply }: { lang: Lang; stock: Readonly<Stock>; /** what may be spent on stock */ cash: number; onBuySupply: (id: string, packs: number) => number | void }) {
+export function SupplyTable({ lang, stock, cash, onBuySupply }: { lang: Lang; stock: Readonly<Stock>; /** what may be spent on stock */ cash: number; onBuySupply: (id: string, packs: number) => number | 'asked' | void }) {
   const groups = useMemo(() => SUPPLY_GROUPS.map((g) => ({ ...g, rows: supplyRows().filter((r) => r.group === g.id) })).filter((g) => g.rows.length), [])
   const L = lang === 'ja' ? 1 : lang === 'en' ? 2 : 0, night = money(Math.round(nightCost(USED.nights)))
   const heads: readonly (readonly [string, string, string])[] = [['品項', '品名', 'Item'], ['剩多少', '残り', 'Left'], ['每晚用', '1晩の量', 'A night'], ['還能撐', 'あと', 'Lasts'], ['單價', '単価', 'Each'], ['自動補', '自動発注', 'Reorder'], ['訂購', '注文', 'Order']]

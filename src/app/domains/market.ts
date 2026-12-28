@@ -32,7 +32,7 @@ import { GAME_SPEED, paused } from '@/scene/kit/speed'
 import { bossAway, CAT_FEED, HOME_VISIT, OWNER_OUT, ownerRound, PANTRY, SELF_GRILL } from '@/shops/grill/bar'
 import { SCOOTER } from '@/shops/grill/guestbar/scooterNow'
 import { atMarket, MARKET, sendOff, gone, stays } from '@/shops/grill/stock/marketNow'
-import { goodsSaid, ON_ORDER, withOrders } from '@/shops/grill/stock/onOrder'
+import { goodsSaid, ON_ORDER, owed, withOrders } from '@/shops/grill/stock/onOrder'
 import { answer, canUse, crewIn, fishName, keeps, leftNow, mealHurried, mealTick, openBoxCard, openScooterCard, scooterTip, shopThen, skyNow, SPECIAL, tellSpecial, tidy, today, type Meal } from '@/shops/grill/stock/specialNow'
 import { getClock, minutesNow, onClock } from '@/ui/kit/clockStore'
 import { boxesSound, joySound, tabSound } from '@/ui/kit/uiSound'
@@ -79,6 +79,8 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     // (said over his head, and in the log; `f` the fish it's about)
     const speak = (pool: Spoken, fish?: string, weight = '') => sayStaff.current('owner', fish && fish in SPECIAL_FISH ? M.saidOf(pool, SPECIAL_FISH[fish as SpecialId], weight) : pool, SHOP.day)
     const log = (text: string) => now.current.talk('stock', text)
+    /** (item 1977) the cash he can count on: what's been handed over to be ordered and isn't rung in yet is left for that */
+    const purse = () => cashNow.current - owed()
     const wants = () => freshWants(now.current.menu.flatMap((e) => Object.keys(asBought(needOf(e)))), withOrders(stockRef.current), ON_ORDER.pace)
 
     // ---- off to the market
@@ -98,9 +100,9 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       const c = getClock(), at = minutesNow(), last = MARKET.trip.day, kept = SPECIAL.kept
       if (!sendOff(landed ? LANDED_MOST : STAY)) return
       if (landed) gone()
-      const offer = offerOf(c.day, dateAt(c).getMonth() + 1, kept.misses, Object.keys(kept.book)), { short, spare } = wants(), his = hisPicks(offer, cashNow.current, short, spare)
+      const offer = offerOf(c.day, dateAt(c).getMonth() + 1, kept.misses, Object.keys(kept.book)), { short, spare } = wants(), his = hisPicks(offer, purse(), short, spare)
       const from = landed ? at : at + PHOTO_AT
-      SPECIAL.ask = { offer, picks: his, his, cash: cashNow.current, at: from, until: from + (landed ? LANDED : ANSWER), most: from + (landed ? LANDED_MOST : ANSWER + 10), ride: landed ? 0 : RIDE_THERE, shown: 0, shut: now.current.auto }
+      SPECIAL.ask = { offer, picks: his, his, cash: purse(), at: from, until: from + (landed ? LANDED : ANSWER), most: from + (landed ? LANDED_MOST : ANSWER + 10), ride: landed ? 0 : RIDE_THERE, shown: 0, shut: now.current.auto }
       keeps({ run: last === c.day - 1 ? kept.run + 1 : 1 })
       if (landed) return
       log(M.marketSays(now.current.lang).off(hhmm((at + MOST.leaving + STAY + MOST.coming) % 1440)))
@@ -108,14 +110,14 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     }
     const goesToday = (day: number) => {
       const { low } = wants()
-      return cashNow.current >= CASH_LEAST && wantsToGo({ day, last: MARKET.trip.day, short: low >= LOW_KINDS, cheap: cheapDay(day), run: SPECIAL.kept.run })
+      return purse() >= CASH_LEAST && wantsToGo({ day, last: MARKET.trip.day, short: low >= LOW_KINDS, cheap: cheapDay(day), run: SPECIAL.kept.run })
     }
     // (what he comes home with, asked as he turns for home: paid for there and then; the money gone on something else meanwhile, what he can still afford)
     MARKET.buy = (): Crate => {
       const c = getClock(), kept = SPECIAL.kept, { short, spare } = wants()
       const offer = SPECIAL.ask?.offer ?? offerOf(c.day, dateAt(c).getMonth() + 1, kept.misses, Object.keys(kept.book))
-      let picks: Picks = SPECIAL.ask?.picks ?? hisPicks(offer, cashNow.current, short, spare)
-      if (picksCost(offer, picks) > spendMost(cashNow.current)) picks = hisPicks(offer, cashNow.current, short, spare)
+      let picks: Picks = SPECIAL.ask?.picks ?? hisPicks(offer, purse(), short, spare)
+      if (picksCost(offer, picks) > spendMost(purse())) picks = hisPicks(offer, purse(), short, spare)
       const crate = crateOf(offer, picks), says = M.marketSays(now.current.lang), goods = Object.keys(crate.goods).length > 0
       const rare = crate.special ? offer.special! : null
       book('fuel', PETROL, 'market')

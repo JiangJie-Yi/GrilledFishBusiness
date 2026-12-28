@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { beforeDoors, fetchSays, fetchTurn, freeHand, ordersForCook, OWNER_RICE_BY, platerFree, platerOf, readiesKitchen, seatsFirst, carriesFirst, HELP_AFTER } from '@/game/kitchen/kitchenCrew'
+import { beforeDoors, fetchSays, fetchTurn, freeHand, ordersForCook, OWNER_RICE_BY, platerFree, platerOf, readiesKitchen, seatsFirst, carriesFirst, HELP_AFTER, bowlsWithPlate, bowlsBeforeFood, COOKER_WAIT } from '@/game/kitchen/kitchenCrew'
 import { OPEN_AT } from '@/game/world/hours'
 
 const HOUSE = { id: 'house-chef', role: 'chef' }
@@ -122,6 +122,14 @@ feature('內場分工：老闆掌爐、二廚取料穿串、三廚擺盤顧火',
     and('自己也有單子要拿，端一盤、做兩件自己的事輪流（端一趟只有一道，拿一趟料是兩三位的）', () => { expect([0, 1, 2].map((own) => carriesFirst({ ...NIGHT, owed: true, own }))).toEqual([false, false, true]) })
     and('擺盤的三格都滿了（下一位的只能擱在火邊），端一盤、做一件輪流', () => { expect([0, 1].map((own) => carriesFirst({ ...NIGHT, owed: true, plated: 3, own }))).toEqual([false, true]) })
     but('才剛擺好、或外場有人有空，讓外場端', () => { expect([carriesFirst({ ...NIGHT, wait: HELP_AFTER - 1 }), carriesFirst({ ...NIGHT, wait: -1 }), carriesFirst({ ...NIGHT, serversBusy: false })]).toEqual([false, false, false]) })
+  })
+  // (item 1965, two nights of the auto-run's looked through: 25 of the 32 dishes nobody got were rice and soup, cooked and there; whoever took the fish out hadn't brought them)
+  scenario('誰去端客人的第一盤，就把他的飯和湯打好、同一個托盤上', ({ then, and, but }) => {
+    then('鍋裡有、電鍋前沒人：先打再去端（外場、洗碗的、出來幫忙的廚師都一樣）', () => { expect(bowlsWithPlate({ owed: true, taken: false, wait: 0 })).toBe('fill') })
+    and('那一盤已經擺很久了也一樣，不空手先端走', () => { expect(bowlsWithPlate({ owed: true, taken: false, wait: 30 })).toBe('fill') })
+    but('電鍋前有別人：先端別桌的，那一盤稍等', () => { expect(bowlsWithPlate({ owed: true, taken: true, wait: 0 })).toBe('wait'); expect(bowlsWithPlate({ owed: true, taken: true, wait: COOKER_WAIT - 1 })).toBe('wait') })
+    and('等不到就先端魚，不讓它冷掉；飯湯排在下一盤前面', () => { expect(bowlsWithPlate({ owed: true, taken: true, wait: COOKER_WAIT })).toBe('go'); expect(bowlsBeforeFood(40, 10)).toBe(true) })
+    and('沒點飯湯、或已經給了的，直接端', () => { expect(bowlsWithPlate({ owed: false, taken: false, wait: 0 })).toBe('go'); expect(bowlsWithPlate({ owed: false, taken: true, wait: 0 })).toBe('go') })
   })
   scenario('剛進門、還沒走到位置上的外場，不算有空的人手', ({ then, but }) => {
     then('走進來的路上、下班了或正在結帳的都不算', () => { expect([freeHand('idle', false, false), freeHand('idle', true, true), freeHand('tillAt', true, false)]).toEqual([false, false, false]) })

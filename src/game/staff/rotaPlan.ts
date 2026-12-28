@@ -8,7 +8,7 @@ import { RENT_PER_DAY } from '@/data/osaka'
 import type { Role } from '@/data/staff'
 import type { DayRecord } from '@/game/money/daySummary'
 import { dateAt } from '@/game/world/clock'
-import { CLOSE_AT, OPEN_AT, payRate, PREP_PAID } from '@/game/world/hours'
+import { CLOSE_AT, OPEN_AT, payRate, PREP_PLAN } from '@/game/world/hours'
 import type { Sky } from '@/game/world/weather'
 import { PLACES, tempPay } from './handover'
 import { breakPlan } from './mealBreak'
@@ -51,13 +51,13 @@ export function lateBy(days: readonly DayRecord[]): number {
   return n ? Math.round(m / n) : FIRST.late
 }
 
-/** the pay at `wage` an hour for the hours in (none, nothing), the night's and the overtime's premiums in: in from the opening, the getting ready before it too (PREP_PAID); in to
+/** the pay at `wage` an hour for the hours in (none, nothing), the night's and the overtime's premiums in: in from the opening, the getting ready before it too (PREP_PLAN); in to
  * closing, on `late` minutes past it; `rest`, their break (game/staff/mealBreak), not paid and no part of the eight hours */
 export function hoursPay(wage: number, hours: Span | null | undefined, late: number, rest?: Span): number {
   if (!hours) return 0
   const [from, to] = hours, end = to === SHUT ? to + late : to
   let pay = 0, worked = 0
-  for (let m = from === OPEN_AT ? from - PREP_PAID : from; m < end; m += 5) {
+  for (let m = from === OPEN_AT ? from - PREP_PLAN : from; m < end; m += 5) {
     if (rest && m >= rest[0] && m < rest[1]) continue
     const min = Math.min(5, end - m)
     worked += min

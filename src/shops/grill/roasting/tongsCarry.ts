@@ -183,7 +183,7 @@ export function standTo(v: THREE.Vector3, out: THREE.Vector3) {
 }
 const LEAN_AT = new THREE.Vector3()
 /** how far he leans to something: hardly to what's right by him, further the further it is from where he stands to it */
-const leanTo = (v: THREE.Vector3) => { standTo(v, LEAN_AT); return CARRY_LEAN * (0.35 + 1.05 * soft((Math.hypot(v.x - LEAN_AT.x, v.z - LEAN_AT.z) - 0.9) / 0.8)) }
+export const leanTo = (v: THREE.Vector3) => { standTo(v, LEAN_AT); return CARRY_LEAN * (0.35 + 1.05 * soft((Math.hypot(v.x - LEAN_AT.x, v.z - LEAN_AT.z) - 0.9) / 0.8)) }
 /** where their teeth are as he stands by with them in his hand: up before him, just this side of the rack */
 export const TEETH_HOME = HOME.clone().addScaledVector(LAY, -0.85).addScaledVector(ALONG, -0.28).setY(0.41)
 
@@ -199,6 +199,7 @@ export function takeUp(p: Piece, kind: 'toFire' | 'toPlate') {
 export function dropIt(p?: Piece) {
   const C = CHEF_CARRY
   if (p) p.node.userData.placeK = 0
+  TWO.drop()
   C.key = null; C.phase = 'idle'; C.lean = 0; C.hold = false
   NOW.step = 'none'
 }
@@ -263,7 +264,7 @@ export function acts(id: 'lay' | 'lift' | 'turn', t: number, free: number, round
   B.id = id; B.t = t; B.free = free; B.side = NOW.side; B.wind = round
 }
 /** (putting one on the fire or taking it off: how far on he is, 0..1 of this step) */
-const beat = (phase: CarryPhase, k: number, round: number) =>
+export const beat = (phase: CarryPhase, k: number, round: number) =>
   acts(CHEF_CARRY.kind === 'toFire' ? 'lay' : 'lift', carryAt(phase, k * CARRY_S[phase]), carryFree(phase, k), round)
 /** his eyes on `v` (the fire's frame) */
 export function lookAt(f: THREE.Object3D, v: THREE.Vector3) { f.localToWorld(OWNER_GRILL.look.copy(v)); OWNER_GRILL.looking = true }
@@ -273,7 +274,7 @@ export function lookAt(f: THREE.Object3D, v: THREE.Vector3) { f.localToWorld(OWN
  * over: how much longer or shorter about it, how much of a turn round its own rod is left between the two places, and how far off it the teeth
  * were as they closed on it (a hair, or as far as they were short of it), gone from there to them over TONG_EASE; off: how long since he let go of
  * it, how far he leant then, which way it lay, whether it's one he's turned over where it stands */
-const NOW = {
+export const NOW = {
   step: 'none' as 'none' | 'reach' | 'over' | 'off',
   began: 0, s: 0.3, up: 0, from: new THREE.Vector3(), v: new THREE.Vector3(), him: new THREE.Vector3(),
   side: 1, round0: 0, round1: 0, pace: 1, roll: 0, off: new THREE.Vector3(),
@@ -287,6 +288,10 @@ const TONG_EASE = 0.12
  */
 export const SEARING = { on: 'no' as 'no' | 'to' | 'over' | 'done', s: 0, key: null as string | null, since: 0 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __searing: SEARING })
+/** whether it's one with a skin to it, off the fire on its rod; and (s) how long it'd be held over them, taken off this moment (nought: straight to its plate). (Item 1965) one that's held so goes by
+ * itself, never two in his tongs over the flames; two that go straight there on the one trip count as one of `since` */
+const skinOn = (p: Piece) => !p.tonged && p.container !== 'cat' && FATTY.test(p.id) && !!holdOf(p).u
+export const searsNow = (p: Piece) => (skinOn(p) ? searS(ownRush(), OWNER_GRILL.lit ? TOWER.top : 0, SEARING.since) : 0)
 const SEAR_AT = new THREE.Vector3(), SEAR_TO = new THREE.Vector3(), SEAR = { roll: 0.8, dip: 0.06, over: 0.2, least: 0.66, most: 1.02 }
 function searTo(p: Piece, destQ: THREE.Quaternion) {
   const n = p.node
@@ -322,7 +327,7 @@ function turnAt(k: number, rodded: boolean, fromQ: THREE.Quaternion, toQ: THREE.
   return out.premultiply(Q2.setFromAxisAngle(L, NOW.roll * rolled(k))).multiply(fromQ)
 }
 /** the way over worked out, from where it is to `dest`, as he has it in his tongs */
-function setOver(p: Piece, h: TongHold, dest: THREE.Vector3, destQ: THREE.Quaternion, all: readonly Piece[], at: (key: string) => THREE.Vector3) {
+export function setOver(p: Piece, h: TongHold, dest: THREE.Vector3, destQ: THREE.Quaternion, all: readonly Piece[], at: (key: string) => THREE.Vector3) {
   const C = CHEF_CARRY
   // (round half way between where he stands to the one and to the other)
   standTo(dest, G).add(standTo(C.from, M)).multiplyScalar(0.5)
@@ -391,6 +396,19 @@ function caughtLog(phase: string, waited: number, at: THREE.Vector3) {
 }
 
 /**
+ * (item 1965) Two of them on the one trip: what there is to do about the other (roasting/handful's, put here as it loads). `next`, the first in his tongs: true, on to another with it before he
+ * goes; `between`, each frame: his way from the one to the next, or with the one left to its own place (this frame's answer; null: he carries what he has as ever); `ride`, the other along
+ * with the one he has (`eased`, how much is left of how far off it his teeth closed on it); `then`, the one he had set down: on with the other; `drop`, let go of them
+ */
+export const TWO = {
+  next: (_p: Piece, _h: TongHold): boolean => false,
+  between: (_p: Piece, _h: TongHold, _dest: THREE.Vector3, _destQ: THREE.Quaternion, _all: readonly Piece[], _at: (key: string) => THREE.Vector3): 'on' | 'set' | null => null,
+  ride: (_p: Piece, _h: TongHold, _eased: number) => {},
+  then: (_p: Piece) => {},
+  drop: () => {},
+}
+
+/**
  * The piece he has (CHEF_CARRY's, its `t` this frame's) a frame further on in his tongs, on its way to `dest`, turned as `destQ` there: `all` the
  * pieces, `at` where a thing of the grill's is (the seasonings' rack, 'box'). 'set': let go of in its place this frame; 'none': they never came to his
  * hand, he's not carrying it
@@ -400,6 +418,8 @@ export function carryInTongs(p: Piece, dest: THREE.Vector3, destQ: THREE.Quatern
   if (!f) return 'none'
   const h = holdOf(p)
   OWNER_GRILL.handY = NaN
+  const two = TWO.between(p, h, dest, destQ, all, at)
+  if (two) return two
   if (C.phase === 'reach') {
     // (their teeth out to it where it is, on the board, or standing in the fire: he turns to it and leans in, further the further it is)
     n.position.copy(C.from); n.quaternion.copy(C.fromQ)
@@ -416,10 +436,11 @@ export function carryInTongs(p: Piece, dest: THREE.Vector3, destQ: THREE.Quatern
     const k = outTo(f, p, h, C.from, C.fromQ, C.t - NOW.began), over = C.t - NOW.began - NOW.s
     beat('reach', k, NOW.round0 * soft(k / 0.8))
     if (onIt(over, TONG_WAIT_S)) {
+      const sears = C.kind === 'toPlate' ? searsNow(p) : 0
+      if (C.kind === 'toPlate' && skinOn(p)) SEARING.since = sears ? 0 : SEARING.since + 1
+      if (sears) TWO.drop(); else if (TWO.next(p, h)) return 'on'
       caughtLog('reach', over, C.from)
-      const skin = C.kind === 'toPlate' && !p.tonged && !!h.u && p.container !== 'cat' && FATTY.test(p.id)
-      SEARING.s = skin ? searS(ownRush(), OWNER_GRILL.lit ? TOWER.top : 0, SEARING.since) : 0
-      if (skin) SEARING.since = SEARING.s ? 0 : SEARING.since + 1
+      SEARING.s = sears
       SEARING.on = SEARING.s ? 'to' : 'no'; SEARING.key = p.key
       setOver(p, h, SEARING.s ? searTo(p, destQ) : dest, destQ, all, at)
       C.phase = 'carry'; C.t = over < 0.1 ? over : 0
@@ -464,6 +485,7 @@ export function carryInTongs(p: Piece, dest: THREE.Vector3, destQ: THREE.Quatern
     if (eased > 0 && TEETH.on) n.position.addScaledVector(NOW.off, eased)
     aimAt(f, M, L)
     inTeeth(p, h)
+    TWO.ride(p, h, eased)
     standTo(dest, C.stand); C.face.copy(dest); C.hold = true
     lookAt(f, K < 0.25 ? n.position : dest)
     C.lean = leanTo(C.from) * (1 - soft(K / 0.35)) + leanTo(dest) * soft((K - 0.4) / 0.4)
@@ -478,6 +500,7 @@ export function carryInTongs(p: Piece, dest: THREE.Vector3, destQ: THREE.Quatern
     n.userData.placeK = 0
     C.from.copy(n.position); C.fromQ.copy(n.quaternion)
     letGo(p, h, destQ, NOW.round1, all, at('box'))
+    TWO.then(p)
     return 'set'
   }
   // (it's in its place, put there by the fire's or the plate's own from here on: slid to it from where it was let go, a hair off, or as far as his

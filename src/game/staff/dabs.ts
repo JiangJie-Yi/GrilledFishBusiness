@@ -57,6 +57,9 @@ export function legOf<T, K>(d: Dabs<T, K>, r: DabRound) {
   return LEG
 }
 
+/** (item 1965) along a row with the one dip of a brush or a spoon, each but the first so much of the time the first takes: the brush once along it, not twice */
+export const NEXT_S = 0.7
+
 /** asked for: together with what's still waiting to go on the same one, if anything is */
 export function askDab<T, K>(d: Dabs<T, K>, on: T, kind: K, how: DabHow, taste: number, wait: number) {
   for (const one of d.line) if (one.on === on) { one.kinds.push(kind); one.taste += taste; return }
@@ -82,9 +85,10 @@ export type DabLot<T, K> = (one: Dab<T, K>, share: number, first: boolean, byHan
 
 /** a frame of it, `dt` s of the game's on: `free`, nothing else wants the hands; `s`, how long one begun this frame takes; `at`, how it stands with what
  * one goes on; (`s` by how it's put on: item 2025); `lot`, told of each lot as it lands; `beats`, when they do, by how it's put on; `round`, how long the ways to its pot, to the food and back take
- * (none: it's all in the hand already); (item 2025) `row`: what's to be salted goes with the same handful (THROW), one of them kept waiting for others while it `holds`. True: one's begun */
+ * (none: it's all in the hand already); (item 2025) `row`: what's to be salted goes with the same handful (THROW), one of them kept waiting for others while it `holds`; (item 1965) only
+ * those `near` one of them (none: any). True: one's begun */
 export function stepDabs<T, K>(d: Dabs<T, K>, dt: number, free: boolean, s: number | ((how: DabHow, one: Dab<T, K>) => number), at: (on: T) => DabAt, lot: DabLot<T, K>, beats: Record<DabHow, readonly number[]> = DAB_BEATS,
-  round?: DabRound, row?: { holds: (one: Dab<T, K>) => boolean }) {
+  round?: DabRound, row?: { holds: (one: Dab<T, K>) => boolean; near?: (a: T, b: T) => boolean }) {
   let begun = false
   /** a lot of it lands: on it, and on all with it */
   const land = (one: Dab<T, K>, share: number, first: boolean, byHand: boolean) => {
@@ -97,7 +101,7 @@ export function stepDabs<T, K>(d: Dabs<T, K>, dt: number, free: boolean, s: numb
     if (!row || one.how !== 'pinch' || one.kinds.length > 1) return
     for (let j = 0; j < d.line.length && (one.also?.length ?? 0) < THROW.most - 1;) {
       const x = d.line[j]
-      if (x !== one && x.how === 'pinch' && x.kinds.length === 1 && x.kinds[0] === one.kinds[0] && at(x.on) === 'here') { (one.also ??= []).push(x); d.line.splice(j, 1) } else j++
+      if (x !== one && x.how === 'pinch' && x.kinds.length === 1 && x.kinds[0] === one.kinds[0] && at(x.on) === 'here' && (!row.near || row.near(one.on, x.on) || one.also?.some((y) => row.near!(y.on, x.on)))) { (one.also ??= []).push(x); d.line.splice(j, 1); j = 0 } else j++
     }
   }
   const begin = (one: Dab<T, K>, nth: number) => {
@@ -105,6 +109,7 @@ export function stepDabs<T, K>(d: Dabs<T, K>, dt: number, free: boolean, s: numb
     d.now = one; d.t = 0; d.s = (typeof s === 'number' ? s : s(one.how, one)) + THROW.each * (one.also?.length ?? 0); d.beats = beats[one.how]; d.lots = 0; d.row = nth
     d.pre = round ? (nth > 1 ? 0 : round.reach + round.dip) + round.over : 0
     d.post = round ? round.back : 0
+    if (nth > 1) d.s *= NEXT_S
     begun = true
   }
   if (d.now) {
