@@ -6558,13 +6558,14 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // ---- his phone (item 1951: a spell at it by everybody's own table of it; now and then a call to the market instead, its lines as he comes to them; anything else for him to be at and
     // it's on its way to his pocket as his hands go to that (scene/people/crewPhone's phoneStep))
     const cn = cellNow.current, toRing = ON_ORDER.orders.asked?.by === 'owner' ? ON_ORDER.orders.asked : null
-    // (item 1977: how he is to ring an order in: free, at what he can leave (stood out of the research view's way, what's on the fire is the player's); down at the market; gone to bed or
-    // upstairs; else his hands are full. Asked to, his phone out for it (up from what he was reading on it to his ear, if it's in his hand), each supplier told what's wanted of them, hung
-    // up: ordered. Taken from it in the middle, it's put through as it is. Asked with his hands full, he says he'll get to it)
+    // (item 1977: how he is to ring an order in: free, at what he can leave (stood out of the research view's way, what's on the fire is the player's; his own fish on it, while that wants
+    // nothing of his hands: his phone's had him by it before); down at the market; gone to bed or upstairs; else his hands are full. Asked to, his phone out for it (up from what he was
+    // reading on it to his ear, if it's in his hand), each supplier told what's wanted of them, hung up: ordered. Taken from it in the middle, it's put through as it is. Asked with his
+    // hands full, he says he'll get to it)
     if (!edit) {
       TAKING.ownerAt = performance.now()
       TAKING.owner = MARKET.trip.phase === 'away' ? 'market' : bedOn && !SOON_BACK.has(bd.phase) ? 'off'
-        : !bedOn && !sat && !carry.current && !driving && !ask && !OWNER_OUT.on && !SELF_GRILL.on && !TORCH.light && (asideTo || !OWNER_GRILL.over) && RINGS_FROM.has(act) ? 'free' : 'busy'
+        : !bedOn && !sat && !carry.current && !driving && !ask && !OWNER_OUT.on && !TORCH.light && (SELF_GRILL.on ? OWNER_GRILL.over > 0 && !OWNER_GRILL.toDo : asideTo || !OWNER_GRILL.over) && RINGS_FROM.has(act) ? 'free' : 'busy'
       if (toRing && toRing.call === null && cn.asked !== toRing.at) {
         cn.asked = toRing.at
         const l = orderWords(lang).busy

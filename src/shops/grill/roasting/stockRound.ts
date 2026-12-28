@@ -16,18 +16,31 @@ import { turnToward } from '@/shops/grill/staff/commuteWalk'
 import { newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Walk } from '@/shops/grill/guestbar/courierWalk'
 import { floorAt as roomFloor } from '@/shops/grill/staff/goBy'
 import { goodsSaid, hangUp, ON_ORDER, ringUp, takeOver, TAKING } from '@/shops/grill/stock/onOrder'
-import { aisleCornerOf, aisleOf, alongPath, BAR_GATES, fridgesOf, gateOf, GRILL_COUNTERS, GRILL_SCALE, inKitchen, KITCHEN_ROUTE, pathLength, storeOf } from '@/shops/grill/bar'
+import { aisleCornerOf, aisleOf, alongPath, BAR_GATES, FIGURES, fridgesOf, gateOf, GRILL_COUNTERS, GRILL_SCALE, inKitchen, KITCHEN_ROUTE, pathLength, storeOf } from '@/shops/grill/bar'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { BOARD_COOK_AT, floorAt, fromBar, toBar } from './kitchen'
-import { CHEF_TRIP, storeSpot } from './crew'
+import { CHEF_TRIP, freezerLid, storeSpot } from './crew'
 
 /** how fast he goes (the bar's units a second: brisk, a board and no more in his hands), how much quicker than ever he's down off his seat; how long he looks (s), when in it he ticks it off (on
  * the phone, his hand at his ear, only a look and a nod); how long the board takes to come out from under the counter and go back */
-const PACE = 2.6, HURRY = 1.4, LOOK_S = 0.85, TICK = [0.32, 0.66] as const, GLANCE_S = 0.6, BOARD_S = 0.25, CLEAR_BY = 0.25
+const PACE = 2.6, HURRY = 1.4, LOOK_S = 0.85, TICK = [0.32, 0.66] as const, GLANCE_S = 0.6, BOARD_S = 0.25
+/** where he looks the freezer over from (its own frame), off the end of it he comes to, and what of it he's turned to. Not from before it: the lane there (its box), between it and the warming counter,
+ * is 0.56 across (the world's), and he's as deep with his board held out before him, as wide with it under his arm and his phone at his ear (his head 0.17 into the freezer, a hand 0.1, the other
+ * into the counter): his ways go round the counter's other side, by `FZ_ROUND` */
+const FZ_LOOK = new THREE.Vector3(-1.225, 0, 0.96), FZ_SEEN = new THREE.Vector3(-0.3, 0, 0.15), FZ_ROUND = new THREE.Vector3(0.1, 0, 1.75)
+const FZ_LANE = new THREE.Box3(new THREE.Vector3(-0.9, -9, 0), new THREE.Vector3(0.8, 9, 1.2))
+/** how much of the way off to where a passer-by has all their room he stands, at the other two; how much further back than a customer before the drinks fridges, his board their doors' way */
+const CLEAR_BY = 0.5, FRIDGE_BACK = 0.06
+/** the fridge under the cook table and the sacks are by the second cook's own place at his board, and somebody may be stood at any of the others: how far short of them he stops, his board and its
+ * reach between the two of them (the bar's; the cook back to his board as he was leaving it, they went through one another, 0.11 apart) */
+const BESIDE = 0.56
+const COOKS = toBar(BOARD_COOK_AT).setY(0)
+/** the least of the time left he rings in by, over what the call takes: the clock's minute only comes round once it's gone (min) */
+const RING_BY = 1
 /** the tick's stroke over the board's sheet (across it, up it): down a little, and up past where it began */
 const STROKE = [[-0.022, 0.008], [-0.008, -0.012], [0.03, 0.034]] as const
-/** a place he goes to and what he looks at there (the bar's frame, on its floor); `out`, past the bar's gate */
-type Place = { spot: THREE.Vector3; face: THREE.Vector3; out: boolean }
+/** a place he goes to and what he looks at there (the bar's frame, on its floor); `out`, past the bar's gate; `whose`, whoever's own place it's by */
+type Place = { spot: THREE.Vector3; face: THREE.Vector3; out: boolean; whose?: THREE.Vector3 }
 export type StockRound = {
   leg: 'none' | 'down' | 'go' | 'look' | 'back'
   /** those he's been to; the one he's at */
@@ -41,34 +54,74 @@ export type StockRound = {
 }
 export const newStockRound = (): StockRound => ({ leg: 'none', seen: [], at: null, walk: null, level: [], p: new THREE.Vector3(), t: 0, rung: 0, call: null, vans: [], told: -1, hung: false, board: 0, cost: 0 })
 
+/** the freezer's own frame to the bar's floor (`from`) and back; null, it isn't to be found */
+type InFreezer = { from: (v: THREE.Vector3) => THREE.Vector3; to: (v: THREE.Vector3) => THREE.Vector3 }
+function inFreezer(scene: THREE.Object3D, frame: THREE.Object3D): InFreezer | null {
+  const fz = freezerLid(scene)?.parent
+  return fz ? { from: (v) => toBar(frame.worldToLocal(fz.localToWorld(v.clone()))).setY(0), to: (v) => fz.worldToLocal(frame.localToWorld(fromBar(v))) } : null
+}
 /** where he goes to look at what's kept `stop`'s way (null: it isn't to be found) */
 function placeOf(stop: Stop, scene: THREE.Object3D, frame: THREE.Object3D): Place | null {
   const cs = GRILL_COUNTERS
   if (stop === 'store') { const s = storeOf(cs); return s && { spot: s.at(s.mid, -0.42).setY(0), face: s.at(s.mid, 0.6).setY(0), out: true } }
   if (stop === 'drinks') {
     const f = fridgesOf(cs)
-    return f && { spot: f[0].aisle.clone().add(f[1].aisle).multiplyScalar(0.5).setY(0), face: f[0].glass.clone().add(f[1].glass).multiplyScalar(0.5).setY(0), out: true }
+    return f && { spot: f[0].aisle.clone().add(f[1].aisle).multiplyScalar(0.5).addScaledVector(cs[1].lay, FRIDGE_BACK).setY(0), face: f[0].glass.clone().add(f[1].glass).multiplyScalar(0.5).setY(0), out: true }
   }
-  // (where the second cook stands to take something out of it; not while he's at one himself: it's his reach into it that's worked out there)
+  // (where the second cook stands to take something out of it, but for the freezer; not while he's at one himself: it's his reach into it that's worked out there)
   if (CHEF_TRIP.phase !== 'idle') return null
-  // (and off what's behind him, only just (CLEAR_BY of the way to where a passer-by would have all their room): at the freezer the warming counter was 0.03 into his back, and with all of
-  // that room his head, bent to his board, was 0.17 into the freezer)
-  const s = storeSpot(stop === 'frozen' ? 'freezer' : stop === 'chilled' ? 'cubby' : 'sacks', scene, frame, BOARD_COOK_AT), at = s && toBar(s.spot).setY(0)
-  return s && at && { spot: at.lerp(KITCHEN_ROUTE.clear?.(at) ?? at, CLEAR_BY), face: toBar(s.face).setY(0), out: false }
+  const s = storeSpot(stop === 'frozen' ? 'freezer' : stop === 'chilled' ? 'cubby' : 'sacks', scene, frame, BOARD_COOK_AT)
+  if (!s) return null
+  const fz = stop === 'frozen' ? inFreezer(scene, frame) : null, spot = fz ? fz.from(FZ_LOOK) : toBar(s.spot).setY(0)
+  return { spot: spot.lerp(KITCHEN_ROUTE.clear?.(spot) ?? spot, fz ? 1 : CLEAR_BY), face: fz ? fz.from(FZ_SEEN) : toBar(s.face).setY(0), out: false, whose: fz ? undefined : COOKS }
 }
-/** the way from one place to another, over the kitchen's floor round what stands on it, and out through the first counter's gate and along the aisle */
-function wayBetween(from: THREE.Vector3, fromOut: boolean, to: THREE.Vector3, toOut: boolean): THREE.Vector3[] {
-  if (fromOut && toOut) return [from.clone(), to.clone()]
-  if (fromOut) return wayBetween(to, false, from, true).reverse()
-  const route = KITCHEN_ROUTE.route, across = (b: THREE.Vector3) => (route ? route(from, b).slice(1, -1).map((p) => p.clone().setY(0)) : [])
+/** the side aisle's own line, before a place off it: the stock room's doorway is in the wall past the drinks fridges, turned in to from there and not across their corner (none, the place is on it) */
+function offAisle(p: THREE.Vector3): THREE.Vector3[] {
+  const c1 = GRILL_COUNTERS[1], corner = aisleCornerOf(GRILL_COUNTERS, c1).clone().setY(0)
+  const q = corner.addScaledVector(c1.along, p.clone().sub(corner).dot(c1.along) / c1.along.lengthSq())
+  return q.distanceTo(p) > 0.1 ? [q] : []
+}
+/** the way over the kitchen's floor from `a` to `b` (its points between them), round what stands on it; and not by the lane before the freezer, if there's a way round it */
+function overFloor(a: THREE.Vector3, b: THREE.Vector3, fz: InFreezer | null): THREE.Vector3[] {
+  const route = KITCHEN_ROUTE.route
+  if (!route) return []
+  const by = (p: THREE.Vector3, q: THREE.Vector3) => route(p, q).slice(1, -1).map((v) => v.clone().setY(0)), short = by(a, b)
+  const inLane = (way: THREE.Vector3[]) => {
+    for (let d = pathLength(way); d > 0; d -= 0.1) if (FZ_LANE.containsPoint(fz!.to(alongPath(way, d).p))) return true
+    return false
+  }
+  if (!fz || !inLane([a, ...short, b])) return short
+  const mid = fz.from(FZ_ROUND), round = [...by(a, mid), mid, ...by(mid, b)]
+  return inLane([a, ...round, b]) ? short : round
+}
+/** the way from one place to another, over the kitchen's floor, and out through the first counter's gate and along the aisle */
+function wayBetween(from: THREE.Vector3, fromOut: boolean, to: THREE.Vector3, toOut: boolean, fz: InFreezer | null): THREE.Vector3[] {
+  if (fromOut && toOut) return [from.clone(), ...offAisle(from), ...offAisle(to), to.clone()]
+  if (fromOut) return wayBetween(to, false, from, true, fz).reverse()
+  const across = (b: THREE.Vector3) => overFloor(from, b, fz)
   if (!toOut) return [from.clone(), ...across(to), to.clone()]
   const cs = GRILL_COUNTERS, c0 = cs[0], gate = gateOf(c0, BAR_GATES[0]).mid.clone().setY(0)
   const inside = gate.clone().addScaledVector(c0.lay, 0.45), out = gate.clone().addScaledVector(c0.lay, -aisleOf(c0))
-  const way = [from.clone(), ...across(inside), inside, gate, out, aisleCornerOf(cs, cs[1]).clone().setY(0), to.clone()]
+  const way = [from.clone(), ...across(inside), inside, gate, out, aisleCornerOf(cs, cs[1]).clone().setY(0), ...offAisle(to), to.clone()]
   return KITCHEN_ROUTE.narrow?.(way) ?? way
 }
 
-const HAND = new THREE.Vector3()
+const HAND = new THREE.Vector3(), OTHER = new THREE.Vector3()
+/** how far along his way he's to stop, `stop` or before, for somebody at `p` by its end (BESIDE); undefined, there's no need to */
+function before(q: Walk, p: THREE.Vector3, stop?: number): number | undefined {
+  if (p.distanceTo(q.way[q.way.length - 1]) >= BESIDE) return stop
+  let d = stop ?? q.len
+  while (d > q.d && alongPath(q.way, d).p.distanceTo(p) < BESIDE) d -= 0.05
+  return Math.max(q.d, d)
+}
+/** ... for whoever's place it's by, and anyone stood there (`o` his own figure, `floor` the bar's frame) */
+function shortOf(q: Walk, at: Place, o: THREE.Object3D, floor: THREE.Object3D): number | undefined {
+  let stop = at.whose && before(q, at.whose)
+  for (const x of FIGURES.keys()) if (x !== o && x.visible && x.parent) stop = before(q, floor.worldToLocal(x.getWorldPosition(OTHER)).setY(0), stop)
+  return stop
+}
+/** which way he faces from where he stands to see `f` */
+const facing = (r: StockRound, f: THREE.Vector3) => Math.atan2(f.x - r.p.x, f.z - r.p.z)
 const say = (id: string, text: string, ms = 0) => STAFF_TALK.push(crewWord(performance.now() + 0.4, id, text, ms))
 /** handed a list: he says he'll see to it */
 function takes(r: StockRound, id: string, a: Asked) {
@@ -108,14 +161,14 @@ function ring(r: StockRound, id: string, a: Asked) {
  * them looked at as he talks; none left, or it's been hung up: back */
 function onward(r: StockRound, o: THREE.Object3D, w: RoundOf) {
   // (handed more on his way back, he's in through the gate by the time he's off to see to it)
-  const a = ON_ORDER.orders.asked, here = toBar(o.position).setY(0), out = r.leg !== 'back' && !!r.at?.out
+  const a = ON_ORDER.orders.asked, here = toBar(o.position).setY(0), out = r.leg !== 'back' && !!r.at?.out, fz = o.parent && inFreezer(w.scene, o.parent)
   if (a && !r.hung) {
     for (const stop of a.stops) {
       if (r.seen.includes(stop)) continue
       const to = o.parent && placeOf(stop, w.scene, o.parent)
       r.seen.push(stop)
       if (!to) continue
-      const way = wayBetween(here, out, to.spot, to.out)
+      const way = wayBetween(here, out, to.spot, to.out, fz)
       if (!r.call && !timeFor(a.at + TAKE_MOST - minutesNow(), pathLength(way), PACE, LOOK_S, vansOf(a.goods).length)) ring(r, w.id, a)
       r.at = to; r.leg = 'go'
       setOff(r, way)
@@ -124,7 +177,7 @@ function onward(r: StockRound, o: THREE.Object3D, w: RoundOf) {
     if (!r.call) ring(r, w.id, a)
   }
   r.leg = 'back'
-  setOff(r, wayBetween(here, out, toBar(w.home).setY(0), false))
+  setOff(r, wayBetween(here, out, toBar(w.home).setY(0), false, fz))
 }
 /** given up as it is (the shop shut and everyone off home, the page's crew changed): nothing of it left in his hands; what he was asked for goes through by the clock */
 export function dropRound(r: StockRound, o: THREE.Object3D, id: string) {
@@ -160,18 +213,21 @@ export function stockRound(r: StockRound, o: THREE.Object3D, dt: number, w: Roun
     if (w.down(HURRY)) return true
     onward(r, o, w)
   }
+  // (kept on his way there by somebody stood in it: rung in while there's time left to be done with it)
+  if (a && !r.call && !r.hung && (r.leg === 'go' || r.leg === 'look') && !timeFor(a.at + TAKE_MOST - minutesNow(), 0, PACE, RING_BY, vansOf(a.goods).length)) ring(r, id, a)
   if (r.leg === 'go' || (r.leg === 'back' && !home)) {
-    const q = r.walk!, yaw = walkOn(q, id, dt, w.bar, roomFloor, r.p), end = r.leg === 'back' ? w.yaw : Math.atan2(r.at!.face.x - r.at!.spot.x, r.at!.face.z - r.at!.spot.z)
+    const q = r.walk!
+    q.stop = r.leg === 'go' ? shortOf(q, r.at!, o, w.bar) : undefined
+    const yaw = walkOn(q, id, dt, w.bar, roomFloor, r.p), left = (q.stop ?? q.len) - q.d
     // (the last of it turned to what's there already)
-    const want = q.len - q.d < 0.3 ? end : yaw
+    const want = left < 0.3 ? (r.leg === 'back' ? w.yaw : facing(r, r.at!.face)) : yaw
     if (want !== null) o.rotation.y = turnToward(o.rotation.y, want, dt)
-    // (hung up meanwhile: nothing more to look at it for)
-    if (r.leg === 'go' && walkedAll(q)) { r.leg = 'look'; r.t = r.hung ? LOOK_S : 0 }
+    // (hung up on his way there: that one seen to and ticked off all the same)
+    if (r.leg === 'go' && (walkedAll(q) || (q.stop !== undefined && left < 0.03))) { r.leg = 'look'; r.t = 0 }
   } else if (r.leg === 'look') {
-    const f = r.at!
     r.t += dt
     stoodAt(id, w.bar, r.p.x, r.p.z)
-    o.rotation.y = turnToward(o.rotation.y, Math.atan2(f.face.x - f.spot.x, f.face.z - f.spot.z), dt)
+    o.rotation.y = turnToward(o.rotation.y, facing(r, r.at!.face), dt)
     // (a look at what there is, then down at his board, his right hand to it: ticked off)
     const k = (r.t - TICK[0]) / (TICK[1] - TICK[0])
     if (r.call) u.nod = 0.3 * Math.sin(Math.PI * Math.min(1, r.t / GLANCE_S))
