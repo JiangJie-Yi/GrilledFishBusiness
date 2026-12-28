@@ -34,7 +34,7 @@ import type { OwnerPose } from './doorStand'
 import { STAFF_SCALE } from './fixedSizes'
 import { fadeOwner, turnHead, wearOn } from './ownerRides'
 import { along, facing, onFloor, runOf } from './ownerTrip'
-import { atIt, AT_SIDE, CLOTH_GRIPS, CRATE_GRIPS, goOn, gripAt, handAt, hasIt, hugs, moveOn, newMoves, putAway, setUp, type Moves, type RideEnv } from './rideMoves'
+import { atIt, AT_SIDE, CLOTH_GRIPS, CRATE_GRIPS, goOn, gripAt, handAt, hasIt, hugs, hump, knock, leap, moveOn, newMoves, putAway, setUp, type Moves, type RideEnv } from './rideMoves'
 import { putBack, shows } from './scooterModel'
 import { CRATE_SPOT, SCOOTER, type ScooterOwn } from './scooterNow'
 import { shownAt } from './vanModel'
@@ -54,12 +54,14 @@ const KEY_FAR = 0.68, KEY_SHORT = 0.08, LADEN = 0.95
 const ROUND_S = 0.55
 /** how far his body goes after his hands of itself as he's at his scooter (guestbar/ownerWalker's, his arms no longer than they are): rideMoves has him jump and stretch for things already */
 const AT_SCOOTER = { top: 0, lean: 0.1, tall: 0.12, squat: 0.03, toes: 0.05, hop: 0, turn: 0.12, step: 0.1, own: 0.1 } as const
-/** and up at the key's ring over the till, its marble as high as his chest, stood along it: on his toes, that shoulder first. With the fish in his arms, brought round before him, tipped in, put
+/** and up at the key's ring over the till, its marble as high as his chest, stood along it: on his toes, that shoulder first, drawn out no longer than anyone is (item 2012's); and what that's short of
+ * he springs up for (off the floor from .. to, so high; with the fish in his arms: down first, his hand at the ring at the top of it). With the fish in his arms, brought round before him, tipped in, put
  * down: hardly at all, it's his arms that go with it */
-const AT_RING = { top: 0, lean: 0.25, tall: 0.42, squat: 0, toes: 0.08, hop: 0, turn: 0.6, step: 0.12 } as const
-/** the key's reached for so far past it (an arm at full stretch is brought back to its own length: his mitt's on it then); the way his hand goes there: up before him, clear of his cheek, and down over
+const AT_RING = { top: 0, lean: 0.24, tall: 0.15, squat: 0, toes: 0.08, hop: 0, turn: 0.6, step: 0.12 } as const
+const SPRING = { from: 0.34, to: 0.62, high: 0.08, laden: 0.065 } as const
+/** the key's reached for so far past it and over it (an arm at full stretch is brought back to its own length: his mitt's on it then); the way his hand goes there: up before him, clear of his cheek, and down over
  * the marble's edge (so far short of that, on before him, and over it) */
-const KEY_PAST = 0.03, KEY_BY = { short: 0.28, on: 0.18, up: 0.2 } as const
+const KEY_PAST = 0.03, KEY_OVER = 0.03, KEY_BY = { short: 0.28, on: 0.18, up: 0.28 } as const
 const WITH_BOX = { top: 0, lean: 0.08, tall: 0.05, squat: 0.05, toes: 0.02, hop: 0, turn: 0.2, step: 0.03, own: 0.1 } as const
 /** the door's steps, where they have him (lanternRound's) */
 const STEPS = { from: -1.08, over: 0.18 }
@@ -395,11 +397,17 @@ function stood(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, shad
 /** by the ring at the till, stood as he came along it: the way through there's no wider than he is (game/staff/firstGate has him along it, as he's drawn), the ring to his right on his way out, to his
  * left on his way in, and he looks round to it as far as `k`; where the key is on it (the world's; null: no ring there) */
 function atRing(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, shade: THREE.Object3D | null, scene: THREE.Object3D, k: number) {
-  const key = keyAt(scene, KEY), w = r.way!
+  const key = keyAt(scene, KEY), w = r.way!, t = r.t, laden = r.step === 'hang' && !r.m.bare, high = laden ? SPRING.laden : SPRING.high
   along(w.pts, w.cum, w.d, o.position, GO)
   if (key) {
+    o.position.y += leap(t, SPRING.from, SPRING.to, high)
+    const press = 0.05 * hump(t, 0.17, 0.29, 0.32, SPRING.from + 0.04) - high * hump(t, SPRING.from, 0.44, 0.5, SPRING.to) + 0.05 * knock(t, SPRING.to, 3, 0.16)
+    o.scale.set(STAFF_SCALE * (1 + press * 0.6), STAFF_SCALE * (1 - press), STAFF_SCALE * (1 + press * 0.6))
+    if (t >= SPRING.to && !r.done.has('sprung')) { r.done.add('sprung'); r.env.hear('hop', o.getWorldPosition(AT).clone(), 0.35) }
+  }
+  if (key) {
     W.copy(par.worldToLocal(key)).sub(o.position).setY(0).normalize()
-    key.addScaledVector(W, KEY_PAST)
+    key.addScaledVector(W, KEY_PAST).y += KEY_OVER
     KEY_VIA.copy(key).addScaledVector(W, -KEY_BY.short)
     KEY_VIA.x += Math.sin(r.yaw) * KEY_BY.on; KEY_VIA.z += Math.cos(r.yaw) * KEY_BY.on; KEY_VIA.y += KEY_BY.up
     par.localToWorld(KEY_VIA); par.localToWorld(key)
@@ -536,6 +544,7 @@ function ashore(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now
   ud.reachRoom = r.step === 'key' || r.step === 'hang' ? AT_RING : r.step === 'tip' || r.step === 'aside' || r.step === 'down' || (t < ROUND_S * 2 && r.step !== 'till' && r.step !== 'out') ? WITH_BOX : undefined
   ud.leanBy = ud.sipHead = 0
   m.him.look = m.him.lean = 0
+  o.scale.setScalar(STAFF_SCALE)
   /** the fish in his arms: both hands on it, `hip` of the way still under his left arm; or `off` of the way over on his right, that hand under it, his left up to the key's ring (`to`) */
   const carries = (hip = 0, to: THREE.Vector3 | null = null, off = 0) => {
     hugs(m, env, hip - 0.2 * off)
@@ -574,7 +583,7 @@ function ashore(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now
     }
     case 'key': {
       // (his right hand up to it, and off its ring with it)
-      const up = smooth((t - 0.03) / 0.43) * (1 - smooth((t - 0.53) / 0.3)), key = atRing(r, o, par, dt, shade, scene, up)
+      const up = smooth((t - 0.2) / 0.29) * (1 - smooth((t - 0.53) / 0.3)), key = atRing(r, o, par, dt, shade, scene, up)
       ud.holdL = key && t < 0.83 ? overTo(gripAt(m, env, AT_SIDE.right, HOLD_R), key, up) : undefined
       ud.armL = 1
       if (once('taken', 0.49)) { SCOOTER.keyOut = true; keyInHand(r, o, true); keysSound(o.getWorldPosition(AT), 4, 0.4) }
@@ -586,7 +595,7 @@ function ashore(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now
       return
     case 'hang': {
       // (the box over on his right arm, his left up to the ring with it, and back to the box)
-      const off = smooth(t / 0.42) * (1 - smooth((t - 0.52) / 0.28)), key = atRing(r, o, par, dt, shade, scene, off)
+      const off = smooth((t - 0.17) / 0.3) * (1 - smooth((t - 0.52) / 0.28)), key = atRing(r, o, par, dt, shade, scene, off)
       if (once('out', 0.06)) keyInHand(r, o, true)
       if (!m.bare) carries(0, key, key ? off : 0)
       else { ud.holdR = key && t < 0.8 ? overTo(gripAt(m, env, AT_SIDE.left, HOLD_L), key, off) : undefined; ud.armR = 1 }

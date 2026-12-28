@@ -77,11 +77,11 @@ const newHand = (): HandAt => ({ grip: null, k: 1, from: new THREE.Vector3(), at
 
 /** eased from 0 at `a` to 1 at `b`; up from `a` to `b`, held, and down from `c` to `d`; a knock from `at` on, dying away in about `s` */
 const seg = (t: number, a: number, b: number) => smooth((t - a) / (b - a))
-const hump = (t: number, a: number, b: number, c: number, d: number) => seg(t, a, b) * (1 - seg(t, c, d))
-const knock = (t: number, at: number, hz: number, s: number) => (t < at ? 0 : (1 - Math.exp((at - t) * 40)) * Math.exp((-3 * (t - at)) / s) * Math.cos(2 * Math.PI * hz * (t - at)))
+export const hump = (t: number, a: number, b: number, c: number, d: number) => seg(t, a, b) * (1 - seg(t, c, d))
+export const knock = (t: number, at: number, hz: number, s: number) => (t < at ? 0 : (1 - Math.exp((at - t) * 40)) * Math.exp((-3 * (t - at)) / s) * Math.cos(2 * Math.PI * hz * (t - at)))
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
 /** how high in a jump off the ground at `a` and down again at `b`, `high` at the top of it */
-const leap = (t: number, a: number, b: number, high: number) => { const u = (t - a) / (b - a); return u <= 0 || u >= 1 ? 0 : 4 * high * u * (1 - u) }
+export const leap = (t: number, a: number, b: number, high: number) => { const u = (t - a) / (b - a); return u <= 0 || u >= 1 ? 0 : 4 * high * u * (1 - u) }
 /** the short way round, `k` of it */
 const round = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k
 /** turned toward `to` a frame, no faster than anyone in the shop turns (staff/commuteWalk's turnEase) */
