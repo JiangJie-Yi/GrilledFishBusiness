@@ -4,7 +4,7 @@
 import { type Folk, type Going } from '@/game/guests/stepAside'
 import { WALK_LEAN, tillOff } from '@/game/world/doorGround'
 import { payStepRoom } from '@/game/world/payStep'
-import { DOOR_R, backThrough, doorComing, doorTaken, offBeside, roomBeside, roomThrough } from '@/game/world/slideDoor'
+import { DOOR_R, DOOR_THROUGH, backThrough, doorComing, doorTaken, offBeside, roomBeside, roomThrough } from '@/game/world/slideDoor'
 import { type Counter } from '@/shops/grill/bar'
 import { WALL_PAST, type WallKeep, squeezeOf, wallClear } from '@/shops/grill/guestbar/aisle'
 import { frameOf } from '@/shops/grill/guestbar/doorStand'
@@ -42,6 +42,12 @@ export function firstThrough(cs: Counter[], p: { x: number; z: number } | undefi
   if (!p) return false
   const d = frameOf(cs), rx = p.x - d.x, rz = p.z - d.z
   return doorTaken(out, rx * d.az - rz * d.ax, rx * d.ax + rz * d.az, waited)
+}
+/** (item 1999) whether one coming in, where the crowd had them the frame before (nowhere yet: just set out from the street), is on their way up to the door or in through it: not in past the genkan's middle */
+export function upToDoor(cs: Counter[], p: { x: number; z: number } | undefined) {
+  if (!p) return true
+  const d = frameOf(cs), rx = p.x - d.x, rz = p.z - d.z, z = rx * d.ax + rz * d.az
+  return z > -0.4 && z < 3.3 && Math.abs(rx * d.az - rz * d.ax - DOOR_THROUGH.x) < 0.7
 }
 /** whether one of the staff who stops for no one, whose way has them at `p` going (vx, vz), is through the sliding door the other way first (slideDoor's doorComing) */
 export function staffThrough(cs: Counter[], p: { x: number; z: number; vx: number; vz: number } | undefined, out: boolean) {
