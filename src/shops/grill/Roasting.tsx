@@ -169,7 +169,7 @@ import { PIT_SCALE, PIT_TALL, SALT_BOOST, SALT_UP, PIT_GROUND, scorchEarth, Embe
 import { Bar } from './roasting/bar'
 import { BOARD_COOK_AT, COOK_TABLE, CHEF_AT, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
 import { CHEF_TRIP, CHEF_CARRY, toRingPlace, crewPlaces } from './roasting/crew'
-import { ofTrial, takeForTrial, trialFetching, trialsPiece, trialTick } from './roasting/trialKitchen'
+import { ofTrial, takeForTrial, trialFetching, trialsPiece, trialTick, trialToFire } from './roasting/trialKitchen'
 import { TRIAL, trialAt, trialOver } from './kitchen/trial'
 import { dabsInTurn, TRIAL_OFF_AT } from '@/game/kitchen/trialRun'
 import { hurry } from './roasting/rush'
@@ -2799,8 +2799,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const x = TRIAL.now, q = x.how === 'fire' && x.step === 'fire' && TRIAL.key ? pieceByKey(pieces.current, TRIAL.key) : undefined
       if (!q) return
       if (!present(q) || q.trash >= 0 || q.eaten || q.collected) { trialOver('made'); return }
-      if (handsNow() || BOSS_TASTE.at || pieces.current.some((p) => p !== q && present(p) && !p.staged && !p.eaten && p.trash < 0 && !p.collected)) { trialAt('fire', 'hearth'); return }
-      trialAt('fire')
+      if (!trialToFire(!!handsNow() || !!BOSS_TASTE.at || pieces.current.some((p) => p !== q && present(p) && !p.staged && !p.eaten && p.trash < 0 && !p.collected))) return
       const it = findItem(DISHES[0], x.id)
       S.fish = { zh: it?.name ?? nameOf(x.id), ja: it?.ja ?? it?.name ?? nameOf(x.id), en: it?.en ?? it?.name ?? nameOf(x.id) }
       S.on = true; S.phone = false
@@ -2869,6 +2868,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       return
     }
     if (G.step === 'on') {
+      // (item 2028: called off to something else before it was on)
+      if (G.trial && !trialToFire(false)) return
       if (now < OWNER_GRILL.pierceUntil + 300 || CHEF_CARRY.key !== null) return
       // (his fire out: lit first, a handful of charcoal on it, the torch to that (item 1943), and a moment for it to catch)
       if (fire && heatOf() < 0.16) { if ((space !== 'open' || now - G.at > 9000) && !lightIt() && fire.current < 0.25) selfCoal(); return }

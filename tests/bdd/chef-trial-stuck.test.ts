@@ -9,7 +9,7 @@ vi.mock('@/shops/grill/sounds/chewSound', () => ({ tasteHeard: () => {} }))
 const K = await import('@/shops/grill/roasting/trialKitchen')
 const { TRIAL, trialAsk, trialAt } = await import('@/shops/grill/kitchen/trial')
 const { CHEF_TRIP } = await import('@/shops/grill/roasting/crew')
-const { FETCHER, SEEN } = await import('@/shops/grill/bar')
+const { FETCHER, OWNER_OUT, SEEN } = await import('@/shops/grill/bar')
 const { ON_DUTY } = await import('@/game/world/shopState')
 const { BOSS_TASTE } = await import('@/shops/grill/staff/Boss')
 
@@ -77,6 +77,18 @@ feature('二廚試做時任何一步卡住都有退路（第 2028 項）', () =>
     })
     then('他等著，對話裡寫等你用完爐子，不會自己說好吃', () => { expect(TRIAL.now?.step).toBe('fire'); expect(TRIAL.now?.hold).toBe('hearth'); expect(TRIAL.over).toHaveLength(0) })
     and('爐子空了卻一直沒人來烤：兩分半內收尾', () => { trialAt('fire'); expect(goes().s).toBeLessThan(150); expect(TRIAL.over).toHaveLength(1) })
+  })
+  scenario('老闆不在火邊（出門採買、在門口搬貨）', ({ given, then, when, and }) => {
+    given('老闆出門了，請二廚做玉子燒', () => { fresh(); Object.assign(OWNER_OUT, { on: true, by: 'market' }); ask('Tamagoyaki', 'station') })
+    then('沒有人能嚐，先不做，對話裡寫等你回來', () => { expect(goes(undefined, 200).steps).toEqual(['wait owner']); expect(TRIAL.over).toHaveLength(0) })
+    when('他回來了', () => { Object.assign(OWNER_OUT, { on: false, by: null }) })
+    and('就做', () => { goes(); expect(TRIAL.over.map((x) => x.end)).toEqual(['made']) })
+    and('要上火的先備料、串好，在砧板上等他，多久都不會自己說好吃', () => {
+      fresh(); Object.assign(OWNER_OUT, { on: true, by: 'boxes' }); ask('Gindara', 'fire')
+      const go = trip(), at = (t: number) => { go(t); K.takeForTrial(() => true); K.trialsPiece('p1', 'Gindara'); if (TRIAL.now?.step === 'fire') K.trialToFire(false) }
+      expect(goes(at, 600).steps).toEqual(['fetch', 'cut', 'fire', 'fire owner']); expect(TRIAL.over).toHaveLength(0)
+      Object.assign(OWNER_OUT, { on: false, by: null }); goes(at, 1); expect(TRIAL.now?.hold).toBeNull()
+    })
   })
   scenario('料還沒拿到手就開店了', ({ given, then }) => {
     given('他正走去冷凍櫃拿銀鱈', () => { fresh(); ask('Gindara', 'fire'); goes(undefined, 2); expect(TRIAL.now?.step).toBe('fetch') })

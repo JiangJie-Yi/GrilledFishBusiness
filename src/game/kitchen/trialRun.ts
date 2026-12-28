@@ -11,11 +11,13 @@ import { storeOf } from './chefFlow'
 /** what he's at with it, in their order: waiting its turn, fetching what it's made of, cutting it and pushing the rod through, onto the fire, over it, onto its plate, off to the owner with it,
  * who tastes it */
 export type TrialStep = 'wait' | 'fetch' | 'cut' | 'fire' | 'cook' | 'plate' | 'serve' | 'taste'
-/** why it waits: he isn't in (off home, upstairs, his day off), customers in, someone else at the fire (it's got ready meanwhile) */
-export type TrialHold = 'in' | 'shut' | 'hearth'
+/** why it waits: he isn't in (off home, upstairs, his day off), customers in, someone else at the fire (it's got ready meanwhile), the owner who's to grill it or taste it off at something else */
+export type TrialHold = 'in' | 'shut' | 'hearth' | 'owner'
 
-/** whether the first of them can be begun, or why not */
-export const beginHold = (now: { open: boolean; here: boolean }): TrialHold | null => (now.open ? 'shut' : !now.here ? 'in' : null)
+/** whether the first of them can be begun, or why not. `taster`: the owner's away and it goes straight to him (made off the fire: one for the fire's got ready meanwhile) */
+export const beginHold = (now: { open: boolean; here: boolean; taster?: boolean }): TrialHold | null => (now.open ? 'shut' : !now.here ? 'in' : now.taster ? 'owner' : null)
+/** got ready, and only waited with: no time of it goes by */
+export const waitsReady = (hold: TrialHold | null) => hold === 'hearth' || hold === 'owner'
 
 /** how it's made: over the hearth's fire, seen to from its store to the owner's mouth; or off it (fried, boiled, rolled in the pan, a rice ball shaped, a potato left in the ash), by the time it takes */
 export const routeOf = (d: Dish, id: string): 'fire' | 'station' =>

@@ -3,12 +3,13 @@
 import type * as THREE from 'three'
 import { bitten, feelOf, munch, TASTE_S, tasteBites, tasteLift } from '@/game/guests/chew'
 import { LEFT, sideBites } from '@/game/guests/meal'
-import { beginHold, madeMeanwhile, stationAt, stationStep, stationWaits, TRIAL_MOST } from '@/game/kitchen/trialRun'
+import { beginHold, madeMeanwhile, stationAt, stationStep, stationWaits, TRIAL_MOST, waitsReady } from '@/game/kitchen/trialRun'
 import { storeOf } from '@/game/kitchen/chefFlow'
 import { stationOf } from '@/game/kitchen/station'
+import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { ON_DUTY, SHOP } from '@/game/world/shopState'
 import { minutesNow } from '@/ui/kit/clockStore'
-import { FETCHER, HELPER_OUT, LAY, PLATER_OUT, seenLately, SELF_GRILL } from '@/shops/grill/bar'
+import { FETCHER, HELPER_OUT, HOME_VISIT, LAY, OWNER_OUT, PLATER_OUT, seenLately, SELF_GRILL } from '@/shops/grill/bar'
 import { TRIAL, trialAt, trialBack, trialNext, trialOver, trialsMade, trialWaits } from '@/shops/grill/kitchen/trial'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { tasteHeard } from '@/shops/grill/sounds/chewSound'
@@ -18,6 +19,17 @@ import { CHEF_AT, toBar } from './kitchen'
 
 /** he's in, on his feet at his board */
 export const cookHere = () => seenLately(CHEF_TRIP.seenAt) && !SHOP.leaving && ON_DUTY.in.has(FETCHER.id ?? '')
+/** the owner's not to be had for it: off on a job of his (out to the market, carrying the boxes in), abed, or up with those upstairs */
+export const ownerOff = () => OWNER_OUT.on || BOSS_BODY.bed !== 'off' || HOME_VISIT.on
+/**
+ * It's ready at the board: whether he begins on it over the fire (`used`, somebody else is at it). Begun on with him out at the door it lay there two minutes with nobody by the fire, and was then
+ * called made and tasted
+ */
+export function trialToFire(used: boolean) {
+  const hold = ownerOff() ? 'owner' : used ? 'hearth' : null
+  trialAt('fire', hold)
+  return hold === null
+}
 /** he's off for it, or at the board with it */
 export const trialFetching = () => { const x = TRIAL.now; return x?.how === 'fire' && (x.step === 'fetch' || x.step === 'cut') }
 
@@ -56,7 +68,7 @@ export function trialTick(dt: number, open: boolean) {
   // (the doors open: the one he's on, in the kitchen's way now, finished off, or, nothing taken for it yet, back in the line with the rest, for once it's shut)
   if (open) { if (R.taken) trialOver('made'); else trialBack('shut'); trialWaits('shut'); return }
   if (!R.now) {
-    const hold = beginHold({ open, here })
+    const hold = beginHold({ open, here, taster: R.line[0]?.how === 'station' && ownerOff() })
     trialWaits(hold)
     // (not in the middle of something else of his (the counter being set out: said to be off for the cod all that while, he wasn't), nor with the last still over the fire)
     if (hold || SELF_GRILL.on || CHEF_TRIP.phase !== 'idle' || (R.line[0]?.how === 'fire' && FETCHER.busy) || TORCH.who === 'second' || PLATER_OUT.id === FETCHER.id || HELPER_OUT.id === FETCHER.id) return
@@ -69,8 +81,8 @@ export function trialTick(dt: number, open: boolean) {
     return
   }
   const x = R.now
-  // (got ready, the fire somebody else's: his turn's waited for, however long they're at it)
-  if (x.hold !== 'hearth') R.t += dt
+  // (got ready, the fire somebody else's, or the owner off at something: waited for, however long they're at it)
+  if (!waitsReady(x.hold)) R.t += dt
   if (R.t > TRIAL_MOST) { trialOver(R.taken || (R.take?.(x) ?? true) ? 'made' : 'short'); return }
   if (x.how === 'station') {
     // (at its station with somebody at it: told from there (tryAtStation); they've gone off from it, done as it is)
@@ -135,7 +147,7 @@ export function ownerTastes(dt: number, from?: THREE.Vector3): boolean {
     return false
   }
   if (!x || !B.brought) return true
-  if (!B.arrived || !B.at) { waited += dt; if (waited < TURNS_S && B.at) return false; tasted(); trialOver('made'); return true }
+  if (!B.arrived || !B.at || ownerOff()) { waited += dt; if (waited < TURNS_S && B.at) return false; tasted(); trialOver('made'); return true }
   const was = tasteBites(ate)
   ate = Math.min(1, ate + dt / TASTE_S)
   B.lift = tasteLift(ate)

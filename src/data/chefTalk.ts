@@ -40,10 +40,13 @@ export const WHY: Record<Lang, (say: string, food: string, k: string, salty: boo
 /** (item 2028) what he's at with a dish he's been asked for, on the talk's line of it (game/kitchen/trialRun): `food`, what it's made of; `rod`, it goes on a skewer */
 export const TRIAL_WORDS: Record<Lang, (at: { step: string; hold: string | null }, dish: string, food: string, rod: boolean) => string> = {
   zh: ({ step, hold }, dish, food, rod) => (hold === 'in' ? `${dish}：上班就做` : hold === 'shut' ? `${dish}：收店後做` : hold === 'hearth' ? (rod ? '串好了，等你用完爐子' : '備好料了，等你用完爐子')
+    : hold === 'owner' ? (step === 'wait' ? `${dish}：等你回來就做` : rod ? '串好了，等你回來上火' : '備好料了，等你回來上火')
     : ({ wait: `${dish}：排下一道`, fetch: `去拿${food}`, cut: rod ? `${food}切好、串起來` : `處理${food}`, fire: rod ? '串好了，上火' : '備好了，上火', cook: '調味、顧火候', plate: '裝盤', serve: '端過去給你', taste: '請你嚐一口' } as Record<string, string>)[step] ?? dish),
   ja: ({ step, hold }, dish, food, rod) => (hold === 'in' ? `${dish}：出勤したら作ります` : hold === 'shut' ? `${dish}：閉店後に作ります` : hold === 'hearth' ? `${rod ? '串打ち完了' : '仕込み完了'}、火が空くのを待っています`
+    : hold === 'owner' ? (step === 'wait' ? `${dish}：お戻りになったら作ります` : `${rod ? '串打ち完了' : '仕込み完了'}、お戻りを待っています`)
     : ({ wait: `${dish}：この次に作ります`, fetch: `${food}を取りに行きます`, cut: rod ? `${food}を切って串打ち` : `${food}を仕込み中`, fire: rod ? '串打ち完了、火にかけます' : '仕込み完了、火にかけます', cook: '味付けと火加減', plate: '盛り付け', serve: 'お持ちします', taste: '味見をどうぞ' } as Record<string, string>)[step] ?? dish),
   en: ({ step, hold }, dish, food, rod) => (hold === 'in' ? `${dish}: once I’m in` : hold === 'shut' ? `${dish}: after we shut` : hold === 'hearth' ? `${rod ? 'Skewered' : 'Prepped'}, waiting for the fire`
+    : hold === 'owner' ? (step === 'wait' ? `${dish}: once you’re back` : `${rod ? 'Skewered' : 'Prepped'}, waiting for you`)
     : ({ wait: `${dish}: next up`, fetch: `Fetching: ${food}`, cut: rod ? `Cutting and skewering: ${food}` : `Prepping: ${food}`, fire: rod ? 'Skewered, onto the fire' : 'Prepped, onto the fire', cook: 'Seasoning, minding the fire', plate: 'Plating up', serve: 'Bringing it over', taste: 'Have a taste' } as Record<string, string>)[step] ?? dish),
 }
 
