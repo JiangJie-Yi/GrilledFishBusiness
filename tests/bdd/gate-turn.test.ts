@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { GATE_TURN, crossingAhead, gateGo, gateTurn, gatesGo, waitingAt, type Crossing, type GateLine } from '@/game/staff/gateTurn'
+import { GATE_TURN, crossingAhead, gateGo, gateStood, gateTurn, gatesGo, waitingAt, type Crossing, type GateLine } from '@/game/staff/gateTurn'
 
 // (item 1459: those walking through one of the bar's gates, on one line square through it: each one's place in metres from the gate's line,
 // more than nothing on the kitchen's side; a frame a sixtieth of a second; at the servers' pace, 4.2 m a game second (SERVER_SPEED's 2.1 of
@@ -77,6 +77,18 @@ feature('吧台閘門一次過一個方向', () => {
     and('門還是停著的人的（等的人沒有搶走）', (w) => { expect(w.t.by.has('stuck')).toBe(true); expect(w.t.by.has('other')).toBe(false) })
   })
 
+  scenario('抱著貨的人站在門口讓路（第 2029 項）：兩邊的人都等他走開，不是等四秒就從他身上走過去', ({ given, when, then, and }) => {
+    given('他站在門口外面，廚房裡一位要出來、外面一位要進去', (w) => { w.t = gateTurn(); w.now = 0 })
+    when('他站了八秒', (w) => {
+      w.let = 0
+      for (; w.now < 8; w.now += FRAME) { gateStood(w.t, 'porter', 0.75, w.now); if (gateGo(w.t, 'server', 1.4, 1, w.now, FRAME)) w.let++; if (gateGo(w.t, 'cashier', 1.4, -1, w.now, FRAME)) w.let++ }
+    })
+    then('這八秒沒有人過去', (w) => { expect(w.let).toBe(0) })
+    and('他走開半秒後，先等的先過，另一位接著等', (w) => {
+      w.now += GATE_TURN.stale + 0.05
+      expect([gateGo(w.t, 'server', 1.4, 1, w.now, FRAME), gateGo(w.t, 'cashier', 1.4, -1, w.now, FRAME)]).toEqual([true, false])
+    })
+  })
   scenario('佔著門的人走開了（換了路、看不見了）：門很快空出來，不會一直被占', ({ given, when, then, and }) => {
     given('外場拿了門，之後就沒再問（改走別條路）', (w) => { w.t = gateTurn(); gateGo(w.t, 'server', 0.5, 1, 0, FRAME) })
     when(`過了 ${GATE_TURN.stale} 秒多，收銀員從對面走到門外`, (w) => { w.go = gateGo(w.t, 'cashier', 0.8, -1, GATE_TURN.stale + 0.1, FRAME) })

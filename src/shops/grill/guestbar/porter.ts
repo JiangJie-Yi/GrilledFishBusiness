@@ -8,6 +8,7 @@ import type { Lang } from '@/data/i18n'
 import type { BoxKind } from '@/game/stock/deliveries'
 import { nextStack, SIGN_WAIT, whoCarries, whoSigns, type Porter } from '@/game/stock/doorStack'
 import { smooth } from '@/game/stock/vanRun'
+import { GATE_TURNS, gateStood } from '@/game/staff/gateTurn'
 import { ON_WAY, SHOP, STAFF_TALK } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { CARRIED, STORE_PASS, STORE_STATE } from '@/shops/grill/bar'
@@ -42,6 +43,8 @@ const LET_BY = { x: 0.66, z: 2.2, i: 7.6 } as const, INSIDE_Z = 1.76, OUT_Z = 2.
 /** ... and where one just out of the kitchen lets one coming in with his arms full by, who may be to stand there himself: a body's width back, in the mouth of the bar's gate (item 2029: with three of
  * them at it, two stood on the one spot) */
 const GATE_MOUTH = { x: 0.34, z: 2.26 } as const
+/** ... LET_BY's in the way out of that gate: from how near it, on his way to stand there, and how far on from it again it's his (the floor's units); how far short of the gate's line he's stood (m) */
+const IN_MOUTH = { near: 0.7, off: 0.25, to: 0.75 } as const
 /** out on the steps (the floor's z), the ground before the stacks somebody's yet: to one side of them, the way in and whoever signs left room, till it's his */
 const OFF = { from: 4.1, x: 1.32, z: 5.12, next: 0.44 } as const
 /** the owner on his way out to them, how far short of IN_BY (the floor's units) he's by the bar's gate, clear of whoever goes by there; and from how far the stock keeper lets him out before him */
@@ -247,6 +250,8 @@ function atDoors(T: PortTrip, w: Way, o: THREE.Object3D, now: number) {
     if ((q.v > 0.05 || workingDoor(T.front)) && q.d > a - (outward ? 1.9 : 1.1) && q.d < b + 1.1) ON_WAY.door = now
     if (q.d > a - 0.9 && q.d < b + 0.1) DOOR_BOUND.add(o); else DOOR_BOUND.delete(o)
   } else DOOR_BOUND.delete(o)
+  // (item 2029: by the counter's end, for somebody to be by: nobody out through the bar's gate into him meanwhile, item 1459's turns)
+  if (T.phase === 'walk' && q && (T.did.has('by') || T.ks[1] === LET_BY.i) && q.d < q.at[1] + IN_MOUTH.off && Math.hypot(T.at.x - LET_BY.x, T.at.z - LET_BY.z) < IN_MOUTH.near) gateStood(GATE_TURNS[0], T.id, IN_MOUTH.to, now / 1000)
   // (nor while he's stood in its mouth, or by it with a stack in his arms, whatever he's waiting for: they'd walk up into him)
   if (T.at.x > MOUTH.x && T.at.z > MOUTH.z[0] && T.at.z < MOUTH.z[1]) VAN_NOW.turnAt = now
   const z = T.at.z, far = z < w.pts[w.lane].z - 0.03

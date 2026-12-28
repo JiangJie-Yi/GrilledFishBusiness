@@ -13,6 +13,7 @@ import { boxBegin, boxesDue, boxesTo, boxStep, boxWaits, PART_PORT, partHands } 
 import { carrying, newPort, portAsHeComes, portStep, portWanted, roomOut, type PortTrip } from '@/shops/grill/guestbar/porter'
 import { ownerMayGo } from '@/shops/grill/guestbar/ownerThrough'
 import { AISLE } from '@/shops/grill/guestbar/aisleTurn'
+import { GATE_TURNS, gateGo, gatesLeft } from '@/game/staff/gateTurn'
 import { narrowGo, narrowStand, NARROW_TURNS } from '@/game/staff/narrowTurn'
 import { LANTERN_WALKER, STONE_CANDLE } from '@/shops/grill/guestbar/candleParts'
 import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
@@ -74,7 +75,7 @@ const HANDS = (t: number, stock: boolean, owner: boolean, part = false) => {
   ON_ORDER.seenAt = t; DOOR.stock = { in: stock, free: true, rest: false }; DOOR.stockAt = t; DOOR.ownerFree = owner; DOOR.ownerAt = t; DOOR.part = { in: part, free: part }; DOOR.partAt = t
 }
 
-type Run = { near: number; at: string; left: number; seconds: number; inside: number; signedBy: string | undefined; open: number }
+type Run = { near: number; at: string; left: number; seconds: number; inside: number; signedBy: string | undefined; met: number; stands: number; open: number }
 /** those of them at it from the first, a second lot to be signed for as they carry the first in; how near any two ever came to each other, and how it ended (item 2029: `part`, a part-timer; `after`,
  * the stock keeper in only so many seconds later; `open`, the doors open) */
 function runIt(who: readonly Porter[], { after = 0, open = false }: { after?: number; open?: boolean } = {}): Run {
@@ -82,7 +83,7 @@ function runIt(who: readonly Porter[], { after = 0, open = false }: { after?: nu
   return inTheShop(all, ({ at: clock, frame, put }) => {
     put(all[0]); signBy(1, 'driver')
     const trips: Partial<Record<Porter, PortTrip>> = {}, figure = { owner: new THREE.Group(), stock: new THREE.Group(), part: new THREE.Group() }
-    let near = 9, at = '', inside = 0, down = false, signedBy: string | undefined, seconds = 0
+    let near = 9, at = '', inside = 0, down = false, signedBy: string | undefined, seconds = 0, met = 0, stood = 0, stands = 0
     SHOP.open = open
     for (let i = 0; i < 60 * 150; i++) {
       const t = clock(1000 / 60); seconds += 1 / 60
@@ -108,11 +109,13 @@ function runIt(who: readonly Porter[], { after = 0, open = false }: { after?: nu
         if (d < near) { near = d; at = `${a.who} ${a.phase}>${a.aim} (${a.at.x.toFixed(2)}, ${a.at.z.toFixed(2)}) / ${b.who} ${b.phase}>${b.aim} (${b.at.x.toFixed(2)}, ${b.at.z.toFixed(2)})` }
         if (a.load?.up && b.load?.up && a.at.z < 1.6 && b.at.z < 1.6) inside++
       }
+      // (item 2029: a server in the kitchen all the while, a step from coming out by the bar's gate: how often she'd have walked into one stood in its mouth, and the longest any of them was)
+      if (all3.some((a) => Math.hypot(a.at.x - 0.66, a.at.z - 2.2) < 0.12)) { stood += 1 / 60; stands = Math.max(stands, stood); if (gateGo(GATE_TURNS[0], 'a-server', 1.4, 1, t / 1000, 1 / 60)) met++ } else { stood = 0; gatesLeft(GATE_TURNS, 'a-server') }
       drawDoor(1 / 60, null)
       if (!ON_ORDER.orders.list.length && !all3.length && !DOOR.floor.length) break
     }
     for (let i = 0; i < 60; i++) clock(1000 / 60)
-    return { near, at, left: ON_ORDER.orders.list.length + DOOR.held.size + DOOR.floor.length, seconds, inside, signedBy, open: LIVE.front.leaf.k }
+    return { near, at, left: ON_ORDER.orders.list.length + DOOR.held.size + DOOR.floor.length, seconds, inside, signedBy, met, stands, open: LIVE.front.leaf.k }
   })
 }
 const pathLen = (way: THREE.Vector3[]) => way.slice(1).reduce((s, p, i) => s + p.distanceTo(way[i]), 0)
@@ -290,6 +293,12 @@ feature('一起把門口的貨搬進倉庫（第 1999 項）', () => {
     when('從頭搬五疊', (w) => { w.runs = [runIt(['part'], { open: true }), runIt(['part', 'owner'])] })
     then('全部進倉庫，沒有人從另一個人身上走過去', (w) => { for (const r of w.runs as Run[]) { expect(r.left).toBe(0); expect(r.inside).toBe(0); expect(r.near, r.at).toBeGreaterThan(BODY) } })
     and('一個人也在兩分鐘的時鐘裡搬完', (w) => { expect((w.runs as Run[])[0].seconds).toBeLessThan(110) })
+  })
+  scenario('抱著貨站在櫃檯邊讓路的人，正好在吧台的門口：廚房裡的人等他走開才出來（第 2029 項）', ({ when, then, and }) => {
+    when('兩個人一起搬，廚房裡一直有一位外場要出來', (w) => { w.runs = [runIt(['stock', 'part'], { open: true }), runIt(['stock', 'part']), runIt(['owner', 'stock']), runIt(['part', 'owner'])] })
+    then('真的有人站在那裡讓過', (w) => { expect(Math.max(...w.runs.map((r: Run) => r.stands))).toBeGreaterThan(0.5) })
+    and('外場沒有一次從他身上走過去', (w) => { for (const r of w.runs as Run[]) expect(r.met, `stood ${r.stands.toFixed(1)} s`).toBe(0) })
+    and('等的時間不長', (w) => { for (const r of w.runs as Run[]) expect(r.stands).toBeLessThan(12) })
   })
   scenario('他從吧台的門走出來搬，搬完走回自己的位置', ({ when, then, and, but }) => {
     type Turn = ReturnType<typeof fromTheFloor>
