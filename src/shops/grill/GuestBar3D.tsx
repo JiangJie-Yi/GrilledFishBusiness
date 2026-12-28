@@ -1293,8 +1293,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const st = seats[n]
     return st.aisle.clone().lerp(st.stool, BESIDE_IN).addScaledVector(st.along, besideAlong[n] ?? BESIDE_LEAST)
   }
-  /** (item 2012) each of those, for who's stood at one */
-  const besideSpots = useMemo(() => seats.map((_, n) => besideSeat(n)), [seats, besideAlong])
   /** the place on the aisle square behind where a server stands beside a customer: in from there, straight (from the customer's own place
    * on the aisle, the way in went past the side of their stool) */
   const aisleBeside = (n: number) => seats[n].aisle.clone().addScaledVector(seats[n].along, besideAlong[n] ?? BESIDE_LEAST)

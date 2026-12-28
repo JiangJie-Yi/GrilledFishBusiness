@@ -4,7 +4,7 @@
 import { useGLTF } from '@react-three/drei'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { FZ_TAKE, freezerGrabS, freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, freezerTakeS } from '@/game/kitchen/freezerTake'
+import { FZ_TAKE, freezerGrabS, freezerGripUp, freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, freezerTakeS } from '@/game/kitchen/freezerTake'
 import { AT_THE_FREEZER } from '@/game/staff/shortArm'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { BOSS_BED, CAT_FEED, CAT_MEAL } from '@/shops/grill/bar'
@@ -74,7 +74,7 @@ export function fishHands(b: Take, o: THREE.Object3D, scene: THREE.Object3D, ste
       b.right = freezerGrip(lid, 0, A).sub(freezerWay(lid, 2, false, REACH_HAND)).dot(R) > 0
     }
     if (up !== null && k >= FZ_TAKE.grip) { FREEZER_HELD.up = up; FREEZER_HELD.at = performance.now() }
-    if (up !== null) freezerGrip(lid, up, LID_HAND); else freezerWay(lid, freezerReachAt(k, true), true, LID_HAND)
+    if (up !== null) freezerGrip(lid, freezerGripUp(up), LID_HAND); else freezerWay(lid, freezerReachAt(k, true), true, LID_HAND)
     freezerWay(lid, freezerReachAt(k, b.up), false, REACH_HAND)
     const right = b.right !== false, inn = freezerHoldAt(k, b.up), off = freezerLidHandAt(k, b.up)
     if (inn > 0) REACH_HAND.lerp(carryAt(o, right ? -1 : 1, A), inn)
