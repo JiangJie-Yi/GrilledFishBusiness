@@ -323,6 +323,8 @@ export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo
   'skSinkGo', 'skWash', 'skHolderGo', 'skPut', 'tillGo', 'tillAt', 'sweepGo', 'sweepLook', 'sweep', 'wipeFloor', 'prepGo', 'prepWipe', 'prepPass', 'prepLay', 'closeGo', 'closeTake',
   // (item 1693: both hands on a stool, putting it away)
   'stoolGo', 'stoolPush',
+  // (item 2023: over to a customer kept waiting, both hands together before them as they bow)
+  'sorryGo', 'sorryAt',
   // (item 1304: to the sweeping things in the stock room and back with them)
   'kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitHold', 'kitDump', 'kitPut',
   // (item 1820: and with the mop: stood back in its bucket, their tray was in their hands at once, 17 cm in the cartons as they turned to go, and their
