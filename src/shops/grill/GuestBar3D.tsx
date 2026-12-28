@@ -141,7 +141,7 @@ import { pairChatFrame, pairLines } from './guestbar/pairChat'
 import { PILE_LINE, bossCleans, pileLeft, staffSink } from '@/game/service/sinkPile'
 import { BEAT_S, OFF_PAIR, TAKE_OPEN, TAKE_PAIR, itemAt, offHand, offOver, offS, takeS, takenAt, type LoadBeat } from '@/game/service/washerLoad'
 import { DISH_SOAP } from '@/game/stock/household'
-import { BAR_EDGE, DRYER_KINDS, IN_USE, DISH_PUMP, squeezeSoap } from './bar'
+import { BAR_EDGE, DRYER_KINDS, IN_USE, DISH_PUMP, SEAT_PITCH, squeezeSoap } from './bar'
 import { DOOR_BAR, LOAD_OVER, LOAD_V, WASHER_SHIFT, washRuns } from './guestbar/service'
 import { HAND_WASH_LINES, SOAP_S, SPONGE_S, STAFF_PACE, TAP_OFF_S, beatLength, pumpSoap, staffStops, handClean, handSays, handStops, scrubbed, washBeat, washPlateS, type HandAt } from '@/game/service/handWash'
 import { POUR_TOTAL, SAKE_SET_S, SAKE_UP_S, STREAM_FROM, STREAM_TO, pourBeat, pouredBy, streaming } from '@/game/kitchen/sakePour'
@@ -159,9 +159,10 @@ import { ServeCounter } from '@/shops/grill/kitchen/ServeCounter'
 import { PathVias, PathZones } from '@/shops/grill/editor/PathZone'
 import { StaffFigure, TRAY_AT as HELD_AT, OBON_AT, OBON_HAND_Y, HUG_SIDE, TRAY_FLOOR, TRAY_FOOT, SWEEP_TIP, ownerSweepPose, CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
 import { COOK_TABLE } from './roasting/kitchen'
+import { TRAY_WOOD } from './roasting/common'
 import { NEAR_UP, SHIKI_MAT, SHIKI_W, SHIKI_D, SHIKI_Z, SHIKI_ALONG, crumpleTurn, matsLeft, pressOf, printOf, sheetGeometry, stackGeometry, takeMat, tellSheet } from './roasting/placemats'
 import { DISHES_ASIDE } from './guestbar/dishAside'
-import { BOWL_ACROSS, CLEAR_MOST, OBON_OUT, bowlWithPlate, bowlsGoWith, carriedBy, clearLay, clearLoad, roomFor, homeBowlSpot, homeRengeSpot, obonDown, offObon, obonOffTable, pairSpot, pairSpots, PAIR_SIDE, plateSpot, setSpot, withDish, type ClearLay, type OnObon } from '@/game/service/obon'
+import { BOWL_ACROSS, CLEAR_MOST, OBON_OUT, bowlWithPlate, bowlsGoWith, carriedBy, clearLay, clearLoad, roomFor, homeBowlSpot, homeRengeSpot, besideWhich, BOARD, boardAt, obonBeside, offObon, obonOffTable, pairSpot, pairSpots, PAIR_SIDE, plateSpot, setSpot, withDish, type ClearLay, type OnObon } from '@/game/service/obon'
 import { paperAt, paperLen, paperStackDelta, paperStart, paperWhere, paperWipe } from '@/game/service/barPaper'
 import { BAR_APART, CLEAR_BEAT, CLEAR_LEN, CLOTH_IN, DISH_BACK, DISH_OFF, HAND_UP, MAT_AT, PAIR_BY, PAIR_FROM, PASS, PUT, SQUARE_BACK, STRIP, clearAt, clearSkip, clearStart, clearWay, clothInHand, crumpleAt, dishAway, handLow,
   holdBehind, newClothAt, newCrumple, pairOut, paperOff, passHand, passNext, passSpeed, passStart, passStroke, putAt, putOver, putUp, roundUp, sidePace, slowIn, slowOut,
@@ -1297,8 +1298,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const st = seats[n]
     return st.aisle.clone().lerp(st.stool, BESIDE_IN).addScaledVector(st.along, besideAlong[n] ?? BESIDE_LEAST)
   }
-  /** (item 2012) each of those, for who's stood at one */
-  const besideSpots = useMemo(() => seats.map((_, n) => besideSeat(n)), [seats, besideAlong])
   /** the place on the aisle square behind where a server stands beside a customer: in from there, straight (from the customer's own place
    * on the aisle, the way in went past the side of their stool) */
   const aisleBeside = (n: number) => seats[n].aisle.clone().addScaledVector(seats[n].along, besideAlong[n] ?? BESIDE_LEAST)
@@ -1448,21 +1447,19 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const passable = (s: number) => SHIKI.away.has(s) && !SEAT_PULL.has(s)
   /** where they begin at a place going along the bar wiping it, `dir` along it: a little before its middle */
   const wipeSpot = (n: number, dir: number) => squareAt(n).addScaledVector(seats[n].along, -dir * PASS.lead)
-  /** where their tray goes down on the bar as they clear a place: between it and the next (besideAlong's side), or on its other side with
-   * another's there already; which way along the bar that is from the place's middle */
-  // (item 1420: the oblong tray, 38 by 28: half way between this place's paper and the next one's, in the gap where it fits, else before the
-  // papers, a few centimetres of it out over the counter's edge (every place's since item 1965: 15 cm between their papers); game/service/obon's
-  // obonDown. The round one went 0.2 in from the place's middle line, beside it)
-  // (item 2012: `by`: laying a place, right before them as they stand in between it and the next)
-  const putFor = (wi: number, n: number, by = false): { seat: number; side: 1 | -1; at: THREE.Vector3; by: boolean; stand?: THREE.Vector3 } => {
-    const st = seats[n], c = st.counter, edge = COUNTER_EDGE[c] ?? COUNTER_EDGE[0]
+  /** where their tray goes as they clear a place, or lay it (`by`: their left hand's kept on it then, so on their left): beside them, in the gap to the next stool; which way along the bar that is from the
+   * place's middle */
+  // (item 2012: on a board drawn out of the counter's edge (game/service/obon's obonBeside). It was put down on the bar between two places' papers (item 1420), or in before a place being laid: where the
+  // sauces' trays and what's drunk are now)
+  const putFor = (wi: number, n: number, by = false): { seat: number; side: 1 | -1; at: THREE.Vector3; by: boolean } => {
+    const st = seats[n], edge = COUNTER_EDGE[st.counter] ?? COUNTER_EDGE[0], pitch = (side: 1 | -1) => (side > 0 ? pitchOf[n].plus : pitchOf[n].minus)
     const spot = (side: 1 | -1) => {
-      const d = obonDown(side, side > 0 ? pitchOf[n].plus : pitchOf[n].minus, edge, PAPER_SPAN, PAPER_NEAR)
-      return st.mid.clone().addScaledVector(st.along, d.along).addScaledVector(st.lay, d.lay).setY(top)
+      const d = obonBeside(side, pitch(side), edge, SEAT_PITCH)
+      return st.mid.clone().addScaledVector(st.along, d.along).addScaledVector(st.lay, d.lay).setY(top - BOARD.down)
     }
-    let side: 1 | -1 = (besideAlong[n] ?? BESIDE_LEAST) >= 0 ? 1 : -1, at = spot(side)
-    if (!by && waiters.current.some((x, i) => i !== wi && x.put && x.put.at.distanceTo(at) < OBON_OUT.w + 0.01)) { side = side > 0 ? -1 : 1; at = spot(side) }
-    return { seat: n, side, at, by }
+    const first: 1 | -1 = by ? (barRight(n) > 0 ? -1 : 1) : (besideAlong[n] ?? BESIDE_LEAST) >= 0 ? 1 : -1
+    const side = besideWhich(first, (s) => pitch(s) === null, (s) => seats[n + s]?.counter === st.counter && satAt(n + s), (s) => waiters.current.some((x, i) => i !== wi && x.put && x.put.at.distanceTo(spot(s)) < OBON_OUT.w))
+    return { seat: n, side, at: spot(side), by }
   }
   /** whether a place is still being cleared, for a customer sent to it: what was left on it there yet, a server on it or on their way, or their
    * tray still by it */
@@ -2847,8 +2844,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     pass?: { dir: 1 | -1; v: number; t: number; done: number; next: number; more?: boolean }
     /** (item 1406) clearing: where their tray's put down on the bar beside the place, which way along it from its middle; the place it was by
      * before that, while it's still up over the bar from there; how far up over the bar's top it's lifted (0..1) */
-    /** (item 2012: `by`: from in between it and the next, laying it) */
-    put?: { seat: number; side: 1 | -1; at: THREE.Vector3; by?: boolean; stand?: THREE.Vector3 }; putWas?: number; putUp?: number
+    /** (item 2012: `by`: laying it) */
+    put?: { seat: number; side: 1 | -1; at: THREE.Vector3; by?: boolean }; putWas?: number; putUp?: number
     /** (item 1406) where the tray is from them then (the bar's units: to their +x, before them); none, held before them as it is */
     trayOff?: [number, number]
     /** (item 1420) and how far it's turned from the way they face as it's put down there: square to the counter (radians) */
@@ -5445,7 +5442,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (Math.abs(f) > 0.5 && Math.abs(dx * c.lay.x + dz * c.lay.z + aisleOf(c)) < BAR_LANE) {
         const ws = waiters.current
         for (let i = 0; i < ws.length; i++) {
-          const x = ws[i], n = AT_SQUARE.has(x.phase) || INTO_SQUARE.has(x.phase) ? x.seat : x.put && !x.put.by ? x.put.seat : -1
+          const x = ws[i], n = AT_SQUARE.has(x.phase) || INTO_SQUARE.has(x.phase) ? x.seat : x.put ? x.put.seat : -1
           // (at the bar, or a step from it on their way in to it or out)
           if (key === -1 - i || n < 0 || seats[n]?.counter !== 0 || (!AT_SQUARE.has(x.phase) && offSquare(x.pos, n) > BAR_STEP)) continue
           if (staff && narrowWaiting(NARROW_TURNS, crewAt(i)?.id ?? WAITER_KEYS[i] ?? 'waiter')) continue
@@ -7039,6 +7036,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * whether one's in hand, or a stack on it, this frame */
   const heldPapers = useRef<THREE.InstancedMesh | null>(null)
   const paperStacks = useRef<THREE.InstancedMesh | null>(null)
+  /** (item 2012) the boards their trays stand on, drawn out of the counter's edge, one for each server; which of them are out */
+  const trayBoards = useRef<THREE.InstancedMesh | null>(null), boardsOut = useRef<boolean[]>([])
   const heldLinger = useRef<number[]>([])
   /** (item 1237) whether the shop was open, or its night's leaving on, last frame (as both are over, the bar's left bare) */
   const shikiOn = useRef(false)
@@ -15233,7 +15232,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (w.phase === 'setLoad' && w.t >= setLoadS(loadKinds(w))) {
         const n = w.setOrder?.[0] ?? -1
         if (n < 0) { w.setOrder = undefined; go(kitchenRoute(home.at, w.pos), 'back') }
-        else { w.seat = n; go(outWay(wi, w.pos, n), 'setTo') }
+        else { w.seat = n; go(upToBar(outWay(wi, w.pos, n), n), 'setTo') }
       }
       // (at a place: turned to it, what of it's on the tray (the top of each kind) set one after another)
       else if (w.phase === 'setTo') walk(() => {
@@ -15252,14 +15251,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           w.setOrder?.shift()
           const n = w.setOrder?.[0] ?? -1
           w.setSteps = undefined
-          if (n >= 0) { w.seat = n; go(seatToSeat(w.pos, s, n), 'setTo') }
+          if (n >= 0) { w.seat = n; go(upToBar(seatToSeat(w.pos, s, n), n), 'setTo') }
           else {
             // (the round done; a pair left on the tray (none should be) back in the cabinets' drawers, not lost)
             const left = w.trayPairs?.length ?? 0
             if (left) { WARE.cab = addWares(WARE.cab, { ...noWares(), chops: left }); WARE.ver++ }
             w.seat = -1
             w.setOrder = undefined; w.trayRests = undefined; w.trayDishes = undefined; w.trayPairs = undefined; w.setFrom = undefined
-            go(backPath(wi, s), 'back')
+            go(upToBar(backPath(wi, s), s, w.pos), 'back')
           }
         }
       }
@@ -15552,12 +15551,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const cur = w.look ?? w.yaw, want = w.yaw + passTurn(waiterObjs.current[wi]), turned = step * rushPace(SHOP_BUSY.value)
         w.look = storeLane && inStore(w.pos) >= 0 ? turnClear(cur, want, storeLane.stock, turned) : turnSmooth(cur, want, turned)
       }
-      // (item 1406: clearing a place, their tray put down on the bar beside it as they come up to it and taken up again as they leave: lifted over
-      // its top before it's near its edge, out to its spot over the last of the way (barWipe's PUT, by how far they are from where they stand).
+      // (item 1406: clearing a place, their tray put down beside it as they come up to it and taken up again as they leave: up to where it goes
+      // before it's near, out to its spot over the last of the way (barWipe's PUT, by how far they are from where they stand).
       // It was put by as they cleared it, what was on it in the air before them)
       {
-        // (item 2012: and laying a place in the getting ready, stood in between it and the next: held before them they were through it, bent over to the place for each thing off it)
-        const laying = w.phase === 'setTo' || w.phase === 'setPut', by = laying || !!w.put?.by, offIt = (n: number) => { if (!by) return offSquare(w.pos, n); const s = w.put?.seat === n && w.put.stand ? w.put.stand : besideSpots[n]; return Math.hypot(w.pos.x - s.x, w.pos.z - s.z) }
+        // (item 2012: and laying a place in the getting ready, stood square behind it as to clear it: held before them they were through it, bent over to the place for each thing off it)
+        const laying = w.phase === 'setTo' || w.phase === 'setPut', offIt = (n: number) => offSquare(w.pos, n)
         const clearing = laying || w.phase === 'clearGo' || w.phase === 'clearTake'
         if (!clearing && w.phase !== 'clearBack' && w.phase !== 'tossGo' && !(w.put?.by && w.phase === 'back')) { w.put = undefined; w.putWas = undefined }
         if (w.put && (!clearing || w.put.seat !== w.seat) && offIt(w.put.seat) >= PUT.upFrom) w.put = undefined
@@ -15565,17 +15564,27 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (clearing && w.seat >= 0 && w.put?.seat !== w.seat && offIt(w.seat) < PUT.upFrom && (!w.put || offIt(w.put.seat) >= PUT.from)) {
           w.putWas = w.put?.seat
           w.put = putFor(wi, w.seat, laying)
-          // (where they'll be stood, their way's end: drawn in by the cats' stand and the like, not just the spot beside the place)
-          if (laying) w.put.stand = w.phase === 'setTo' && w.path.length ? w.path[w.path.length - 1].clone() : w.pos.clone()
         }
         const yaw = w.look ?? w.yaw, dx = w.put ? w.put.at.x - w.pos.x : 0, dz = w.put ? w.put.at.z - w.pos.z : 0
         const rx = dx * Math.cos(yaw) - dz * Math.sin(yaw), fz = dx * Math.sin(yaw) + dz * Math.cos(yaw)
         const d = w.put ? offIt(w.put.seat) : Infinity, k = w.put ? putAt(d) * putFacing(Math.atan2(rx, fz)) : 0
         if (w.put && k > 0) {
           w.trayOff = trayFrom(k, OBON_AT[2] * STAFF_SCALE, Math.atan2(rx, fz), Math.hypot(rx, fz), w.trayOff ?? [0, 0])
-          // (item 1420: and turned about its middle as it goes, square to the counter on it, its long side along it, whichever way they came up)
-          w.trayTurn = wrapPi(barYaw(w.put.seat) - yaw) * k
+          // (item 1420: and turned about its middle as it goes, square to the counter whichever way they came up; item 2012: swung round to their side with it, its long side across the counter: its near side to them)
+          w.trayTurn = (wrapPi(barYaw(w.put.seat) - yaw) + (w.put.side * barRight(w.put.seat) * Math.PI) / 2) * k
         } else { w.trayOff = undefined; w.trayTurn = undefined }
+        // (item 2012: the board it goes on out of the counter's edge before it, and in again as it's taken up)
+        const boards = trayBoards.current, out = w.put ? foldEase(k / BOARD_BY) : 0
+        if (boards && wi < boards.count && (out > 0 || boardsOut.current[wi])) {
+          if (w.put && out > 0) {
+            const st = seats[w.put.seat], edge = COUNTER_EDGE[st.counter] ?? COUNTER_EDGE[0], far = BOARD_P.copy(w.put.at).sub(st.mid).dot(st.lay)
+            BOARD_M.makeRotationY(barYaw(w.put.seat)).setPosition(BOARD_P.copy(w.put.at).addScaledVector(st.lay, boardAt(edge, out) - far).setY(w.put.at.y - BOARD.t / 2 - 0.0005))
+            boards.setMatrixAt(wi, BOARD_M)
+          } else boards.setMatrixAt(wi, HIDE_M)
+          boardsOut.current[wi] = out > 0
+          boards.visible = boardsOut.current.some(Boolean)
+          boards.instanceMatrix.needsUpdate = true
+        }
         // (item 1956: at the bins by the sink, swung out round them to the side away from the sink's cabinet as they come up to them, held there on the one hand
         // while a lid's up, and back before them as they go. Held before them it was over the lids, which came up through it)
         const atBins = w.phase === 'tossIn' || w.phase === 'toss' || w.phase === 'tossWait' || (w.phase === 'tossGo' && w.len - rampedAlong(w.t, w.len) < ASIDE_FROM)
@@ -15590,7 +15599,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const up = Math.max(w.put ? putUp(d) : 0, w.putWas !== undefined ? putUp(offIt(w.putWas)) : 0), was = w.putUp ?? 0
         w.putUp = up > was ? Math.min(up, was + PUT_RATE * adv) : Math.max(up, was - PUT_RATE * adv)
         const fig = waiterObjs.current[wi]
-        if (fig && (w.putUp > 0 || k > 0)) w.lift = Math.max(w.lift, w.putUp * Math.max(0, top + 0.001 - fig.position.y - TRAY_FOOT * STAFF_SCALE) + putOver(k))
+        if (fig && (w.putUp > 0 || k > 0)) w.lift = Math.max(w.lift, w.putUp * Math.max(0, top - BOARD.down + 0.001 - fig.position.y - TRAY_FOOT * STAFF_SCALE) + putOver(k))
       }
       // (item 2012: bent in over the bar or the sink with their tray held over it, it's out clear of their belly with all that's on it: StaffFigure's trayPast)
       {
@@ -16396,7 +16405,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (!f || !tn || wi >= CLEAR_HANDS.length) return false
         const yaw = (w.look ?? w.yaw) + (w.trayTurn ?? 0), H = CLEAR_HANDS[wi], tr = trayAt(), ws = f.getWorldScale(CH_V.s).y
         CLEAR_SIDE.set(Math.cos(yaw), 0, -Math.sin(yaw))
-        f.localToWorld(H.left.copy(tr).addScaledVector(CLEAR_SIDE, -TRAY_HOLD_SIDE).setY(tr.y + 0.01))
+        H.left.copy(tr).addScaledVector(CLEAR_SIDE, -TRAY_HOLD_SIDE).setY(tr.y + 0.01)
+        // (item 2012: with it beside them on their right, the left hand's on its side toward them, as it swings round there: its left end was the far one)
+        if (w.put && w.put.side * barRight(w.put.seat) > 0) H.left.lerp(CH_V.rest.copy(tr).addScaledVector(CH_V.a.set(Math.sin(yaw), 0, Math.cos(yaw)), -OBON_OUT.d / 2).setY(tr.y + 0.01), clamp01(Math.abs(w.trayTurn ?? 0) / (Math.PI / 2)))
+        f.localToWorld(H.left)
         f.localToWorld(CH_V.rest.copy(tr).addScaledVector(CLEAR_SIDE, TRAY_HOLD_SIDE).setY(tr.y + 0.01))
         H.right.copy(CH_V.rest)
         const lt = loadT(w)
@@ -18195,6 +18207,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         raycast={() => {}} ref={(m) => { heldPapers.current = m; if (m) hideAll(m) }} />
       <instancedMesh name="held-paper-stacks" args={[heldGeo.stack, SHIKI_MAT, waiterCount]} receiveShadow frustumCulled={false} visible={false}
         raycast={() => {}} ref={(m) => { paperStacks.current = m; if (m) hideAll(m) }} />
+      {/* (item 2012: the board a server's tray stands on as they clear or lay a place, drawn out of the counter's edge: game/service/obon's BOARD) */}
+      <instancedMesh name="tray-boards" args={[BOARD_GEO, BOARD_MAT, waiterCount]} receiveShadow frustumCulled={false} visible={false}
+        raycast={() => {}} ref={(m) => { trayBoards.current = m; if (m) hideAll(m) }} />
     </>
   ), [waiterCount, heldGeo])
   return (
@@ -19140,7 +19155,7 @@ const SET_PHASES = new Set<string>(['setGo', 'setLoad', 'setTo', 'setPut'])
 /** (item 1392) where their hands are placed (chHands, setHands) with the tray kept in the left */
 const TRAY_HELD = new Set<string>(['chTake', 'setLoad', 'setPut'])
 /** (item 1406) what they're at stood square behind a place (squareAt), and on their way up to one */
-const AT_SQUARE: ReadonlySet<string> = new Set(['clearTake', 'closeTake', 'prepWipe', 'prepLay', 'prepPass'])
+const AT_SQUARE: ReadonlySet<string> = new Set(['clearTake', 'closeTake', 'prepWipe', 'prepLay', 'prepPass', 'setPut'])
 /** (item 1842) in dev, someone who got nowhere for STUCK_MIN of the game's minutes at closing told in the console: who, what they were at, and where (the bar's frame) */
 function stuckTold(who: string, at?: THREE.Vector3) {
   const m = minutesNow() % 1440
@@ -19152,7 +19167,7 @@ const NO_RUNS: PlateRun[] = []
 const WINDS = { open: false, leaving: false, last: false, closing: false }
 /** (item 1842) none of the first counter's places anyone else's at (onFirst) */
 const NO_TURNS: readonly number[] = []
-const INTO_SQUARE: ReadonlySet<string> = new Set(['clearGo', 'closeGo', 'prepGo'])
+const INTO_SQUARE: ReadonlySet<string> = new Set(['clearGo', 'closeGo', 'prepGo', 'setTo'])
 /** (item 1964) where a server stands to the pile of menus on the till's corner (along the first counter from its middle, out from it), by the gate next to it, a body clear of the small
  * step before the till (item 1953: from 2.67 along on); (item 1966) how much further
  * back from the bar than to clear a place they stand to its drawer */
@@ -19162,6 +19177,9 @@ const PHONE_BACK_MS = 30_000
 /** (item 1406) stepping back from there to the aisle (0.39 to 0.48), turned to their way on as they go (pivotDir's first leg, longer than from
  * beside a customer); with their tray coming up off the bar, still facing it over the first of it */
 const OFF_BAR = 0.5, OFF_FACE = 0.12
+/** (item 2012) the board their tray stands on beside a place (game/service/obon's BOARD): the counter's own wood; how much of the tray's way out to it it's drawn out in */
+const BOARD_GEO = new THREE.BoxGeometry(BOARD.w, BOARD.t, BOARD.d), BOARD_MAT = new THREE.MeshToonMaterial({ color: '#e6cfa8', map: TRAY_WOOD }), BOARD_BY = 0.6
+const BOARD_M = new THREE.Matrix4(), BOARD_P = new THREE.Vector3()
 /** (item 1406) sideways along the bar from one place to the next, facing it: no further than SIDE_MOST, no stool out and no one stood within
  * BAR_SIDE of their way along it. How near a place along the bar its edge is there to be gone by (the papers on their left hand up over it) */
 const BAR_SIDE = 0.35, SIDE_MOST = 1.2, BAR_NEAR = 0.6, BAR_BY = 0.75
@@ -19181,13 +19199,12 @@ const pushOut = (v: THREE.Vector3, by = 0) => {
   return v
 }
 /** (item 1420) where each counter's top is flat from, before a place's middle line (its near edge, the bar's units: tests/e2e/_edge1420.mjs, rays
- * straight down; item 1965: the long counter's as the side one's), and its places' papers (placemats' SHIKI_HOMES): from the place's
- * middle along the counter, their two ends; their near edge */
+ * straight down; item 1965: the long counter's as the side one's) */
 const COUNTER_EDGE = [-0.338, -0.338]
 /** (item 1421) where a place's soy dish is set down as its paper's changed (the bar's units, from the place's middle: along it, and back toward
  * the server, as PLACE has them), and how much lower than it stood (it stood 0.5 mm over the paper, the paper 0.5 mm over the bar: placemats').
  * Before the place's middle, past its pair's rest: 9 cm across, 3.8 cm clear of the pair, 2.3 cm in from the long counter's edge (COUNTER_EDGE),
- * 6 cm and more from the tray's end put down before the papers (obonDown), clear of both hands at the new paper's near corners */
+ * clear of both hands at the new paper's near corners */
 const DISH_ASIDE = { along: 0, lay: -0.23, down: 0.0005 }
 /** (item 1421) the hand on a soy dish as it's moved: on its rim on their side (out from its middle, the bar's units: 0.8 of its 4.5 cm), half a hand
  * over its foot as on a plate's rim (clearHands' low) */
@@ -19198,7 +19215,6 @@ const DISH_GRIP = { out: 0.036, up: HAND_UP }
 const MAT_HAND = { pocket: new THREE.Vector3(-0.06, 0.3, 0.3), out: new THREE.Vector3(-0.15, 0.66, 0.4), slip: 0.16 }
 const MAT_ON = 0.04, GATHER_IN = 0.14, ROUND_BALLS = 0.6
 const MAT_NOW = newMatNow(), MAT_OUT_NOW = newOutNow(), PALM_NOW = newPalmNow(), CRUMPLING = newCrumple()
-const PAPER_SPAN = [SHIKI_ALONG - SHIKI_W / 2, SHIKI_ALONG + SHIKI_W / 2] as const, PAPER_NEAR = SHIKI_Z - SHIKI_D / 2
 /** (item 1420) a pair lying on a tray's floor: over what's put on it (+0.006), its sticks' roots (their undersides) 1.5 mm over the floor as on a
  * place's rest; and turned this far from the tray, lying out along it (pairFlat lays them along its turn's x, the tray's across) */
 const PAIR_UP = 0.0055 + 0.0015 - 0.006, PAIR_TURN = Math.PI / 2
