@@ -59,6 +59,7 @@ import { REGULARS_DAY } from '@/game/guests/acquaint'
 import { wakeFirst } from '@/game/guests/benchDoze'
 import { businessDay, flowFor, rainAt, showerGap, stormTakeaway, typhoonPhone, weatherOf } from '@/game/world/weather'
 import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
+import { cameIn, gapAfter, OPENS_WITH, openersOf, opensWith } from '@/game/guests/doorLine'
 import { setCrowdNow } from '@/ui/kit/crowdStore'
 import { stampBuffs } from '@/ui/kit/stampStore'
 import { alongWay, bedStick, burntOn, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, gatherIn, glowingFor, keepBurning, lastsFor, type Lay, pieceOf, roomFor, settleBed, settlePieces, throwForce, type WayIn, wayOver } from '@/game/kitchen/coalPile'
@@ -2385,6 +2386,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   // (the day's pattern of trade, drawn as the shop opens (game/flow), and when it opened on the shop's clock; the chef says what kind of day it is)
   const flow = useRef<FlowKind>('steady')
   const openedAt = useRef(0)
+  const openers = useRef(openersOf(0))
   useEffect(() => {
     if (!ai || !bar) return
     // (by the day's weather (item 623, game/weather): a rain day's trade the rainy one, a dry day's never)
@@ -2393,6 +2395,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (item 1540: a day of regulars, more of those waiting on the bench know each other)
     REGULARS_DAY.on = flow.current === 'regulars'
     openedAt.current = guestTime.current
+    // (item 2022, the owner's 「排隊的人潮」: the first few of the evening stood in line at the door as it opens (game/guests/doorLine))
+    openers.current = openersOf(flow.current === 'typhoon' ? 0 : opensWith(c.day, c.minute, flow.current === 'rainy'))
+    if (openers.current.left) guestClock.current = OPENS_WITH.gap
     const t = window.setTimeout(() => onSay?.('chef', FLOWS[flow.current].say[lang]), 1500)
     return () => window.clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3527,7 +3532,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const crowdIn = CROWD_TOLD.n, crowdMost = CROWD_TOLD.cap
     // (no one more sat down from the last orders on (game/hours' lastCall): takeaways only then, below)
     // (every stool taken, still one comes in if there's room on the bench to wait)
-    const crowdArrive = onOrder && !SHOP.closing && !LAST_CALL.on && comesIn(mood) && (seated.length < MAX_SEATED || (bar && BENCH.ids.length < BENCH_SEATS)) && guestClock.current > (7 + Math.random() * 6) * crowd * fl.gap(dayK) * hourGap(getClock().minute) * showerGap(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) / (RATING_FLOW.more * charmMore(PULL))
+    const crowdArrive = onOrder && !SHOP.closing && !LAST_CALL.on && comesIn(mood) && (seated.length < MAX_SEATED || (bar && BENCH.ids.length < BENCH_SEATS)) && guestClock.current > (openers.current.left > 0 && now - openedAt.current < OPENS_WITH.within ? OPENS_WITH.gap : (7 + Math.random() * 6) * gapAfter(openers.current) * crowd * fl.gap(dayK) * hourGap(getClock().minute) * showerGap(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) / (RATING_FLOW.more * charmMore(PULL)))
     // (one at the door: in if the crowd's cap lets them, a roll of their own for the place it may reach (crowdCap's mayComeIn); else they
     // look in and go on, the next one's gap counted from now)
     if (crowdArrive && !mayComeIn(crowdIn, crowdMost, Math.random())) guestClock.current = 0
@@ -3572,6 +3577,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         while (!pairOk(i) && i < guestSeq.current + 600) i++
         if (i < guestSeq.current + 600) ids = [i, i + 1]
       }
+      cameIn(openers.current, ids.length)
       const couple = ids.length === 2
       const family = couple && isChild(ids[1])
       for (const [k, id] of ids.entries()) {

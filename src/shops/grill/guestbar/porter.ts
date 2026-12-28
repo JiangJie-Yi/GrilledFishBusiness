@@ -19,7 +19,7 @@ import { aisleTurn } from './aisleTurn'
 import { BEFORE, carryPose, COL, COL_YAW, colX, DOOR, dropFloor, footOf, gripAt, handsNow, heightOf, heldKeys, IN_BY, keepFloor, layStack, leftOut, MEET, onStand, onStep, oneInside, slotsFor, standMine, stepMine, TO_SHOP, upKeys, type Pose, type Way } from './doorBoxes'
 import { STONE_CANDLE } from './candleParts'
 import { DOOR_BOUND } from './shopFront'
-import { DOOR_ASK, laneOthers, SIGNING, VAN_NOW } from './vanNow'
+import { customersFirst, DOOR_ASK, driverOut, laneOthers, SIGNING, VAN_NOW } from './vanNow'
 import { LANE_TAKEN, ownerInLane } from './walking'
 import { BACK_LEAF, YARD_PLACE } from './yardPlace'
 
@@ -33,12 +33,12 @@ const ARM: Readonly<Record<Porter, { out: number; up: number; tall: number }>> =
 const OVER = 0.035
 /** the longest he waits (s): at the front door for those coming the other way, by the counter's end for whoever's in there before him and for anyone else coming out along the aisle, before
  * the stock room for its lane; out there for the other of them to be by, or in the aisle for him to be stood out of the way; and (`one`) till the doorway's his way */
-const WAITS = { door: 9, one: 10, by: 14, aisle: 5, lane: 9, out: 14 } as const
+const WAITS = { door: 9, one: 10, by: 28, aisle: 5, lane: 9, out: 14 } as const
 /** in by the counter's end (the floor's x and z), out of the way of those coming out along the first aisle; past there one of them at a time */
 const LET_BY = { x: 0.66, z: 2.2, i: 7.6 } as const, INSIDE_Z = 1.76, OUT_Z = 2.45
 /** ... and where one just out of the kitchen lets one coming in with his arms full by, who may be to stand there himself: a body's width back, in the mouth of the bar's gate (item 2029: with three of
  * them at it, two stood on the one spot) */
-const MOUTH = { x: 0.34, z: 2.26 } as const
+const GATE_MOUTH = { x: 0.34, z: 2.26 } as const
 /** out on the steps (the floor's z), the ground before the stacks somebody's yet: to one side of them, the way in and whoever signs left room, till it's his */
 const OFF = { from: 4.1, x: 1.32, z: 5.12, next: 0.44 } as const
 /** the owner on his way out to them, how far short of IN_BY (the floor's units) he's by the bar's gate, clear of whoever goes by there; and from how far the stock keeper lets him out before him */
@@ -145,20 +145,20 @@ function iNow(T: PortTrip) {
 function go(T: PortTrip, w: Way, aim: PortTrip['aim'], to: THREE.Vector3, i: number) {
   const { out, ks } = along(w, T.i, i), inward = T.i < i, holds: Hold[] = [], door = ks.includes(w.door) && ks.includes(w.far)
   // (the owner, setting out from in there: by the counter's end first, while there's no room out there for him, or somebody's on their way in; where he is, on his way out from in there already: they go in by there for him)
-  const waits = !inward && door && !ks.includes(w.cut) && (staysIn(T) || comersIn(DOOR.scene!.frame) || !stepMine(T.id, true)), inside = T.did.has('in'), aside = waits && !inside, late = aside && another(T, comesNext), n = (k: number) => ks.indexOf(k) + (aside ? 2 : 1)
+  const out0 = !inward && door && !ks.includes(w.cut), crossed = out0 && (staysIn(T) || comersIn(DOOR.scene!.frame) || !stepMine(T.id, true)), waits = crossed || (out0 && DOOR_ASK.comes()), inside = T.did.has('in'), aside = crossed && !inside, late = aside && another(T, comesNext), n = (k: number) => ks.indexOf(k) + (aside ? 2 : 1)
   T.ks = [T.i, ...(aside ? [LET_BY.i] : []), ...ks, i]
-  if (aside) out.unshift(late ? new THREE.Vector3(MOUTH.x, 0, MOUTH.z) : new THREE.Vector3(LET_BY.x, 0, LET_BY.z))
-  if (waits) { holds.push(holdAt(aside ? 1 : 0, WAITS.out, (t) => staysIn(T) || (late && another(T, nextIn)) || DOOR_ASK.waits(true, t) || comersIn(DOOR.scene!.frame) || !stepMine(T.id, true))) }
+  if (aside) out.unshift(late ? new THREE.Vector3(GATE_MOUTH.x, 0, GATE_MOUTH.z) : new THREE.Vector3(LET_BY.x, 0, LET_BY.z))
+  if (waits) { holds.push(holdAt(aside ? 1 : 0, WAITS.out, (t) => staysIn(T) || (late && another(T, nextIn)) || comersIn(DOOR.scene!.frame) || customersFirst(true, t) || !stepMine(T.id, true))) }
   // (come along the pavement to them: short of the ground before the stacks till that's his)
   if (aim === 'stack' && !door && T.at.x > COMES.x) { out.push(new THREE.Vector3(COMES.x, 0, COL.stand)); T.ks.splice(-1, 0, i); holds.push(holdAt(1, WAITS.out, () => !standMine(T.id))) }
   // (signed for, from where he stood for that: once the other of them's by with his, out or in, and the ground before the stacks is his or the door's clear)
   const edge = T.at.z > BEFORE.z[1]
-  if (edge) holds.push(holdAt(0, WAITS.out, (t) => (aim === 'stack' ? !standMine(T.id) : otherBy(T) || othersIn(T) || (door && (DOOR_ASK.waits(false, t) || !stepMine(T.id, false))))))
+  if (edge) holds.push(holdAt(0, WAITS.out, (t) => (aim === 'stack' ? !standMine(T.id) : otherBy(T) || othersIn(T) || (door && (driverOut() || customersFirst(false, t) || !stepMine(T.id, false))))))
   // (in with one: from where he's taken it up, the other of them on his way out with too little of it left for him to be in by the counter's end first, or in with one before him, not past there
   // yet: there's room for one of them stood by it; and whoever else is coming out through the door; and up to the steps, once more)
-  if (inward && door && !edge) holds.push(holdAt(0, WAITS.out, (t) => comesOut(T) || another(T, goesIn) || DOOR_ASK.waits(false, t) || !stepMine(T.id, false)), holdAt(n(w.far - 1), WAITS.door, (t) => DOOR_ASK.waits(false, t)))
+  if (inward && door && !edge) holds.push(holdAt(0, WAITS.out, (t) => comesOut(T) || another(T, goesIn) || driverOut() || customersFirst(false, t) || !stepMine(T.id, false)), holdAt(n(w.far - 1), WAITS.door, (t) => DOOR_ASK.waits(false, t)))
   // (out: in the aisle till the other of them, in already with one, is stood out of the way; and at its end till the doorway's his way)
-  if (!inward && door && ks.includes(w.cut)) holds.push(holdAt(n(w.cut + 1), WAITS.out, () => staysIn(T)), holdAt(n(w.cut), WAITS.one, (t) => DOOR_ASK.waits(true, t) || comersIn(DOOR.scene!.frame) || !stepMine(T.id, true)))
+  if (!inward && door && ks.includes(w.cut)) holds.push(holdAt(n(w.cut + 1), WAITS.out, () => staysIn(T)), holdAt(n(w.cut), WAITS.one, (t) => comersIn(DOOR.scene!.frame) || customersFirst(true, t) || !stepMine(T.id, true)))
   if (inward && ks.includes(w.lane)) holds.push(holdAt(n(w.lane), WAITS.lane, () => !laneFree(T)))
   T.walk = newWalk([T.at.clone(), ...out, to.clone()], paceOf(T), holds, door ? (inward ? [n(w.far), n(w.door)] : [n(w.door), n(w.far)]) : null)
   T.i = i; T.aim = aim
@@ -226,15 +226,20 @@ const otherBy = (T: PortTrip) => another(T, atIt)
 /** another of them stood off to the side out there yet, before him: he's next along from him, and goes to them after him (item 2029: the owner at the stone lantern before them, two of them were on the one spot) */
 const offYet = (T: PortTrip) => another(T, (o) => o.aim === 'stack' && o.phase === 'walk' && o.did.has('off') && o.walk!.d < o.walk!.at[1] + 0.02 && (!T.did.has('off') || o.at.x < T.at.x - 0.1))
 
+/** the front door's mouth, in and out of it, and the last of the way up to it (the floor's) */
+const MOUTH = { x: 0.92, z: [2.9, 4.95] } as const
 /** by the front door and the stock room's doorway: known to those who'd go through them */
 function atDoors(T: PortTrip, w: Way, o: THREE.Object3D, now: number) {
-  const q = T.walk
+  const q = T.walk, outward = T.aim === 'stack' || T.aim === 'meet'
   if (T.phase === 'walk' && q?.door) {
     const a = q.at[q.door[0]], b = q.at[q.door[1]]
-    if (q.v > 0.05 && q.d > a - 1.1 && q.d < b + 1.1) ON_WAY.door = now
+    // (going out, from the counter's end on: nobody sets out for the door in his face)
+    if (q.v > 0.05 && q.d > a - (outward ? 1.9 : 1.1) && q.d < b + 1.1) ON_WAY.door = now
     if (q.d > a - 0.9 && q.d < b + 0.1) DOOR_BOUND.add(o); else DOOR_BOUND.delete(o)
   } else DOOR_BOUND.delete(o)
-  const z = T.at.z, far = z < w.pts[w.lane].z - 0.03, outward = T.aim === 'stack' || T.aim === 'meet'
+  // (nor while he's stood in its mouth, or by it with a stack in his arms, whatever he's waiting for: they'd walk up into him)
+  if (T.at.x > MOUTH.x && T.at.z > MOUTH.z[0] && T.at.z < MOUTH.z[1]) VAN_NOW.turnAt = now
+  const z = T.at.z, far = z < w.pts[w.lane].z - 0.03
   // (in there till he's out past whoever's stood by the counter's end for him)
   if (z < INSIDE_Z && outward) T.did.add('in')
   // (in with one: from the counter's end on, but stood there)
@@ -296,6 +301,7 @@ export function portStep(T: PortTrip, o: THREE.Object3D, dt: number, now: number
       const a = asked(T.who)
       if (!a) { aimNext(T); break }
       a.here = true
+      a.by = T.who === 'owner' ? 'owner' : T.id
       if (a.t >= 0) phase(T, 'sign')
       break
     }
@@ -348,7 +354,7 @@ export function portStep(T: PortTrip, o: THREE.Object3D, dt: number, now: number
   }
   T.walking = T.phase === 'walk' && !!T.walk && T.walk.v > 0.12
   const c = COMMUTERS.get(T.id)
-  if (c) c.aside = T.phase === 'walk' && !T.walking && [LET_BY, MOUTH].some((q) => Math.hypot(T.at.x - q.x, T.at.z - q.z) < 0.1)
+  if (c) c.aside = T.phase === 'walk' && !T.walking && [LET_BY, GATE_MOUTH].some((q) => Math.hypot(T.at.x - q.x, T.at.z - q.z) < 0.1)
   if (T.aim === 'stack' ? T.at.z > LET_BY.z + 0.1 || (T.at.z > INSIDE_Z && T.walking) : T.aim === 'store' && onStand(T.at.x, T.at.z)) standMine(T.id)
   atDoors(T, w, o, now)
   arms(T, w, dt, bob)
