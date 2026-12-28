@@ -3,7 +3,7 @@
 // and say what he comes home with (`buy`), and take it into the stock (`into`). With the shop's front not drawn (the page behind another, the second floor on screen), or
 // the time skipped over, the clock does it all.
 import { useSyncExternalStore } from 'react'
-import { byTheClock, calledBack, noTrip, onItsStand, outOfSight, putDown, readTrip, setOff, tripText, turnsHome, isDueBack, type Crate, type Trip } from '@/game/stock/marketTrip'
+import { byTheClock, calledBack, noTrip, onItsStand, outOfSight, putDown, readTrip, setOff, staysTill, tripText, turnsHome, isDueBack, type Crate, type Trip } from '@/game/stock/marketTrip'
 import { keep } from '@/game/system/hotKeep'
 import { keepsInSave } from '@/game/system/savePoint'
 import { replaces } from '@/scene/kit/hot'
@@ -37,10 +37,13 @@ function to(next: Trip) {
 export const useTrip = () => useSyncExternalStore(subscribe, () => MARKET.trip)
 /** whether he's out of the shop on it: from his leaving his place till his crate's put down */
 export const atMarket = () => MARKET.trip.phase !== 'home'
+/** whether he's out of sight and hearing: down the road, at the market or riding home (stood by the scooter before the door, or in at it with his crate, he's there) */
+export const onTheRoad = () => MARKET.trip.phase === 'away' || MARKET.trip.phase === 'coming'
 
 // ---- the market's rules: off he goes; wanted back
 export const sendOff = (stay?: number) => to(setOff(MARKET.trip, minutesNow(), stay))
 export const callBack = () => to(calledBack(MARKET.trip, minutesNow()))
+export const stays = (till: number) => to(staysTill(MARKET.trip, till))
 // ---- the scooter's 3D: as each is seen to be done
 export const gone = () => to(outOfSight(MARKET.trip, minutesNow()))
 export const parked = () => to(onItsStand(MARKET.trip, minutesNow()))

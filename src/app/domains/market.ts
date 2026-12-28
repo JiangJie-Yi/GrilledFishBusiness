@@ -7,7 +7,7 @@ import * as M from '@/data/marketText'
 import type { Spoken } from '@/data/commuteLines'
 import { DISHES } from '@/data/menu'
 import { money } from '@/data/currency'
-import { portionsOf, SPECIAL_FISH, specialItem, unitOf, weightSaid, type SpecialId } from '@/data/specialFish'
+import { portionsOf, SPECIAL_FISH, SPECIAL_IDS, specialItem, unitOf, weightSaid, type SpecialId } from '@/data/specialFish'
 import { putUp, takenDown } from '@/game/kitchen/daySpecial'
 import { asBought, needOf } from '@/game/money/economy'
 import { eatenSo, isFull, pagesOf, rubbed } from '@/game/play/fishRubbings'
@@ -18,18 +18,20 @@ import { mealBond, mealPairs, MEAL_BOND, type CrewMeal } from '@/game/staff/crew
 import { CANDIDATES } from '@/game/staff/hiring'
 import { natureOf } from '@/game/staff/nature'
 import {
-  ANSWER, CASH_LEAST, cheapDay, crateOf, freshWants, goesAt, hisPicks, LATEST, LOW_KINDS, missesAfter, offerOf, PETROL, picksCost, picksSave, rideable, spendMost, TRIP, wantsToGo, whyNoTrip,
+  ANSWER, CASH_LEAST, cheapDay, crateOf, freshWants, goesAt, hisPicks, HOME_BEFORE, LATEST, LOW_KINDS, missesAfter, offerOf, PETROL, picksCost, picksSave, rideable, spendMost, TRIP, wantsToGo,
+  whyNoTrip,
   type Picks,
 } from '@/game/stock/marketStalls'
 import { MOST, STAY, type Crate } from '@/game/stock/marketTrip'
-import { afterClosing, boxed, chosen, emptyBox, whenOf, type Use } from '@/game/stock/specialCatch'
+import { afterClosing, boxed, chosen, emptyBox, takenOut, unsaid, whenOf, type Use } from '@/game/stock/specialCatch'
 import { dateAt, hhmm } from '@/game/world/clock'
+import { inHours, OPEN_AT } from '@/game/world/hours'
 import { SHOP } from '@/game/world/shopState'
 import { businessDay, weatherOf } from '@/game/world/weather'
 import { GAME_SPEED, paused } from '@/scene/kit/speed'
-import { CAT_FEED, OWNER_OUT, PANTRY, SELF_GRILL } from '@/shops/grill/bar'
+import { bossAway, CAT_FEED, HOME_VISIT, OWNER_OUT, PANTRY, SELF_GRILL } from '@/shops/grill/bar'
 import { SCOOTER } from '@/shops/grill/guestbar/scooterNow'
-import { atMarket, MARKET, sendOff, gone } from '@/shops/grill/stock/marketNow'
+import { atMarket, MARKET, sendOff, gone, stays } from '@/shops/grill/stock/marketNow'
 import { goodsSaid, ON_ORDER, withOrders } from '@/shops/grill/stock/onOrder'
 import { answer, canUse, crewIn, fishName, keeps, leftNow, mealHurried, mealTick, openBoxCard, openScooterCard, scooterTip, shopThen, skyNow, SPECIAL, tellSpecial, tidy, today, type Meal } from '@/shops/grill/stock/specialNow'
 import { getClock, minutesNow, onClock } from '@/ui/kit/clockStore'
@@ -46,6 +48,9 @@ import type { StockPart } from './stock'
 /** the picture comes so long after he's set off; and, the time skipped over to the next opening, he's still at the stalls this long as it lands (the longest, with the player choosing): his
  * ride in and the crate carried to its place take a good twenty more, all of it before the doors open */
 const PHOTO_AT = 8, LANDED = 3, LANDED_MOST = 10
+/** out of sight down the road, he's at the stalls so long after; and the longest his way home takes as it's seen, in from the road to the crate put down (scooterRide, 21): he turns for home by
+ * so much before he's to be back */
+const RIDE_THERE = 4, RIDE_HOME = 22
 /** its card's up this long at the least, by the wall's clock (ms: at x4 five of the game's minutes are gone in a second) */
 const CARD_LEAST = 5000
 /** the box's card comes up once he's tipped the crate out into the ice (ms, his own time) */
@@ -77,7 +82,11 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     const wants = () => freshWants(now.current.menu.flatMap((e) => Object.keys(asBought(needOf(e)))), withOrders(stockRef.current), ON_ORDER.pace)
 
     // ---- off to the market
-    const busy = () => BOSS_BODY.bed !== 'off' || SELF_GRILL.on || !!CAT_FEED.call || OWNER_OUT.on || SPECIAL.meal !== null
+    // (upstairs with those living in, or on his way there or down again; let down across the room, carried, walked by the keys: he can't set off from there. It was said he'd gone, and the time he
+    // had at the market ran from then: down the stair at last, he rode out and straight home, with no picture sent)
+    const busy = () => BOSS_BODY.bed !== 'off' || HOME_VISIT.on || bossAway() || SELF_GRILL.on || !!CAT_FEED.call || OWNER_OUT.on || SPECIAL.meal !== null
+    /** the latest he turns for home that day */
+    const homeBy = (day: number) => day * 1440 + OPEN_AT - HOME_BEFORE - RIDE_HOME
     const why = () => {
       const c = getClock(), past = c.minute + TRIP - NOON
       const no = whyNoTrip({ minute: c.minute, weather: skyNow(), open: SHOP.open, away: atMarket(), been: MARKET.trip.day >= c.day, fatigue: BOSS_BODY.fatigue, busy: busy() })
@@ -91,7 +100,7 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       if (landed) gone()
       const offer = offerOf(c.day, dateAt(c).getMonth() + 1, kept.misses, Object.keys(kept.book)), { short, spare } = wants(), his = hisPicks(offer, cashNow.current, short, spare)
       const from = landed ? at : at + PHOTO_AT
-      SPECIAL.ask = { offer, picks: his, his, cash: cashNow.current, at: from, until: from + (landed ? LANDED : ANSWER), most: from + (landed ? LANDED_MOST : ANSWER + 10), shown: 0, shut: now.current.auto }
+      SPECIAL.ask = { offer, picks: his, his, cash: cashNow.current, at: from, until: from + (landed ? LANDED : ANSWER), most: from + (landed ? LANDED_MOST : ANSWER + 10), ride: landed ? 0 : RIDE_THERE, shown: 0, shut: now.current.auto }
       keeps({ run: last === c.day - 1 ? kept.run + 1 : 1 })
       if (landed) return
       log(M.marketSays(now.current.lang).off(hhmm((at + MOST.leaving + STAY + MOST.coming) % 1440)))
@@ -127,15 +136,17 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
         PANTRY.fresher = Object.fromEntries(goods.map((id) => [id, DAY_FRESHER]))
         shiftStockRef.current({ ...crate.goods })
       }
-      boxesSound()
-      if (!crate.special) { speak(M.HOME_PLAIN); return }
-      const fish = crate.special, day = today(), kept = SPECIAL.kept, { book: next, print } = rubbed(kept.book, fish, day), name = fishName(fish.id, now.current.lang)
+      // (home on another day than he'd gone, the time skipped over with him out there: a rare one is of the day it was bought, and he's had it himself by now (tidies). Put down as this day's,
+      // the next trip's went in on top of it and it was gone)
+      const went = MARKET.trip.day, day = went >= 0 && went < today() ? went : today(), late = day < today()
+      if (!late) boxesSound()
+      if (!crate.special) { if (!late) speak(M.HOME_PLAIN); return }
+      const fish = crate.special, kept = SPECIAL.kept, { book: next, print } = rubbed(kept.book, fish, day), name = fishName(fish.id, now.current.lang)
       keeps({ box: boxed(fish, day), book: next })
-      speak(M.HOME_RARE, fish.id, weightSaid(fish.kg))
-      log(says.boxed(name))
+      if (!late) { speak(M.HOME_RARE, fish.id, weightSaid(fish.kg)); log(says.boxed(name)) }
       if (print) log(print === 'new' ? says.print(name, pagesOf(next)) : says.bigger(name, weightSaid(fish.kg), unitOf(fish.id)))
       if (isFull(next) && !kept.flag) { keeps({ flag: true }); log(says.full); joySound() }
-      SPECIAL.shows = now.current.auto ? 0 : performance.now() + TIPS_IN / Math.max(1, GAME_SPEED.value)
+      SPECIAL.shows = now.current.auto || late ? 0 : performance.now() + TIPS_IN / Math.max(1, GAME_SPEED.value)
       tellSpecial()
     }
 
@@ -151,8 +162,13 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     const use = (how: Use) => {
       const no = canUse(how), box = SPECIAL.kept.box, fish = box.fish
       if (no) return no === 'selling' ? 'open' : no
-      if (!fish || box.use === how) return null
-      if (box.use === 'special') down()
+      if (!fish) return 'gone'
+      // (the one that's said already, pressed again: taken back)
+      if (box.use === how) {
+        if (how === 'special') down()
+        keeps({ box: unsaid(box) })
+        return null
+      }
       if (how === 'special') {
         const up = putUp(fish, today(), SHOP.open)
         if (!up) return 'open'
@@ -174,7 +190,8 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       const fish = left ?? SPECIAL.kept.box.fish, at = minutesNow()
       if (!fish || SPECIAL.meal) return
       SPECIAL.meal = { kind, fish: { id: fish.id, kg: fish.kg }, n: left?.n ?? 0, night, step: 'fetch', since: at, began: at, who: kind === 'self' ? [] : crewIn() }
-      tellSpecial()
+      // (it's that from now on, him on his way to its box still: his own supper said and not begun, the same fish could go up for sale as well)
+      keeps({ box: takenOut(SPECIAL.kept.box, kind) })
       if (night && kind !== 'self') speak(kind === 'treat' ? M.CALLS_TREAT : M.CALLS_SUPPER, fish.id)
     }
     const lastOut = () => {
@@ -191,7 +208,8 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     }
     // (one of them in the stock for the fire to have, the whole fish as it's grilled; not taken up by it (nobody there to see it done), out again)
     const cooks = (m: Meal) => shiftStockRef.current({ [m.fish.id]: 1 })
-    const eaten = (m: Meal) => {
+    /** (`seen` false: another day, nobody there to see it: `on` its own day then, the one its print's of) */
+    const eaten = (m: Meal, seen = true, on = today()) => {
       const id = m.fish.id as SpecialId, f = SPECIAL_FISH[id], { lang } = now.current, says = M.marketSays(lang), kept = SPECIAL.kept, name = f.name[lang]
       SPECIAL.meal = null
       const still = SPECIAL.kept.up ? 0 : stockRef.current[id] ?? 0
@@ -201,13 +219,13 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       book('food', cost, 'market')
       book('selfUse', cost)
       book('selfNight', cost)
-      const bookNow = eatenSo(kept.book, id, today(), m.kind)
+      const bookNow = eatenSo(kept.book, id, on, m.kind)
       if (m.kind === 'self') {
         const first = !kept.had.includes(id), vigor = vigorAfter(kept.vigor, first)
         keeps({ vigor, had: first ? [...kept.had, id] : kept.had, book: bookNow })
         log(says.vigor(name, 100 + kept.vigor, 100 + vigor))
-        if (kept.vigor < VIGOR_MOST) joySound()
-        if (BOSS_BODY.bed === 'off') speak(M.ATE_SELF, id)
+        if (seen && kept.vigor < VIGOR_MOST) joySound()
+        if (seen && BOSS_BODY.bed === 'off') speak(M.ATE_SELF, id)
         return
       }
       // (everyone who had it with him, that bit fonder of him, and of each other)
@@ -226,21 +244,24 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       joySound()
     }
 
-    /** another day's put away: a special of it off the stock with it. One in its ice still, the shop never opened that night: he's had it himself, not thrown out */
+    /** another day's put away: a special of it off the stock with it. One in its ice still, or up on the wall, the shop never opened that night: he's had it himself, not thrown out */
     const tidies = () => {
-      const { box, up } = SPECIAL.kept, d = today()
-      if (up && up.day !== d) down()
-      else if (box.fish && !up && box.day < d && !SPECIAL.meal) {
-        const fish = box.fish, at = minutesNow()
+      const { box, up } = SPECIAL.kept, d = today(), left = up && up.day !== d ? down() : 0
+      const fish = up ? (up.day < d && left ? { id: up.id, kg: up.kg } : null) : box.fish && box.day < d ? box.fish : null
+      if (fish && !SPECIAL.meal) {
+        const at = minutesNow()
         keeps({ box: emptyBox() })
-        eaten({ kind: 'self', fish, n: 0, night: true, step: 'done', since: at, began: at, who: [] })
+        eaten({ kind: 'self', fish, n: left, night: true, step: 'done', since: at, began: at, who: [] }, false, up ? up.day : box.day)
       }
       tidy()
     }
-    SPECIAL.app = { why, send: () => { if (!why()) goes() }, use, lastOut, eaten, cooks }
+    SPECIAL.app = { why, send: () => { if (!why()) goes() }, use, lastOut, eaten: (m) => eaten(m), cooks }
     // (the scooter before the shop, guestbar/scooter: a click on it, and what it says of itself)
     Object.assign(SCOOTER, { click: openScooterCard, tip: scooterTip })
     tidies()
+    // (one was in the stock for the fire as the page went, him in the middle of it: it's back in its ice (specialNow's asKept), not a portion of anything)
+    const strays = SPECIAL_IDS.filter((id) => id !== SPECIAL.kept.up?.id && (stockRef.current[id] ?? 0) > 0)
+    if (strays.length && !SPECIAL.meal) shiftStockRef.current(Object.fromEntries(strays.map((id) => [id, -stockRef.current[id]])))
 
     // ---- every second: off he goes, the picture comes, he makes up his own mind, the shop opens with him in
     let held = 0
@@ -250,9 +271,14 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       if (SHOP.open) mealHurried(); else if (!SPECIAL.meal) tidies()
       mealTick()
       if (trip.phase === 'home' && c.minute >= goesAt(c.day) && c.minute <= LATEST && !SHOP.open && !SPECIAL.opens && MARKET.trip.day < c.day && goesToday(c.day) && !why()) goes()
-      if (ask && trip.phase === 'away' && at >= ask.at) {
+      // (kept from setting off, his hands full or the player at his fire: he still has his time out there)
+      if (ask?.ride && trip.phase === 'leaving') stays(Math.min(at + ask.ride + 2, homeBy(c.day)))
+      if (ask && trip.phase === 'away' && at >= Math.max(ask.at, trip.since + ask.ride)) {
         if (!ask.shown) {
-          SPECIAL.ask = { ...ask, shown: performance.now() }
+          // (the time to answer it counts from its coming: from his setting off, most of it was gone by the time he was out of sight)
+          const until = ask.ride ? Math.min(at + ANSWER, homeBy(c.day)) : ask.until, most = ask.ride ? Math.min(until + 10, homeBy(c.day)) : ask.most
+          SPECIAL.ask = { ...ask, shown: performance.now(), until, most }
+          if (ask.ride) stays(most)
           tellSpecial()
           log(M.marketSays(now.current.lang).photo)
           if (!ask.shut) tabSound()
@@ -263,7 +289,7 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       if (SPECIAL.shows && performance.now() >= SPECIAL.shows) { SPECIAL.shows = 0; if (SPECIAL.kept.box.fish && !SPECIAL.kept.box.use && !SHOP.open) openBoxCard() }
       // (left to run itself, the shop has it up as the day's special)
       if (now.current.auto && SPECIAL.kept.box.fish && !SPECIAL.kept.box.use && !SHOP.open && !SPECIAL.meal && !atMarket()) use('special')
-      if (SPECIAL.opens && !atMarket()) {
+      if (SPECIAL.opens && !atMarket() && inHours(c.minute)) {
         // (a rare fish home with him: the shop waits to hear what's to be done with it, or its card put away; the day's special can't go up once it's open. Not for ever)
         held = (SPECIAL.card === 'box' || SPECIAL.shows) && SPECIAL.kept.box.fish && !SPECIAL.kept.box.use ? held + 1 : 0
         if (held > 0 && held < HELD_MOST) return
@@ -279,10 +305,12 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       const at = minutesNow(), from = was
       was = at
       if (at - from <= SKIP) { if (at < from) tidies(); return }
+      // (wanted open with him on the road: that day, not this one)
+      if (SPECIAL.opens) { SPECIAL.opens = false; tellSpecial() }
       mealTick(true)
       tidies()
       const c = getClock(), left = goesAt(c.day)
-      if (SHOP.open || c.minute < PREP_AT - 5 || c.minute > PREP_AT + 5 || from >= c.day * 1440 + left || atMarket() || SPECIAL.meal) return
+      if (SHOP.open || c.minute < PREP_AT - 5 || c.minute > PREP_AT + 5 || from >= c.day * 1440 + left || atMarket() || SPECIAL.meal || HOME_VISIT.on) return
       if (!goesToday(c.day) || !rideable(weatherOf(businessDay(c.day, c.minute)), left, c.minute + LANDED_MOST + 20 - left)) return
       goes(true)
     })

@@ -8,7 +8,7 @@ import { isSpecial, SPECIAL_FISH, SPECIAL_IDS, type SpecialId } from '@/data/spe
 import { counted, readSpecial, SPECIAL_KEY, specialEntry, type DaySpecial } from '@/game/kitchen/daySpecial'
 import { readBook, type Eaten, type RubbingBook } from '@/game/play/fishRubbings'
 import { readVigor } from '@/game/staff/bossVigor'
-import { emptyBox, fishDay, fishMinute, readBox, whenOf, whyNot, type IceBox, type NoUse, type ShopThen, type Use } from '@/game/stock/specialCatch'
+import { asKept, emptyBox, fishDay, fishMinute, putBack, readBox, whenOf, whyNot, type IceBox, type NoUse, type ShopThen, type Use } from '@/game/stock/specialCatch'
 import type { NoTrip, Offer, Picks } from '@/game/stock/marketStalls'
 import type { Catch } from '@/game/stock/marketTrip'
 import { keep } from '@/game/system/hotKeep'
@@ -27,8 +27,9 @@ import { callBack, MARKET } from './marketNow'
 /** where it's kept (a key of its own; a game from before it: no fish, an empty book) */
 export const SPECIAL_SAVE = 'jgs-special-1'
 /** the picture he's sent: what's on the stalls, what's ticked (his own choice to begin with), the shop's cash as it came; when it comes (`at`), until when he waits for an answer, and the
- * longest he'd wait with somebody at it (the game's minutes); `shown` since when its card's been up (ms; 0 not yet), `shut` put away: he sees to it himself */
-export type Ask = { offer: Offer; picks: Picks; his: Picks; cash: number; at: number; until: number; most: number; shown: number; shut: boolean }
+ * longest he'd wait with somebody at it (the game's minutes); `ride` how long he's out of sight before he's at the stalls (0: there already, the time skipped over: these three are then as
+ * they'll be; else they're counted from its coming); `shown` since when its card's been up (ms; 0 not yet), `shut` put away: he sees to it himself */
+export type Ask = { offer: Offer; picks: Picks; his: Picks; cash: number; at: number; until: number; most: number; ride: number; shown: number; shut: boolean }
 /** a meal of it: whose, of what, how many portions; `night` after closing; where it's got to and since when (the game's minutes); who's at it (the crew's); and whether its fish is
  * over the fire just now (Roasting has it) */
 export type MealStep = 'fetch' | 'grill' | 'carry' | 'eat' | 'done'
@@ -84,7 +85,7 @@ if (!SPECIAL.read && typeof localStorage !== 'undefined') {
     }
   } catch { /* (storage blocked, or a text that isn't one: nothing had yet) */ }
 }
-keepsInSave(SPECIAL_SAVE, () => JSON.stringify({ v: 1, ...SPECIAL.kept }))
+keepsInSave(SPECIAL_SAVE, () => JSON.stringify({ v: 1, ...SPECIAL.kept, box: asKept(SPECIAL.kept.box, going() ? SPECIAL.meal!.fish : null, today()) }))
 
 export const tellSpecial = () => SPECIAL.subs.forEach((f) => f())
 const subscribe = (f: () => void) => { SPECIAL.subs.add(f); return () => { SPECIAL.subs.delete(f) } }
@@ -145,8 +146,8 @@ export function shopThen(): ShopThen {
   // (past midnight, after closing: tonight's opening is hours off still, but not for eating it by)
   return { open: SHOP.open, minute: fishMinute(c.minute), opensAt: OPEN_AT, crew: crewIn().length, treated: SPECIAL.kept.fedOn === today() }
 }
-/** (up on the wall and the shop open: it's being sold) */
-export const canUse = (use: Use): NoUse | 'selling' | null => (SPECIAL.kept.up && SHOP.open && use !== 'special' ? 'selling' : whyNot(SPECIAL.kept.box, use, shopThen()))
+/** (a meal of it on: it's that; up on the wall and the shop open: it's being sold) */
+export const canUse = (use: Use): NoUse | 'selling' | null => (SPECIAL.meal ? 'gone' : SPECIAL.kept.up && SHOP.open && use !== 'special' ? 'selling' : whyNot(SPECIAL.kept.box, use, shopThen()))
 export const usedWhen = (use: Use) => whenOf(use, shopThen())
 /** the fish in the box, or up on the wall: which, and how much there is */
 export const fishNow = (): { id: SpecialId; kg: number } | null => {
@@ -210,7 +211,7 @@ export function mealOn(from: MealStep, to: MealStep, now: number) {
 export function mealHurried() {
   const m = SPECIAL.meal
   if (!m || m.night) return
-  if (m.step === 'fetch') { SPECIAL.meal = null; tellSpecial() } else mealOn(m.step, 'done', minutesNow())
+  if (m.step === 'fetch') { SPECIAL.meal = null; keeps({ box: putBack(SPECIAL.kept.box) }) } else mealOn(m.step, 'done', minutesNow())
 }
 /** with nobody there to see it (the page behind another, the second floor on screen, the time skipped over): so long each part of it by the clock */
 const BY_CLOCK: Readonly<Record<Exclude<MealStep, 'done'>, number>> = { fetch: 2, grill: 12, carry: 2, eat: 10 }

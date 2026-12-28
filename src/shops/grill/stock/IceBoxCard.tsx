@@ -40,14 +40,14 @@ function Box({ lang }: { lang: Lang }) {
     if (!h) return
     h.el.style.translate = `${e.clientX - h.x}px ${e.clientY - h.y}px`
     const u = under(e)
-    setOver(u && !canUse(u) ? u : null)
+    setOver(u && u !== box.use && !canUse(u) ? u : null)
   }
   const drop = (e: PointerEvent) => {
     const h = held.current, u = h && under(e)
     held.current = null
     setOver(null)
     if (h) { h.el.style.translate = ''; h.el.classList.remove('is-held') }
-    if (u && !canUse(u)) press(u)
+    if (u && u !== box.use && !canUse(u)) press(u)
   }
   const does: Record<Use, string> = {
     self: w.does.self(spiritMost(vigor), spiritMost(vigorAfter(vigor, !had.includes(id)))), treat: w.does.treat(MEAL_BOND.feast, MEAL_PAIR.feast), special: w.does.special(n, money(up?.price ?? f.price)),
@@ -62,14 +62,14 @@ function Box({ lang }: { lang: Lang }) {
       {USES.map((u) => {
         const no = canUse(u), on = box.use === u
         return (
-          <button key={u} type="button" data-use={u} className={`is-${u}${on ? ' is-on' : ''}${over === u ? ' is-over' : ''}`} disabled={!!no && !on} aria-pressed={on} onClick={() => { if (!on) press(u) }}>
+          <button key={u} type="button" data-use={u} className={`is-${u}${on ? ' is-on' : ''}${over === u ? ' is-over' : ''}`} disabled={!!no && !on} aria-pressed={on} onClick={() => press(u)}>
             <Glyph id={ICONS[u]} size={22} /><b><FitLine min={11}>{w.use[u]}</FitLine></b><span><FitLine min={9}>{does[u]}</FitLine></span>
             <small>{on ? (u === 'special' && up ? w.left(up.left) : <><Glyph id="check" size={10} />{w.set}・{w.when[u === 'special' ? 'wall' : usedWhen(u)]}</>) : no ? w.not[no] : w.when[u === 'special' ? 'wall' : usedWhen(u)]}</small>
           </button>
         )
       })}
     </div>
-    <footer><small>{box.use ? '' : w.unsaid}</small><button type="button" className="mkt-book" onClick={() => openCard('book')}><Glyph id="fish" size={14} />{w.book}<b>{pagesOf(book)}/8</b></button></footer>
+    <footer><small>{!box.use ? w.unsaid : canUse(box.use) ? '' : w.again}</small><button type="button" className="mkt-book" onClick={() => openCard('book')}><Glyph id="fish" size={14} />{w.book}<b>{pagesOf(book)}/8</b></button></footer>
   </>)
 }
 

@@ -17,7 +17,7 @@ import { FATTY } from '@/shops/grill/roasting/tuning'
 import { CUTE_IDS, HABITAT } from '@/ui/art/CuteFood'
 import { inSeason, isSpecial, portionsOf, priceWhole, SPECIAL_FISH, SPECIAL_IDS, specialItem, weightSaid } from '@/data/specialFish'
 import { eatenSo, isFull, pagesOf, readBook, rubbed, type RubbingBook } from '@/game/play/fishRubbings'
-import { afterClosing, boxed, chosen, emptyBox, fishDay, fishMinute, NEEDS, portionsIn, readBox, takenOut, whenOf, whyNot, type ShopThen } from '@/game/stock/specialCatch'
+import { afterClosing, asKept, boxed, chosen, emptyBox, fishDay, fishMinute, NEEDS, portionsIn, putBack, readBox, takenOut, unsaid, whenOf, whyNot, type ShopThen } from '@/game/stock/specialCatch'
 
 const AFTERNOON: ShopThen = { open: false, minute: 14 * 60, opensAt: 16 * 60 + 30, crew: 3, treated: false }
 /** every table one off the fire's written in (item 2024's dish-everywhere has the menu's own in them; these are never on it, and are in the same ones) */
@@ -99,12 +99,16 @@ feature('特殊的魚：八種、各有季節、帶回來之後怎麼用（第 2
       expect(whyNot(w.box, 'self', { ...AFTERNOON, open: true })).toBeNull()
       expect(whyNot(w.box, 'treat', { ...AFTERNOON, treated: true })).toBe('treated')
     })
-    when('先說犒賞員工，又改成自己吃', (w) => { w.box = chosen(chosen(w.box, 'treat', AFTERNOON), 'self', AFTERNOON) })
-    then('照最後說的', (w) => { expect(w.box.use).toBe('self'); expect(afterClosing(w.box)).toBe('self') })
+    when('先說犒賞員工', (w) => { w.box = chosen(w.box, 'treat', AFTERNOON) })
+    then('另外兩個就不能選', (w) => { for (const u of ['self', 'special'] as const) { expect(whyNot(w.box, u, AFTERNOON)).toBe('chosen'); expect(chosen(w.box, u, AFTERNOON)).toBe(w.box) } })
+    and('取消了，改成自己吃，就照自己吃', (w) => { w.box = chosen(unsaid(w.box), 'self', AFTERNOON); expect(w.box.use).toBe('self'); expect(afterClosing(w.box)).toBe('self') })
     and('他已經拿去烤了，就不能再改', (w) => {
       const out = takenOut(w.box, 'self')
       expect(chosen(out, 'special', AFTERNOON)).toBe(out)
       expect(whyNot(out, 'special', AFTERNOON)).toBe('gone')
+      expect(unsaid(out)).toBe(out)
+      // (called away before he'd come to it: it's in its ice, as was said of it)
+      expect(putBack(out)).toEqual(w.box)
     })
   })
 
@@ -118,9 +122,12 @@ feature('特殊的魚：八種、各有季節、帶回來之後怎麼用（第 2
       expect(whenOf('self', { ...AFTERNOON, minute: fishMinute(3 * 60) })).toBe('after')
     })
     and('空的冰盒什麼都沒有', () => { expect(afterClosing(emptyBox())).toBeNull(); expect(whyNot(emptyBox(), 'self', AFTERNOON)).toBe('gone') })
-    and('存檔讀回來：同一天的還在（正要烤的放回冰上）；昨天的、看不懂的就是空的', (w) => {
-      const kept = JSON.parse(JSON.stringify(takenOut(chosen(w.box, 'treat', AFTERNOON), 'treat')))
+    and('存檔讀回來：同一天的還在，說過的還算數（正要烤的放回冰上，重新說）；昨天的、看不懂的就是空的', (w) => {
+      const told = chosen(w.box, 'treat', AFTERNOON), kept = JSON.parse(JSON.stringify(told))
       expect(readBox(kept, 9)).toEqual({ fish: { id: 'Amadai', kg: 1.2 }, day: 9, use: 'treat', eating: null })
+      expect(readBox(JSON.parse(JSON.stringify(takenOut(told, 'treat'))), 9)).toEqual(w.box)
+      // (off the ice already, over the fire: kept as in it still)
+      expect(asKept(emptyBox(), w.box.fish, 9)).toEqual(w.box); expect(asKept(told, w.box.fish, 9)).toBe(told); expect(asKept(emptyBox(), null, 9)).toEqual(emptyBox())
       for (const bad of [readBox(kept, 10), readBox(null, 9), readBox('x', 9), readBox({ fish: { id: 'Dragon', kg: 1 }, day: 9 }, 9)]) expect(bad).toEqual(emptyBox())
     })
   })

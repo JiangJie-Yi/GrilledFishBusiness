@@ -154,9 +154,10 @@ export const marketCards = (lang: Lang) => {
       special: (n: number, price: string) => t(`${n} 份，一份 ${price}`, `${n}食、一食 ${price}`, `${n} at ${price} each`),
     },
     when: { now: t('現在烤', '今焼く', 'Now'), after: t('收店後烤', '閉店後に', 'After closing'), wall: t('馬上掛出去', 'すぐ掲示', 'Up at once') },
-    not: { open: t('營業中不能掛', '営業中は出せない', 'Not while open'), selling: t('正在賣', '販売中', 'On sale'), treated: t('今天請過了', '今日はもう', 'Once a day'), gone: t('已經拿去烤了', 'もう焼いている', 'On the fire') },
+    not: { open: t('營業中不能掛', '営業中は出せない', 'Not while open'), selling: t('正在賣', '販売中', 'On sale'), treated: t('今天請過了', '今日はもう', 'Once a day'), gone: t('已經拿去烤了', 'もう焼いている', 'On the fire'), chosen: t('選了別的', '別のに決定', 'Another chosen') },
     set: t('決定了', '決まり', 'Chosen'), left: (n: number) => t(`剩 ${n} 份`, `残り ${n}食`, `${n} left`), out: t('完售', '完売', 'Sold out'),
     unsaid: t('沒決定的話，收店後大家分著吃', '決めなければ、閉店後にみんなで', 'Left undecided, the crew share it after closing'),
+    again: t('再按一次就能改', 'もう一度押すと選び直せる', 'Press it again to change it'),
     drag: t('把魚拖過去，或按一下', '魚をドラッグ、または押す', 'Drag the fish over, or press'),
     // ---- the book of rubbings
     book: t('魚拓帖', '魚拓帖', 'Fish prints'), page: (d: number) => t(`第 ${d} 天`, `${d}日目`, `Day ${d}`), times: (n: number) => t(`遇到 ${n} 次`, `${n}回`, `${n} so far`),

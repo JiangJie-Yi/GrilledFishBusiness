@@ -28,6 +28,8 @@ export const setOff = (t: Trip, now: number, stay = STAY): Trip => on(t, 'home',
 export const outOfSight = (t: Trip, now: number): Trip => on(t, 'leaving', 'away', now)
 /** the shop wants him sooner (opening early): he turns for home now */
 export const calledBack = (t: Trip, now: number): Trip => (t.phase === 'leaving' || t.phase === 'away' ? { ...t, due: Math.min(t.due, now) } : t)
+/** he stays out till then, if that's later than he'd have turned for home (kept from setting off, his hands full; or somebody still at the picture he's sent) */
+export const staysTill = (t: Trip, due: number): Trip => ((t.phase === 'leaving' || t.phase === 'away') && due > t.due ? { ...t, due } : t)
 /** time he turned for home */
 export const isDueBack = (t: Trip, now: number) => t.phase === 'away' && now >= t.due
 /** on his way in, with what he's bought */

@@ -36,6 +36,7 @@ import { KINDLED } from '@/shops/grill/kitchen/kindled'
 import { GAS, soupFlame, soupWants } from '@/shops/grill/kitchen/gasState'
 import { FRYER, STOVE } from '@/shops/grill/kitchen/Stove'
 import { CARE } from '@/shops/grill/kitchen/counterStore'
+import { onTheRoad } from '@/shops/grill/stock/marketNow'
 import { fryerOn, GAS_KW, gasOver, mainOpen, OIL_SET, oilStep } from '@/game/kitchen/gas'
 import { crewChatTick } from '@/shops/grill/staff/crewTalk'
 import { goingHome } from '@/shops/grill/staff/commuteWalk'
@@ -376,7 +377,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
           // (item 1975: the shifts come in hours apart, each one of them says so as they do; of those in for the getting ready, one after another, the first two)
           const said = (opened || before < 2) && !id.startsWith('house-')
           // (item 1645, the owner's 「然後薪水發不出來員工還會來嗎?? 會不會影響好感度?」: they still come in, their pay owed or not, and say so)
-          const owed = owedLines(restockRef.current.hired[aiRef.current.shop]?.[id]?.unpaid)
+          // (item 2032: to him; him at the market, not to an empty shop)
+          const owed = onTheRoad() ? null : owedLines(restockRef.current.hired[aiRef.current.shop]?.[id]?.unpaid)
           if (said) sayStaff.current(id, first ? NEW_HERE : owed ?? (opened ? SHIFT_IN : OPEN_HOME), PREP_CREW.day, before)
           if (readying) closedArrive(id, said, talkIn)
         }
