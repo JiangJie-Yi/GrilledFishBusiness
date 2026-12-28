@@ -4533,6 +4533,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       return f && st ? { frame: f, mid: st.mid, along: st.along, lay: st.lay, top } : null
     }
     const on = parcelTurn(s.id, seat, clock.current) || signTurn(s.id, seat, clock.current)
+    // (what they were passing the time with not taken out again, their wipe over: the newspaper opened before them went through what they were writing)
+    if (on) HANDS_DUE.add(s.id)
     if (on && !s.gave) { s.gave = true; redraw() }
     return on
   }
