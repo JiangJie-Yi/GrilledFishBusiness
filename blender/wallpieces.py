@@ -217,7 +217,7 @@ def black_card():
     S = Sheet(img)
     line(S, '祝', 23.5 * K, 24.5 * K, 15.5 * K, gilt(1.75, thin=0.2), seed=31, down=False, rise=0.05, alpha=1.05)
     line(S, '開店百日', 44 * K, 25.5 * K, 10.6 * K, gilt(1.25, thin=0.2), seed=33, down=False, gap=1.12, rise=0.05, alpha=1.05)
-    autograph(S, KENYUI, 25, 82, 0.348, gilt(2.5, thin=0.3, dry=0.12), K, seed=80, tilt=-0.09, slant=0.17, unit=26, lean=0.22)
+    autograph(S, KENYUI, 21, 82, 0.348, gilt(2.5, thin=0.3, dry=0.12), K, seed=80, tilt=-0.09, slant=0.17, unit=26, lean=0.22)
     return img
 
 
@@ -435,15 +435,29 @@ def outing_picture(work, k=1024 / 650):
     return full, ja[r[1]:r[3], r[0]:r[2]], [r[0], r[1], r[2] - r[0], r[3] - r[1]]
 
 
-def opening_picture(work, first):
-    def f(w, h):
-        def words(S, s):
-            # (on the wall at the picture's left, in white paint pen: what it was)
-            pen = Nib(1.7 * s, (0.99, 0.98, 0.94), 'ink', thin=0.2, dry=0.08, pool=0)
-            line(S, first, 21 * s, 22 * s, 21 * s, pen, seed=61, down=False, gap=1.04, rise=0.07, slant=0.05, alpha=1.05)
-        a = film(read(os.path.join(work, 'raw_opening.png'), w, h), 11, fade=0.1, warm=0.6, sat=0.82, vig=0.24, grain=0.028, yellow=0.14, light=1.3)
-        return written(a, 1, words)
-    return framed(f, 200, 150, 6, 5, PX, wood='#2e1c10', seed=9, edge=1.4)
+def opening_print(work, w, h, words, size, at, light, **k):
+    """the first evening's photograph, `w` by `h` pixels, what it was written on its sky in white paint pen (`size` a character, `at` the first one's middle)"""
+    # (the render's own shape: as wide as the print, what's over at its foot and its head left off alike)
+    tall = max(h, round(w * 764 / 1024))
+    top = (tall - h) // 2
+    a = film(read(os.path.join(work, 'raw_opening.png'), w, tall)[top:top + h], 11, light=light, **k)
+
+    def draw(S, s):
+        line(S, words, at[0] * s, at[1] * s, size * s, Nib(size * 0.085 * s, (0.99, 0.98, 0.94), 'ink', thin=0.2, dry=0.08, pool=0), seed=61, down=False, gap=1.06, rise=0.07, slant=0.05, alpha=1.05)
+    return written(a, 1, draw)
+
+
+def opening_picture(work, words):
+    """the small print of it, faded a little"""
+    return framed(lambda w, h: opening_print(work, w, h, words, 21, (21, 23), 1.24, fade=0.1, warm=0.5, sat=0.86, vig=0.2, grain=0.026, yellow=0.12), 200, 150, 6, 5, PX, wood='#2e1c10', seed=9, edge=1.4)
+
+
+def big_opening(work, k=1024 / 650):
+    """the big one (public/textures/wall/opening.webp; items 2034, 2036), in the outing's frame and mount; and the part of it that's another word in Japanese (記念, not 紀念), and where that goes"""
+    zh, ja = (framed(lambda w, h: opening_print(work, w, h, t, 47, (46, 50), 1.14, fade=0.04, warm=0.3, sat=1.0, vig=0.16, grain=0.02), 650, 510, 26, 22, k, seed=4, edge=3.2) for t in ('開店紀念', '開店記念'))
+    ys, xs = np.nonzero(np.abs(zh - ja).max(2) > 1 / 255)
+    x, y, r, b = int(xs.min()) - 3, int(ys.min()) - 3, int(xs.max()) + 4, int(ys.max()) + 4
+    return zh, ja[y:b, x:r], [x, y, r - x, b - y]
 
 
 def celebrity_picture(work):
@@ -487,7 +501,7 @@ def small(work, name, w, h, **k):
 
 # where each goes on the sheet (pixels): decor/wallPics.ts's WALL_PICS says the same
 SHEET = (1024, 1072)
-AT = {'round': (0, 0), 'wood': (364, 0), 'gold': (748, 0), 'polaroid': (364, 244), 'outingJa': (552, 244), 'shikishi': (552, 337), 'tanzaku': (0, 364), 'openingJa': (116, 364), 'opening': (116, 468),
+AT = {'round': (0, 0), 'wood': (364, 0), 'gold': (748, 0), 'polaroid': (364, 244), 'outingJa': (552, 244), 'shikishi': (552, 337), 'tanzaku': (0, 364), 'openingJa': (116, 364), 'bigOpeningJa': (864, 836), 'opening': (116, 468),
       'celebrity': (116, 772), 'black': (520, 831)}
 # the opening's words, on its picture (x, y, w, h)
 OPENING_WORDS = (28, 28, 204, 42)
@@ -525,6 +539,7 @@ def main(project, work, fresh):
     # (the four photographs on the cork board: blender/wallnotes.py prints them, on their own cards)
     full, ja, at = outing_picture(work)
     pics['outingJa'] = ja
+    first, pics['bigOpeningJa'], there = big_opening(work)
     sheet = np.full((SHEET[1], SHEET[0], 3), 0.5, np.float32)
     used = np.zeros(sheet.shape[:2], bool)
     for name, p in pics.items():
@@ -534,9 +549,10 @@ def main(project, work, fresh):
         used[y:y + h, x:x + w] = True
         sheet[y:y + h, x:x + w] = p
         print("  %s: [%d, %d, %d, %d]," % (name, x, y, w, h))
-    print('  // the outing\'s board in Japanese goes on it at', at, 'the opening\'s words at', OPENING_WORDS)
+    print('  // the outing\'s board in Japanese goes on it at', at, 'the opening\'s words at', OPENING_WORDS, 'the big one\'s at', there)
     save_webp(os.path.join(out, 'pieces.webp'), sheet, 90)
     save_webp(os.path.join(out, 'outing.webp'), full, 90)
+    save_webp(os.path.join(out, 'opening.webp'), first, 90)
 
 
 if __name__ == '__main__':

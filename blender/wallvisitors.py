@@ -379,7 +379,7 @@ def photo(name, w, h, up=.5, **k):
 
 
 def page():
-    """巷食, a monthly of back-street eating places: the September number's page on the shop, cut out and laminated, two lines of it marked by whoever put it up"""
+    """巷食, a monthly of back-street eating places: a number's page on the shop, cut out and laminated, two lines of it marked by whoever put it up"""
     w, h, m = 136, 176, 3
     X, Y = grid(130, 170)
     img = np.ones(X.shape + (3,), np.float32) * hexc('#f5f2ea')
@@ -394,7 +394,7 @@ def page():
     for x0, x1, yy in ((46, 83.5, 99.8), (45.4, 70, 104.4)):
         e = np.maximum(np.maximum(x0 - X, X - x1) + .5 * (noise(Y * .8, Y * 0 + x0, 4) - .5), np.abs(Y - yy - .006 * (X - x0)) - 2.1 + .3 * noise(X * .3, X * 0 + yy, 5))
         img[:] = img * (1 - ss(.2, -.2, e)[..., None] * np.array([.02, .07, .62], np.float32))
-    mix(img, hexc('#1c1a1c'), mask('page-black', 130, 170) * .95 * ~((X > 100) & (Y < 9)))
+    mix(img, hexc('#1c1a1c'), mask('page-black', 130, 170) * .95)
     mix(img, hexc('#fbf8f0'), mask('page-white', 130, 170))
     S = Sheet(img)
     red = (.78, .12, .10)
@@ -458,8 +458,10 @@ def sticker():
 
 
 # Marco's own, off the end of what he'd to say
-MARCO = [('0,2*.9 9,-30 18,-46!*.9 19,-14*1.1 23,2! 34,-28 45,-46!*.9 45,-14*1.1 50,1 58,-4*.8 72,-16*.8 64,-20*.8 57,-8 62,2 72,-6*.8 77,-18!*.9 74,-3 80,2*.8 90,-14*.8 93,-21!*.8 102,-19*.8 102,-5 107,2*.8 '
-          '116,-8*.6 125,-17!*.8 115,-20*.9 109,-8*1.1 115,3 128,-2*.8 138,-16*.8 130,-14*.8 130,0 141,1 146,-12*.8 138,-19*.8 156,-20*.7 210,-30*.4', dict(ends=(.8, 8)))]
+MARCO = [('0,2*.9 9,-30 18,-46!*.9 20,-14*1.1 24,2! 36,-28 48,-46!*.9 48,-14*1.1 53,1 61,-4*.7 '
+          '76,-17*.8 67,-21*.9 60,-9*1.1 65,2 75,-7*.7 80,-19!*.85 77,-4*1.1 83,2*.8 91,-8*.6 98,-20!*.8 95,-8*1.1 93,1!*1 97,-11*.7 105,-20*.8 112,-18.5*1.15', dict(ends=(.8, .8))),
+         ('135,-15*1.15 127.5,-21*.85 118,-9*1.15 124.5,1.5 137,-5*.6', dict(ends=(.6, 2))),
+         ('152,-20*.8 146,-20.5*.85 139,-9*1.15 145.5,1.5 156,-9*.9 151,-20*.8 162,-18.5*.7 218,-31*.4', dict(ends=(.8, 8)))]
 
 
 def mat():
@@ -477,15 +479,15 @@ def mat():
     mix(img, hexc('#6a2a1c'), ink * .84 * ss(.14, .42, .6 * noise(X * 1.3, Y * 1.3, 8) + .5 * fbm(X * .2, Y * .2, 9)))
     S = Sheet(img)
     pen = ball(1.15, col=(.07, .11, .40), thin=.3)
-    for i, (t, x, y) in enumerate((('Best saba', 15.5, 51), ('in town!', 24.5, 65.5))):
+    for i, (t, x, y) in enumerate((('Best sab|a', 15.5, 51), ('in tow|n!', 22.5, 65.5))):
         autograph(S, running(t), x, y, .325, pen, K, seed=91 + i, tilt=-.06, slant=.26, unit=20, lean=.2, ends=(.5, 1.5))
-    autograph(S, MARCO, 29, 82, .235, ball(1.3, col=(.07, .11, .40), thin=.34), K, seed=6, tilt=-.07, slant=.24, unit=22, lean=.22)
+    autograph(S, MARCO, 24.5, 81.5, .25, ball(1.3, col=(.07, .11, .40), thin=.34), K, seed=6, tilt=-.07, slant=.24, unit=22, lean=.22)
     img *= (1 - .2 * np.exp(-np.maximum(e, 0) / .7))[..., None]
     return np.clip(img, 0, 1)
 
 
 def pouch():
-    """a full-house envelope: handed round the night all eight seats were taken twice over"""
+    """a full-house envelope: handed round the night all ten seats were taken twice over"""
     w, h = 66, 112
     X, Y = grid(w, h)
     img = np.ones(X.shape + (3,), np.float32) * hexc('#c4271f')

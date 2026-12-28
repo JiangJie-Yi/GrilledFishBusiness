@@ -1,11 +1,13 @@
 // The photographs and the signed boards on the wall by the way in, as the files they're served in (item 1880, the owner's 「員工合照以及美食家簽名可以
 // 更細緻、自然、真實些」; they were painted here on a canvas, the shop's people flat and round-faced, the signatures and the lettering a font's). The
 // photographs are taken of the game's own figures and its own room (blender/wallphotos.py: the sun, a lens and its focus), then printed (film's grain,
-// faded blacks, the camera's date) and framed; the signed boards written stroke by stroke by a hand of each signer's own (blender/wallhand.py,
+// faded blacks) and framed; the signed boards written stroke by stroke by a hand of each signer's own (blender/wallsign.py,
 // blender/wallpieces.py, which makes both files). Their clothes or their faces changed: run those again.
 // Item 1925, the owner's 「簽名牆還有不少AI感，再調整一下，再豐富一些無訪」: the pen's movement a hand's now (blender/wallflow.py), each board laid out
 // its own way and aged its own much; eight more things that aren't boards signed alike, on a sheet of their own (blender/wallvisitors.py). Then the cork
 // board's sixteen notes, each in its writer's own hand and pen (blender/wallnotes.py), a sheet for a page in Chinese and one for Japanese and English.
+// Item 2036, the owner's 「簽名要正式、好看!」: every name signed again as one signed ten thousand times (blender/wallsign.py), no date on anything (the first
+// day's 2026-12-04), and the opening day's photograph, big (opening.webp, in the outing's frame and mount) and small.
 import * as THREE from 'three'
 import { whenDrawn } from '@/scene/render/flatGate'
 
@@ -18,11 +20,12 @@ type WallFile = 'outing' | 'pieces' | 'visitors' | 'notes' | 'notesJa'
 export const WALL_PICS = {
   shikishi: [552, 337, 440, 490], round: [0, 0, 360, 360], black: [520, 831, 340, 240], wood: [364, 0, 380, 240], gold: [748, 0, 272, 300], tanzaku: [0, 364, 112, 640],
   polaroid: [364, 244, 184, 220], opening: [116, 468, 400, 300], celebrity: [116, 772, 400, 300],
-  // (for a page in Japanese or English: the words on the opening's print, the board the owner holds up in the outing's)
-  openingJa: [116, 364, 204, 42], outingJa: [552, 244, 192, 89],
+  // (for a page in Japanese or English: the words on the opening's small print, the one word that's another on its big one (記念, not 紀念; item 2036),
+  // the board the owner holds up in the outing's)
+  openingJa: [116, 364, 204, 42], bigOpeningJa: [864, 836, 53, 52], outingJa: [552, 244, 192, 89],
 } satisfies Record<string, Rect>
-/** where those last two go: on the opening's picture, on the outing's */
-export const OPENING_WORDS: Rect = [28, 28, 204, 42], OUTING_BOARD: Rect = [273, 570, 192, 89]
+/** where those three go: on the opening's small picture, on opening.webp, on the outing's */
+export const OPENING_WORDS: Rect = [28, 28, 204, 42], BIG_OPENING_WORDS: Rect = [200, 106, 53, 52], OUTING_BOARD: Rect = [273, 570, 192, 89]
 /** the outing's picture's size */
 export const OUTING_PX: [number, number] = [1024, 803]
 /** (item 1925) where each is on visitors.webp (pixels, two a millimetre; blender/wallvisitors.py's AT, and it prints them): a wrestler's handprint, a bream
