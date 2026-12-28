@@ -160,8 +160,9 @@ export const GO = 0.72, OPEN = 0.8, WIDE = 0.985
 const PASSES = 1.3
 /** as near as this to where they stand for it, their hand goes out to it: they're there by the time it's on it */
 const BESIDE = 0.3
-/** (s) turning back round to it, and away again; the longest they wait for someone else at it, before they've a go of it themselves */
-export const TURN_S = 0.6, AWAY_S = 0.4, WAIT_S = 4.5
+/** (s) turning back round to it, and away again; the longest they wait for someone else at it, before they've a go of it themselves; (item 2039) and the longest they stand in line for it with nobody
+ * at it, whoever's before them not going, before they go on past them */
+export const TURN_S = 0.6, AWAY_S = 0.4, WAIT_S = 4.5, STILL_S = 8
 /** the hand goes out to it again before they're quite round (of the turn) */
 const ROUND = 0.6
 /** what's in their hands: nothing, something in the one, both full */
@@ -169,8 +170,8 @@ export type Hands = 'free' | 'one' | 'full'
 export type PassStep = 'come' | 'wait' | 'open' | 'through' | 'turn' | 'shut' | 'away' | 'done'
 export type Pass = {
   step: PassStep
-  /** how long in the step; how long they've waited in all (s); stood aside in line for it, someone coming out past them */
-  t: number; waited: number; lined: boolean
+  /** how long in the step; how long they've waited in all (s); stood aside in line for it, someone coming out past them; how long they've stood in that line with nobody at it (s) */
+  t: number; waited: number; lined: boolean; still: number
   /** the motion under way (s into it, under 0: none), and which: opening or shutting it */
   beat: number; does: 'open' | 'shut'
   /** the leaf's in their hand; how far open it was as they took it */
@@ -178,7 +179,7 @@ export type Pass = {
   /** how far they're turned back round to it (0..1) */
   turned: number
 }
-export const newPass = (): Pass => ({ step: 'come', t: 0, waited: 0, lined: false, beat: -1, does: 'open', has: false, from: 0, turned: 0 })
+export const newPass = (): Pass => ({ step: 'come', t: 0, waited: 0, lined: false, still: 0, beat: -1, does: 'open', has: false, from: 0, turned: 0 })
 /** what they see of it this frame */
 export type PassSees = {
   /** how far on along their way it still is to where they stop before it, and to where they're through (the figures' measure); how far to the side of where they stand to open it they are (they've
@@ -189,10 +190,10 @@ export type PassSees = {
   /** they need it right open: what's in their arms is all but as wide as the way through */
   wide: boolean
   /** (othersAt's) someone else's hand on it or on its way to it; someone else in the way through it, or let through first; someone right behind them, or coming to it from the other side; how many
-   * there are before them in line for it */
-  taken: boolean; busy: boolean; behind: boolean; ahead: number
+   * there are before them in line for it; (item 2039) someone else is at it, opening it, on through it or shutting it */
+  taken: boolean; busy: boolean; behind: boolean; ahead: number; goes: boolean
 }
-export const newSees = (): PassSees => ({ toStop: 0, toPast: 0, toSide: 0, open: 0, shutting: false, kept: false, wide: false, taken: false, busy: false, behind: false, ahead: 0 })
+export const newSees = (): PassSees => ({ toStop: 0, toPast: 0, toSide: 0, open: 0, shutting: false, kept: false, wide: false, taken: false, busy: false, behind: false, ahead: 0, goes: false })
 
 /** one at a door, as the others there see them: on their way in at it (from its outside), or coming out; walking up to it (not stood at something else of theirs near it) */
 export type AtDoor = { inward: boolean; pass: Pass; toStop: number; toPast: number; walks?: boolean }
@@ -205,12 +206,13 @@ const HEARD = 1.6
 const GONE_ON = 0.45, GONE_S = 1.2
 /** how it is with the others at it, for `me`, into `out`. One through it at a time; those coming out go first (behind it there's no room to stand aside, before it there is) */
 export function othersAt(me: AtDoor, all: readonly AtDoor[], out: PassSees) {
-  out.taken = out.busy = out.behind = false; out.ahead = 0
+  out.taken = out.busy = out.behind = out.goes = false; out.ahead = 0
   let after = false
   for (const o of all) {
     if (o === me) { after = true; continue }
     const s = o.pass.step, waits = s === 'come' || s === 'wait', near = waits && o.toStop < (o.walks && !o.inward ? HEARD : COMING)
     if (o.pass.has || s === 'open') out.taken = true
+    if (o.pass.has || s === 'open' || s === 'through' || s === 'turn' || s === 'shut') out.goes = true
     if (o.inward === me.inward) {
       // (whoever's nearer it first; of two as near, whoever came to it first)
       if ((waits || s === 'open') && (o.toStop < me.toStop - 1e-6 || (o.toStop <= me.toStop + 1e-6 && !after))) out.ahead++
@@ -274,7 +276,10 @@ export function passStep(p: Pass, sees: PassSees, open: Motion, shut: Motion, dt
       p.lined = sees.busy && (p.lined || (out.short > 0 && sees.toStop <= out.short + AT))
       if (p.lined || (sees.busy && sees.toStop < PASSES)) out.aside = true
       if (p.lined) out.short = Math.max(out.short, sees.toStop)
-      else if (sees.toStop <= AT) to(p, 'wait')
+      // (item 2039: whoever's before them stood there and not going, nobody at it either: on past them after so long, nobody stood there till the shop shuts)
+      p.still = out.short > 0 && sees.toStop <= out.short + AT && !sees.goes ? p.still + dt : p.still > STILL_S && sees.ahead > 0 ? p.still : 0
+      if (p.still > STILL_S) { out.short = 0; out.aside = p.lined = false }
+      if (!p.lined && sees.toStop <= AT) to(p, 'wait')
     }
   }
   if (p.step === 'wait') {
