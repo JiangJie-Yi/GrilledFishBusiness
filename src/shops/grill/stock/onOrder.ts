@@ -138,7 +138,7 @@ export function askFor(buy: Goods, cost: number, fuel = 0): Order[] | 'asked' {
   const was = ON_ORDER.orders.asked, who = was ? { by: was.by, rings: false } : taker()
   if (!who) {
     ON_ORDER.pay(cost, fuel)
-    return orderIn(buy, cost, SHOP.closing)
+    return orderIn(buy, cost)
   }
   ON_ORDER.orders = handOver(ON_ORDER.orders, buy, cost, fuel, who.by, minutesNow(), who.rings)
   tell()
@@ -163,7 +163,7 @@ export function ringUp() {
 }
 /** and has hung up: ordered, paid for, its vans on their way */
 export function hangUp(at = minutesNow()): Order[] {
-  const a = ON_ORDER.orders.asked, r = rungIn(ON_ORDER.orders, at, { wanted: wantedFrom(at, SHOP.closing), worth: worthOf })
+  const a = ON_ORDER.orders.asked, r = rungIn(ON_ORDER.orders, at, { wanted: wantedFrom(at), worth: worthOf })
   if (!a || r.orders === ON_ORDER.orders) return []
   ON_ORDER.orders = r.orders
   ON_ORDER.pay(r.cost, r.fuel)
@@ -172,9 +172,10 @@ export function hangUp(at = minutesNow()): Order[] {
   if (r.placed.length) ON_ORDER.rung(a.by, a.goods, r.cost, Math.min(...r.placed.map((o) => o.due)))
   return r.placed
 }
-/** what may be spent on stock with `savings` (game/money/economy's stockBudget), what's been handed over and is still to be paid for held back; as it's drawn, and there and then */
-const owed = () => ON_ORDER.orders.asked?.cost ?? 0
-export const useBudget = (savings: number) => Math.max(0, stockBudget(savings) - useSyncExternalStore(subscribe, owed))
+/** what's been handed over and is still to be paid for: held back from what may be spent on stock with `savings` (game/money/economy's stockBudget), as it's drawn, and there and then */
+export const owed = () => ON_ORDER.orders.asked?.cost ?? 0
+export const useOwed = () => useSyncExternalStore(subscribe, owed)
+export const useBudget = (savings: number) => Math.max(0, stockBudget(savings) - useOwed())
 export const budgetNow = (savings: number) => Math.max(0, stockBudget(savings) - owed())
 /** `n` cases of a drink ordered for the back (paid for by whoever calls this) */
 export const orderDrink = (id: string, n = 1, closing = false) => orderIn({ [drinkGoods(id)]: n * (CASE_SIZE[id] ?? 24) }, n * caseCost(id), closing)

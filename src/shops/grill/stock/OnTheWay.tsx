@@ -12,7 +12,7 @@ import { VanArt } from '@/ui/art/VanArt'
 import { Glyph } from '@/ui/art/GameIcons'
 import { FitLine } from '@/ui/kit/FitLine'
 import { useClock } from '@/ui/kit/clockStore'
-import { askedNow, comingSaid, dueSaid, goodsSaid, useOrders, useStages } from './onOrder'
+import { askedNow, comingSaid, dueSaid, goodsSaid, useOrders, useOwed, useStages } from './onOrder'
 
 /** the game's minutes from day 0, whole ones (drawn again once a minute) */
 const useMinute = () => useClock((c) => c.day * 1440 + Math.floor(c.minute))
@@ -60,6 +60,12 @@ export function OnTheWay({ lang }: { lang: Lang }) {
       {VANS.map((van) => <Tile key={van} lang={lang} van={van} list={orders.list.filter((o) => o.van === van)} asked={of.includes(van) ? orders.asked! : null} now={now} />)}
     </ul>
   )
+}
+
+/** by the cash in the panel's head: what's to be paid for what's been handed over, once it's rung in */
+export function Held({ lang }: { lang: Lang }) {
+  const sum = useOwed()
+  return sum > 0 ? <i className="cash-held">{deliverySays(lang).held(money(sum))}</i> : null
 }
 
 /** on a card, under its stock's bar: how many more are ordered and when they're at the door */

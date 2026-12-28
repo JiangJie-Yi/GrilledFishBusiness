@@ -103,3 +103,17 @@
 .way-next.is-goods { --van: #96601a; }
 .way-next.is-asked { --icon-cut: var(--van); }
 .way-next.is-door { animation: way-lights 0.9s steps(2, jump-none) infinite; }
+
+/* (what's to be paid for stock handed over to be ordered, till it's rung in: hung from the foot of the cash's chip (ui/hud/CashChip), and by the cash in the stock panel's head) */
+.cash-held {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #8a5a1c;
+  color: #fff;
+  font: 700 11px/18px var(--brush);
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+  white-space: nowrap;
+}
+.cash-pair .cash-held { position: absolute; top: calc(100% - 6px); right: 12px; box-shadow: 0 2px 6px rgb(0 0 0 / 0.35); pointer-events: none; }
+.drink-stock-cash .cash-held { margin-left: 8px; }

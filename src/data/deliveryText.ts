@@ -77,10 +77,12 @@ export const deliverySays = (lang: Lang) => {
     /** in its tip: who has it, and that it's paid for (`sum`, held back meanwhile) as the call's done; by when at the latest */
     askedTip: {
       counting: (sum: string, by: string) => t(`掌櫃去點貨了，點完打電話叫，最晚 ${by}。先留著 ${sum}，掛掉才付`, `番頭が在庫を確認して電話で注文します（遅くとも${by}）。${sum} を取り置き、切ったときに支払います`, `The manager's checking the stock, then rings it in, by ${by} at the latest. ${sum} is set aside and paid as the call ends`),
-      waiting: (sum: string, by: string) => t(`老闆手上在忙，忙完就打電話叫，最晚 ${by}。先留著 ${sum}，掛掉才付`, `大将の手が空いたら電話で注文します（遅くとも${by}）。${sum} を取り置き、切ったときに支払います`, `The owner rings it in once his hands are free, by ${by} at the latest. ${sum} is set aside and paid as the call ends`),
+      waiting: (sum: string, by: string) => t(`老闆手上在忙，忙完就打電話叫，最晚 ${by}。先留著 ${sum}，掛掉才付`, `大将の手が空いたら電話で注文します（遅くとも${by}）。${sum} を取り置き、切ったときに支払います`, `The owner will ring it in once free, by ${by} at the latest. ${sum} is set aside and paid as the call ends`),
       calling: (sum: string) => t(`正在打電話叫貨。先留著 ${sum}，掛掉才付`, `電話で注文しています。${sum} を取り置き、切ったときに支払います`, `Being rung in now. ${sum} is set aside and paid as the call ends`),
       market: (sum: string) => t(`老闆在市場，正在用手機叫貨。先留著 ${sum}，掛掉才付`, `大将が市場から電話で注文しています。${sum} を取り置き、切ったときに支払います`, `The owner's ringing it in from the market. ${sum} is set aside and paid as the call ends`),
     },
+    /** ... and by the cash, till it's paid */
+    held: (sum: string) => t(`待付 ${sum}`, `支払予定 ${sum}`, `To pay ${sum}`),
     /** on a card with nothing of it ordered yet */
     handed: (n: number) => t(`交辦 ${n}`, `依頼 ${n}`, `${n} to order`),
     handedHint: (n: number | string) => t(`交辦了 ${n}，打完電話才下單`, `${n} を注文予定、電話が済んだら確定します`, `${n} to be rung in: ordered as the call ends`),

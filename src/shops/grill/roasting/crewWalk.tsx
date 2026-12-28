@@ -741,7 +741,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       w = roundHas.current = { id, scene, bar, free: false, down: () => false, home: placeOf(), yaw: 0, stand: standOn }
     }
     const at = here.current.seat === 'helper-seat' ? 'stool' : 'chair'
-    w.free = sat.current >= 1 && beforeHours() && !onPhone(at) && !bagOf(at) && !STAFF_DOZE.has(id)
+    // (nor with a driver's board held out to him there: item 1999)
+    w.free = sat.current >= 1 && beforeHours() && !onPhone(at) && !bagOf(at) && !tillAsked() && !STAFF_DOZE.has(id)
     w.down = (quick) => getDown(o, dt * quick); w.home = placeOf(); w.yaw = here.current.yaw; w.stand = standOn
     return stockRound(take.current, o, tick(dt), w)
   }
