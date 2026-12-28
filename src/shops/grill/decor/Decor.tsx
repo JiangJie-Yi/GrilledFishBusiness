@@ -164,9 +164,10 @@ const FROZEN_FOODS = DISHES.flatMap((d) => d.items.map((x) => x.id)).filter((id)
 export function liftFromCrate() {
   CRATE.left = Math.max(0, CRATE.left - 1)
 }
-/** the stick carried put on the fire: the crate, emptied by it, filled again from the sack */
-export function takeFromCrate() {
-  if (CRATE.left <= 0) CRATE.left = SUPPLIES.refillCrate(CRATE_FULL)
+/** the stick carried put on the fire: the crate, emptied by it, filled again from the sack. (Item 2025: `least`: with fewer than a whole portion in it as the owner sets off for one, filled up then:
+ * he went for the three left over of the night before, home with that, and off again for the rest) */
+export function takeFromCrate(least = 1) {
+  if (CRATE.left <= 0 || (CRATE.left < least && SUPPLIES.coal() > 0)) CRATE.left += SUPPLIES.refillCrate(CRATE_FULL - CRATE.left)
 }
 /** the stick carried let go anywhere but the fire (or the heap full): back into the crate */
 export function backToCrate() {

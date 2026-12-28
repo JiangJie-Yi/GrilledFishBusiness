@@ -6666,7 +6666,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1843: his tongs down on their rest first)
       if (bossCoalFor.current < COAL_OFF_S || !ownerReady('coal')) return
       bossCoalFor.current = 0
-      takeFromCrate()
+      takeFromCrate(COAL_PER_ADD.max)
       const from = bossNow(), path = rightTo(errandWay(from, coalBay), coalBay)
       // (the last step into the bay itself: a way ends on the clear floor before it)
       b = bossCoal.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: bossYaw() ?? OWNER_YAW }
