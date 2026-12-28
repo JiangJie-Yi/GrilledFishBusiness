@@ -74,6 +74,10 @@ feature('閉店時老闆偶爾自己烤一條魚試吃（第 1360 項）', () =>
       expect(grillFish({ Yakitori: 20, Onion: 9 }, 0.5)).toBeNull()
       expect(grillFish({ Saury: 0, Mackerel: 0 }, 0.5)).toBeNull()
     })
+    and('一尾一萬多的喜知次是要賣的：一樣多、或只剩牠，他都不拿來自己烤', () => {
+      for (const u of [0, 0.5, 0.99]) expect(grillFish({ Saury: 1, Kinki: 1 }, u)).toBe('Saury')
+      expect(grillFish({ Kinki: 2, Yakitori: 5 }, 0.5)).toBeNull()
+    })
     and('掛出來賣的特殊魚不會被他拿去自己吃（第 2032 項）', () => {
       expect(grillFish({ Sakuradai: 5, Saury: 1 }, 0.5)).toBe('Saury')
       expect(grillFish({ Kue: 6 }, 0.5)).toBeNull()

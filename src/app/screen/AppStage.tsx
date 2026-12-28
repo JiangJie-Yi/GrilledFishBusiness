@@ -38,6 +38,7 @@ import { DISHES } from '@/data/menu'
 import { OWNER } from '@/game/staff/courtship'
 import { mayTalk } from '@/game/staff/friction'
 import { GameGuide } from '@/ui/screens/GameGuide'
+import { scooterSays } from '@/data/scooterText'
 import { ViewToast } from '@/ui/hud/ViewToast'
 import { VIEW_SPOTS, viewKey, viewName } from '@/data/views'
 import { PullRefresh } from '@/ui/screens/PullRefresh'
@@ -67,7 +68,7 @@ const floatText = () => cashText(drawerTotal(floatOf()))
 
 export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, tastingPart, panelsPart, guidePart, dayLogPart, shopDayPart, staffPart, guestsPart, ownerTillPart, menuPart, chefPart, chatLogPart, skyPart, stagePart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; tastingPart: TastingPart; panelsPart: PanelsPart; guidePart: GuidePart; dayLogPart: DayLogPart; shopDayPart: ShopDayPart; staffPart: StaffPart; guestsPart: GuestsPart; ownerTillPart: OwnerTillPart; menuPart: MenuPart; chefPart: ChefPart; chatLogPart: ChatLogPart; skyPart: SkyPart; stagePart: StagePart }) {
   const { chat, lang, notice, say } = chatCore
-  const { goView, office, setOffice, setViewMenu, showRating, tillOpen, view, viewMenu } = viewCore
+  const { goView, office, ownerOut, setOffice, setViewMenu, showRating, tillOpen, view, viewMenu } = viewCore
   const { cash, entriesOf, ledger, menuBy, setMenuBy } = moneyCore
   const { ai, auto, hired, hiredOf, hoursToday, setAuto, setHired, shopRating, shopReviews, staffOf } = shopCore
   const { active, dish, setActive } = kitchenCore
@@ -306,7 +307,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
         {/* the game's guide (item 388): the fish beside the eye, its booklet; the first day's guide shown again from it */}
         <GameGuide lang={lang} onReplay={replayGuide} />
         {/* the view's name a moment at the foot of the screen as the camera's changed to it */}
-        <ViewToast view={view} lang={lang} quiet={editOn} />
+        <ViewToast view={view} lang={lang} quiet={editOn} saidK={ownerOut.k} said={scooterSays(lang).out(ownerOut.back)} />
         {/* the views: the grill's own, the whole shop, and each part of it (data/views); the one chosen again glides back to it */}
         {viewMenu && (
           <ul className="view-menu" role="menu">

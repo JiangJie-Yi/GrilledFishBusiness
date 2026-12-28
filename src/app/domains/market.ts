@@ -28,9 +28,10 @@ import { SHOP } from '@/game/world/shopState'
 import { businessDay, weatherOf } from '@/game/world/weather'
 import { GAME_SPEED, paused } from '@/scene/kit/speed'
 import { CAT_FEED, OWNER_OUT, PANTRY, SELF_GRILL } from '@/shops/grill/bar'
+import { SCOOTER } from '@/shops/grill/guestbar/scooterNow'
 import { atMarket, MARKET, sendOff, gone } from '@/shops/grill/stock/marketNow'
 import { goodsSaid, ON_ORDER, withOrders } from '@/shops/grill/stock/onOrder'
-import { answer, canUse, crewIn, fishName, keeps, leftNow, mealHurried, mealTick, openBoxCard, shopThen, skyNow, SPECIAL, tellSpecial, tidy, today, type Meal } from '@/shops/grill/stock/specialNow'
+import { answer, canUse, crewIn, fishName, keeps, leftNow, mealHurried, mealTick, openBoxCard, openScooterCard, scooterTip, shopThen, skyNow, SPECIAL, tellSpecial, tidy, today, type Meal } from '@/shops/grill/stock/specialNow'
 import { getClock, minutesNow, onClock } from '@/ui/kit/clockStore'
 import { boxesSound, joySound, tabSound } from '@/ui/kit/uiSound'
 import { PREP_AT } from '@/app/timing'
@@ -237,6 +238,8 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       tidy()
     }
     SPECIAL.app = { why, send: () => { if (!why()) goes() }, use, lastOut, eaten, cooks }
+    // (the scooter before the shop, guestbar/scooter: a click on it, and what it says of itself)
+    Object.assign(SCOOTER, { click: openScooterCard, tip: scooterTip })
     tidies()
 
     // ---- every second: off he goes, the picture comes, he makes up his own mind, the shop opens with him in
@@ -283,7 +286,7 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       if (!goesToday(c.day) || !rideable(weatherOf(businessDay(c.day, c.minute)), left, c.minute + LANDED_MOST + 20 - left)) return
       goes(true)
     })
-    return () => { window.clearInterval(tick); off(); SPECIAL.app = null }
+    return () => { window.clearInterval(tick); off(); SPECIAL.app = null; Object.assign(SCOOTER, { click: null, tip: null }) }
   }, [book, cashNow, hiredNow, pairsNow, sayStaff, setHired, setPairs, shiftStockRef, stockRef])
 
   // the special's portions as the stock has them: the last of them ordered

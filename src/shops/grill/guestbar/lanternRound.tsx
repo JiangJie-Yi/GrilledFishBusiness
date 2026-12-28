@@ -59,8 +59,11 @@ import type { OwnerPose } from './doorStand'
 import { along, facing, onFloor, runOf } from './ownerTrip'
 import { boxRound, clearForBoxes, dropBoxRound } from './boxRound'
 import { atStacks, byLantern } from './doorBoxes'
+import { ownerMayGo } from './ownerThrough'
+import { carrying } from './porter'
 import { dropFanRound, fanRound } from './fanRound'
 import { dropOwnerMeal, ownerMeal } from './ownerMeal'
+import { dropMarketRide, marketRide } from './marketRide'
 import { dropOwnerCare, ownerCare } from './ownerCare'
 import { OwnerWalker, type StoopShape } from './ownerWalker'
 import { STAFF_SCALE } from './fixedSizes'
@@ -343,6 +346,7 @@ export const LanternRound = memo(function LanternRound() {
   const letGoAll = () => {
     dropOwnerMeal()
     dropFanRound()
+    dropMarketRide()
     dropBoxRound()
     dropOwnerCare()
     if (ROUND.current) { ownerAway('lantern', false); STONE_CANDLE.beatT = -1; STONE_CANDLE.fresh = false; STONE_CANDLE.beats = LIGHT_BEATS; CAT_PET.coming = false }
@@ -437,6 +441,8 @@ export const LanternRound = memo(function LanternRound() {
     let r = ROUND.current
     // (item 2032: a rare fish off his fire carried round to the bar, and had there)
     if (!r && ownerMeal(o, par, dt, now, scene, shade.current)) return
+    // (item 2032: off to the market on his scooter, and home again: this figure of him, none of the rest meanwhile)
+    if (!r && marketRide(o, par, dt, now, scene, shade.current)) return
     // (item 1884: his round to the wall fan, this figure of him out for it: none to the lantern meanwhile)
     if (!r && fanRound(o, par, dt, now, scene, shade.current)) return
     // (item 1999: and out to what a van's brought, to sign for it and carry it in)
@@ -489,7 +495,7 @@ export const LanternRound = memo(function LanternRound() {
       const due = (dueNow && !!plan?.ok) || !!asked, late = overdue(c.minute) || !!asked
       // (free to go but for his fire: its window and his way out known, at his place, on nothing else)
       const canGo = STONE_CANDLE.win.ok && !!BOSS_BED.cat && !!BOSS_BED.frame && ownerFree('lantern') && OWNER_OUT.by === null && !bossAway()
-        && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600 && !HOOD_DUTY.wait && !byLantern()
+        && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600 && !HOOD_DUTY.wait && !byLantern() && (late || !carrying())
       // (item 1383: kept waiting too long with the doors open, his fire's let clear for him to go, nothing more put on it; never for longer
       // than HOLD_MS at a stretch, then let be a while)
       const hold = holdsFire({ open, closing, due, overdue: late, canGo, out: false }) && now >= holdRest.current
@@ -642,6 +648,8 @@ export const LanternRound = memo(function LanternRound() {
         if (!f.inside) hold = Math.min(hold, stop)
       }
       if (f?.inside || onAgain) { LANE_TAKEN.ownerAt = now; STORE_PASS.boss = now + 600 }
+      // (item 2029: at the bar's gate and by the front door, one way at a time with those carrying in what's been left there)
+      if (!f && r.phase !== 'toPet' && !ownerMayGo(o.getWorldPosition(W_AT), r.d, dt)) hold = Math.min(hold, r.d)
       // (item 1843: turned to his way first, and on along it as he comes round to it: how he's turned held to how fast anyone turns now (commuteWalk's
       // turnEase), and at full pace from the first frame he'd have set off backward)
       along(r.pts, r.cum, r.d, W_AT, W_GO)

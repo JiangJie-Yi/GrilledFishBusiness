@@ -13,6 +13,13 @@ import { storageOf, type Storage } from '@/data/storage'
  * frozen two weeks; what's left at closing is used at the next opening, the order of the three as it was (keepsFor))
  */
 export const STALE_PER_MIN: Record<Storage, number> = { frozen: 0.02, chilled: 0.15, ambient: 0.25 }
+/** (item 2024) what keeps longer than the rest where it's kept (times): the lobster comes in alive, and keeps a day more than the fish by it */
+export const KEEPS_LONGER: Readonly<Record<string, number>> = { IseEbi: 1.5 }
+/** a food's own pace, a minute's ageing (the frozen in a freezer at `temp`) */
+const paceOf = (id: string, temp: number) => {
+  const where = storageOf(id)
+  return (STALE_PER_MIN[where] * (where === 'frozen' ? frozenRate(temp) : 1)) / (KEEPS_LONGER[id] ?? 1)
+}
 /** how much of a minute's ageing a game minute is (the stock's aged every five seconds of play, a game minute a second) */
 export const AGE_PER_GAME_MIN = 1 / 6
 /** below this it isn't fit to eat (不可食用) */
@@ -23,18 +30,15 @@ export const INEDIBLE = 30
 export const frozenRate = (temp: number) => Math.pow(2, (temp + 20) / 5)
 
 /** freshness after `mins` game-minutes kept where this food is kept (the frozen in a freezer at `temp`); down to nothing, spoiled */
-export const ageFresh = (id: string, fresh: number, mins: number, temp = -20) => {
-  const where = storageOf(id)
-  return Math.max(0, fresh - STALE_PER_MIN[where] * (where === 'frozen' ? frozenRate(temp) : 1) * mins)
-}
+export const ageFresh = (id: string, fresh: number, mins: number, temp = -20) => Math.max(0, fresh - paceOf(id, temp) * mins)
 
 /** (item 2032) how fresh what's so many days fresher than the vans' comes in: over 100, down to it as they'd be the day after */
 export const fresherBy = (id: string, days: number) => 100 + STALE_PER_MIN[storageOf(id)] * AGE_PER_GAME_MIN * 1440 * days
 /** how long food fresh in (100) keeps fit to eat where it's kept (the frozen in a freezer at `temp`), in the game's hours */
-export const keepsFor = (id: string, temp = -20) => {
-  const where = storageOf(id)
-  return (100 - INEDIBLE) / (STALE_PER_MIN[where] * (where === 'frozen' ? frozenRate(temp) : 1) * AGE_PER_GAME_MIN) / 60
-}
+export const keepsFor = (id: string, temp = -20) => (100 - INEDIBLE) / (paceOf(id, temp) * AGE_PER_GAME_MIN) / 60
+
+/** (item 2024) how fresh a dish is that's made of these goods (`of`, their ids): as fresh as the stalest of them (`now`: how fresh each is; one not told of, fresh) */
+export const stalestOf = (of: readonly string[], now: (id: string) => number | undefined) => of.reduce((n, id) => Math.min(n, now(id) ?? 100), 100)
 
 /** how much of its taste a dish keeps at this freshness: all of it fresh, three quarters just fit to eat, falling away to a fifth spoiled through */
 export const freshFactor = (fresh: number) => {

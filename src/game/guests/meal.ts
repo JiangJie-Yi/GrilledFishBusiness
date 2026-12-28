@@ -23,6 +23,8 @@ export const PHASE_AT = 0.38
 /** what's one thing in one piece (a rice ball, a slice of radish) goes in this many mouthfuls; a fillet in one more, a whole fish in two, a flake at a time */
 export const CUTS = 4
 const CUTS_OF: Record<string, number> = { Salmon: 5, Buri: 5, Gindara: 5, Squid: 5, Aji: 6, ExtraFish: 6, Hokke: 6, Mackerel: 6, Nodoguro: 6, Saury: 6,
+  // (item 2024: the two ayu's three flakes each and their tails' end, the two opened sardines' the same; a lobster's tail, three mouthfuls out of each half of it, and its miso)
+  Kinki: 6, OdoriAyu: 7, IseEbi: 7, ToroIwashi: 7,
   Threadfin: 6, Tachiuo: 6, Karasumi: 4, Sakuradai: 6, Amadai: 6, TunaKama: 6, Unagi: 5, Kue: 6 }
 export const cutsOf = (id: string) => CUTS_OF[id] ?? CUTS
 /** how a portion of `n` pieces goes, mouthful by mouthful: how many are gone by the end of each. A big one is two mouthfuls, its other half held in the tips

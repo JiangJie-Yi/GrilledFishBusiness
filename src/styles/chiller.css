@@ -50,10 +50,12 @@
   background: linear-gradient(180deg, #cdd5db, #46576a);
 }
 
+/* (item 2024: its one column as wide as the card is, and no wider: by its own a long line of it (Today NT$2,043 up) pushed the rest of it out through the card's side, the lines
+   in it that are set smaller to fit (FitLine) never having to) */
 .chiller-bin {
   position: relative;
   display: grid;
-  grid-template-rows: auto auto auto auto auto;
+  grid-template: auto auto auto auto auto / minmax(0, 1fr);
   gap: 3px;
   padding: 7px 8px 8px;
   border-radius: 8px;
@@ -234,6 +236,8 @@
   /* (its words a shade deeper than its bar by day: item 1861, 4.5 to 1 on the paper) */
   --meter-ink: #1f7038;
   display: grid;
+  /* (item 2024: no wider than its card: as wide as its own longest line, the day's price in English went out through the side, and its FitLine never knew) */
+  grid-template-columns: minmax(0, 1fr);
   gap: 3px;
 }
 
@@ -319,10 +323,11 @@
   font-size: 11px;
 }
 
+/* (item 2024: 12px in the line's 11, and set smaller with it where the card's narrow: in English, the day's price at its own 12, 漲 or 跌 after it was cut off by the line's end) */
 .chiller-stock-foot small em {
   font-style: normal;
   font-weight: 700;
-  font-size: 12px;
+  font-size: 1.09em;
 }
 
 .chiller-buy {
@@ -342,6 +347,11 @@
   font-weight: 700;
   cursor: pointer;
   user-select: none;
+}
+
+/* (item 2024) a dear good's own, the only one on its card: what it costs in it, the whole row */
+.chiller-dear {
+  grid-column: 1 / -1;
 }
 
 .chiller-btn:hover {

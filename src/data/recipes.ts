@@ -73,6 +73,34 @@ const SPECIAL: Record<string, Partial<Record<string, string>>> = {
   Potato: { milk: '奶油馬鈴薯', salt: '鹽烤馬鈴薯' },
 }
 
+/**
+ * (item 2024) The dishes named for how they're made (踊串, 大とろいわし, えび巻串; the lobster and the kinki, salt-grilled as they always are): salted, they go by their own name with nothing
+ * before it (大肥沙丁魚, not 鹽烤大肥沙丁魚), the salt in what they're sold for, and their price what's written for them (¥1,628), off the menu's ¥10 grid. `else`: what's said of one made some other way,
+ * where its name says salt
+ */
+export const HOUSE_WAY: Readonly<Record<string, { way: Seasoning; else?: { zh: string; ja: string; en: string } }>> = {
+  IseEbi: { way: 'salt' }, Kinki: { way: 'salt' }, ToroIwashi: { way: 'salt' }, EbiMaki: { way: 'salt' },
+  OdoriAyu: { way: 'salt', else: { zh: '香魚踊串', ja: '鮎の踊り串', en: 'Dancing Ayu' } },
+}
+/** (item 2024) the five of them, for the second chef to be asked to try (data/chefTalk's `newChip`) */
+export const HOUSE_DISHES = Object.keys(HOUSE_WAY)
+/** those of them the kitchen's not tried yet, by its notes */
+export const houseLeft = (notes: Readonly<Record<string, { tries: readonly unknown[] } | undefined>>) => HOUSE_DISHES.filter((id) => !notes[id]?.tries.length)
+/** what's put on after, at the table: a dish named for its own way keeps its name with these (大肥沙丁魚佐檸檬); with soy or miso on it it's another dish */
+const AT_TABLE: ReadonlySet<Seasoning> = new Set(['wasabi', 'shichimi', 'yuzu', 'lemon'])
+/** of one made its own way, what else is on it (none: just its name); null: it isn't one of them, or isn't made so */
+export const besidesWay = (id: string | undefined, dabs: readonly Seasoning[]): Seasoning[] | null => {
+  const own = id === undefined ? undefined : HOUSE_WAY[id]
+  if (!own || !dabs.includes(own.way)) return null
+  const rest = dabs.filter((k) => k !== own.way)
+  return rest.every((k) => AT_TABLE.has(k)) ? rest : null
+}
+/** (item 2024) the seasonings one's made with when it's left to the cooks: its own way with them */
+export const withWay = (id: string, dabs: readonly Seasoning[]): Seasoning[] => {
+  const own = HOUSE_WAY[id]
+  return signature(own && !dabs.includes(own.way) ? [own.way, ...dabs] : [...dabs])
+}
+
 /** a food's English name without a "Grilled" of its own (Grilled Mochi, Grilled Corn), nor a seasoning it's named for
  * that the dish's name already says (Soy Onigiri, made with soy): the dish's name puts them in, and it said them twice */
 const bareEn = (en: string, dabs: Seasoning[] = []) => {
@@ -91,8 +119,17 @@ const bareJa = (ja: string) => ja.replace(/^焼き|焼き$/, '') || ja
  */
 export function partName(item: { name: string; ja?: string; en?: string }, short: string, id: string, dabs: Seasoning[], lang: Lang,
   kind: 'grill' | 'plain' = 'grill') {
-  const ja = item.ja ?? item.name
-  const en = item.en ?? item.name
+  // (item 2024: one named for how it's made, made so: its own name, and what else is on it)
+  const own = kind === 'grill' ? besidesWay(id, dabs) : null
+  if (own) {
+    if (lang === 'ja') return (item.ja ?? item.name) + (own.length ? ` ${own.map((k) => SEASON_NAME.ja[k]).join('・')}添え` : '')
+    if (lang === 'en') return (item.en ?? item.name) + (own.length ? ` with ${own.map((k) => SEASON_NAME.en[k]).join(' & ')}` : '')
+    return item.name + (own.length ? '佐' + own.map((k) => SEASON_NAME.zh[k].replace(/粉$/, '')).join('・') : '')
+  }
+  const other = HOUSE_WAY[id]?.else
+  if (other) short = other.zh
+  const ja = other?.ja ?? item.ja ?? item.name
+  const en = other?.en ?? item.en ?? item.name
   // (a dish made off the fire (items 461, 469: at the stove, in the fryer, at the board) is named as it is, 玉子燒 and Fries, beside the
   // grilled ones on a grill's menu: not 烤玉子燒, Grilled fries)
   if (kind === 'plain' || KITCHEN_IDS.has(id)) return lang === 'ja' ? ja : lang === 'en' ? en : item.name
@@ -131,7 +168,10 @@ export function partEn(en: string | undefined, dabs: Seasoning[], kind: 'grill' 
   if (!en) return undefined
   // (as partName: a dish off the fire as it is)
   if (kind === 'plain' || (id !== undefined && KITCHEN_IDS.has(id))) return en
-  en = bareEn(en, dabs)
+  // (item 2024: nor "Salt Grilled" before one named for how it's made)
+  const own = besidesWay(id, dabs), after_ = (k: Seasoning) => (k === 'yuzu' ? 'Yuzu Kosho' : SEASON_NAME.en[k][0].toUpperCase() + SEASON_NAME.en[k].slice(1))
+  if (own) return en + (own.length ? ' with ' + own.map(after_).join(' & ') : '')
+  en = bareEn((id !== undefined && HOUSE_WAY[id]?.else?.en) || en, dabs)
   const W: Record<string, string> = { salt: 'Salt', soy: 'Soy', miso: 'Miso', milk: 'Condensed Milk', peanut: 'Peanut',
     wasabi: 'Wasabi', shichimi: 'Shichimi', yuzu: 'Yuzu Kosho', lemon: 'Lemon' }
   const head = (['salt', 'soy', 'miso'] as const).filter((k) => dabs.includes(k)).map((k) => W[k])
@@ -146,6 +186,10 @@ export function partEn(en: string | undefined, dabs: Seasoning[], kind: 'grill' 
 const NOTE_EN: Record<Seasoning, string> = { ...SEASON_NAME.en, milk: 'milk', peanut: 'peanut', yuzu: 'yuzu' }
 export function menuEn(en: string, dabs: Seasoning[], id?: string): { en: string; note: string } {
   if (id !== undefined && KITCHEN_IDS.has(id)) return { en, note: '' }
+  // (item 2024: one named for how it's made as it's named, or by its other name (Dancing Ayu, under the grill's own heading, not Salt-Grilled again))
+  const own = besidesWay(id, dabs), other = id === undefined ? undefined : HOUSE_WAY[id]?.else
+  if (own && !other) return { en, note: own.map((k) => NOTE_EN[k]).join(' & ') }
+  if (other) en = other.en
   // (a rice ball's a rice ball whatever's brushed on it (Soy Onigiri, with miso))
   return { en: bareEn(en, ['soy', ...dabs]), note: signature(dabs).map((k) => NOTE_EN[k]).join(' & ') }
 }

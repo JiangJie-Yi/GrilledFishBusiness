@@ -154,6 +154,9 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下收到櫃檯保管: ['クリックでレジに預かる', 'Click to keep it at the till'],
   魚骨: ['魚の骨', 'Fish bones'],
   吃剩的魚骨: ['食べ終えた魚の骨', 'All that’s left of the fish'],
+  // (item 2024: a lobster's, in the tasting bowl)
+  蝦殼: ['海老の殻', 'Lobster shell'],
+  吃剩的蝦殼: ['食べ終えた海老の殻', 'All that’s left of the lobster'],
   點一下丟進廚餘桶: ['クリックで生ゴミ入れへ', 'Click to put them in the food waste bin'],
   候位長凳: ['待合ベンチ', 'Waiting bench'],
   // (item 1180: the step stool before the sink, named when pointed at)
@@ -350,7 +353,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   放開就掛回鑰匙圈: ['放すとキーリングに戻る', 'Let go and it’s back on the ring'],
   就是這個鎖: ['この錠だ', 'This is the one'],
   機車的鑰匙: ['バイクの鍵', 'Motorbike key'],
-  '車還沒牽回來，先掛著': ['バイクはまだ来ていない、掛けておく', 'No bike yet. It hangs here till then'],
+  老闆去市集時帶著它: ['市場へ行くときに持って出る', 'He takes it when he rides to the market'],
   店門的鑰匙: ['店の表戸の鍵', 'Front door key'],
   '開店、打烊時老闆用的': ['開店と閉店に店主が使う', 'The owner’s, to open and close up'],
   儲藏室的鑰匙: ['倉庫の鍵', 'Store room key'],

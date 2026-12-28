@@ -9,6 +9,7 @@ import { useEditSel } from '@/shops/grill/edit'
 import { reflectStudio } from '@/scene/render/studio'
 import { PLUM_WARE, wareGeometry } from '@/shops/grill/kitchen/ware'
 import { warmLater } from '@/scene/render/Prewarm'
+import { BOWL_IN } from '@/game/service/tray'
 import { BOWL_R, TRAY_YAW, TRAY_OFF } from './tuning'
 import { MEAL } from '@/shops/grill/kitchen/mealNow'
 import { basketScale, wareOnce } from './tools'
@@ -77,8 +78,7 @@ export function ServeTongs() {
 export function TasteBowlImpl({ position, container, open = false }: { position: [number, number, number]; container: string; open?: boolean }) {
   const geometry = wareOnce('bowl', () => {
     const R = BOWL_R
-    return wareGeometry([[0, 0], [R * 0.4, 0], [R * 0.46, 0.012], [R * 0.7, 0.04], [R * 0.92, 0.1], [R, 0.15], [R * 0.98, 0.158],
-      [R * 0.9, 0.11], [R * 0.66, 0.05], [R * 0.4, 0.024], [0, 0.024]], R)
+    return wareGeometry([[0, 0], [R * 0.4, 0], [R * 0.46, 0.012], [R * 0.7, 0.04], [R * 0.92, 0.1], [R, 0.15], ...BOWL_IN.map(([k, y]): [number, number] => [R * k, y]).reverse()], R)
   })
   const gltf = useGLTF(KAKU_URL) as unknown as { scene: THREE.Group }
   const kaku = useMemo(() => kakuParts(gltf.scene), [gltf])

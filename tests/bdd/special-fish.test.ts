@@ -1,13 +1,40 @@
 // (item 2032, the owner's 「有機會在市集採買到較划算or特殊的魚種」)
 import { expect } from 'vitest'
+import { join } from 'node:path'
+import { readGlb } from '../../scripts/served-shapes.mjs'
 import { feature, scenario } from './bdd'
+import { FOOD_KINDS } from '@/data/foodKinds'
 import { DISHES } from '@/data/menu'
 import { yen } from '@/data/osaka'
+import { SERVED_SHAPES } from '@/data/servedShapes'
+import { cutsOf } from '@/game/guests/meal'
+import { menuKindOf } from '@/game/kitchen/menuMix'
+import { PAIRING } from '@/game/kitchen/taste'
+import { GARNISH_OF, garnishFor, ON_LEAF } from '@/game/service/garnish'
+import { SMOKE_OF } from '@/game/world/air'
+import { FLESH } from '@/shops/grill/roasting/foodLook'
+import { FATTY } from '@/shops/grill/roasting/tuning'
+import { CUTE_IDS, HABITAT } from '@/ui/art/CuteFood'
 import { inSeason, isSpecial, portionsOf, priceWhole, SPECIAL_FISH, SPECIAL_IDS, specialItem, weightSaid } from '@/data/specialFish'
 import { eatenSo, isFull, pagesOf, readBook, rubbed, type RubbingBook } from '@/game/play/fishRubbings'
 import { afterClosing, boxed, chosen, emptyBox, fishDay, fishMinute, NEEDS, portionsIn, readBox, takenOut, whenOf, whyNot, type ShopThen } from '@/game/stock/specialCatch'
 
 const AFTERNOON: ShopThen = { open: false, minute: 14 * 60, opensAt: 16 * 60 + 30, crew: 3, treated: false }
+/** every table one off the fire's written in (item 2024's dish-everywhere has the menu's own in them; these are never on it, and are in the same ones) */
+const ROAST = DISHES.find((d) => d.id === 'grilledfish')!.roast!, NODES = new Set(readGlb(join(__dirname, '../../public/models/marketFish.glb')).doc.nodes.map((n: { name: string }) => n.name))
+const PLACES: readonly [where: string, has: (id: string) => boolean][] = [
+  ['烤多久、單子上的短名（data/menu 的 roast）', (id) => ROAST.times[id] > 0 && !!ROAST.names[id]],
+  ['二廚照種類推薦時算得到（data/foodKinds）', (id) => FOOD_KINDS.some((k) => k.ids.includes(id))],
+  ['菜單的四類：魚（game/kitchen/menuMix）', (id) => menuKindOf(id) === 'fish'],
+  ['調味配不配（game/kitchen/taste）', (id) => Object.values(PAIRING).some((t) => id in t)],
+  ['烤的時候冒多少煙（game/world/air）', (id) => id in SMOKE_OF],
+  ['幾口吃完（game/guests/meal）', (id) => cutsOf(id) >= 4 && cutsOf(id) <= 7],
+  ['盤飾，墊著葉子（game/service/garnish）', (id) => id in GARNISH_OF && garnishFor([id]) === GARNISH_OF[id] && ON_LEAF.has(id)],
+  ['咬開裡面的顏色（roasting/foodLook）', (id) => id in FLESH],
+  ['3D 模型（public/models/marketFish.glb）', (id) => NODES.has(id)],
+  ['盤上佔多大（data/servedShapes）', (id) => id in SERVED_SHAPES],
+  ['圖、產地底色（ui/art/CuteFood）', (id) => CUTE_IDS.has(id) && id in HABITAT],
+]
 
 feature('特殊的魚：八種、各有季節、帶回來之後怎麼用（第 2032 項）', () => {
   scenario('八種，跟店裡原本賣的都不重複，每一種該有的都有', ({ then, and }) => {
@@ -23,6 +50,8 @@ feature('特殊的魚：八種、各有季節、帶回來之後怎麼用（第 2
       const sold = new Set(DISHES.flatMap((d) => d.items.flatMap((x) => [x.id, x.name, x.ja])))
       for (const id of SPECIAL_IDS) { expect(sold.has(id)).toBe(false); expect(sold.has(SPECIAL_FISH[id].name.zh)).toBe(false); expect(id).not.toMatch(/\d$/) }
     })
+    for (const [where, has] of PLACES) and(where, () => { expect(SPECIAL_IDS.filter((id) => !has(id))).toEqual([]) })
+    and('油會滴到炭上的：烏魚子以外都是', () => { expect(SPECIAL_IDS.filter((id) => !FATTY.test(id))).toEqual(['Karasumi']) })
     and('一份 ¥3,800～9,800，成本是售價的四到五成', () => {
       for (const id of SPECIAL_IDS) {
         const it = specialItem(id)!

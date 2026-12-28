@@ -196,7 +196,7 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
 
   // every tag on the board is lettered the same size: the size the longest one needs (with room for its stamp)
   // (the price in kanji numerals, the board's way; in English in figures, which an English reader can read)
-  const priceText = (x: { price: number }) => (research ? '' : boardPrice(x.price, lang !== 'en'))
+  const priceText = (x: { price: number }) => (research ? '' : boardPrice(x.price, lang === 'en' ? false : lang === 'ja' ? 'ja' : true))
   const boardFit = Math.min(1, ...all.map((x) => tagFit(nameIn(lang, x), lang === 'en' ? undefined : x.en, priceText(x), true, research && !!onBuy, !!layoutLike)))
   const fitStyle = { '--fit': boardFit.toFixed(3) } as CSSProperties
   // (the day's special fitted by itself: a long name of its own doesn't have the rest of them written smaller for a day)

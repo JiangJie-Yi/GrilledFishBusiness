@@ -33,11 +33,12 @@ export const EYE_LOOKS: Looks = { uChar: { value: 0 }, uSear: { value: 0 }, uSal
   uCookA: { value: 0.3 }, uCookB: { value: 0.3 }, uOil: { value: 0 }, uSide: { value: new THREE.Vector3(1, 0, 0) } }
 
 /** what each food is inside, cooked: what a bite shows (its picture is only its outside) */
-const FLESH: Record<string, string> = {
+export const FLESH: Record<string, string> = {
   Saury: '#e9dcc6', Mackerel: '#e6d6c0', Aji: '#efe4d2', Iwashi: '#d9c8b2', ExtraFish: '#f3ead9', Shishamo: '#f0e2c8', Nodoguro: '#f6efe2',
   Hokke: '#f3e9d6', Salmon: '#f39a68', Buri: '#ead2bb', Gindara: '#f8f1e4', Squid: '#fbf6ec', ShrimpSkewer: '#fbdccb', Scallop: '#fbf1dc',
   Yakitori: '#f4e2c9', PorkBelly: '#e4b08c', Sausage: '#e9a583', BloodCake: '#4a2a26', Onigiri: '#fdfaf0', NetMochi: '#fffdf6',
   GrilledShiitake: '#f3e6cd', KingOyster: '#f8efdd', GrilledCorn: '#f7dc86', Eggplant: '#e4dcae', Negi: '#eef0cf', Onion: '#f6eed6',
+  IseEbi: '#fdeee2', Kinki: '#fbf3e6', OdoriAyu: '#f3ead9', ToroIwashi: '#dcc9b0', EbiMaki: '#fbdccb',
   Carrot: '#f29a4c', Gobo: '#e8d9ba', Daikon: '#f8f5ea', Tomato: '#ee6a4a', Cucumber: '#dce9b0', Okra: '#d5e2a0', Shishito: '#cfe093',
   Piman: '#c3dc8c', Paprika: '#f4a55c', Asparagus: '#dbe7a8', Potato: '#f6dd96', SweetPotato: '#f5cd6a',
   Threadfin: '#f7f0e2', Tachiuo: '#f8f3e8', Karasumi: '#f0a13c', Sakuradai: '#f8efe4', Amadai: '#f8f1e3', TunaKama: '#dcb091', Unagi: '#f4e6cd', Kue: '#f8f3e8',
@@ -48,6 +49,7 @@ const PLAIN_FLESH = '#f1e2c8'
 const INSIDE: Record<string, number> = {
   Yakitori: 1, ShrimpSkewer: 1, Scallop: 1, GrilledShiitake: 1, KingOyster: 1, Asparagus: 1, Gobo: 1, Squid: 1,
   Saury: 2, Mackerel: 2, Aji: 2, Iwashi: 2, ExtraFish: 2, Shishamo: 2, Nodoguro: 2, Hokke: 2, Salmon: 2, Buri: 2, Gindara: 2,
+  Kinki: 2, OdoriAyu: 2, ToroIwashi: 2, IseEbi: 1, EbiMaki: 1,
   Threadfin: 2, Tachiuo: 2, Karasumi: 3, Sakuradai: 2, Amadai: 2, TunaKama: 2, Unagi: 2, Kue: 2,
   Onigiri: 3, GrilledCorn: 3, Negi: 4, Onion: 4, PorkBelly: 4, Tomato: 5, Cucumber: 5, Okra: 5, Shishito: 5, Piman: 5, Paprika: 5, Eggplant: 5,
 }
@@ -322,6 +324,12 @@ export const MAX_BITES = 6
 export type Bites = { uBites: { value: THREE.Vector4[] }; uBiteTo: { value: THREE.Vector4[] }; uBiteUp: { value: THREE.Vector4[] }; uBiteCount: { value: number }; uBiteIn: { value: THREE.Matrix4 } }
 const six = () => ({ value: Array.from({ length: MAX_BITES }, () => new THREE.Vector4()) })
 export const newBites = (): Bites => ({ uBites: six(), uBiteTo: six(), uBiteUp: six(), uBiteCount: { value: 0 }, uBiteIn: { value: new THREE.Matrix4().multiplyScalar(0) } })
+/** only what's in this box of it bitten into (uBiteIn): where it was made, the box's sides at 1 */
+const BOX_AT = new THREE.Vector3(), BOX_BY = new THREE.Vector3(), BOX_TO = new THREE.Matrix4()
+export function biteOnly(b: Bites, box: THREE.Box3) {
+  box.getCenter(BOX_AT); box.getSize(BOX_BY).multiplyScalar(0.5)
+  b.uBiteIn.value.makeScale(1 / BOX_BY.x, 1 / BOX_BY.y, 1 / BOX_BY.z).multiply(BOX_TO.makeTranslation(-BOX_AT.x, -BOX_AT.y, -BOX_AT.z))
+}
 /** how many teeth to a radian of the arch: five or six marks across a mouthful, big enough to be made out */
 export const TEETH = 2.7
 const BITE_VERTEX = (src: string) => 'attribute vec3 aRest;\nvarying vec3 vBitePos;\nvarying vec3 vRest;\n' + src.replace('#include <begin_vertex>',
@@ -378,16 +386,33 @@ export function biteOutline(outline: THREE.Mesh, bites: Bites) {
 /**
  * A food's shape made ready for its look, once (warmCharring's, as the page loads: every portion of it shares it): where each point of it
  * was made, under a name of its own (the very same numbers as its place: a chunk laid out on a plate gets places of its own (plateLay), a
- * rice cake swells, and what the fire's done to it stays where it was on it); and its raw tint, which the model brings as its points' colour
+ * rice cake swells, and what the fire's done to it stays where it was on it); and its raw tint, which the model brings as its points' colour.
+ *
+ * (item 2024) `shelled`, a lobster in its shell: that's told as made ten off, out of the box that's bitten into (uBiteIn), so its meat is eaten out of it and none
+ * of the shell with it
  */
-export function foodGeometry(g: THREE.BufferGeometry) {
+export function foodGeometry(g: THREE.BufferGeometry, shelled = false) {
   if (g.attributes.aRest) return
-  g.setAttribute('aRest', g.attributes.position)
+  g.setAttribute('aRest', shelled ? madeOff(g) : g.attributes.position)
   if (g.attributes.color) {
     g.setAttribute('aRaw', g.attributes.color)
     g.deleteAttribute('color')
   }
 }
+
+const madeOff = (g: THREE.BufferGeometry) => {
+  const at = g.attributes.position, rest = new Float32Array(at.count * 3), still = staysStill(g)
+  for (let i = 0; i < at.count; i++) for (let c = 0; c < 3; c++) rest[i * 3 + c] = at.getComponent(i, c) + (still(i) ? 10 : 0)
+  return new THREE.BufferAttribute(rest, 3)
+}
+/** (item 2024) what of a food doesn't swell in the heat (its model's own shape key): a lobster's shell, round its meat */
+export function staysStill(g: THREE.BufferGeometry): (i: number) => boolean {
+  const grown = g.morphAttributes.position?.[0], at = g.attributes.position, by = g.morphTargetsRelative ? 0 : 1
+  if (!grown) return () => false
+  return (i) => Math.hypot(grown.getX(i) - by * at.getX(i), grown.getY(i) - by * at.getY(i), grown.getZ(i) - by * at.getZ(i)) < 1e-4
+}
+/** (item 2024) the grilled ones in their shells */
+export const SHELLED: ReadonlySet<string> = new Set(['IseEbi'])
 
 /** whether it's a potato's foil: shut round it (`Foil…`), or the same sheet opened (`Wrapper…`) */
 export const isFoil = (mat: THREE.Material) => /^(Foil|Wrapper)/.test(mat.name)

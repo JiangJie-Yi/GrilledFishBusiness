@@ -48,6 +48,7 @@ import { CATS_OUT, CAT_SCALE, CAT_TIP_TITLE, CAT_URL, COAT_NAME, CREEP_STRIDE, D
 import { RAIN_NOW } from './shopFront'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
 import { frightAt } from '@/game/world/catFright'
+import { alongScooter } from './scooterNow'
 import { denFlap, errandTo, homeWay, homeYield, inTheYard, type HomeMap, type HomeYield } from '@/game/world/catHome'
 import { wayLen } from '@/game/world/strayCats'
 import type { YardStreet } from '@/game/world/yardCats'
@@ -553,7 +554,9 @@ export const CatFight = memo(function CatFight({ street, yard, home, ground, sto
         q.x = tmp.v.x; q.z = tmp.v.z
         people.current.push(q)
       }
-      alongVan((x, z) => { const q = (tmp.pool[people.current.length] ??= { x: 0, z: 0 }); q.x = x; q.z = z; people.current.push(q) })
+      const seen = (x: number, z: number) => { const q = (tmp.pool[people.current.length] ??= { x: 0, z: 0 }); q.x = x; q.z = z; people.current.push(q) }
+      alongVan(seen)
+      alongScooter(seen)
     }
     const c0 = f.cats[0], c1 = f.cats[1]
     // (item 1720: a near clap of thunder while they're out: both jump at it, a moment after the crack)

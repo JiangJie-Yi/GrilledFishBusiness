@@ -97,7 +97,19 @@ export const BOWL_R = 0.4
  * plate (game/tray's TONG_TAKE_S for the first, TONG_S each after) and to go back down (s)
  */
 /** (item 276) what drips fat onto the coals as it grills: the oily fish and the meats */
-export const FATTY = /^(Saury|saury|Mackerel|mackerel|Salmon|Buri|Gindara|Hokke|Nodoguro|Iwashi|Aji|ayu|Shishamo|ExtraFish|PorkBelly|Sausage|Yakitori|Threadfin|Tachiuo|Sakuradai|Amadai|TunaKama|Unagi|Kue)$/
+export const FATTY = /^(Saury|saury|Mackerel|mackerel|Salmon|Buri|Gindara|Hokke|Nodoguro|Iwashi|Aji|ayu|Shishamo|ExtraFish|PorkBelly|Sausage|Yakitori|Kinki|OdoriAyu|ToroIwashi|EbiMaki|Threadfin|Tachiuo|Sakuradai|Amadai|TunaKama|Unagi|Kue)$/
+/** (item 2024, 「炎と煙が立ち上る」: 強火快烤，油滴到炭上竄火) how many times as often as the others' fat flares up on the coals: the opened sardines', their skin down to a high flame; the kinki's */
+export const FLARES: Readonly<Record<string, number>> = { ToroIwashi: 5, Kinki: 3, EbiMaki: 1.5 }
+/** (item 2024) how much of its own colour what's white and lies face up on the net has there, right under the hood's lamp (a metre up, enough to light the coals and what's dark
+ * by them): a lobster's meat was a blank white block in it, its miso as pale, none of their browning to be seen. That's with the lamp as it is by night (`lamp`, 1; by day it's half
+ * that, and two fifths of its colour is enough to be seen as well by it: the square of it; off it's none); the whole of its colour by the time it's clear of it, `off` from the net's
+ * middle on */
+export const UNDER_LAMP: Readonly<Record<string, number>> = { IseEbi: 0.15 }
+export const LAMP_CLEAR = { from: 0.3, off: 1 }
+export const underLamp = (id: string, out: number, lamp: number) => {
+  const k = UNDER_LAMP[id]
+  return k === undefined ? 1 : k / (k + (1 - k) * lamp * lamp * (1 - THREE.MathUtils.smoothstep(out, LAMP_CLEAR.from, LAMP_CLEAR.off)))
+}
 export const TRAY_REST = 0.03 + 0.023
 export const TRAY_YAW = Math.atan2(0.59, 0.81)
 /** which way along the table the plating place is from the bowl (+1 or -1 along STACK_DIR); the tray stands 13 cm that way from the bowl's
@@ -119,6 +131,8 @@ export const TONG_QR = new THREE.Quaternion(), TONG_QU = new THREE.Quaternion(),
 /** a fish's bones (fishBones, drawn at the customers' size) at the size the fire's fish are drawn, and what pointing at them says */
 export const BONE_SCALE = 3
 export const BONES_TIP = tipOver('魚骨', '吃剩的魚骨｜點一下丟進廚餘桶')
+/** (item 2024) and a lobster's shell, left in the bowl */
+export const SHELL_TIP = { title: '蝦殼', hint: '吃剩的蝦殼｜點一下丟進廚餘桶' }
 /** how much room the bowl takes when the table's pieces are pushed clear of each other (less than it is: it sits among them) */
 export const BOWL_PUSH = 0.3
 /** the bowl's rim above its foot: what's laid across it rests at this height */

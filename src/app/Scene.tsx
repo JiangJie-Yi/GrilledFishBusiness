@@ -955,6 +955,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       // (item 1127, the owner's 「燈都關了，這邊不該亮」「除非有炭火」: the room's lamps' light, out with them (lampGlow, as it's first given;
       // eased straight back up to its full strength here every frame, the cook table lit with the lamps out); a fire lights it with its own)
       s.intensity += (look.spot * (lamp ? HEARTH_LAMP_K : dishLight.spotIntensity ?? 1) * lampGlow(lights.on) - s.intensity) * k
+      HEARTH_LAMP.k = lamp ? s.intensity / (LIGHTING.night.spot * HEARTH_LAMP_K) : 0
       s.shadow.radius = dishLight.shadowSoftness ?? SPOT_SOFTNESS
     }
     if (floor.current) {
