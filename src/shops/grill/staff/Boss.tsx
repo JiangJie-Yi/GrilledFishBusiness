@@ -27,6 +27,7 @@ import { TO_SIGHT } from '@/data/moodActs'
 import { MOVED_QUIET_S, movedKey, movedLine, movedRun, type MovedFrom } from '@/game/staff/bossMoved'
 import { CARRY_HOLD, carriedTo, heldUp, mayGoOver } from '@/game/staff/bossCarry'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
+import { wallHolds } from '@/ui/kit/wallFameStore'
 import { OWNER_BATH, bathOf, bathedTonight, bookBath, rebookBath } from '@/game/staff/dormBath'
 import { dateAt, skyAt } from '@/game/world/clock'
 import { getLights } from '@/scene/render/lightsStore'
@@ -3853,7 +3854,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     HOOD_NOW.out = OWNER_OUT.on || bd.phase !== 'off'; HOOD_NOW.pulling = !!cordPull.current
     const hoodDo = hoodJob(HOOD_DUTY, HOOD_NOW, dt)
     if (hoodDo === 'late') switchHood(false)
-    const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW) || fanHolds(FAN_DUTY, FAN.speed) || careHolds() || lidsHold(), handsIn = fanIn && !cordPull.current && !OWNER_OUT.on, offIn = handsIn && !hoodWaits
+    const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW) || fanHolds(FAN_DUTY, FAN.speed) || careHolds() || lidsHold() || wallHolds(OWNER_OUT.on && OWNER_OUT.by !== 'wall' ? 0 : dt), handsIn = fanIn && !cordPull.current && !OWNER_OUT.on, offIn = handsIn && !hoodWaits
     // (item 1366: how far back behind the staff door's pane he is on his way up the stair behind it or down it (its units); not on it: none)
     let stairBack = -Infinity
     let stairSaid: Said | null = null

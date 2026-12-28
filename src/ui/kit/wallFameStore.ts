@@ -5,13 +5,16 @@ import { useSyncExternalStore } from 'react'
 import type { GuestKind } from '@/data/guests'
 import type { FameId } from '@/data/wallFame'
 import { caughtUp, gained, hung, inHand, readWall, wallText, type Wall, type WallBooks } from '@/game/play/wallFame'
+import { SWAYS } from '@/game/play/wallHang'
 import { keep } from '@/game/system/hotKeep'
 import { keepsInSave } from '@/game/system/savePoint'
+import { SHOP } from '@/game/world/shopState'
 import { keptText } from '@/ui/kit/saveStore'
 
 export const WALL_KEY = 'jgs-wall-1'
-type Here = { wall: Wall; trip: boolean; news: readonly FameId[] }
-const STORE = keep(import.meta.hot, 'wall-2034', { here: { wall: {}, trip: false, news: [] } as Here, begun: false, subs: new Set<() => void>() })
+/** `carry`: those in the owner's hands on their way to the wall; `sway`: the one just hung, swaying on its nail */
+type Here = { wall: Wall; trip: boolean; news: readonly FameId[]; carry: readonly FameId[]; sway: FameId | null }
+const STORE = keep(import.meta.hot, 'wall-2034b', { here: { wall: {}, trip: false, news: [], carry: [], sway: null } as Here, begun: false, subs: new Set<() => void>(), held: 0 })
 keepsInSave(WALL_KEY, () => wallText(STORE.here.wall))
 const set = (h: Partial<Here>) => { STORE.here = { ...STORE.here, ...h }; STORE.subs.forEach((f) => f()) }
 const subscribe = (f: () => void) => { STORE.subs.add(f); return () => { STORE.subs.delete(f) } }
@@ -32,9 +35,28 @@ export const wentOnTrip = () => { if (!STORE.here.trip) set({ trip: true }) }
 export const gainPiece = (id: FameId, day: number, by?: GuestKind) => { if (!(id in STORE.here.wall)) set({ wall: gained(STORE.here.wall, id, day, by) }) }
 /** one hung (none said: all that are left), its card shown; which */
 export function hangPiece(id?: FameId): FameId[] {
-  const now = id ? inHand(STORE.here.wall).filter((x) => x === id) : inHand(STORE.here.wall)
-  if (now.length) set({ wall: hung(STORE.here.wall, id), news: [...STORE.here.news, ...now] })
+  const { wall, news, carry } = STORE.here, now = id ? inHand(wall).filter((x) => x === id) : inHand(wall)
+  if (now.length) set({ wall: hung(wall, id), news: [...news, ...now], carry: carry.filter((x) => !now.includes(x)) })
   return now
+}
+
+// ---- in the owner's hands, once the shop's shut (shops/grill/guestbar/wallRound)
+export const useWallCarry = () => useSyncExternalStore(subscribe, () => STORE.here.carry)
+export const useWallSway = () => useSyncExternalStore(subscribe, () => STORE.here.sway)
+export const carryPieces = (carry: readonly FameId[]) => { if (carry.length || STORE.here.carry.length) set({ carry }) }
+/** one hung by his hand: on the wall, its card shown, and swaying a little */
+export function hangByHand(id: FameId) {
+  if (!hangPiece(id).length) return
+  set({ sway: id })
+  window.setTimeout(() => { if (STORE.here.sway === id) set({ sway: null }) }, SWAYS * 1000 + 400)
+}
+/** how long his going up for the night waits for it at the most (s of the game, shut and everybody gone) */
+const HOLDS = 45
+/** shut, and something still to be hung: his going up waits for that, asked each frame (`dt` on; 0 while another job of his has him) */
+export function wallHolds(dt: number) {
+  if (SHOP.open || SHOP.leaving || !inHand(STORE.here.wall).length) { STORE.held = 0; return false }
+  STORE.held += dt
+  return STORE.held < HOLDS
 }
 
 // ---- its card
