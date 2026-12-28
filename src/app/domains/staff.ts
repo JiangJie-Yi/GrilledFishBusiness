@@ -61,21 +61,22 @@ const GIFT_SAYS: Record<Taste | 'again', { zh: string[]; ja: string[]; en: strin
   again: { zh: ['又是這個呀……不過還是謝謝老闆。'], ja: ['またこれですか……でも、ありがとうございます。'], en: ['This again... thanks all the same, boss.'] },
 }
 
-/** (item 1679) where the staff dinner goes, round in turn (the shop's in Taiwan: the places a crew goes after a late close), and where the staff
- * trip goes, one a fortnight in turn: zh, ja, en */
+/** (item 1679) where the staff dinner goes, round in turn (the shop's in Osaka, item 2038: the places a crew goes after a late close), and where the staff
+ * trip goes, one a fortnight in turn, the first of them all to Mount Fuji (the photograph that's hung by the door for it): zh, ja, en */
 const MEAL_OUT: readonly (readonly [string, string, string])[] = [
-  ['巷口的熱炒店', '路地の熱炒（台湾居酒屋）', 'the stir-fry house down the lane'],
-  ['漁港邊的海產店', '漁港そばの海鮮料理店', 'the seafood place by the harbour'],
-  ['二十四小時的火鍋店', '24時間営業の火鍋店', 'the all-night hotpot place'],
+  ['巷口的大阪燒店', '路地のお好み焼き屋', 'the okonomiyaki place down the lane'],
+  ['漁港邊的海鮮店', '漁港そばの海鮮料理店', 'the seafood place by the harbour'],
+  ['開到天亮的火鍋店', '朝までやっている鍋料理店', 'the hotpot place open till dawn'],
   ['燒肉店', '焼肉店', 'the barbecue place'],
 ]
 const TRIP_TO: readonly (readonly [string, string, string])[] = [
-  ['墾丁', '墾丁', 'Kenting'],
-  ['花蓮', '花蓮', 'Hualien'],
-  ['日月潭', '日月潭', 'Sun Moon Lake'],
-  ['九份', '九份', 'Jiufen'],
-  ['阿里山', '阿里山', 'Alishan'],
+  ['有馬溫泉', '有馬温泉', 'the Arima hot springs'],
+  ['白濱海邊', '白浜の海', 'the beach at Shirahama'],
+  ['琵琶湖', '琵琶湖', 'Lake Biwa'],
+  ['奈良', '奈良', 'Nara'],
+  ['淡路島', '淡路島', 'Awaji Island'],
 ]
+const FIRST_TRIP: readonly [string, string, string] = ['富士山', '富士山', 'Mount Fuji']
 
 export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, shopDayPart: ShopDayPart) {
   const { lang, langRef, talk } = chatCore
@@ -421,7 +422,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
       return [id, { ...r, fatigue: 0, floor: 0, streak: 0, bond, bondLog: bondLogged(r.bondLog, { d: today, k: 'trip', v: bond - bondOf(r.bond) }) }]
     })) }))
     for (const w of all) moodFor(w.id, 'happy', 6000)
-    const [zh, ja, en] = TRIP_TO[Math.floor(today / TRIP_EVERY) % TRIP_TO.length]
+    const [zh, ja, en] = tripDay < 0 ? FIRST_TRIP : TRIP_TO[Math.floor(today / TRIP_EVERY) % TRIP_TO.length]
     talk('owner', tl(lang, `員工旅遊，老闆出錢：全店的人包車去${zh}玩一天，回來大家都很有精神（${all.length} 人，${money(cost.toLocaleString('en-US'))}）`,
       `社員旅行、店長のおごり：店のみんなで貸切バスに乗って${ja}へ日帰り旅行、みんな元気いっぱいで帰ってきた（${all.length}人、${money(cost.toLocaleString('en-US'))}）`,
       `A staff trip, on the boss: the whole crew by hired coach for a day at ${en}, all back full of life (${all.length}, ${money(cost.toLocaleString('en-US'))})`))

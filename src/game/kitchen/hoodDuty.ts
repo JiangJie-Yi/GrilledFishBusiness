@@ -7,6 +7,7 @@
 // runChef asks): opened while he was out lighting the stone lantern, the first customers had ordered ten seconds before he was back to switch the
 // hood on, and nothing kept what they'd ordered off the fire till then.
 // Pure: the owner's own (shops/grill/staff/Boss) asks it every frame what he's to do, and moves as pullPose has him.
+import { TAKEN, type Said } from '@/game/staff/crewActs'
 import { keep } from '@/game/system/hotKeep'
 
 /** how long after the opening he goes for it (s of the scene's clock): his good morning said first (app/domains/shopDay's, from 1.2 s) */
@@ -84,15 +85,21 @@ export const PULL_LET = PULL_CLICK + PULL.hold
 export const PULL_S = PULL_LET + PULL.back + PULL.look
 /** how far the bead's drawn down (world units: a hand's pull) */
 export const PULL_D = 0.1
-/** how much shorter he dips before the reach, how much taller he's up on his toes at its top, and how much he sinks with the draw (shares of
- * his height) */
-const DIP = 0.02, TIPTOE = 0.04, SINK = 0.024
+/** (item 2026) and the whole of him in it: the staff's table's own `fromHigh` (crewMotions: a dip at the knees, up on his toes with his hand, down past where he stands and up straight
+ * again; how much of it, they were numbers of their own here), as he has hold of the bead where that has hold of what it's for, and lowest (at DOWN of it) as the switch clicks. Before it and
+ * after it, nothing (one of these, its numbers changed in place) */
+const PULLS: Said = { id: 'fromHigh', t: 0, amp: 0.5, free: 0, freeL: 0 }, DOWN = 0.76
+export function pullActs(t: number): Said | null {
+  const grip = PULL.reach + PULL.grip, end = PULL_LET + PULL.back
+  if (t <= 0 || t >= end) return null
+  PULLS.t = t < grip ? (t / grip) * TAKEN : t < PULL_CLICK ? TAKEN + ((t - grip) / PULL.draw) * (DOWN - TAKEN) : DOWN + ((t - PULL_CLICK) / (end - PULL_CLICK)) * (1 - DOWN)
+  return PULLS
+}
 
 /** where he is in it: how far his hand's gone up to the bead (0 at his side .. 1 at it) and how far down it's drawn (0..1), whether the cord's
- * in his hand; how much taller than he stands (a share, less than 0 lower); his body turned to the cord and his head back to look up (0..1
- * each); and whether it's over */
-export type PullPose = { up: number; drawn: number; held: boolean; tall: number; turn: number; look: number; done: boolean }
-export const newPullPose = (): PullPose => ({ up: 0, drawn: 0, held: false, tall: 0, turn: 0, look: 0, done: false })
+ * in his hand; his body turned to the cord and his head back to look up (0..1 each); and whether it's over */
+export type PullPose = { up: number; drawn: number; held: boolean; turn: number; look: number; done: boolean }
+export const newPullPose = (): PullPose => ({ up: 0, drawn: 0, held: false, turn: 0, look: 0, done: false })
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 /** eased in and out */
 const ease = (k: number) => { const c = clamp01(k); return c * c * (3 - 2 * c) }
@@ -104,17 +111,11 @@ export function pullPose(t: number, out: PullPose): PullPose {
   out.up = t < PULL_LET ? reach : 1 - ease(backK)
   out.held = t >= PULL.reach && t < PULL_LET
   out.drawn = t < PULL_LET ? ease((t - drawAt) / PULL.draw) : 1 - ease(backK)
-  // (down a little, up on his toes with the hand, down with the draw past where he stands, and up straight again)
-  const dipK = t / (PULL.reach * 0.32), riseK = (t - PULL.reach * 0.32) / (PULL.reach * 0.68)
-  out.tall = t < PULL.reach * 0.32 ? -DIP * ease(dipK)
-    : t < drawAt ? -DIP + (DIP + TIPTOE) * ease(riseK)
-      : t < PULL_LET ? TIPTOE - (TIPTOE + SINK) * ease((t - drawAt) / PULL.draw)
-        : -SINK * (1 - ease(backK * 1.4))
   out.turn = out.up
   // (his eyes up at the bead as he reaches, then on up to the hood as it starts, down again as he's done)
   out.look = t < PULL_LET + PULL.back ? ease(t / (PULL.reach * 0.7)) : 1 - ease((t - PULL_LET - PULL.back) / PULL.look)
   out.done = t >= PULL_S
-  if (out.done) { out.up = 0; out.drawn = 0; out.held = false; out.tall = 0; out.turn = 0; out.look = 0 }
+  if (out.done) { out.up = 0; out.drawn = 0; out.held = false; out.turn = 0; out.look = 0 }
   return out
 }
 

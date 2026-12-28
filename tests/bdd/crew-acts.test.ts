@@ -28,7 +28,7 @@ feature('店員的動作：手上在做什麼，身體就跟著做什麼', () =>
     given('走路、洗碗、捏飯糰、整理檯面、端著東西、坐著、站著', () => {})
     when('各看一格', () => {})
     then('走路照腳步的節拍', () => { const g = over({ walk: 0.9, step: 7.25 }, true); expect([g.id, g.t]).toEqual(['walk', 7.25]); expect(g.amp).toBeCloseTo(0.9, 6) })
-    and('端著東西走，身體的擺動小一點，手不動', () => { const g = over({ walk: 1, holds: true }, true); expect(g.amp).toBeCloseTo(0.7, 6); expect([g.free, g.freeL]).toEqual([0, 0]) })
+    and('手上端著東西走，是「端盤走」那一個動作，手不動（第 2026 項；以前是走路的動作小一點）', () => { const g = over({ walk: 1, holds: true, step: 3.5 }, true); expect([g.id, g.t, g.amp]).toEqual(['carry', 3.5, 1]); expect([g.free, g.freeL]).toEqual([0, 0]) })
     and('洗一個盤子刷五圈，身體也跟五圈', () => { const g = over({ scrub: 0.4 }); expect(g.id).toBe('wash'); expect(g.t).toBeCloseTo(0.4 * SCRUB_ROUNDS, 6) })
     and('捏飯糰照第幾顆的第幾下', () => { const g = over({ shape: 1.5 }); expect([g.id, g.t]).toEqual(['shape', 1.5]) })
     and('整理檯面，身體跟著手', () => { expect(over({ prep: true }).id).toBe('wipe') })

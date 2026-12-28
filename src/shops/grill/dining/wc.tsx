@@ -1,5 +1,8 @@
 import { doorClick, LOCK_TEX, ToiletLive, WashstandLive, WcBin, WcBrush, WcDryer, WcMarks, WcOtohime, WcPads, WcPaper, WcRemote, WcTowelBox } from '@/shops/grill/rooms/Restroom'
-import { latchSound, slideDoorSound } from '@/shops/grill/sounds/restroomSound'
+import { latchSound } from '@/shops/grill/sounds/restroomSound'
+import { SHOP_ME } from '@/game/world/doorHands'
+import { doorOpen, useDoorRun } from '@/shops/grill/staff/doorRun'
+import { DoorShade } from './doorShade'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -8,7 +11,6 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { plainColours, StaticBatch, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
 import { inkBoxes, inkModel } from '@/scene/render/inkHull'
-import { heard } from '@/scene/interact/sfx'
 import { useGLTF } from '@react-three/drei'
 import { SIGN_FONT } from '@/scene/props/signFont'
 import { tipOver, POINTER_HINT, TOILETS, WALL_OUT, WC_ROOM, WC_W, BACK_TOP, ROOM_K } from '@/shops/grill/bar'
@@ -1226,6 +1228,9 @@ useGLTF.preload(WCDOOR_URL)
  * brass plate and a sunk pull by its free edge. It slides aside over the wall when someone goes in or comes out, or when it's clicked (and
  * back again with another click).
  */
+/** (item 2026) which side of its panel a toilet's pull is on (+z the way it's made): its shutting edge's, for the hand that draws it. The women's slides off to +z, and had it on the edge that goes
+ * first, over the wall: drawn there it couldn't be opened by it */
+const pullSide = (who: 'm' | 'f') => (who === 'm' ? 1 : -1)
 function LockWindow({ who }: { who: 'm' | 'f' }) {
   const m = useRef<THREE.MeshBasicMaterial>(null)
   useFrame(() => {
@@ -1233,7 +1238,7 @@ function LockWindow({ who }: { who: 'm' | 'f' }) {
     if (m.current && m.current.map !== want) { m.current.map = want; m.current.needsUpdate = true }
   })
   return (
-    <mesh position={[-0.0135, ...LOCK_AT]} rotation-y={-Math.PI / 2}>
+    <mesh position={[-0.0135, LOCK_AT[0], LOCK_AT[1] * pullSide(who)]} rotation-y={-Math.PI / 2}>
       <planeGeometry args={[0.07, 0.035]} />
       <meshBasicMaterial ref={m} map={LOCK_TEX.free} />
     </mesh>
@@ -1302,8 +1307,7 @@ export function ToiletPanel({ who }: { who: 'm' | 'f' }) {
     p.add(inkBoxes(p, [[p]], 0.0026))
     return p
   }, [door, who, paper])
-  const k = useRef(0)
-  const was = useRef(0)
+  const k = useRef(0), root = useRef<THREE.Group>(null)
   // (latched behind someone once it's shut: its little brass bolt heard)
   const latched = useRef(false)
   const spill = useRef<THREE.MeshBasicMaterial>(null)
@@ -1324,27 +1328,27 @@ export function ToiletPanel({ who }: { who: 'm' | 'f' }) {
     // the soft fan at its foot, the paper slid aside with the door and its grid gone)
     if (spill.current) spill.current.opacity += ((on ? 0.45 * dark * k.current : 0) - spill.current.opacity) * ease
     if (grid.current) grid.current.opacity += ((on ? 0.34 * dark * shut : 0) - grid.current.opacity) * ease
-    const want = d.passing > 0 || d.open ? 1 : 0
-    // (heard as it starts to move, opening or shutting, as loud as it's near (the owner's))
-    if (want !== was.current) {
-      was.current = want
-      if (g.current) slideDoorSound(want === 1, heard(g.current.getWorldPosition(doorAt)).near)
-    }
-    k.current += Math.sign(want - k.current) * Math.min(Math.abs(want - k.current), Math.min(dt, 0.1) * 1.8)
     if (k.current > 0.1) latched.current = false
     else if (k.current === 0 && d.inside > 0 && !latched.current && g.current) { latched.current = true; latchSound(g.current.getWorldPosition(doorAt)) }
-    // (along its groove before the wall, open (seen open: run into the wall it was gone, and the owner wanted it there); shutting, back
-    // (item 1968: it stood in the doorway and came 6.5 cm out of it before it slid, as nothing in a groove can))
-    if (g.current) g.current.position.z = away * k.current * k.current * (3 - 2 * k.current) * PANEL_SLIDE
+  })
+  // (item 2026, the owner's 「老闆下來前門就開了，很不合邏輯，請製作開門的動作」: by the hand of whoever goes in or comes out (staff/doorRun), or the player's: it slid open by itself as they came near)
+  // (along its rail in the floor before the wall, open (seen open: run into the wall it was gone, and the owner wanted it there); shutting, back
+  // (item 1968: it stood in the doorway and came 6.5 cm out of it before it slid, as nothing on a rail can))
+  useDoorRun(who === 'm' ? 'wcM' : 'wcF', root, (open) => {
+    k.current = open
+    if (g.current) g.current.position.z = away * open * PANEL_SLIDE
   })
   return (
     <>
+      <group ref={root} scale={SHOP_ME} />
       <group ref={g} onClick={(ev) => { ev.stopPropagation(); if (getEdit().on) return; doorClick(who, Math.max(0, 1 - ev.distance / 8)) }}
         {...tipOver('廁所門', '點一下開關（有人時會敲門）')}>
         <group position={[-DOOR_OUT, DOOR_LIFT, 0]}>
           {/* (item 1096: ROOM_K as high with the room, as wide; made so in blender/wcdoor.py since item 1131: drawn squashed to it, its
               round pull was an oval) */}
-          <primitive object={panel} />
+          <group scale={[1, 1, pullSide(who)]}><primitive object={panel} /></group>
+          {/* (item 2026: whoever's about to come out, their shadow on its washi) */}
+          <DoorShade door={who === 'm' ? 'wcM' : 'wcF'} wide={0.77} foot={0.778} top={1.359} out={0.002} />
           {/* the lock's little window on its brass plate, over the pull: 使用中 in red while someone's in, 空き in blue */}
           <LockWindow who={who} />
         </group>
@@ -1377,8 +1381,8 @@ export function ToiletHit({ who }: { who: 'm' | 'f' }) {
   // owner clicked the tap and got the door); the door's shut again by clicking its panel, slid aside)
   const hit = useRef<THREE.Mesh>(null)
   useFrame(() => {
-    const m = hit.current, d = TOILETS[who]
-    if (m) m.raycast = d.open || d.passing > 0 ? NO_RAYCAST : THREE.Mesh.prototype.raycast
+    const m = hit.current
+    if (m) m.raycast = doorOpen(who === 'm' ? 'wcM' : 'wcF') > 0.02 ? NO_RAYCAST : THREE.Mesh.prototype.raycast
   })
   return (
       <mesh ref={hit} position={[-0.16, (H + 0.3) / 2, 0]} rotation-y={-Math.PI / 2}

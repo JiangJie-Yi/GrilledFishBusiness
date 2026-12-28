@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { yieldTo } from '@/game/staff/commute'
 import { straightOn } from '@/game/staff/passBy'
 import { COMMUTERS, inLine } from '@/shops/grill/staff/commuteWalk'
+import { doorOnWay, doorPlace, doorYaw, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 import { comingAlong, faceBy, goBy, goOn, groundOf, nextAhead, offOf, type Ground } from '@/shops/grill/staff/goBy'
 import type { Way } from './doorBoxes'
 
@@ -15,6 +16,8 @@ export type Walk = {
   /** the points of it between which he's in the doorway: nobody gone round there */
   door: readonly [number, number] | null
   ground: Ground | null
+  /** (item 2026) no further along than this, this frame: at a door he's still to open, or to shut after him (staff/doorRun) */
+  most?: number
   /** (item 2029) how far along it he's to stand for now, the aisle before him somebody else's; how much of his pace he has there behind one of the staff (aisleTurn) */
   stop?: number
   ease?: number
@@ -27,6 +30,16 @@ export function newWalk(way: THREE.Vector3[], top: number, holds: Hold[] = [], d
   return { way, at, len: at[at.length - 1], d: 0, v: 0, top, holds, door, ground: null, behind: 0 }
 }
 export const holdAt = (at: number, most: number, wait: Hold['wait']): Hold => ({ at, wait, most, waited: 0 })
+const FRONT = ['front'] as const
+/** (item 2026) through the front door by his own hand as he goes along `w` (`o` his figure, `floor` the way's frame; what's in his arms and whether he's to be back through it, `how`): no further on along it
+ * this frame than that has him. Before walkOn; and after it, `stoodBy` */
+export function byFront(was: DoorWalk | null, w: Walk, o: THREE.Object3D, floor: THREE.Object3D, dt: number, how: How): DoorWalk | null {
+  const at = doorOnWay(was, FRONT, o, w.way, w.d, dt, how, 0, floor)
+  w.most = at ? w.d + at.hold / at.per : undefined
+  return at
+}
+/** `p` (that frame's) moved to where the door has him; which way he's to face for it (that frame's yaw), or null: the way he goes */
+export function stoodBy(at: DoorWalk | null, floor: THREE.Object3D, p: THREE.Vector3): number | null { doorPlace(at, floor, p); return doorYaw(at, floor) }
 
 const PICK_UP = 7, BRAKE = 9
 /** how far before a place he's asked to wait at it's looked at */
@@ -65,11 +78,11 @@ export function stoodAt(id: string, floor: THREE.Object3D, x: number, z: number)
 export function walkOn(w: Walk, id: string, dt: number, floor: THREE.Object3D, room: (x: number, z: number) => boolean, out: THREE.Vector3): number | null {
   const g = (w.ground ??= groundOf(w.way, (v) => floor.localToWorld(v.clone())))
   // (the first place before him he's to wait at just now)
-  let end = w.len
+  let end = Math.min(w.len, w.most ?? Infinity)
   for (const h of w.holds) {
     const left = w.at[h.at] - w.d
     if (left < -1e-3 || left > LOOK) continue
-    if (h.waited < h.most && h.wait(h.waited)) { end = w.at[h.at]; if (left < 0.03) h.waited += dt; break }
+    if (h.waited < h.most && h.wait(h.waited)) { end = Math.min(end, w.at[h.at]); if (left < 0.03) h.waited += dt; break }
   }
   if (w.stop !== undefined) end = Math.min(end, Math.max(w.d, w.stop))
   // (behind one of the staff on their way ahead of him)

@@ -14,12 +14,15 @@ import { crewWord } from '@/game/world/speechPace'
 import { CARRIED, STORE_PASS, STORE_STATE } from '@/shops/grill/bar'
 import { boxDown } from '@/shops/grill/sounds/vanSound'
 import { COMMUTERS, turnToward } from '@/shops/grill/staff/commuteWalk'
+import { SHOP_ME } from '@/game/world/doorHands'
+import { leaveDoor, newPin, workingDoor, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 import { boxIn, goodsSaid, ON_ORDER } from '@/shops/grill/stock/onOrder'
-import { comersIn, comingOut, holdAt, newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Hold, type Walk } from './courierWalk'
+import { byFront, comersIn, comingOut, holdAt, newWalk, offHisFeet, stoodAt, stoodBy, walkedAll, walkOn, type Hold, type Walk } from './courierWalk'
 import { aisleTurn } from './aisleTurn'
 import { BEFORE, carryPose, COL, COL_YAW, colX, DOOR, dropFloor, footOf, gripAt, handsNow, heightOf, heldKeys, IN_BY, keepFloor, layStack, leftOut, MEET, onStand, onStep, oneInside, slotsFor, standMine, stepMine, TO_SHOP, upKeys, type Pose, type Way } from './doorBoxes'
 import { STONE_CANDLE } from './candleParts'
 import { DOOR_BOUND } from './shopFront'
+import { BOX } from './vanModel'
 import { customersFirst, DOOR_ASK, driverOut, laneOthers, SIGNING, VAN_NOW } from './vanNow'
 import { LANE_TAKEN, ownerInLane } from './walking'
 import { BACK_LEAF, YARD_PLACE } from './yardPlace'
@@ -34,7 +37,7 @@ const ARM: Readonly<Record<Porter, { out: number; up: number; tall: number }>> =
 const OVER = 0.035
 /** the longest he waits (s): at the front door for those coming the other way, by the counter's end for whoever's in there before him and for anyone else coming out along the aisle, before
  * the stock room for its lane; out there for the other of them to be by, or in the aisle for him to be stood out of the way; and (`one`) till the doorway's his way */
-const WAITS = { door: 9, one: 10, by: 28, aisle: 5, lane: 9, out: 14 } as const
+const WAITS = { door: 9, one: 10, by: 28, aisle: 5, lane: 9, out: 22 } as const
 /** in by the counter's end (the floor's x and z), out of the way of those coming out along the first aisle; past there one of them at a time */
 const LET_BY = { x: 0.66, z: 2.2, i: 7.6 } as const, INSIDE_Z = 1.76, OUT_Z = 2.45
 /** ... and where one just out of the kitchen lets one coming in with his arms full by, who may be to stand there himself: a body's width back, in the mouth of the bar's gate (item 2029: with three of
@@ -66,7 +69,11 @@ export type PortTrip = {
   /** what his figure's at: his hands on the stack (the world's), the pen in his right; bent down, bowing; walking */
   hands: { left: THREE.Vector3; right: THREE.Vector3; arm: number } | null; pen: THREE.Vector3 | null
   stoop: boolean; nod: number; walking: boolean
+  /** (item 2026) at the front door: slid open by his own hand (shoved along with what's in his arms, if they're full), left open while there's more out there for him, shut after him with the last of it;
+   * and what holds his hand to it (staff/doorRun's doorHands: by whoever moves his figure, once it's where he is) */
+  front: DoorWalk | null; pin: ReturnType<typeof newPin>
 }
+const DOOR_HOW: How = { hands: 'free' }
 const TRIPS = new Map<Porter, PortTrip>()
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __porters: TRIPS })
 const twoHands = () => ({ left: new THREE.Vector3(), right: new THREE.Vector3(), arm: 0.5 })
@@ -111,7 +118,7 @@ export function portAsHeComes(id: string, home: PortTrip['home']): PortTrip | nu
 }
 /** he sets out from `at` (the floor's frame), `i` along the way in */
 export function newPort(who: Porter, id: string, at: THREE.Vector3, yaw: number, i: number, home: PortTrip['home']): PortTrip {
-  const T: PortTrip = { who, id, phase: 'home', aim: 'home', t: 0, did: new Set(), walk: null, ks: [], at: at.clone().setY(0), i, yaw, home, lift: 0, load: null, spot: -1, hands: null, pen: null, stoop: false, nod: 0, walking: false }
+  const T: PortTrip = { who, id, phase: 'home', aim: 'home', t: 0, did: new Set(), walk: null, ks: [], at: at.clone().setY(0), i, yaw, home, lift: 0, load: null, spot: -1, hands: null, pen: null, stoop: false, nod: 0, walking: false, front: null, pin: newPin() }
   TRIPS.set(who, T)
   aimNext(T)
   return T
@@ -121,6 +128,7 @@ const letGoOf = (T: PortTrip) => { if (T.load) DOOR.held.delete(T.load.key); T.l
 /** he's off it, wherever he is: what he had in his arms back by the door */
 export function endPort(T: PortTrip, o?: THREE.Object3D | null) {
   letGoOf(T)
+  leaveDoor(T.front); T.front = null
   dropFloor(T.id)
   offHisFeet(T.id)
   if (DOOR.inside === T.id) DOOR.insideAt = -1e9
@@ -239,7 +247,7 @@ function atDoors(T: PortTrip, w: Way, o: THREE.Object3D, now: number) {
   if (T.phase === 'walk' && q?.door) {
     const a = q.at[q.door[0]], b = q.at[q.door[1]]
     // (going out, from the counter's end on: nobody sets out for the door in his face)
-    if (q.v > 0.05 && q.d > a - (outward ? 1.9 : 1.1) && q.d < b + 1.1) ON_WAY.door = now
+    if ((q.v > 0.05 || workingDoor(T.front)) && q.d > a - (outward ? 1.9 : 1.1) && q.d < b + 1.1) ON_WAY.door = now
     if (q.d > a - 0.9 && q.d < b + 0.1) DOOR_BOUND.add(o); else DOOR_BOUND.delete(o)
   } else DOOR_BOUND.delete(o)
   // (item 2029: by the counter's end, for somebody to be by: nobody out through the bar's gate into him meanwhile, item 1459's turns)
@@ -271,14 +279,21 @@ export function portStep(T: PortTrip, o: THREE.Object3D, dt: number, now: number
   const stand = (x: number, z: number, yaw: number) => { T.at.set(x, 0, z); T.yaw = turnToward(T.yaw, yaw, dt); stoodAt(T.id, sc.frame, x, z); mark(T) }
   switch (T.phase) {
     case 'walk': {
-      const q = T.walk!
+      const q = T.walk!, l = T.load
       aisleTurn(q, T.id, sc.frame, dt)
+      DOOR_HOW.hands = l?.up ? 'full' : 'free'
+      DOOR_HOW.load = l?.up ? (ARM[T.who].out + BOX[l.kinds[0]].d / 2) / SHOP_ME : undefined
+      // (out for one, or in with one and another left out there for him: he's back through it soon)
+      DOOR_HOW.back = T.aim === 'stack' || T.aim === 'meet' || (T.aim === 'store' && leftOut() > 0 && carriers().includes(T.who))
+      T.front = byFront(T.front, q, o, sc.frame, dt, DOOR_HOW)
       const on = walkOn(q, T.id, dt, sc.frame, sc.room, OUT), left = q.len - q.d
       mark(T)
       T.at.set(OUT.x, 0, OUT.z)
+      const toLeaf = stoodBy(T.front, sc.frame, T.at)
       // (asked for his name on his way out for a stack, his arms empty: that first, on from where he is)
       if (T.aim === 'stack' && asked(T.who)) { const v = q.v; T.i = iNow(T); letGoOf(T); go(T, w, 'meet', P.set(MEET.signer.x, 0, MEET.signer.z), MEET.signer.i); T.walk!.v = v; break }
-      if (q.door && q.v > 0.05 && onStep(T.at.z)) stepMine(T.id, T.aim === 'stack' || T.aim === 'meet')
+      // (item 2026: and as he opens it or shuts it after him, stood there)
+      if (q.door && (q.v > 0.05 || workingDoor(T.front)) && onStep(T.at.z)) stepMine(T.id, T.aim === 'stack' || T.aim === 'meet')
       // (out for a stack and somebody at them yet, one with his in his arms waiting for him to be out: to one side, and to it from there as they're by)
       if (T.aim === 'stack' && T.did.has('off')) { if (q.d > q.at[1] + 0.02) standMine(T.id) }
       else if (T.aim === 'stack' && q.door && T.at.z > OFF.from && !standMine(T.id) && once(T, 'off')) {
@@ -291,7 +306,8 @@ export function portStep(T: PortTrip, o: THREE.Object3D, dt: number, now: number
       }
       // (stood by the counter's end: turned to the bar's gate, his boxes out of the way of whoever's by)
       const face = left < SQUARE ? (T.aim === 'store' || T.aim === 'stack' ? TO_SHOP : T.aim === 'meet' ? -Math.PI / 2 : on) : on ?? (T.load?.up && T.did.has('by') && T.at.z > INSIDE_Z ? -Math.PI / 2 : null)
-      if (face !== null) T.yaw = turnToward(T.yaw, face, dt)
+      if (toLeaf !== null) T.yaw = turnToward(T.yaw, toLeaf, dt)
+      else if (face !== null) T.yaw = turnToward(T.yaw, face, dt)
       // (another of them still in there, or on their way out, or anyone coming out along the aisle: in by the counter's end till they're by, and on from there)
       if (T.aim === 'store' && T.at.z > LET_BY.z && T.at.z < 2.75 && (othersIn(T) || comingOut(w, sc.frame)) && once(T, 'by')) {
         T.walk = newWalk([T.at.clone(), new THREE.Vector3(LET_BY.x, 0, LET_BY.z), ...w.pts.slice(w.cut + 1).map((p) => p.clone()), w.stands[T.spot].clone()], paceOf(T),

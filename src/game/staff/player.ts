@@ -65,7 +65,7 @@ function draw(p: Player) {
   p.next = z.amp; p.slow = z.slow; p.nextLean = z.lean; p.nextTip = z.tip
 }
 /** those whose hands go to themselves, to their own brow, or to one another: there every time, however big they go through it (a small go put the palm into their nose, a big one up into their hair) */
-const TO_SELF: ReadonlySet<string> = new Set(['sweat', 'swap'])
+export const TO_SELF: ReadonlySet<string> = new Set(['sweat', 'swap'])
 /** and begun */
 function begin(p: Player) { p.amp = p.next; p.lean = p.nextLean; p.tip = p.nextTip }
 
