@@ -21,6 +21,7 @@ import { layHandActing, layHeadActing, layTrunkActing, layWaistActing, motionOf 
 import { MOP_STROKE, SWEEP_STROKE } from '@/game/service/floorCare'
 import { crewActs, crewFollows, crewGives, crewLooks, crewStill, fromChest, newCrewActing, toShare, type CrewActing } from './crewActing'
 import { boardFood } from './boardFood'
+import { badgeAt, badgeOn, wearBadge, type Badge } from './capBadge'
 import { cookingSticks } from './cookingSticks'
 import { cooksKnife, KNIFE_PITCH } from './cooksKnife'
 import { pinHand, type Pin } from './pinnedHand'
@@ -101,7 +102,7 @@ const url = (v: Variant) => import.meta.env.BASE_URL + `models/crew${v[0].toUppe
 export const COURIER_URL = url('courier')
 const FIRMS_CLOTH = /^Boss(Body|Arm[LR]|Tenugui|TenuguiBand|CapPeak)$/
 /** (item 1977) one of the suppliers' drivers (guestbar/delivery moves him): his firm's colour, what's said over him as the pointer's on him, and what a click on him does */
-export type Courier = { cloth: string; tag: () => string; hint: () => string; onHit: () => void }
+export type Courier = { cloth: string; /** which firm's badge is on his cap (./capBadge) */ mark: number; tag: () => string; hint: () => string; onHit: () => void }
 const VARIANTS: CrewVariant[] = ['chef', 'chefF', 'server', 'serverF', 'stock', 'stockF', 'manager', 'managerF', 'part', 'partF']
 /** the yukatas' models (a man's, a woman's), for the room upstairs to load with itself */
 export const YUKATA_URLS = [url('yukata'), url('yukataF')] as const
@@ -622,6 +623,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
   for (const c of [...(s.getObjectByName('BossFan')?.children ?? [])]) c.removeFromParent()
   s.updateWorldMatrix(true, true)
   const inv = new THREE.Matrix4().copy(s.matrixWorld).invert()
+  if (v === 'courier') badgeOn(s.getObjectByName('BossCapPatch'), inv)
   // (the eyes' whites and darks flat, unlit; the skin and hair marked, to be each person's own)
   s.traverse((o) => {
     const m = o as THREE.Mesh
@@ -642,7 +644,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
   const sheet = crewFaceSheet(...CREW_LOOK[look]).image as HTMLCanvasElement
   usesSheet(sheet, () => { repaintPatch(mat, sheet, sheet) })
   // (every piece of it in the figure's frame, its part, inked or not, flat or not, skin or hair)
-  const pieces: (SkinPiece & { tint?: Tint['tint']; head?: boolean; hair?: boolean })[] = []
+  const pieces: (SkinPiece & { tint?: Tint['tint']; head?: boolean; hair?: boolean; badge?: boolean })[] = []
   let face = -1
   // (item 1729: their body's and head's shapes, for their sleeves to keep out of)
   const shapes: THREE.BufferGeometry[] = []
@@ -653,7 +655,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
     if (part === 'drop' || (part === 'fan' && !holds.includes('fan'))) return
     if (m.name === 'BossFace') face = pieces.length
     pieces.push({ geo: bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)), bone: BONES.indexOf(part),
-      inked: !UNINKED.test(m.name), flat: !!m.userData.flat, shadowless: HEAD.test(m.name), decal: m.name === 'BossFace', tint: m.userData.tint, head: HEAD.test(m.name), hair: /^BossHair/.test(m.name), sleeve: /^BossArm[LR]$/.test(m.name) })
+      inked: !UNINKED.test(m.name), flat: !!m.userData.flat, shadowless: HEAD.test(m.name), decal: m.name === 'BossFace', tint: m.userData.tint, head: HEAD.test(m.name), hair: /^BossHair/.test(m.name), sleeve: /^BossArm[LR]$/.test(m.name), badge: v === 'courier' && m.name === 'BossCapPatch' })
     if (m.name === 'BossBody' || m.name === 'BossHead') shapes.push(pieces[pieces.length - 1].geo)
   })
   // (the hands a cartoon's, item 1060)
@@ -704,9 +706,10 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
   }
   // (where the skin and hair fall in the one mesh, by the order its pieces go in)
   const tints: Tint[] = []
-  let start = 0
+  let start = 0, badge: Badge | null = null
   for (const p of pieces) {
     const n = p.geo.attributes.position.count
+    if (p.badge) badge = badgeAt(p.geo, start)
     if (p.tint) tints.push({ start, count: n, tint: p.tint, ...(p.head ? { head: true } : {}) })
     start += n
   }
@@ -754,6 +757,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
   mesh.castShadow = true
   mesh.receiveShadow = true
   if (tints.length) mesh.userData.tints = tints
+  if (badge) mesh.userData.badge = badge
   // (the shop's uchiwa on the fan's node: its own mesh, drawn only while it's in hand)
   if (holds.includes('fan')) { const f = bones[BONES.indexOf('fan')]; f.add(uchiwaInHand(fan)); f.visible = false }
   return { root }
@@ -965,7 +969,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   // (sat at all: the till's chair (true) or a counter that far up (a number))
   const sat = seated === true || typeof seated === 'number'
   const cook = role === 'chef' || role === 'sous'
-  const isCourier = !!courier, courierCloth = courier?.cloth
+  const isCourier = !!courier, courierCloth = courier?.cloth, courierMark = courier?.mark ?? 0
   const work = isCourier ? 'server' : variantOf(role, who.female)
   const v: Variant = isCourier ? 'courier' : yukata ? (who.female ? 'yukataF' : 'yukata') : work
   const builtAs = yukata ? `${v}:${work}` : v
@@ -1014,7 +1018,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (their face their own too: its UVs, slid from one expression to the next (scene/faceSheet))
     faceTint.current = []
     wash.current = newWash()
-    return ownShape(fig.root, (m, col) => {
+    const undo = ownShape(fig.root, (m, col) => {
       const tints = m.userData.tints as Tint[] | undefined
       if (!tints) return false
       for (const t of tints) {
@@ -1033,7 +1037,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       for (const t of head) faceTint.current.push({ col, start: t.start, count: t.count, base: t.tint === 'nose' ? nose : skin, h: heightsOn(pos, t.start, t.count, lo, hi), lit: litFrom(pos, t.start, t.count, lo, hi) })
       return true
     })
-  }, [fig, own.skin, own.hair, h, courierCloth])
+    wearBadge(fig.root, courierMark)
+    return undo
+  }, [fig, own.skin, own.hair, h, courierCloth, courierMark])
   // (their name tag's words (App keeps who's who); their role alone before it's known)
   const nameTag = useMemo(() => () => SPEAKERS.get(id) ?? ROLE_TAG[role], [id, role])
   /** (what a click on them does, in the page's language (item 348); one of the hired off duty (out of the door, up the stair, or not on
