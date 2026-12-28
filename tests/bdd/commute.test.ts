@@ -185,6 +185,24 @@ feature('開店前員工陸續進店（第 1117 項：「再還未營業前員�
       }
     })
   })
+  // (item 1977, the owner's 「老闆會利用白天時，掌櫃在的時候會將任務交辦掌櫃點貨、叫貨」: somebody in by day to hand it to, and to sign for what comes)
+  scenario('有掌櫃的日子，收銀台的人在準備廚房的廚師之後、其他人之前到：白天就能交辦點貨', ({ then, and }) => {
+    const floor = new Set(['server-d', 'server-e']), cook = new Set(['chef-a']), keeper = new Set(['stock-g']), all = [...crew, 'cashier-x', 'manager-y'], till = ['cashier-x', 'manager-y']
+    const on = (day: number) => arrivalsOf(all, day, floor, cook, keeper, till), by = (day: number) => [...on(day)].sort((a, b) => a[1] - b[1])
+    then('廚師先，再來坐椅子的、坐矮凳的，15:40 以前就都到了', () => {
+      for (let day = 1; day < 31; day++) { expect(by(day).slice(0, 3).map(([id]) => id), `第 ${day} 天`).toEqual(['chef-a', ...till]); expect(by(day)[2][1]).toBeLessThan(FLOOR_FROM) }
+    })
+    and('廚師、倉儲、外場都不因為他們晚到一分鐘', () => {
+      for (let day = 1; day < 31; day++) {
+        const t = on(day), was = arrivalsOf(all, day, floor, cook, keeper)
+        for (const id of ['chef-a', 'stock-g', ...floor]) expect(t.get(id)!, `第 ${day} 天 ${id}`).toBeCloseTo(was.get(id)!, 6)
+        expect(Math.max(...t.values())).toBeLessThanOrEqual(ARRIVE_TO); expect(Math.min(...t.values())).toBeGreaterThanOrEqual(ARRIVE_FROM)
+      }
+    })
+    and('還是一個接一個進門', () => { for (let day = 1; day < 31; day++) { const t = by(day).map(([, m]) => m); for (let k = 1; k < t.length; k++) expect(t[k] - t[k - 1]).toBeGreaterThan(1.5) } })
+    and('只有掌櫃一個人顧收銀台，也一樣', () => { for (let day = 1; day < 31; day++) { const t = arrivalsOf([...crew.slice(0, 5), 'manager-y'], day, floor, cook, undefined, ['manager-y']).get('manager-y')!; expect(t).toBeGreaterThan(COOK_BY); expect(t).toBeLessThan(FLOOR_FROM) } })
+    and('沒有掌櫃的日子跟以前一樣', () => { for (let day = 1; day < 31; day++) expect([...arrivalsOf(crew, day, floor, cook, keeper, [])]).toEqual([...arrivalsOf(crew, day, floor, cook, keeper)]) })
+  })
   // (item 1965: one server and one cook on the early shift: the cook came in at the very minute the doors opened, the counter still to be set out and the soup to be made; and again: third in, at
   // twenty past four, he was at it till five, and the first customers' food was fetched at a quarter past)
   scenario('準備廚房的那位廚師最先到，門一開就能去拿第一張單的料：早班只有一位外場、一位廚師時也一樣', ({ then, and }) => {

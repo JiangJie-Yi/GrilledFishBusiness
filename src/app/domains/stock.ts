@@ -1,9 +1,10 @@
 // (item 1140: out of App.tsx) the cash and the stock as they change
 import { useState, useRef, useEffect } from 'react'
 import { SHOP_PURSE, PANTRY } from '@/shops/grill/bar'
+import { budgetNow } from '@/shops/grill/stock/onOrder'
 import { type Lot, lotsTotal, settleLots, ageLots } from '@/game/stock/lots'
 import { isSupply } from '@/game/stock/supplies'
-import { keepsDry, stockBudget } from '@/game/money/economy'
+import { keepsDry } from '@/game/money/economy'
 import { getClock } from '@/ui/kit/clockStore'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { AGE_PER_GAME_MIN, ageFresh, fresherBy } from '@/game/stock/freshness'
@@ -25,8 +26,7 @@ export function useStock(moneyCore: MoneyCore, kitchenCore: KitchenCore) {
   }, [setLedger])
   // (item 1645: and what may be spent on stock, past nought on the suppliers' credit, as the savings change)
   useEffect(() => {
-    const b = stockBudget(savings)
-    SHOP_PURSE.budget = () => b
+    SHOP_PURSE.budget = () => budgetNow(savings)
   }, [savings])
   const lotsNow = useRef(lots)
   lotsNow.current = lots

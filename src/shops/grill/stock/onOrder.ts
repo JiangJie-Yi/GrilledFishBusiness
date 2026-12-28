@@ -7,13 +7,14 @@ import { DISHES } from '@/data/menu'
 import { ingredientName } from '@/data/storage'
 import { deliverySays } from '@/data/deliveryText'
 import type { Lang } from '@/data/i18n'
-import { costOf, goodsOf, type RiceBuy } from '@/game/money/economy'
+import { costOf, goodsOf, stockBudget, type RiceBuy } from '@/game/money/economy'
 import { RICE_KINDS, riceKindName, type RiceId } from '@/data/rice'
 import { bagsHold, RICE_STOCK, riceGood, riceGoodIn, sackCost, sackHolds, tidy } from '@/game/kitchen/riceKinds'
 import {
-  boxesDown, carryIn, drinkGoods, drinkIn, goodsOfOrder, nextOf, noOrders, ordersText, overdue, place, readOrders, skippedTo, stageOf, toCome, withComing, type Goods, type Order, type Orders, type Signer, type Stage, type Van,
+  boxesDown, carryIn, drinkGoods, drinkIn, goodsOfOrder, nextOf, noOrders, ordersText, overdue, place, readOrders, skippedTo, stageOf, toCome, vanOf, withComing, type Asked, type Goods, type Order, type Orders, type Signer, type Stage, type Van,
 } from '@/game/stock/deliveries'
 import { setDown, signFor, skippedToDay } from '@/game/stock/doorStack'
+import { goesThrough, handOver, ringing, rungIn, takenBy, takenOver, throughAt, timeUp, wasRung, type OwnerNow } from '@/game/stock/stockTake'
 import { CASE_SIZE, caseCost, unitCost } from '@/game/stock/drinkStock'
 import { GARNISH_GOODS, SEASON_GOODS, supplyName } from '@/game/stock/supplies'
 import { supplyRow } from '@/game/stock/supplyTable'
@@ -25,9 +26,11 @@ import { SHOP } from '@/game/world/shopState'
 import { replaces } from '@/scene/kit/hot'
 import { minutesNow, onClock } from '@/ui/kit/clockStore'
 import { keptText } from '@/ui/kit/saveStore'
+import { spendSound } from '@/ui/kit/uiSound'
 import { DRINK_BACK, DRINKS, SUPPLIES } from '@/shops/grill/bar'
 import { RICE_BIN, sacksIn, sacksSewn } from '@/shops/grill/kitchen/riceStore'
 import { withPicks } from '@/game/stock/marketStalls'
+import { onTheRoad } from './marketNow'
 import { bringing } from './specialNow'
 
 /** where they're kept (a key of its own: a game from before it has nothing on its way) */
@@ -38,6 +41,8 @@ export const ON_ORDER = keep(import.meta.hot, 'ON_ORDER', {
   stockIn: (goods: Goods) => { void goods }, have: ((): number => Infinity) as (id: string) => number, came: (van: Van, goods: Goods) => { void van; void goods },
   /** (item 1999) an order put down by the front door and signed for, by whom (its log line: app/domains/supply) */
   signed: (() => {}) as (van: Van, n: number, who: Signer) => void,
+  /** (its second stage) what's ordered paid for, in the books (the app's too): `cost` in all, `fuel` of it charcoal; and what was handed over rung in (`rang`; else only sent over), by whom, its first van due when (its log line) */
+  pay: (cost: number, fuel: number) => { void cost; void fuel }, rung: (() => {}) as (by: Asked['by'], goods: Goods, cost: number, due: number, rang: boolean) => void,
   /** the last order in, for whoever's in to say a word about (`n` counts them) */
   last: { n: 0, van: 'food' as Van, goods: {} as Goods, signed: undefined as Signer | undefined },
   /** the last frame the van's place was drawn (ms): while it is, it's the driver who carries the boxes in; whose van's stood at the door there (an order's id; null: none's) */
@@ -77,24 +82,27 @@ export function useStages() {
 }
 /** a stock with what's coming in it (item 2032: and what the owner's bringing from the market): what more to order goes by it, and what there's room for */
 export function withOrders(stock: Goods): Record<string, number> {
-  const s = ON_ORDER.orders.list.length ? withComing(stock, ON_ORDER.orders) : (stock as Record<string, number>), his = bringing()
+  const s = ON_ORDER.orders.list.length || ON_ORDER.orders.asked ? withComing(stock, ON_ORDER.orders) : (stock as Record<string, number>), his = bringing()
   return his ? withPicks(s, his) : s
 }
-/** whether any food's on its way (the shop waits for it rather than shutting for want of it) */
-export const foodComing = () => ON_ORDER.orders.list.some((o) => o.van === 'food' && toCome(o))
+/** whether any food's on its way, or about to be ordered (the shop waits for it rather than shutting for want of it) */
+export const foodComing = () => ON_ORDER.orders.list.some((o) => o.van === 'food' && toCome(o)) || foodAsked()
+/** (item 1977) some handed over to be ordered, and not rung in yet */
+const foodAsked = () => Object.keys(ON_ORDER.orders.asked?.goods ?? {}).some((id) => vanOf(id) === 'food')
 /** the soonest any food is at the door (absolute minutes; null: none's coming) */
 export const foodDue = () => ON_ORDER.orders.list.find((o) => o.van === 'food' && toCome(o))?.due ?? null
-/** where what's ordered of it has got to: on the road, due when; its time come, and nothing of it down yet; or put down by the front door, to be carried in (null: none's ordered) */
-export function foodWhere(now = minutesNow()): { due: number } | 'soon' | 'door' | null {
+/** where what's ordered of it has got to: handed over, still to be rung in; on the road, due when; its time come, and nothing of it down yet; or put down by the front door, to be carried in
+ * (null: none's ordered) */
+export function foodWhere(now = minutesNow()): { due: number } | 'asked' | 'soon' | 'door' | null {
   const due = foodDue()
-  if (due === null) return null
+  if (due === null) return foodAsked() ? 'asked' : null
   if (ON_ORDER.orders.list.some((o) => o.van === 'food' && o.boxes.some((b) => !b.in && !b.had && b.door !== undefined))) return 'door'
   return due <= now ? 'soon' : { due }
 }
 /** pressed to open with nothing in to sell, the food for it ordered: what's said of it (null: none's ordered) */
 export function foodWait(lang: Lang): string | null {
   const at = foodWhere(), T = deliverySays(lang)
-  return at === null ? null : at === 'door' ? T.waitDoor : at === 'soon' ? T.waitSoon : T.wait(hhmm(at.due % 1440))
+  return at === null ? null : at === 'asked' ? T.waitAsked : at === 'door' ? T.waitDoor : at === 'soon' ? T.waitSoon : T.wait(hhmm(at.due % 1440))
 }
 
 const PRICED = new Map([...DISHES.flatMap((d) => goodsOf(d)), ...SEASON_GOODS, ...GARNISH_GOODS].map((g) => [g.id, costOf(g)]))
@@ -114,19 +122,76 @@ export function orderIn(buy: Goods, paid: number, closing = false): Order[] {
   if (r.placed.length) tell()
   return r.placed
 }
+
+// ---- handed over, and rung in (its second stage, the owner's 「老闆會利用白天時，掌櫃在的時候會將任務交辦掌櫃點貨、叫貨」)
+/** who's there to see to an order, by their own frames: the manager, each he's sat at the counter with nothing to do (roasting/stockRound); how the owner is for it (staff/Boss), and when he last
+ * said; and the last frame either was seen at one (while they are, it goes through as they hang up, not by the clock) */
+export const TAKING = keep(import.meta.hot, 'TAKING', { manager: '', managerAt: -Infinity, owner: 'off' as OwnerNow, ownerAt: -Infinity, seen: -Infinity })
+/** a frame ago, or a few: whoever last said so still is (none drawn at all: nobody's there) */
+const lately = (at: number) => performance.now() - at < 1500
+const taker = () => takenBy({ open: SHOP.open, first: ON_ORDER.orders.next === 1, manager: lately(TAKING.managerAt), owner: lately(TAKING.ownerAt) ? TAKING.owner : 'off' })
+/**
+ * What the player buys (and the auto-run, by day), `cost` in all, `fuel` of it charcoal: handed over to the manager to look over and ring in, with none in to the owner's phone, and paid for as
+ * it's rung in; the shop open, or nobody to (stockTake's takenBy): ordered and paid for there and then. The orders it was put on, or that it's been handed over
+ */
+export function askFor(buy: Goods, cost: number, fuel = 0): Order[] | 'asked' {
+  const was = ON_ORDER.orders.asked, who = was ? { by: was.by, rings: false } : taker()
+  if (!who) {
+    ON_ORDER.pay(cost, fuel)
+    return orderIn(buy, cost)
+  }
+  ON_ORDER.orders = handOver(ON_ORDER.orders, buy, cost, fuel, who.by, minutesNow(), who.rings)
+  tell()
+  return 'asked'
+}
+/** how far what's handed over has got: the manager counting; the owner's hands full, or him at the market on his phone; whoever has it on the phone */
+export type AskedNow = 'counting' | 'waiting' | 'calling' | 'market'
+export const askedNow = (a: Asked): AskedNow => (a.call === null ? (a.by === 'manager' ? 'counting' : 'waiting') : a.by === 'owner' && onTheRoad() ? 'market' : 'calling')
+/** the manager free, the owner not got to it yet: his */
+export function takeOver() {
+  const r = takenOver(ON_ORDER.orders)
+  if (r === ON_ORDER.orders) return
+  ON_ORDER.orders = r
+  tell()
+}
+/** whoever's at it is on the phone */
+export function ringUp() {
+  const r = ringing(ON_ORDER.orders, minutesNow())
+  if (r === ON_ORDER.orders) return
+  ON_ORDER.orders = r
+  tell()
+}
+/** and has hung up: ordered, paid for, its vans on their way (`skipped`: the time it was done in passed over) */
+export function hangUp(at = minutesNow(), skipped = false): Order[] {
+  const a = ON_ORDER.orders.asked, r = rungIn(ON_ORDER.orders, at, { wanted: wantedFrom(at), worth: worthOf })
+  if (!a || r.orders === ON_ORDER.orders) return []
+  ON_ORDER.orders = r.orders
+  ON_ORDER.pay(r.cost, r.fuel)
+  spendSound()
+  tell()
+  if (r.placed.length) ON_ORDER.rung(a.by, a.goods, r.cost, Math.min(...r.placed.map((o) => o.due)), wasRung(a, skipped))
+  return r.placed
+}
+/** what's been handed over and is still to be paid for: held back from what may be spent on stock with `savings` (game/money/economy's stockBudget), as it's drawn, and there and then */
+export const owed = () => ON_ORDER.orders.asked?.cost ?? 0
+export const useOwed = () => useSyncExternalStore(subscribe, owed)
+export const useBudget = (savings: number) => Math.max(0, stockBudget(savings) - useOwed())
+export const budgetNow = (savings: number) => Math.max(0, stockBudget(savings) - owed())
 /** `n` cases of a drink ordered for the back (paid for by whoever calls this) */
 export const orderDrink = (id: string, n = 1, closing = false) => orderIn({ [drinkGoods(id)]: n * (CASE_SIZE[id] ?? 24) }, n * caseCost(id), closing)
 /** the drinks on their way as the back counts them (the stock keeper's and the panel's) */
 export const drinksComing = (orders: Orders = ON_ORDER.orders) => {
   const all: Record<string, number> = {}
-  for (const o of orders.list) if (o.van === 'drinks') for (const [id, n] of Object.entries(goodsOfOrder(o, true))) { const d = drinkIn(id); if (d) all[d] = (all[d] ?? 0) + n }
+  for (const goods of [orders.asked?.goods ?? {}, ...orders.list.filter((o) => o.van === 'drinks').map((o) => goodsOfOrder(o, true))])
+    for (const [id, n] of Object.entries(goods)) { const d = drinkIn(id); if (d) all[d] = (all[d] ?? 0) + n }
   return all
 }
 
 /** (item 2021) how many bags of rice are on their way, of each or in all */
 export const bagsComing = (orders: Orders = ON_ORDER.orders, kind?: RiceId) => {
   let n = 0
-  for (const o of orders.list) for (const b of o.boxes) if (!b.in && !b.had) for (const [id, k] of Object.entries(b.goods)) { const r = riceGoodIn(id); if (r && (!kind || r === kind)) n += k }
+  for (const goods of [orders.asked?.goods ?? {}, ...orders.list.flatMap((o) => o.boxes.filter((b) => !b.in && !b.had).map((b) => b.goods))])
+    for (const [id, k] of Object.entries(goods)) { const r = riceGoodIn(id); if (r && (!kind || r === kind)) n += k }
   return n
 }
 /** (item 2021) how the rice is bought in just now, for the orders (economy's RiceBuy): the one that's bought as a rule, and how many bags are sewn up here or on their way */
@@ -178,15 +243,17 @@ function settled(r: { orders: Orders; goods: Record<string, number>; vans: Van[]
   tell()
 }
 /** a van that's been and gone with nobody there to see it, or stood far too long: its boxes in (once a second, the app's). (Item 1999) What's by the front door stays there while the shop's
- * drawn anew: a page only just opened, its scene still loading, or the scene made again (a minute's grace) */
+ * drawn anew: a page only just opened, its scene still loading, or the scene made again (a minute's grace). (Item 1977) And what was handed over to be ordered and nobody's seen at, or that's
+ * taken as long as it may: put through */
 export function lookOver() {
-  const now = performance.now(), gone = now - ON_ORDER.seenAt
+  const now = performance.now(), gone = now - ON_ORDER.seenAt, a = ON_ORDER.orders.asked
+  if (a && goesThrough(a, minutesNow(), { seen: now - TAKING.seen < SEEN_MS, open: SHOP.open, nobody: a.by === 'owner' && TAKING.owner === 'off' && now - TAKING.ownerAt < SEEN_MS })) hangUp()
   settled(overdue(ON_ORDER.orders, minutesNow(), gone < SEEN_MS, ON_ORDER.seenAt < 0 ? now < LOAD_MS : gone < AGAIN_MS))
 }
 /** the van's place not drawn for so long: nobody's seeing to its boxes */
 const SEEN_MS = 4000, LOAD_MS = 180_000, AGAIN_MS = 60_000
 /** everything ordered brought in at once (dev and the tests) */
-export const allIn = () => settled(skippedTo(ON_ORDER.orders, Infinity))
+export const allIn = () => { hangUp(); settled(skippedTo(ON_ORDER.orders, Infinity)) }
 
 /** what the shop couldn't open its doors without, too little of it left for the first of the evening (a third of what a night takes, one at the least): in the stock at once, whatever's still to
  * be seen of its box (skippedToDay). The food always is; a drink out for five minutes more is only that */
@@ -197,7 +264,14 @@ let was = minutesNow()
 const off = onClock(() => {
   const now = minutesNow(), by = now - was
   was = now
-  if (by > SKIP) settled(skippedToDay(ON_ORDER.orders, now, needed))
+  if (by <= SKIP) {
+    // (item 1977: what was handed over never longer about than it may be, whoever's at it and however fast the clock goes)
+    if (by > 0 && ON_ORDER.orders.asked && timeUp(ON_ORDER.orders.asked, now, by)) hangUp()
+    return
+  }
+  // (item 1977: what was handed over rung in as it would have been, and its vans been too if there was time for them)
+  if (ON_ORDER.orders.asked) hangUp(Math.min(now, throughAt(ON_ORDER.orders.asked)), true)
+  settled(skippedToDay(ON_ORDER.orders, now, needed))
 })
 replaces(import.meta.hot, off)
 
@@ -234,8 +308,12 @@ export function goodsSaid(goods: Goods, lang: Lang, most = 3) {
 /** when an order's at the door, said: 「15:00 到」, tomorrow's said so */
 export const dueSaid = (due: number, lang: Lang, now = minutesNow()) => deliverySays(lang).at(hhmm(due % 1440), Math.floor(due / 1440) > Math.floor(now / 1440))
 /** `n` of a good on their way, and when the first of them comes: a card's tip */
-export const comingSaid = (orders: Orders, id: string, n: number, lang: Lang) => deliverySays(lang).comingTip(manySaid(id, n, lang), dueSaid(nextOf(orders, id) ?? minutesNow(), lang))
+export function comingSaid(orders: Orders, id: string, n: number, lang: Lang) {
+  const due = nextOf(orders, id), many = manySaid(id, n, lang)
+  // (none of it ordered yet, only handed over to be)
+  return due === null && orders.asked ? deliverySays(lang).handedHint(many) : deliverySays(lang).comingTip(many, dueSaid(due ?? minutesNow(), lang))
+}
 /** (item 2021) `n` bags of a rice, as an order puts them */
 export const bagsOf = (kind: RiceId, n: number): Goods => ({ [riceGood(kind)]: n })
 
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __supply: { ON_ORDER, orderIn, boxIn, allIn, lookOver } })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __supply: { ON_ORDER, TAKING, orderIn, askFor, ringUp, hangUp, boxIn, allIn, lookOver } })

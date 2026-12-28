@@ -23,7 +23,9 @@ const CUR_NAMES: Record<Currency, [string, string, string]> = {
 /** (item 1749) sums paid out this close together (ms) shown as one: a run of clicks on a buy button */
 const LOSS_MERGE_MS = 700
 
-export const CashChip = memo(function CashChip({ cash, title, open, onClick, tillRead, tillOpen = false, onTill, tillTitle = '', lang }: { cash: number; title: string; lang: Lang
+export const CashChip = memo(function CashChip({ cash, held, title, open, onClick, tillRead, tillOpen = false, onTill, tillTitle = '', lang }: { cash: number; title: string; lang: Lang
+  /** (item 1977) what's to be paid for stock handed over to be ordered, said on a tag at its foot till it's rung in and paid */
+  held?: string
   open: boolean; onClick: () => void
   /** what's in the till's drawer (read a few times a second), whether its panel's open, opening it */
   tillRead?: () => number; tillOpen?: boolean; onTill?: () => void; tillTitle?: string }) {
@@ -90,6 +92,7 @@ export const CashChip = memo(function CashChip({ cash, title, open, onClick, til
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') flip(e) }}>{SYMBOL[cur]}</small><span ref={num} /></b>
         {gain && <span key={`in-${gain.key}`} className="cash-up" aria-hidden="true">+{money(gain.n)}</span>}
         {loss && <span key={`out-${loss.key}`} className="cash-up is-out" aria-hidden="true">−{money(loss.n)}</span>}
+        {held && <span className="cash-held">{held}</span>}
       </button>
     </div>
   )

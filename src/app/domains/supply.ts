@@ -1,10 +1,11 @@
 // (item 1977) what's been ordered coming into the stock, and how fast each good goes, for the next order (shops/grill/stock/onOrder)
 import { useEffect, useRef } from 'react'
+import { money } from '@/data/currency'
 import { deliverySays } from '@/data/deliveryText'
 import { DISHES } from '@/data/menu'
 import { asBought, needOf } from '@/game/money/economy'
 import { SHOP } from '@/game/world/shopState'
-import { goneBy, goodsSaid, lookOver, ON_ORDER } from '@/shops/grill/stock/onOrder'
+import { dueSaid, goneBy, goodsSaid, lookOver, ON_ORDER } from '@/shops/grill/stock/onOrder'
 import { paused } from '@/scene/kit/speed'
 import { boxesSound } from '@/ui/kit/uiSound'
 import { minutesNow } from '@/ui/kit/clockStore'
@@ -17,7 +18,7 @@ const PACE_EVERY = 30
 
 export function useSupply(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore: KitchenCore) {
   const { lang, talk } = chatCore
-  const { menuBy } = moneyCore
+  const { book, menuBy } = moneyCore
   const { active, shiftStockRef, stockRef } = kitchenCore
   const now = useRef({ lang, talk, menu: menuBy[DISHES[active].id] ?? [] })
   now.current = { lang, talk, menu: menuBy[DISHES[active].id] ?? [] }
@@ -28,6 +29,14 @@ export function useSupply(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     ON_ORDER.signed = (van, n, who) => { const { lang, talk } = now.current; talk('stock', deliverySays(lang).signed(van, n, who)) }
     return () => { ON_ORDER.stockIn = () => {}; ON_ORDER.have = () => Infinity; ON_ORDER.came = () => {}; ON_ORDER.signed = () => {} }
   }, [shiftStockRef, stockRef])
+  // (and what's ordered paid for: as it's bought, or as whoever rang it in hangs up)
+  const books = useRef(book)
+  books.current = book
+  useEffect(() => {
+    ON_ORDER.pay = (cost, fuel) => { if (cost > fuel) books.current('bought', cost - fuel); if (fuel > 0) books.current('fuel', fuel) }
+    ON_ORDER.rung = (by, goods, cost, due, rang) => { const { lang, talk } = now.current; talk('stock', deliverySays(lang)[rang ? 'rung' : 'sent'](by, goodsSaid(goods, lang, 3), money(cost), dueSaid(due, lang))) }
+    return () => { ON_ORDER.pay = () => {}; ON_ORDER.rung = () => {} }
+  }, [])
   // (what's gone since the last look, a second ago; those thrown out aren't used (chef's tossFood puts them down in `tossed`))
   const seen = useRef<Record<string, number> | null>(null), used = useRef<Record<string, number>>({}), from = useRef(minutesNow())
   useEffect(() => {

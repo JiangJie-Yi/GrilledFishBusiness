@@ -275,8 +275,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         const shiftDone = (id: string) => ON_DUTY.in.has(id) && wantedRef.current.some((w) => w.id === id) && !wanted.some((w) => w.id === id)
         const coming = !opened && businessDay(c.day, c.minute) > lastOpenDay.current
         // (item 1999: the stock keeper before everyone, what the vans have brought that afternoon stood by the front door)
-        // (item 1409: the counter's two, the one in the chair first; item 1549: its cashiers and the manager, as their places are given them)
-        const times = () => chairFirst(new Map([...arrivalsOf(wanted.map((w) => w.id), dutyDay(false), new Set(wanted.filter((w) => w.role === 'server' || w.role === 'part').map((w) => w.id)), readiesKitchen(wanted), new Set(portersOf(wanted)))].map(([id, m]) => [id, c.day * 1440 + m])),
+        // (item 1409: the counter's two, the one in the chair first; item 1549: its cashiers and the manager, as their places are given them; item 1977: with the manager on, between the kitchen's cook and the stock keeper, time to order in before the doors open)
+        const times = () => chairFirst(new Map([...arrivalsOf(wanted.map((w) => w.id), dutyDay(false), new Set(wanted.filter((w) => w.role === 'server' || w.role === 'part').map((w) => w.id)), readiesKitchen(wanted), new Set(portersOf(wanted)), wanted.some((w) => w.role === 'manager') ? counterOrder(wanted) : [])].map(([id, m]) => [id, c.day * 1440 + m])),
           counterOrder(wanted))
         if (coming && c.minute >= 12 * 60 && PREP_CREW.day !== dutyDay(false)) {
           PREP_CREW.day = dutyDay(false)
