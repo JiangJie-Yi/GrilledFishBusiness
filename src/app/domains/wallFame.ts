@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { kindOf } from '@/data/guests'
 import { tl } from '@/data/i18n'
 import { CREW_THANKS, FAME_ASK, FAME_BY, FAME_THANKS, howOf, NOTE_SAYS, NOTE_THANKS, type FameId } from '@/data/wallFame'
+import { thanksFrom } from '@/game/guests/parcel'
 import { visitStars, type Visit } from '@/game/guests/reputation'
 import { comesItself, leftBy, mayLeave, type Night } from '@/game/play/wallFame'
 import { SHOP, STAFF_SAY } from '@/game/world/shopState'
@@ -122,7 +123,7 @@ export function useWallFame(chatCore: ChatCore, shopCore: ShopCore, dayLogPart: 
       talk('guest', said, s.id)
       window.clearTimeout(thanks)
       // (by him, there to have it held out to him; else by one of the floor's staff)
-      thanks = window.setTimeout(() => { if (atHisFire()) STAFF_SAY.say('owner', f.on === 'cork' ? NOTE_THANKS : FAME_THANKS); else if (SIGNING.by !== 'owner') STAFF_SAY.say(SIGNING.by, CREW_THANKS) }, echoAfter(said) + 500)
+      thanks = window.setTimeout(() => { const who = thanksFrom(atHisFire(), SIGNING.by); if (who) STAFF_SAY.say(who, who !== 'owner' ? CREW_THANKS : f.on === 'cork' ? NOTE_THANKS : FAME_THANKS) }, echoAfter(said) + 500)
     })
     return () => { off(); window.clearTimeout(thanks) }
   }, [talk, langRef, tell])

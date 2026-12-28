@@ -7,8 +7,10 @@
 import * as THREE from 'three'
 import type { TreasureId } from '@/data/treasures'
 import { GIVE, GIVE_S, giveBeat, newGive, parcelWay, PATIENCE } from '@/game/guests/parcel'
+import { WAITS } from '@/game/guests/signing'
 import { keep } from '@/game/system/hotKeep'
 import type { DashHand } from '@/scene/people/FolkFigure'
+import { atHisFire } from '@/shops/grill/bar'
 import { RAIL, railBy } from '@/shops/grill/roasting/lipPlan'
 import { coatSound } from '@/shops/grill/sounds/restroomSound'
 import { laidSound } from '@/shops/grill/till/tillSounds'
@@ -23,6 +25,8 @@ export type Parcel = {
   stage: 'due' | 'give' | 'set' | 'open'
   /** as it began to be given (the bar's clock); since it was set down, or opened (s) */
   t0: number; age: number
+  /** since when they've sat on for him to be back at his fire (the bar's clock) */
+  since?: number
   said: boolean; laid: boolean
   seat: GiftSeat | null
   /** where it's set down (over from their place's middle toward the kitchen, up from the bar's top); whether that's up on the rail */
@@ -84,6 +88,8 @@ export function parcelTurn(id: number, seat: () => GiftSeat | null, now: number)
   if (p.stage === 'due') {
     p.seat = seat()
     if (!p.seat) return false
+    // (it's held out to him: sat on a little for him to be back at his fire, as with a signed board (./signGift); he's longer than that, it's set on the rail for him)
+    if (!atHisFire() && now - (p.since ??= now) < WAITS) return true
     const high = railBy(p.seat, SIDE)
     p.rail = high > 0
     p.to = p.rail ? [RAIL.lay, high] : [SPOT[0], SPOT[1]]
