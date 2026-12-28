@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { WASH_S, newWash, ownersWash, sinceTen, washAt, washDay, washGoes, washedBy } from '@/game/staff/dormWash'
+import { WASH_S, fireFirst, newWash, ownersWash, sinceTen, washAt, washDay, washGoes, washedBy } from '@/game/staff/dormWash'
 import { BALCONY, BODY_R, CUSHIONS, DOORWAY, SPOTS, STAIR_TOP, WASH_ALL, alongLine, clearAt, lengthOfWay, lineAt, spotAt, stepAlong, wayBetween, type Pt, type SpotId } from '@/game/staff/dormPlaces'
 import { armful, askIn, askOut, callAway, airNow, doorway, enterHome, leaveHome, newDay, newHome, setAct, stepHome, washSeen, type Home, type HomeCtx } from '@/game/staff/dormHome'
 import { AIR, BRING, SOLO_ACTS, weightOf, type HomeNow } from '@/game/staff/dormActs'
@@ -161,6 +161,10 @@ feature('二樓的陽台與曬衣服（第 2015 項）', () => {
     and('四點零三到零五分，樓上沒有人能收：換老闆去；有人休假在樓上，就留給他傍晚收', (w) => {
       washGoes(w.now, 4, w.plan.in + 600, w.plan, false, false)
       expect(ownersWash(w.now, w.plan, 0, false)).toBe('bringIn'); expect(ownersWash(w.now, w.plan, 0, true)).toBeNull()
+    })
+    and('傍晚的炭鋪好了還沒點著：老闆先點火，點著了才上去收；下雨就先去收', () => {
+      const s = { minute: 16 * 60 + 4, laid: 18, red: 0, wet: false }
+      expect(fireFirst(s)).toBe(true); expect(fireFirst({ ...s, red: 3 })).toBe(false); expect(fireFirst({ ...s, wet: true })).toBe(false); expect(fireFirst({ ...s, laid: 0 })).toBe(false); expect(fireFirst({ ...s, minute: 13 * 60 })).toBe(false)
     })
     and('他走上來一次收一件，全收進籃子，一件不少，然後下樓；沒收到的時候一件也不會自己不見', (w) => {
       run(w.h, w.ctx, 14, DRY, () => {}); expect(w.h.line.out).toBe(WASH_ALL)

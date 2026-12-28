@@ -3,6 +3,8 @@
 // it always did. Somebody's always seen to have done it: those up there, or the owner, up the stair for it and down again (his own washing, with nobody living in; theirs, with them all at work). He was never
 // seen to do any, a new shop's pole stood empty all day, and it was in by a quarter to three, long before the hour the clock's put on to (four). Pure numbers: game/staff/dormHome has them see to it,
 // staff/Boss him, rooms/dorm/Airing draws what hangs there.
+import { LIGHT_AT } from '@/game/kitchen/fireTend'
+import { OPEN_AT } from '@/game/world/hours'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { unit2 } from './commute'
 import { WASH_ALL } from './dormPlaces'
@@ -71,6 +73,9 @@ export function ownersWash(w: WashNow, plan: WashPlan | null, rain: number, up: 
   if (w.out) return !up && (rain >= WET || w.m >= plan.in) ? 'bringIn' : null
   return plan.own && rain < WET && w.m >= plan.out && w.m < lastOut(plan, false) ? 'air' : null
 }
+/** whether the evening's fire comes before it: its charcoal laid (`laid` sticks) and black yet (`red`, how many burn), from its hour till the doors open (game/kitchen/fireTend). Lit, it catches while he's
+ * up there; the washing first, there'd be no fire for the first orders. Not with the rain on the washing (`wet`) */
+export const fireFirst = (s: { minute: number; laid: number; red: number; wet: boolean }) => !s.wet && s.laid > 0 && s.red === 0 && s.minute >= LIGHT_AT && s.minute < OPEN_AT
 /** how long he's at it with nobody looking, his foot on the stair till he's off down it again (s), as it takes him looked at; and what's come of it once he's been `t` of them at it: all of it, or as far as
  * he'd got, called down again */
 export const WASH_S = { air: 34, bringIn: 22 } as const

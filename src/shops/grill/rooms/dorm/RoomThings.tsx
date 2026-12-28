@@ -28,6 +28,7 @@ import { AT_HOME, HOME_CTX } from './homeNow'
 import { LITS, makeLit, type LitId } from './lit'
 import { dockedVac } from './LooseThings'
 import { NAP, ROOM } from './roomState'
+import { WASH } from './washNow'
 
 type Box = readonly [x0: number, x1: number, y0: number, y1: number, z0: number, z1: number]
 /** one of them for the pointer: where it is (the room's metres), which wall it goes away with, when it's there at all; `one`: which of several (the puddings'); `side`: its front's to the room's right, not to be pointed at
@@ -170,7 +171,7 @@ function click(s: Spot, at: THREE.Vector3): Tip | null {
   const who = p.act ? askFor(AT_HOME.h, p.act as SoloAct, HOME_CTX, p.who) : null
   const tip = pressTip(s.id, p, t, a, who, langNow(), nameOf, tomorrow())
   // (item 2015: nobody living in, the washing's the owner's own: up to hang it out)
-  return p.act === 'air' && !who && airNow(AT_HOME.h) ? { ...tip, hint: HOME_VISIT.on && HOME_VISIT.errand ? '老闆正在曬' : HOME_VISIT.can ? '老闆這就上來曬' : '老闆一有空就上來曬' } : tip
+  return p.act === 'air' && !who && airNow(AT_HOME.h) ? { ...tip, hint: HOME_VISIT.on && HOME_VISIT.errand ? '老闆正在曬' : WASH.free ? '老闆這就上來曬' : '老闆一有空就上來曬' } : tip
 }
 
 /** where what's done, or come about by itself, is heard from */

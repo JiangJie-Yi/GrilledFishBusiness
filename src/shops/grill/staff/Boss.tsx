@@ -91,7 +91,7 @@ import { cashNow, coinsShape, dressCash, notesShape } from '@/shops/grill/till/c
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
 import { bagToSafe, intoBag, intoSafe } from '@/game/money/safeBox'
 import { safeWatch } from '@/shops/grill/rooms/safeWatch'
-import { WASH_S } from '@/game/staff/dormWash'
+import { WASH_S, fireFirst } from '@/game/staff/dormWash'
 import { WASH, livedIn, washForHim, washTrip } from '@/shops/grill/rooms/dorm/washNow'
 import { VISIT_ASKED_S, VISIT_ASK_MS, visitDue, visitLen, visitSeen } from '@/game/staff/ownerVisit'
 import { safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStartS, safeTripS, safeTurnBack } from '@/game/staff/safeTrip'
@@ -363,6 +363,7 @@ import { tapped } from '@/scene/interact/orbitGuard'
 import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
 import { capShare } from '@/game/staff/armReach'
 import { keep } from '@/game/system/hotKeep'
+import { KINDLED } from '@/shops/grill/kitchen/kindled'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { TONGS_AIM, TONGS_HAND, TONGS_OFF, TONGS_TIP, handFor, holdTongs, tongsTo, openOn, lieAt, restTongs, turnTongs } from './bossTongs'
 import { bossActs, bossLooks, newBossActing, type BossActing, type FireNow } from './bossActing'
@@ -4458,11 +4459,13 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // one of them awake up there to see
     const wash = washForHim(open)
     HOME_VISIT.can = catFree && offIn && bd.phase === 'off' && !bagUp && !CAT_FEED.call && !catTrip.current && !tillTrip.current && !!BOSS_BED.way
+    // (item 2015: the evening's fire lit first, the torch out of his hands)
+    WASH.free = HOME_VISIT.can && !TORCH.light && TORCH.who !== 'owner' && !fireFirst({ minute: ckNow.minute, laid: KINDLED.laid, red: KINDLED.red, wet: WASH.wet })
     if (HOME_VISIT.can) {
       const asked = performance.now() - HOME_VISIT.asked < VISIT_ASK_MS, watched = performance.now() - HOME_VISIT.eyes < 600 ? (performance.now() - HOME_VISIT.since) / 1000 : 0
       const key = asked ? 'asked' : visitDue(ckNow.day, ckNow.minute, HOME_VISIT.done) ?? visitSeen(ckNow.day, ckNow.minute, watched, HOME_VISIT.last)
       // (item 2015: the washing up there first, there to be hung out or taken in with nobody of theirs to; and nobody to go up and see with nobody living in)
-      if (wash) { if (putBy()) startVisit('wash', false, wash, WASH.wet) } else if (key && livedIn() && !safeClear(safeWatch(open)) && putBy()) startVisit(key, asked)
+      if (wash) { if (WASH.free && putBy()) startVisit('wash', false, wash, WASH.wet) } else if (key && livedIn() && !safeClear(safeWatch(open)) && putBy()) startVisit(key, asked)
     }
     const bedOn = bd.phase !== 'off' && !edit
     const tr = tillTrip.current

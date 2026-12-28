@@ -10,8 +10,8 @@ import { BATH_NIGHT, DORM_LIFE, UP_WITH } from '@/shops/grill/bar'
 import { HOUSE_CHEF } from '@/shops/grill/roasting/kitchen'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 
-/** the washing as it stands; its hours for the day (`of`: which day's); when the room last told how it is (performance.now()), what's the owner's to do (`wet`: it's raining on it) and when that was last looked into */
-export const WASH = keep(import.meta.hot, 'WASH_2015', { now: newWash(), plan: null as WashPlan | null, of: -1, told: -1e9, his: null as 'air' | 'bringIn' | null, wet: false, at: -1e9 })
+/** the washing as it stands; its hours for the day (`of`: which day's); when the room last told how it is (performance.now()), what's the owner's to do (`wet`: it's raining on it) and when that was last looked into; whether he's free to go up for it just now (`free`: staff/Boss) */
+export const WASH = keep(import.meta.hot, 'WASH_2015', { now: newWash(), plan: null as WashPlan | null, of: -1, told: -1e9, his: null as 'air' | 'bringIn' | null, wet: false, free: false, at: -1e9 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __wash: WASH })
 
 /** whether anybody lives up there: those hired who live in, or the shop's own second cook, nobody being hired at all (rooms/DormRoom's `living`) */
