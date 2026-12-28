@@ -73,6 +73,18 @@ function nameOf(rand: Rand, shop: string, female: boolean, age: Look['age']) {
   return { zh: sur + given, ja: `${ja(sur)} ${ja(given)}` }
 }
 
+/** their name without the surname: after the gap in a Japanese one, after the one character of a Taiwanese one */
+export const givenOf = (zh: string) => zh.slice(zh.indexOf(' ') + 1 || 1)
+/** somebody of that sex and age come to be hired, named as nobody of `taken` is, nor called as another of the lot (`given`, what they're called; item 2029: 渡辺 結衣 and 山田 結衣, one card
+ * over the other) */
+function newName(rand: Rand, shop: string, female: boolean, age: Look['age'], taken: Set<string>, given: Set<string>) {
+  let name = nameOf(rand, shop, female, age)
+  for (let tries = 0; tries < 60 && (taken.has(name.zh) || given.has(givenOf(name.zh))); tries++) name = nameOf(rand, shop, female, age)
+  taken.add(name.zh)
+  given.add(givenOf(name.zh))
+  return name
+}
+
 /** a line about them: where they're from, what they're like, and (if it's out of the ordinary) their pay */
 function noteOf(rand: Rand, shop: string, role: Role, age: Look['age'], w: { skill: number; speed: number; stamina: number }, adj: number) {
   const bg = [...(BACKGROUNDS[shop]?.[role]?.[age] ?? []), ...(BACKGROUNDS['*'][role]?.[age] ?? [])]
@@ -116,16 +128,13 @@ const MANAGER_WAS = 55
  * (Item 2029) One of those who come for the part-timer's job: a student, a postgraduate or somebody on a working holiday (data/people's PART_KINDS), twenty to twenty-six. `said`: what the
  * others of the lot have said of themselves already, so no two of them say the same
  */
-function partTimer(rand: Rand, shop: string, taken: Set<string>, id: string, said: Set<string>): Worker {
+function partTimer(rand: Rand, shop: string, taken: Set<string>, given: Set<string>, id: string, said: Set<string>): Worker {
   const own = (list: readonly string[]) => {
     const left = list.filter((x) => !said.has(x)), x = pick(rand, left.length ? left : list)
     said.add(x)
     return x
   }
-  const female = rand() < WOMEN.part
-  let name = nameOf(rand, shop, female, 'young')
-  for (let tries = 0; taken.has(name.zh) && tries < 20; tries++) name = nameOf(rand, shop, female, 'young')
-  taken.add(name.zh)
+  const female = rand() < WOMEN.part, name = newName(rand, shop, female, 'young', taken, given)
   const stats = { skill: between(rand, PART_STATS.skill), speed: between(rand, PART_STATS.speed), stamina: between(rand, PART_STATS.stamina) }
   const r = rand(), kind = r < PART_KINDS.student.odds ? PART_KINDS.student : r < PART_KINDS.student.odds + PART_KINDS.grad.odds ? PART_KINDS.grad : PART_KINDS.away
   const like = own([...PART_ALL.like, ...(stats.stamina >= 74 ? PART_ALL.strong : []), ...(stats.skill < 40 ? PART_ALL.green : [])])
@@ -137,18 +146,15 @@ function partTimer(rand: Rand, shop: string, taken: Set<string>, id: string, sai
 /** how many times a day the applicants can be drawn again by hand (the dice, the owner's), on top of the new lot each day brings */
 export const ROLLS_PER_DAY = 2
 
-export function makeCandidates(shop: string, rand: Rand = Math.random, taken = new Set<string>(), prefix = `${shop}-`, roles = Object.keys(APPLICANTS) as Role[]): Worker[] {
+export function makeCandidates(shop: string, rand: Rand = Math.random, taken = new Set<string>(), prefix = `${shop}-`, roles = Object.keys(APPLICANTS) as Role[], given = new Set<string>()): Worker[] {
   const out: Worker[] = []
   for (const role of roles) {
     const off = Math.floor(rand() * 3), said = new Set<string>()
     for (let k = 0; k < APPLICANTS[role]; k++) {
-      if (role === 'part') { out.push(partTimer(rand, shop, taken, `${prefix}${out.length}`, said)); continue }
+      if (role === 'part') { out.push(partTimer(rand, shop, taken, given, `${prefix}${out.length}`, said)); continue }
       // (a shop's applicants for a job cover the ages: one of each first, then any)
       const age = k < 3 ? AGES[(k + off) % 3] : pick(rand, AGES)
-      const female = rand() < WOMEN[role]
-      let name = nameOf(rand, shop, female, age)
-      for (let tries = 0; taken.has(name.zh) && tries < 20; tries++) name = nameOf(rand, shop, female, age)
-      taken.add(name.zh)
+      const female = rand() < WOMEN[role], name = newName(rand, shop, female, age, taken, given)
       const s = STATS[age]
       const stats = { skill: between(rand, s.skill), speed: between(rand, s.speed), stamina: between(rand, s.stamina) }
       // (their pay by what they're worth, give or take three per cent: no more bargains and no more chancers (the owner's))
@@ -176,7 +182,7 @@ export function makeCandidates(shop: string, rand: Rand = Math.random, taken = n
 export function refreshApplicants(shop: string, keep: (id: string) => boolean, tag: string, rand: Rand = Math.random) {
   const kept = (CANDIDATES[shop] ?? []).filter((w) => keep(w.id))
   const taken = new Set(kept.map((w) => w.zh))
-  CANDIDATES[shop] = [...kept, ...makeCandidates(shop, rand, taken, `${shop}-${tag}-`)]
+  CANDIDATES[shop] = [...kept, ...makeCandidates(shop, rand, taken, `${shop}-${tag}-`, undefined, new Set(kept.map((w) => givenOf(w.zh))))]
 }
 
 /**
@@ -188,8 +194,8 @@ export function refreshApplicants(shop: string, keep: (id: string) => boolean, t
 export function withRoles(shop: string, list: readonly Worker[], tag: string, rand: Rand = Math.random): Worker[] {
   const missing = (Object.keys(APPLICANTS) as Role[]).filter((r) => !list.some((w) => w.role === r))
   if (!missing.length) return list as Worker[]
-  const taken = new Set(list.map((w) => w.zh))
-  return [...list, ...missing.flatMap((r) => makeCandidates(shop, rand, taken, `${shop}-${tag}-${r}-`, [r]))]
+  const taken = new Set(list.map((w) => w.zh)), given = new Set(list.map((w) => givenOf(w.zh)))
+  return [...list, ...missing.flatMap((r) => makeCandidates(shop, rand, taken, `${shop}-${tag}-${r}-`, [r], given))]
 }
 
 /** this game's applicants at every shop (made once, when the page loads: a new game, a new lot; a new lot each day after, refreshApplicants) */

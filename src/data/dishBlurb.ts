@@ -1,5 +1,5 @@
 import type { Lang } from '@/data/i18n'
-import type { Seasoning } from '@/data/recipes'
+import { besidesWay, type Seasoning } from '@/data/recipes'
 
 /**
  * A line on each dish, by its name on the kitchen's menu (item 1900, the owner's 「食物旁可以有些說明，我有附上台式真實菜單給你作參考，字數不用太多，清晰即可」): what it's like to eat, as a
@@ -20,6 +20,12 @@ export const FOOD_BLURB: Readonly<Record<string, Three>> = {
   Buri: ['油脂飽滿的厚切鰤魚，表面炙出焦香', '脂ののった厚切りの鰤、表面は香ばしく', 'Thick, buttery yellowtail with a seared face'],
   Gindara: ['入口即化的銀鱈，外層微焦、油潤細嫩', 'とろける銀鱈、外は軽く焦がして', 'Melting black cod, lightly charred outside'],
   Nodoguro: ['白肉魚中的極品，油脂甘甜、皮香酥', '白身のトロ、甘い脂と香ばしい皮', 'The richest of white fish, sweet fat, crisp skin'],
+  // (item 2024: these five go by how they're made, the salt in it (data/recipes' HOUSE_WAY))
+  IseEbi: ['活龍蝦剖半，撒鹽直火烤，肉彈又甜', '活けの伊勢海老を半割り、塩を振って炭火で', 'Live lobster, split, salted and grilled over charcoal'],
+  Kinki: ['深海魚整尾鹽烤，油潤甘甜、入口就化', '深海のきんきを一尾、塩だけでとろける脂', 'Deep-sea rockfish, whole, salt-grilled, meltingly rich'],
+  OdoriAyu: ['兩尾香魚串成游水的樣子，鰭抹化粧鹽', '二尾を泳ぐ姿に串打ち、ひれに化粧塩', 'Two ayu skewered as if swimming, fins crusted in salt'],
+  ToroIwashi: ['兩尾攤開去骨，皮面大火快烤，肉還軟嫩', '二尾を開いて骨を抜き、皮目を強火でさっと', 'Two sardines opened flat, skin seared hard, still soft inside'],
+  EbiMaki: ['鮮蝦包紫蘇，捲上五花肉，外酥內彈', '海老を大葉と豚バラで巻いて、外はかりっと', 'Prawn in shiso and pork belly, crisp out, springy in'],
   GrilledCorn: ['整根炭烤，粒粒飽滿香甜', '一本まるごと炭火で、粒が甘くはじける', 'A whole cob over charcoal, sweet and popping'],
   GrilledShiitake: ['厚實香菇烤到冒汁，香氣十足', '肉厚の椎茸を、つゆがにじむまで', 'Thick shiitake grilled till the juice beads'],
   Onigiri: ['外層烤成鍋巴，裡面鬆軟', '外はおこげ、中はふんわり', 'A crisp rice crust, soft inside'],
@@ -76,7 +82,8 @@ export const SEASON_BLURB: Readonly<Record<Seasoning, { alone: Three; word: Thre
 export function dishBlurb(p: { id: string; dabs: readonly Seasoning[] }, lang: Lang): string {
   const k = lang === 'ja' ? 1 : lang === 'en' ? 2 : 0, food = FOOD_BLURB[p.id]?.[k]
   if (!food) return ''
-  const on = [...new Set(p.dabs)]
+  // (item 2024: one named for how it's made has its salt told in its own line)
+  const on = [...new Set(besidesWay(p.id, p.dabs) ?? p.dabs)]
   if (lang === 'en') return `${food}${on.length === 1 ? `, ${SEASON_BLURB[on[0]].alone[2]}` : on.length ? `, with ${on.slice(0, -1).map((s) => SEASON_BLURB[s].word[2]).join(', ')} and ${SEASON_BLURB[on[on.length - 1]].word[2]}` : ''}.`
   if (lang === 'ja') return `${food}。${on.length === 1 ? `${SEASON_BLURB[on[0]].alone[1]}。` : on.length ? `${on.map((s) => SEASON_BLURB[s].word[1]).join('と')}で。` : ''}`
   return `${food}${on.length === 1 ? `，${SEASON_BLURB[on[0]].alone[0]}` : on.length ? `，${on.map((s) => SEASON_BLURB[s].word[0]).join('、')}` : ''}。`

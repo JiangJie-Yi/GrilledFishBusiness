@@ -83,6 +83,8 @@ const isShown = (el: HTMLElement) => el.closest('[style*="visibility: hidden"]')
 const whoOf = (el: HTMLElement) => el.closest<HTMLElement>('[data-who]')?.dataset.who ?? ''
 /** a line of the staff's or the owner's (not a customer's) */
 const ours = (el: HTMLElement) => el.classList.contains('staff-say') || el.classList.contains('boss-say')
+/** (item 2024) a customer's line seldom said (ui/kit/speechStore's `rare`): among the staff's six at once it was put away every time, and the one night in three it's said it was never seen */
+const rare = (el: HTMLElement) => el.classList.contains('is-rare')
 /** the owner's own (his muttering, his words as the day ends and begins, the till's when it's him at it): never put away */
 const kept = (el: HTMLElement) => el.classList.contains('boss-say') || whoOf(el) === 'owner'
 
@@ -477,7 +479,7 @@ function spreadBubbles() {
     if (x.w > 0 && (x.cx - x.w / 2 < FRAME.l || x.cx + x.w / 2 > FRAME.r || x.b - x.h < FRAME.t || x.b > FRAME.b)) OFF.add(el)
   }
   const said = OFF.size ? lines.filter((el) => !OFF.has(el)) : lines
-  said.sort((a, b) => Number(ours(b)) - Number(ours(a)) || +b.dataset.born! - +a.dataset.born!)
+  said.sort((a, b) => Number(rare(b)) - Number(rare(a)) || Number(ours(b)) - Number(ours(a)) || +b.dataset.born! - +a.dataset.born!)
   const over = said.length > MAX_LINES ? new Set(said.splice(MAX_LINES)) : null
   // (what's put this time: the marks in the 3D, the faces and buttons, where they are; all of the page's read before any is moved)
   PUT.length = 0
