@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { inkTogether } from '@/scene/render/inkHull'
 import { CORK_NOTES, noteSize, paintWallSigns, SIGNS_GROW, SIGNS_PIVOT, SIGNS_PX, WALL_LEDGE, WALL_PIECES, WALL_SIGNS, type WallPiece } from '@/shops/grill/decor/wallPhotos'
 import { NOTE_PX, NOTES, NOTES_PX, VISITORS_PX, whenWallPic } from '@/shops/grill/decor/wallPics'
 import { signTexture } from '@/scene/props/signFont'
+import { FAME_BY, type FameId } from '@/data/wallFame'
+import { isUp, type Wall } from '@/game/play/wallFame'
+import { useWall } from '@/ui/kit/wallFameStore'
 import { nameOver, ROOM_K } from '@/shops/grill/bar'
+import { useEditSel } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { cordFaces, facesGeometry, framedFaces } from './framedPicture'
 import { WallGlass, WallMarks, WallShade } from './wallShade'
@@ -189,8 +193,10 @@ function leanOn(p: WallPiece) {
   return { x: -0.0015 - (h / 2) * s, y: up + 0.0005 + (h / 2) * c, th }
 }
 const DEG2 = Math.PI / 180
-/** what the pointer says over any of it */
-const SIGN_TIP = ['【簽名牆】美食家的簽名與留言', '來過的客人留下的簽名卡、留言板與合照'] as const
+/** what the pointer says over the ledge and the cork board, and with nothing on them yet (item 2034) */
+const LEDGE_SAYS = ['【簽名牆】', '名人簽的、客人送的，一件一件掛上來'] as const, LEDGE_BARE = '還沒有人簽，名人來過會留下一張', CORK_BARE = '還沒有人留言，吃得開心的客人會留一張'
+/** (item 2034) a piece's own line with the day it came under it */
+const dated = (hint: string, day: number | null | undefined) => (typeof day === 'number' ? `${hint}｜第 ${day} 天` : hint)
 /** a mesh of the wall's: its own geometry, the wall's picture, in the room's merge while it stands still */
 function signMesh(geo: THREE.BufferGeometry, mat: THREE.Material = SIGNS_MAT, ink = false) {
   const m = new THREE.Mesh(geo, mat)
@@ -201,8 +207,8 @@ function signMesh(geo: THREE.BufferGeometry, mat: THREE.Material = SIGNS_MAT, in
   if (ink) { const k = inkTogether([m], { width: 0.0012, weld: true }); if (k) g.add(k) }
   return g
 }
-/** one piece on the wall: its board (and its ink), its tape */
-function WallPieceView({ p, end }: { p: WallPiece; end: number }) {
+/** one piece on the wall: its board (and its ink), its tape; `day`, the day it came (item 2034); `says`, another line than its own */
+const WallPieceView = memo(function WallPieceView({ p, end, day, says }: { p: WallPiece; end: number; day?: number | null; says?: string }) {
   const obj = useMemo(() => {
     const g = new THREE.Group()
     g.add(signMesh(p.round ? roundGeometry(p.rect, p.edge, p.t, p.sheet) : p.frame ? frameGeometry(p) : plaqueGeometry(p.rect, p.edge, p.t, p.size, p.sheet, p.curl), p.sheet ? VISITORS_MAT : SIGNS_MAT, true))
@@ -243,7 +249,7 @@ function WallPieceView({ p, end }: { p: WallPiece; end: number }) {
   // (item 1880: its shade on the wall: a frame's and a board's deeper than a card's; one leant on the ledge, up the wall behind it; the glass over a photograph)
   const w = (p.size?.[0] ?? p.rect[2]) / 1000, h = (p.size?.[1] ?? p.rect[3]) / 1000, thin = p.t < 0.004 && !at
   // (item 1925: how far off the wall its back is; a sticker on the plaster itself)
-  const off = p.stuck ? 0.0014 : 0.004 + p.layer * 0.003, [title, hint] = p.tip ?? SIGN_TIP
+  const off = p.stuck ? 0.0014 : 0.004 + p.layer * 0.003, [title, hint] = p.tip ?? LEDGE_SAYS
   return (
     <Movable id={p.id} label={p.label}>
       <group position={at ? [-0.0012, WALL_LEDGE.up + h / 2 + 0.004, end - alongOf(p)] : [-0.001, p.up, end - alongOf(p)]} rotation-x={at ? 0 : p.tilt * DEG2}>
@@ -254,12 +260,12 @@ function WallPieceView({ p, end }: { p: WallPiece; end: number }) {
         {p.gloss && <WallGlass x={0.001 - off - p.t - 0.0008} w={w - 0.004} h={h - 0.004} />}
       </group>
       <primitive object={obj} position={at ? [at.x, at.y, end - alongOf(p)] : [-off, p.up, end - alongOf(p)]}
-        rotation={at ? [0, 0, -at.th] : [p.tilt * DEG2, 0, 0]} {...nameOver(title, hint)} />
+        rotation={at ? [0, 0, -at.th] : [p.tilt * DEG2, 0, 0]} {...nameOver(title, dated(says ?? hint, day))} />
     </Movable>
   )
-}
-/** the display ledge (item 409), a hair off the wall */
-function LedgeView({ end }: { end: number }) {
+})
+/** the display ledge (item 409), a hair off the wall; `bare`: nothing's hung by it yet */
+const LedgeView = memo(function LedgeView({ end, bare }: { end: number; bare: boolean }) {
   const L = WALL_LEDGE
   const obj = useMemo(() => {
     const g = new THREE.Group()
@@ -270,14 +276,14 @@ function LedgeView({ end }: { end: number }) {
   return (
     <Movable id={L.id} label={L.label}>
       <group position={[-0.0012, L.up - L.thick / 2, end - (L.back0 + L.back1) / 2]}><WallShade w={L.back1 - L.back0} h={L.thick + 0.012} soft={0.016} drop={0.014} side={0.002} faint /></group>
-      <primitive object={obj} position={[-0.0008, L.up, end - (L.back0 + L.back1) / 2]} {...nameOver(...SIGN_TIP)} />
+      <primitive object={obj} position={[-0.0008, L.up, end - (L.back0 + L.back1) / 2]} {...nameOver(LEDGE_SAYS[0], bare ? LEDGE_BARE : LEDGE_SAYS[1])} />
     </Movable>
   )
-}
+})
 /** the cork board (the piece whose place is the wall's own) */
 const CORK = WALL_PIECES.find((p) => p.id === 'sign-cork')!
 /** one note pinned on the cork board: the paper a couple of millimetres off the cork (item 1880: its shade between the two), its pins through it */
-function CorkNoteView({ n, end }: { n: (typeof CORK_NOTES)[number]; end: number }) {
+const CorkNoteView = memo(function CorkNoteView({ n, end, day, says }: { n: (typeof CORK_NOTES)[number]; end: number; day?: number | null; says?: string }) {
   const cork = CORK, [w, h] = noteSize(n)
   const at: [number, number, number] = [-0.004 - cork.t - 0.002 - (n.layer ?? 0) * 0.0012, cork.up + n.dy, end - alongOf(cork) + n.dz]
   const obj = useMemo(() => {
@@ -293,7 +299,7 @@ function CorkNoteView({ n, end }: { n: (typeof CORK_NOTES)[number]; end: number 
   useEffect(() => () => obj.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !PIN_GEOS.includes(m.geometry)) m.geometry.dispose() }), [obj])
   return (
     <Movable id={n.id} label={n.label}>
-      <primitive object={obj} position={at} rotation-x={n.rot} {...nameOver(...n.tip)} />
+      <primitive object={obj} position={at} rotation-x={n.rot} {...nameOver(n.tip[0], dated(says ?? n.tip[1], day))} />
       {/* (item 1880: its shade on the cork; each pin's on it, a little below it) */}
       <group position={at} rotation-x={n.rot}>
         <WallShade x={0.0012} w={w / 1000 - 0.004} h={h / 1000 - 0.004} soft={0.0045} drop={0.0028} faint />
@@ -301,7 +307,7 @@ function CorkNoteView({ n, end }: { n: (typeof CORK_NOTES)[number]; end: number 
       </group>
     </Movable>
   )
-}
+})
 /** a part of the wall drawn SIGNS_GROW times as big about `at` (item 1175; a point on the wall's face, so nothing grows into it); the editor's
  * moves of its pieces and their groups still go as far as they're told (Movable takes them through the frame it's in) */
 function Grown({ at, children }: { at: [number, number, number]; children: ReactNode }) {
@@ -311,7 +317,12 @@ function Grown({ at, children }: { at: [number, number, number]; children: React
     </group>
   )
 }
+const SIGNED = WALL_PIECES.filter((p) => !p.wall), dayOf = (wall: Wall, id: string) => wall[id as FameId]?.day
 export function WallSigns({ end }: { end: number }) {
+  // (item 2034, the owner's 「門口名人簽名是漸進式獲得」: only what's been hung by now, the boards themselves always; in developer mode all of it, to be
+  // picked and moved. One come later is in the room's merge a while after it's up, its shade and its glass in the wall's as it's there: both by its being put up)
+  const wall = useWall(), all = useEditSel((s) => s.on)
+  const bare = (on: 'sign' | 'cork') => !Object.entries(wall).some(([id, k]) => k?.up && FAME_BY[id as FameId]?.on === on)
   // (their words in the page's language: the opening's print painted again, the notes' other sheet put on, as that changes)
   const lang = useRef('')
   useFrame(() => {
@@ -327,12 +338,12 @@ export function WallSigns({ end }: { end: number }) {
       {/* (item 1175, the owner's 「留言版與簽名版，放大 1.15 然後 Reset」: the signed board grown about its end by the way in, the middle of its
           height; the cork board with its notes about its own middle) */}
       <Grown at={[0, SIGNS_PIVOT.up, end - SIGNS_PIVOT.back]}>
-        <LedgeView end={end} />
-        {WALL_PIECES.filter((p) => !p.wall).map((p) => <WallPieceView key={p.id} p={p} end={end} />)}
+        <LedgeView end={end} bare={bare('sign')} />
+        {SIGNED.filter((p) => all || isUp(wall, p.id)).map((p) => <WallPieceView key={p.id} p={p} end={end} day={dayOf(wall, p.id)} />)}
       </Grown>
       <Grown at={[0, CORK.up, end - alongOf(CORK)]}>
-        {WALL_PIECES.filter((p) => p.wall).map((p) => <WallPieceView key={p.id} p={p} end={end} />)}
-        {CORK_NOTES.map((n) => <CorkNoteView key={n.id} n={n} end={end} />)}
+        <WallPieceView p={CORK} end={end} says={bare('cork') ? CORK_BARE : undefined} />
+        {CORK_NOTES.filter((n) => all || isUp(wall, n.id)).map((n) => <CorkNoteView key={n.id} n={n} end={end} day={dayOf(wall, n.id)} says={n.id === 'cork-title' && bare('cork') ? CORK_BARE : undefined} />)}
       </Grown>
       <WallMarks />
     </group>

@@ -18,6 +18,7 @@ import { RedBook } from '@/ui/panels/RedBook'
 import { SafeBox } from '@/ui/panels/SafeBox'
 import { TreasureBox } from '@/ui/panels/TreasureBox'
 import { TreasureFound } from '@/ui/hud/TreasureFound'
+import { WallCard } from '@/shops/grill/decor/WallCard'
 import { MeterPanel } from '@/shops/grill/decor/MeterPanel'
 import { SackCard } from '@/shops/grill/stock/SackCard'
 import { StartOver } from '@/ui/panels/StartOver'
@@ -119,6 +120,8 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
       <TreasureBox lang={lang} />
       <SafeBox lang={lang} />
       <TreasureFound lang={lang} />
+      {/* (item 2034: something new hung by the way in) */}
+      <WallCard lang={lang} />
       {/* (另起爐灶's card (item 1588), asked from the rating drawer's own tab for it (item 1610) and the office's foot) */}
       <StartOver lang={lang} onConfirm={startOver} />
       <PhoneOrders lang={lang} />
