@@ -106,28 +106,19 @@ feature('簽名在座位上寫、打烊後老闆掛上（第 2034 項）', () =>
     and('每一組話中文、日文、英文一樣多句', () => { for (const l of [NOTE_SAYS, NOTE_THANKS, FAME_THANKS, FAME_HUNG, ...Object.values(FAME_ASK)]) { expect(l.ja).toHaveLength(l.zh.length); expect(l.en).toHaveLength(l.zh.length) } })
   })
 
-  scenario('打烊後老闆自己掛，搆不到的跳起來掛', ({ given, when, then, and, but }) => {
+  scenario('打烊後老闆自己掛，搆不到的往上一拋掛上去，不跳（第 2040 項）', ({ given, when, then, and, but }) => {
     const hop = hopFor(1.05, 0.63)
-    given('上排的簽名比他舉起來的手還高', () => { expect(hop).toBeCloseTo(0.42, 5) })
-    when('他先舉過頭、蹲一下再跳', () => {
-      expect(hangBeat(HANG.raise, hop, newHang())).toMatchObject({ up: 1, on: 0, air: 0, hung: false })
-      expect(hangBeat(HANG.raise + HANG.crouch / 2, hop, newHang()).down).toBeGreaterThan(0.6)
-    })
-    then('跳到最高的那一刻，東西正好在牆上', () => {
+    given('上排的簽名比他舉起來的手還高，他也不跳', () => { expect(hop).toBe(0); expect(HOP_MOST).toBe(0) })
+    when('他先舉過頭', () => { expect(hangBeat(HANG.raise, hop, newHang())).toMatchObject({ up: 1, on: 0, air: 0, down: 0, hung: false }) })
+    then('接著東西正好在牆上', () => {
       const top = hangBeat(hungAt(hop), hop, newHang())
-      expect(top.on).toBe(1); expect(top.air).toBeCloseTo(hop, 5); expect(top.hung).toBe(true)
+      expect(top.on).toBe(1); expect(top.hung).toBe(true)
     })
-    and('落地後抬頭看一眼才走', () => {
-      const looks = hangBeat(hangOver(hop) - HANG.look / 2, hop, newHang())
-      expect(looks.air).toBe(0); expect(looks.look).toBe(1); expect(looks.over).toBe(false)
+    and('抬頭看一眼才走', () => {
+      expect(hangBeat(hangOver(hop) - HANG.look / 2, hop, newHang())).toMatchObject({ air: 0, look: 1, over: false })
       expect(hangBeat(hangOver(hop), hop, newHang()).over).toBe(true)
     })
-    but('搆得到的不跳，站著掛上去', () => {
-      expect(hopFor(0.6, 0.63)).toBe(0)
-      // (the top row: no higher than anybody jumps, the rest of the way it's tossed)
-      expect(hopFor(1.5, 0.63)).toBe(HOP_MOST)
-      for (const t of times(hangOver(0))) expect(hangBeat(t, 0, newHang()).air).toBe(0)
-    })
+    but('從頭到尾腳都在地上', () => { for (const t of times(hangOver(0))) expect(hangBeat(t, hop, newHang()).air).toBe(0) })
   })
 
   scenario('員工自己寫的紙條，下班路上自己貼', ({ given, when, then, and }) => {

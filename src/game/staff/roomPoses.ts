@@ -2,16 +2,14 @@
 // can over the plant, a hand out to a knob, the washing out of its drum, the mat wiped dry. Written with game/staff/poseKit as the rest of dormPoses are, in a figure's own frame; where the
 // room's thing is there comes with it (`hand`: rooms/dorm/homeNow works it out of where they stand). Pure numbers.
 import type { HoldId } from './dormActs'
-import { carry, hop, supper } from './dormPoses'
+import { carry, supper } from './dormPoses'
 import { O, PI, abs, armOut, at, both, bump, clamp, cos, floor, max, min, mix, odd, put, rest, seg, sin, to, type HandLie, type PoseIn } from './poseKit'
 
 type At = { x: number; y: number; z: number }
 /** nowhere said: before them, as high as a counter */
 const AHEAD: At = { x: 0, y: 0.6, z: 0.42 }
-/** the hop to the cord: when they leave the floor and are down on it again, and how high */
-const JUMP = [0.5, 1.06] as const, HIGH = 0.27
-/** higher than this (their own measure) they hop for it */
-const HOPS = 0.98
+/** as high as a hand of theirs goes, up on their toes (their own measure): what's on a shelf over that comes down off it into their hands (item 2040, the owner's 「跳躍的部份先取消」: they had hopped up to it) */
+const TIP = 0.76
 /** things of both hands' */
 const TWO: ReadonlySet<HoldId> = new Set<HoldId>(['noodle', 'mug', 'pudding', 'bag', 'bundle'])
 
@@ -40,12 +38,12 @@ function press(q: PoseIn, h: At) {
   O.a.nod += 0.03 * dab
   O.face = 'focused'
 }
-/** up to the lamp's cord: a look at it, down on their knees, a hop, a tug at it on the way down */
+/** up to the lamp's cord: a look at it, up on their toes, a tug at it */
 function pull(q: PoseIn, h: At) {
-  const { t } = q, up = bump(t, 0.26, 0.72, 0.86, 1.25)
-  hop(t, JUMP)
+  const { t } = q, up = bump(t, 0.26, 0.7, 0.92, 1.25), tug = bump(t, 0.72, 0.8, 0.86, 0.98)
+  O.a.up = 0.05 * up
   O.a.hn = -0.26 * bump(t, 0, 0.3, 1.2, 1.55); O.a.bend = 0.24 * up; O.a.twist = 0.42 * up; O.a.ht = -0.25 * up
-  out(O.l, -1, up, h.x, h.y - HIGH, h.z - 0.02); O.l.on = 0
+  out(O.l, -1, up, h.x, min(TIP, h.y) - 0.035 * tug, h.z - 0.02); O.l.on = 0
   out(O.r, 1, 0.5 * up, 0.3, 0.42, 0.1); O.r.on = 0
   O.face = t < 0.85 ? 'focused' : 'happy'
 }
@@ -59,13 +57,13 @@ function slide(q: PoseIn, h: At) {
 }
 /** something taken off where it stands, or put back on it (what's in the hand comes and goes with it) */
 function fetch(q: PoseIn, h: At) {
-  const { t, s, hold } = q, up = h.y > HOPS, k = up ? bump(t, s * 0.5 - 0.24, s * 0.5 - 0.05, s * 0.5 + 0.04, s * 0.5 + 0.26) : bump(t, 0.06, s * 0.46, s * 0.6, s - 0.05), what = hold ?? q.takes ?? null, two = !!what && TWO.has(what)
+  const { t, s, hold } = q, up = h.y > TIP + 0.1, k = bump(t, 0.06, s * 0.46, s * 0.6, s - 0.05), y = up ? TIP : h.y, what = hold ?? q.takes ?? null, two = !!what && TWO.has(what)
   carry(hold, 0)
-  // (up on a shelf over their head: a look up at it, down on their knees, had at the top of a hop)
-  if (up) { hop(t, [s * 0.5 - 0.26, s * 0.5 + 0.28]); O.a.hn = -0.2 * bump(t, 0, 0.25, s * 0.5, s * 0.5 + 0.3); O.a.bend = 0.42 * k; if (!two) O.a.twist = 0.42 * k } else lean(h, k, two ? 0 : -1)
-  if (hold) { const p = O.p; p.x = mix(p.x, h.x, k); p.y = mix(p.y, h.y, k); p.z = mix(p.z, h.z, k); p.rx *= 1 - k; p.ry *= 1 - k; p.on = k }
-  if (two) { out(O.l, -1, k, h.x - 0.055, h.y + 0.02, h.z - 0.03); out(O.r, 1, k, h.x + 0.055, h.y + 0.02, h.z - 0.03) }
-  else out(O.l, -1, k, h.x, h.y + 0.01, h.z - 0.015)
+  // (up on a shelf over their head: a look up at it, up on their toes, their hands under it)
+  if (up) { O.a.up = 0.05 * k; O.a.hn = -0.2 * bump(t, 0, 0.25, s * 0.5, s * 0.5 + 0.3); O.a.bend = 0.3 * k; if (!two) O.a.twist = 0.42 * k } else lean(h, k, two ? 0 : -1)
+  if (hold) { const p = O.p; p.x = mix(p.x, h.x, k); p.y = mix(p.y, y, k); p.z = mix(p.z, h.z, k); p.rx *= 1 - k; p.ry *= 1 - k; p.on = k }
+  if (two) { out(O.l, -1, k, h.x - 0.055, y + 0.02, h.z - 0.03); out(O.r, 1, k, h.x + 0.055, y + 0.02, h.z - 0.03) }
+  else out(O.l, -1, k, h.x, y + 0.01, h.z - 0.015)
   O.a.squash += 0.03 * bump(t, 0, 0.16, 0.2, 0.42)
 }
 /** the kettle round the mugs, one after another; or a bag of something tipped out into its basket and shaken */
