@@ -106,6 +106,13 @@ feature('店主圖上的五道（第 2024 項）', () => {
     then('晚上的火從快沒了到全滿，肉的亮度差不到三成半', () => { for (const f of [0.15, 0.4, 0.6, 0.8, 1]) { expect(seen(1, f) / good, `火 ${f}`).toBeGreaterThan(0.8); expect(seen(1, f) / good, `火 ${f}`).toBeLessThan(1.35) } })
     and('白天沒開店、自己把火升到全滿來烤，也一樣', () => { for (const f of [0.25, 0.5]) { expect(seen(0.5, f) / good).toBeGreaterThan(0.8); expect(seen(0.5, f) / good).toBeLessThan(1.35) } })
     and('還沒點火、或燈關著，不會黑成一團', () => { expect(underLamp('IseEbi', 0, 0.5, 0)).toBeGreaterThan(0.35); expect(underLamp('IseEbi', 0, 0, 0)).toBe(1) })
+    // (the lamp's light falling off slowly, a metre up; the fire's, right under it, by the square of how far it's gone, going up as it goes)
+    and('夾起來往盤子去的路上，不會忽然黑一下', () => {
+      for (const [lamp, fire] of [[1, 0.25], [1, 1], [0.5, 0.5]]) for (let out = 0; out <= 1; out += 0.05) {
+        const light = (7 * lamp) / (1 + out * out) ** 1.5 + (61 * fire * 0.02) / (0.02 + 1.25 * out * out)
+        expect((light * underLamp('IseEbi', out, lamp, fire)) / good, `燈 ${lamp} 火 ${fire} 離爐心 ${out.toFixed(2)}`).toBeGreaterThan(0.45)
+      }
+    })
     and('離開爐子就是原本的顏色；別的食材不受影響', () => { expect(underLamp('IseEbi', LAMP_CLEAR.off, 1, 1)).toBe(1); expect(underLamp('Kinki', 0, 1, 1)).toBe(1) })
   })
 })
