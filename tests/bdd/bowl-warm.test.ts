@@ -1,7 +1,9 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
+import { readFileSync } from 'node:fs'
+import { bodyOf } from './foods'
 import { BOWL_ROW, BOWL_WARM_MAX, warmToEat } from '@/game/service/plates'
-import { BOWL_WIDE, trayPlace, type InRow } from '@/game/service/tray'
+import { BOWL_IN, BOWL_WIDE, bowlRest, trayPlace, type InRow } from '@/game/service/tray'
 
 feature('保溫大碗的上限', () => {
   scenario('大碗裡的魚不會堆積如山', ({ given, when, then }) => {
@@ -35,5 +37,26 @@ feature('保溫大碗的上限', () => {
       const one = trayPlace([], 0.29, [], BOWL_WIDE)!, two = trayPlace([{ x: one.x, w: 0.29 }], 0.29, [], BOWL_WIDE)!
       expect(trayPlace([{ x: two.there[0], w: 0.29 }, { x: two.x, w: 0.29 }], 0.29, [], BOWL_WIDE)).toBeNull()
     })
+  })
+  // (item 2024, seen in the shop with it shut: laid at a rice cake's height, the lobster's tail went out through the bowl's side)
+  scenario('剖半的龍蝦跟試吃碗一樣長：架在碗上，不會從碗側穿出去', ({ given, when, then, and }) => {
+    // (how wide the bowl is, read off its source: it brings in the fire, which needs a page)
+    const R = Number(/export const BOWL_R = ([\d.]+)/.exec(readFileSync('src/shops/grill/roasting/tuning.ts', 'utf8'))?.[1])
+    const lying = (id: string, aside: number) => {
+      const pts = bodyOf(id).flatMap(({ pos }) => Array.from(pos)), n = pts.length / 3, ends = (k: number) => { const all = pts.filter((_, i) => i % 3 === k); return [all.reduce((a, b) => Math.min(a, b)), all.reduce((a, b) => Math.max(a, b))] }
+      const x = ends(0), z = ends(2), at = [-(x[0] + x[1]) / 2, aside - (z[0] + z[1]) / 2], up = bowlRest(pts, n, at[0], at[1], R)
+      /** how far over the bowl's face its nearest point is */
+      let gap = Infinity
+      for (let i = 0; i < n * 3; i += 3) {
+        const r = Math.hypot(pts[i] + at[0], pts[i + 2] + at[1]) / R, k = BOWL_IN.findIndex(([out]) => r <= out)
+        if (k > 0) gap = Math.min(gap, up + pts[i + 1] - (BOWL_IN[k - 1][1] + ((BOWL_IN[k][1] - BOWL_IN[k - 1][1]) * (r - BOWL_IN[k - 1][0])) / (BOWL_IN[k][0] - BOWL_IN[k - 1][0])))
+      }
+      return { gap, long: x[1] - x[0], foot: up + ends(1)[0], top: up + ends(1)[1] }
+    }
+    given('一尾龍蝦，跟碗口差不多長', (w) => { w.mid = lying('IseEbi', 0); expect(w.mid.long / (2 * R)).toBeGreaterThan(0.9) })
+    when('放在碗的正中央，或挪到旁邊讓位給別的', (w) => { w.side = lying('IseEbi', 0.13) })
+    then('沒有一點埋進碗裡，也沒有浮在半空', (w) => { for (const l of [w.mid, w.side]) { expect(l.gap).toBeGreaterThan(-1e-6); expect(l.gap).toBeLessThan(5e-3) } })
+    and('兩頭靠著碗緣，身子有一截在碗裡', (w) => { expect(w.mid.foot).toBeLessThan(0.158); expect(w.mid.top).toBeGreaterThan(0.158) })
+    and('年糕、洋蔥還是躺在碗底', () => { for (const id of ['NetMochi', 'Onion']) expect(lying(id, 0).foot).toBeCloseTo(BOWL_IN[0][1], 3) })
   })
 })

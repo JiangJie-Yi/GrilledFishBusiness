@@ -9,8 +9,9 @@ import type { PartKindId } from './people'
 
 export type PartPool = Readonly<Record<Lang, readonly string[]>>
 
-/** setting about a job: a place cleared, the sink, the broom, what's ready carried out for the floor, the boxes at the door, what the stock keeper would see to with none in */
-export const PART_WORK: Readonly<Record<'clear' | 'sink' | 'sweep' | 'food' | 'boxes' | 'stock', PartPool>> = {
+/** setting about a job: a place cleared, the sink, the broom, what's ready carried out for the floor, off to the boxes at the door, and there, one of them taken up (`lift`); what the stock keeper would
+ * see to with none in */
+export const PART_WORK: Readonly<Record<'clear' | 'sink' | 'sweep' | 'food' | 'boxes' | 'lift' | 'stock', PartPool>> = {
   clear: {
     zh: ['這個位子我來收！', '我來，我來！', '收乾淨，下一位就能坐了。', '好，碗盤交給我～'],
     ja: ['ここ、片付けます！', '自分、行きます！', 'きれいにして、次の方をお通しできますね。', 'はい、お皿は任せてください～'],
@@ -32,9 +33,14 @@ export const PART_WORK: Readonly<Record<'clear' | 'sink' | 'sweep' | 'food' | 'b
     en: ["Floor's stretched? I'll take this!", "This one's mine. Hot, coming through~", "I can carry it, don't worry!"],
   },
   boxes: {
-    zh: ['貨到了，我來搬！', '一、二、三……起！', '這箱好重……沒問題！'],
-    ja: ['荷物、来ましたね。運びます！', 'せーの、よいしょ！', '重っ……いけます！'],
-    en: ["Delivery's in. I'll carry it!", 'One, two, three... up!', "Heavy... no, I've got it!"],
+    zh: ['貨到了，我來搬！', '門口的貨，我去搬進來！', '有貨！等我一下，馬上回來。'],
+    ja: ['荷物、来ましたね。運びます！', '表の荷物、中に入れてきます！', '荷物だ！ちょっと行ってきます。'],
+    en: ["Delivery's in. I'll carry it!", "I'll bring the boxes in from the front!", 'Boxes! Back in a moment.'],
+  },
+  lift: {
+    zh: ['一、二、三……起！', '這箱好重……沒問題！', '用腿的力氣，腰才不會痛。'],
+    ja: ['せーの、よいしょ！', '重っ……いけます！', '腰じゃなくて、足で持ち上げる、と。'],
+    en: ['One, two, three... up!', "Heavy... no, I've got it!", 'Lift with the legs, not the back.'],
   },
   stock: {
     zh: ['今天沒有倉儲，後面我去弄。', '補貨我也會，我去！', '我去看看哪裡缺什麼。'],

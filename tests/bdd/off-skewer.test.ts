@@ -24,7 +24,7 @@ const ROOM: LayRoom = { along: 0.28, across: 0.28, power: 2 }, LONGER: LayRoom =
 
 /** what comes off a stick in pieces, and the way it's laid: the short ones (chicken, mushrooms, tomatoes) heaped, the long ones side by side */
 const PIECES = GRILLED.filter(inPieces)
-const LONG = ['Iwashi', 'Shishamo', 'Sausage', 'Shishito', 'KingOyster', 'Asparagus', 'Okra', 'Carrot', 'Gobo', 'Eggplant']
+const LONG = ['Iwashi', 'Shishamo', 'Sausage', 'Shishito', 'KingOyster', 'Asparagus', 'Okra', 'Carrot', 'Gobo', 'Eggplant', 'EbiMaki']
 const SEEDS = ['a', 'b', 'c', 'd']
 
 /** a piece as it lies on its plate (each triangle's nine numbers): the box round it */
@@ -104,7 +104,7 @@ feature('從串上取下的料擺在盤上（店主要的，第 1669 項：「�
       const feelers: Box[] = [0.03, -0.03].map((z) => ({ c: [-0.35, 0, z], s: [0.36, 0.004, 0.004] }))
       expect(chunkLabels([meshOf([{ c: [0, 0, 0], s: [0.35, 0.12, 0.09] }]), meshOf(feelers)], [1, 0, 0]).n).toBe(1)
     })
-    and('菜單上的整條魚、魚片、魷魚都是一塊', () => { for (const id of ['Saury', 'Mackerel', 'Aji', 'ExtraFish', 'Nodoguro', 'Hokke', 'Salmon', 'Buri', 'Gindara', 'Squid']) expect(SERVED_SHAPES[id].chunks, id).toBe(1) })
+    and('菜單上的整條魚、魚片、魷魚都是一塊', () => { for (const id of ['Saury', 'Mackerel', 'Aji', 'ExtraFish', 'Nodoguro', 'Hokke', 'Salmon', 'Buri', 'Gindara', 'Squid', 'Kinki', 'OdoriAyu', 'ToroIwashi']) expect(SERVED_SHAPES[id].chunks, id).toBe(1) })
   })
   scenario('從串上取下的料堆成一堆或排成一把，不會排成一直線', ({ given, then, and }) => {
     given(`菜單上 ${PIECES.length} 種串燒，每種看四盤`, (w) => { w.served = PIECES.flatMap((id) => SEEDS.map((seed) => ({ id, ...servedPieces(id, seed) }))) })

@@ -44,9 +44,10 @@ export type Within = { x: number; z: number; yaw: number; side: number; fore: nu
 const AT_HEAD = 0.1
 /** stood, after something (a hook on the wall, a shelf): a step to it, and all the rest */
 export const REACHING: Room = { top: 0, lean: 0.75, tall: TALLER, squat: 0.2, toes: 0.07, hop: 0.75, turn: 0.7, step: 0.25, own: AT_HEAD }
-/** in at an open fridge: sideways, that arm's shoulder first, and drawn out long: their head's wider than its opening (a child's isn't: they lean in); in the air already if they jump
- * (game/guests/fridgeHop); nothing under them to lie over (`top`); their eyes on the drink (a cap's peak round with their shoulder went out through the fridge's side) */
-export const FETCHING: Room = { ...REACHING, top: 0.01, lean: 0.2, tall: TALLER, hop: 0, turn: 0.95, step: 0, look: 1 }, CHILD_FETCHING: Room = { ...FETCHING, lean: 0.4 }
+/** in at an open fridge: a step in to it, upright, side-on with that arm's shoulder first, up on their toes and drawn out: their head's wider than its opening (a child's isn't: they lean in), so
+ * it's by its front they stop (fridgeHands' HEAD); in the air already if they jump (game/guests/fridgeHop); nothing under them to lie over (`top`); their eyes on the drink (a cap's peak round
+ * with their shoulder went out through the fridge's side) */
+export const FETCHING: Room = { ...REACHING, top: 0.01, lean: 0.03, tall: TALLER, toes: 0.1, hop: 0, turn: 1.4, step: 0.12, look: 1 }, CHILD_FETCHING: Room = { ...FETCHING, lean: 0.4 }
 /** at the way in's sliding door, a hand on its leaf: a step to a side along with it (leant to it, their head and the peak of their cap went in through it) */
 export const AT_THE_DOOR: Room = { ...REACHING, top: 0.01, lean: 0.12, hop: 0, step: 0.3, look: 1, flat: true }
 /** at something else upright before them: their coat held up by its shoulders and up to its hook on the wall, the handle of their door in the shoe cupboard. On their toes, drawn out, off the floor if it takes

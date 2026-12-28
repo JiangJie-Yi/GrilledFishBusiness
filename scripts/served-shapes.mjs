@@ -29,21 +29,32 @@ export function readGlb(file) {
     if (type === 0x4e4f534a) doc = JSON.parse(data.toString()); else bin = data
     o += 8 + len
   }
+  /** `count` rows of `n` numbers of a type (`kind`), out of the view of them `view`, `at` bytes into it */
+  const rows = (view, at, kind, count, n) => {
+    const v = doc.bufferViews[view], [size, get] = TYPES[kind]
+    const step = v.byteStride || size * n, off = (v.byteOffset || 0) + (at || 0), dv = new DataView(bin.buffer, bin.byteOffset, bin.byteLength)
+    const out = new Float32Array(count * n)
+    for (let k = 0; k < count; k++) for (let c = 0; c < n; c++) out[k * n + c] = dv[get](off + k * step + c * size, true)
+    return out
+  }
   const read = (i) => {
-    const a = doc.accessors[i], v = doc.bufferViews[a.bufferView], [size, get] = TYPES[a.componentType], n = PARTS[a.type]
-    const step = v.byteStride || size * n, off = (v.byteOffset || 0) + (a.byteOffset || 0), dv = new DataView(bin.buffer, bin.byteOffset, bin.byteLength)
-    const out = new Float32Array(a.count * n)
-    for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) out[k * n + c] = dv[get](off + k * step + c * size, true)
+    const a = doc.accessors[i], n = PARTS[a.type], few = a.sparse
+    const out = a.bufferView === undefined ? new Float32Array(a.count * n) : rows(a.bufferView, a.byteOffset, a.componentType, a.count, n)
+    // (item 2024: one that's nearly all nothing (the lobster's swelling: its meat's, none of its shell's) is kept as only what isn't, and which)
+    if (few) {
+      const what = rows(few.values.bufferView, few.values.byteOffset, a.componentType, few.count, n)
+      rows(few.indices.bufferView, few.indices.byteOffset, few.indices.componentType, few.count, 1).forEach((k, j) => { for (let c = 0; c < n; c++) out[k * n + c] = what[j * n + c] })
+    }
     return out
   }
   return { doc, read }
 }
 
 /**
- * Each food's size and outline (servedShapes.ts's), `ids` the menu's grilled ones and `loose` those on no stick: as it lies on its plate, seen
- * from above, its length left to right before its customer
+ * Each food's size and outline (servedShapes.ts's), `ids` the menu's grilled ones and `loose` those on no stick (`asOne`: on one, and laid on its plate as it lay on
+ * it): as it lies on its plate, seen from above, its length left to right before its customer
  */
-export function shapesOf(file, ids, loose) {
+export function shapesOf(file, ids, loose, asOne = []) {
   const { doc, read } = readGlb(file), out = {}
   for (const id of ids) {
     const node = doc.nodes.find((n) => n.name === id)
@@ -60,7 +71,7 @@ export function shapesOf(file, ids, loose) {
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]
     for (const { pos } of meshes) for (let i = 0; i < pos.length; i++) { lo[i % 3] = Math.min(lo[i % 3], pos[i]); hi[i % 3] = Math.max(hi[i % 3], pos[i]) }
     const mm = (v) => Math.round(v * TO_BAR * 1000), size = [hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1]].map(mm)
-    const n = flat ? 1 : chunkLabels(meshes, [1, 0, 0]).n
+    const n = flat || asOne.includes(id) ? 1 : chunkLabels(meshes, [1, 0, 0]).n
     if (n > 1) { out[id] = { size, chunks: n }; continue }
     // (how far it reaches either way across, over each of STEPS equal lengths of it: its triangles cut there)
     const back = new Array(STEPS).fill(0), front = new Array(STEPS).fill(0), mid = (lo[2] + hi[2]) / 2, w = (hi[0] - lo[0]) / STEPS
@@ -92,7 +103,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   })
   const { DISHES } = await import('../src/data/menu.ts')
   const file = process.argv[2] ?? path.join(HERE, '../public/models/grilledFish.glb'), roast = DISHES[0].roast
-  const shapes = shapesOf(file, Object.keys(roast.times), roast.loose)
+  const shapes = shapesOf(file, Object.keys(roast.times), roast.loose, roast.asOne)
   const row = ([id, s]) => `  ${id}: { size: [${s.size.join(', ')}], chunks: ${s.chunks}${s.back ? `,\n    back: [${s.back.join(', ')}],\n    front: [${s.front.join(', ')}]` : ''} },`
   fs.writeFileSync(path.join(HERE, '../src/data/servedShapes.ts'), `// Made by scripts/served-shapes.mjs from public/models/grilledFish.glb: not edited by hand (run it again when the models are made again).
 

@@ -127,13 +127,13 @@ function says(by: string, pool: Pool) {
   const n = S.said++, on = <T,>(a: readonly T[]) => (a.length > 1 ? [...a.slice(n % a.length), ...a.slice(0, n % a.length)] : a)
   STAFF_SAY.say(by, { zh: on(pool.zh), ja: on(pool.ja), en: on(pool.en) })
 }
-/** those of the shop's who could say a word to one at `p`: him, the floor's, the one at the till */
+/** those of the shop's who could say a word to one at `p`: him, the floor's (a part-timer too: item 2029), the one at the till */
 function near(p: { x: number; z: number }, now: number): Free[] {
   const list: Free[] = []
   if (ownerIn(now)) list.push({ id: 'owner', far: Math.hypot(OWNER_AT.x - p.x, OWNER_AT.z - p.z), free: ownerIdle(now) })
   for (const [id, s] of CREW_SPOTS) {
     const role = CREW_ROLES.get(id)
-    if ((role === 'server' || role === 'cashier') && now - s.seen < STALE) list.push({ id, far: Math.hypot(s.x - p.x, s.z - p.z), free: CALM_FLOOR.free(id) })
+    if ((role === 'server' || role === 'part' || role === 'cashier') && now - s.seen < STALE) list.push({ id, far: Math.hypot(s.x - p.x, s.z - p.z), free: CALM_FLOOR.free(id) })
   }
   return list
 }

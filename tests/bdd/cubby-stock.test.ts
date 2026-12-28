@@ -7,6 +7,7 @@ import { feature, scenario } from './bdd'
 import { storageOf } from '@/data/storage'
 import { unitsShown } from '@/game/stock/pantry'
 import { CUBBY_PARTS, cubbyPartsOf } from '@/shops/grill/kitchen/cubbyParts'
+import { dearGood } from '@/game/money/economy'
 import { GRILLED } from './foods'
 import { readGlb } from '../../scripts/served-shapes.mjs'
 
@@ -31,7 +32,8 @@ const SIDE = 0.569, BACK = -0.5, FRONT = 0.44, RACK = 0.288, SHELF = 0.3, CEILIN
 feature('料理台下兩座冰箱裡擺的東西跟庫存一樣（第 275、1824、1831 項）', () => {
   scenario('冷藏的燒烤食材在左邊冰箱裡都看得到自己的樣子', ({ given, then, and }) => {
     let chilled: string[] = []
-    given('菜單上要冷藏的燒烤食材', () => { chilled = GRILLED.filter((id) => storageOf(id) === 'chilled'); expect(chilled.length).toBeGreaterThan(10) })
+    // (item 2024: but the two bought one at a time, the lobster and the kinki: as big as they are neither goes in with the rest)
+    given('菜單上要冷藏的燒烤食材（一次只進一尾的龍蝦、喜知次太大，另外放）', () => { chilled = GRILLED.filter((id) => storageOf(id) === 'chilled' && !dearGood(id)); expect(chilled.length).toBeGreaterThan(10) })
     then('每一樣都擺著好幾份', () => {
       for (const id of chilled) {
         const mine = CUBBY_PARTS.filter((e) => e.counted && e.ids.includes(id))

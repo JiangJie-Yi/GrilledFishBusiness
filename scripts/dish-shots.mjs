@@ -19,8 +19,9 @@ import sharp from 'sharp'
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT = process.env.PORT ?? '5409'
 const ONLY = process.env.ONLY?.split(','), PREVIEW = process.env.PREVIEW
 /** how many across each sheet; a seasoning that suits a food more than this (PAIRING; the kitchen's own ideas: game/kitchen/research) has its layer;
- * how hard each sheet's pressed */
-const COLS = 8, DAB_COLS = 18, SUITS = 5, QUALITY = 68, DAB_QUALITY = 50
+ * how hard each sheet's pressed (item 2024, five more dishes: 68 and 50 before, 547 KB of the 500 the two may come to (tests/dish-art); blown up to four times, side by side,
+ * no difference) */
+const COLS = 8, DAB_COLS = 18, SUITS = 5, QUALITY = 64, DAB_QUALITY = 46
 
 let server
 if (!process.env.BASE) {

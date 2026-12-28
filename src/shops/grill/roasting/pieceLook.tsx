@@ -10,7 +10,7 @@ import { baseName } from './tuning'
 // (item 1795: types only, so not an import when it runs: as `import { type … }` it stayed one (tsconfig's verbatimModuleSyntax) and piece.tsx
 // and pieceLook.tsx, each importing the other, ran each other again in hot updates, a page reload now and then as a circular import)
 import type { Piece } from './piece'
-import { EYE_LOOKS, addCharring, asPainted, biteOutline, newBites, foodGeometry, isFoil } from './foodLook'
+import { EYE_LOOKS, SHELLED, addCharring, asPainted, biteOutline, newBites, foodGeometry, isFoil } from './foodLook'
 
 // (what the food itself is drawn with, its shader and its bites: ./foodLook, handed on from here to what's always had them here)
 export { EYE_LOOKS, addCharring, biteOutline, newBites, isFoil, MAX_BITES, type Looks, type Bites } from './foodLook'
@@ -28,7 +28,7 @@ export function warmCharring(root: THREE.Object3D, isFood: (id: string) => boole
     obj.traverse((o) => { if (o instanceof THREE.Mesh && !o.name.endsWith('_outline')) meshes.push(o) })
   }
   if (!meshes.length || !meshes.every((m) => m.material instanceof THREE.MeshToonMaterial)) return false
-  for (const m of meshes) if (!(m.material as THREE.Material).name.startsWith('BambooSkewer')) foodGeometry(m.geometry)
+  for (const m of meshes) if (!(m.material as THREE.Material).name.startsWith('BambooSkewer')) foodGeometry(m.geometry, SHELLED.has((m.material as THREE.Material).name))
   // (item 1824: the miso soup set on the table to taste, painted as the food is and never cooked here: by the same program. Its copies have its
   // very materials)
   for (const obj of root.children) {

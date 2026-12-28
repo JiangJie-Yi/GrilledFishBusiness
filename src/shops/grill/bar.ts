@@ -2379,7 +2379,8 @@ export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, sta
   look: new THREE.Vector3(), looking: false, dabAt: new THREE.Vector3(), dabU: 0,
   /** (item 1866) where his palm's to be as he seasons (the world: out to the pot, over the food, back: roasting/handDabs), whether it's told, and how far he
    * leans to it; and what puts the brush, the spoon or the wedge in his hand once it's drawn */
-  dabHand: new THREE.Vector3(), dabHandOn: false, dabLean: 0.12, holdTool: null as null | (() => void) })
+  /** (item 2024) `dabHigh`: salting something from up high, for all to see (roasting/handDabs' SHOWN) */
+  dabHand: new THREE.Vector3(), dabHandOn: false, dabHigh: false, dabLean: 0.12, holdTool: null as null | (() => void) })
 /**
  * (item 1360, the owner's 「老闆偶爾也會自己烤魚試吃」) the owner grilling himself a fish to try, the shop shut (Roasting's runSelfGrill, when
  * and which as game/kitchen/selfGrill has it): `on` from the fish taken out of the stock till it's eaten or binned; meanwhile he's at his
@@ -2464,7 +2465,7 @@ export const TONGS_SIZE = { arm: 0.55, half: 0.006, off: 0.012, bite: 0.025 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __irons: IRONS, __coalRound: COAL_ROUND, __coalSticks: COAL_STICKS, __fireTongs: FIRE_TONGS })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __fireTend?: typeof FIRE_TEND }).__fireTend = FIRE_TEND
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __rice: RICE })
-export const WHOLE_FISH = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Hokke', 'Nodoguro'])
+export const WHOLE_FISH = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Hokke', 'Nodoguro', 'Kinki', 'OdoriAyu'])
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __plating: PLATING, __dryer: DRYER, __sinkBin: SINK_BIN })
 
 /**
