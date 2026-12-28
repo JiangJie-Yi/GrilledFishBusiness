@@ -2,7 +2,7 @@
 import { expect } from 'vitest'
 import { FAME_ASK, FAME_HUNG, FAME_THANKS, howOf, NOTE_SAYS, NOTE_THANKS, WALL_FAME, type FameHow } from '@/data/wallFame'
 import { LINES, newBeat, newPen, penAt, pressAt, printed, signBeat, signPlan, WRITES } from '@/game/guests/signing'
-import { HANG, hangBeat, hangOver, hopFor, hungAt, newHang, pinBeat, swayAt, SWAYS } from '@/game/play/wallHang'
+import { HANG, hangBeat, hangOver, HOP_MOST, hopFor, hungAt, newHang, pinBeat, swayAt, SWAYS } from '@/game/play/wallHang'
 import { gained, readWall, wallText } from '@/game/play/wallFame'
 import { feature, scenario } from './bdd'
 
@@ -101,6 +101,8 @@ feature('簽名在座位上寫、打烊後老闆掛上（第 2034 項）', () =>
     })
     but('搆得到的不跳，站著掛上去', () => {
       expect(hopFor(0.6, 0.63)).toBe(0)
+      // (the top row: no higher than anybody jumps, the rest of the way it's tossed)
+      expect(hopFor(1.5, 0.63)).toBe(HOP_MOST)
       for (const t of times(hangOver(0))) expect(hangBeat(t, 0, newHang()).air).toBe(0)
     })
   })

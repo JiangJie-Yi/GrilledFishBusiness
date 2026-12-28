@@ -84,7 +84,7 @@ export function pinsNote(o: THREE.Object3D, tr: Trip, p: THREE.Vector3, was: num
   if (r.hop >= 0 && !r.hung) {
     // (up from their belly as they come to it, as high as they stand now)
     o.position.set(p.x, r.foot + HANG.air, p.z); o.rotation.y = yaw
-    hold(r, o, o.parent, HANG.up, HANG.on, Math.min(1, HANG.up * 5))
+    hold(r, o, o.parent, HANG.up, HANG.on, Math.min(1, HANG.up * 5), r.hop - HANG.air)
     if (ud.holdL) { HANDS.left = ud.holdL; HANDS.right = ud.holdR; ud.handsAt = HANDS }
     ud.holdL = ud.holdR = undefined; ud.holding = false
     if (HANG.hung) {

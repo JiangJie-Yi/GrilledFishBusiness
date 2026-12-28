@@ -11,8 +11,10 @@ const airOf = (hop: number) => (hop > 0 ? 0.3 + 0.34 * hop : 0.36)
 /** when it's on the wall (s in): the top of the jump, or, stood on his toes, as it gets there */
 export const hungAt = (hop: number) => HANG.raise + HANG.crouch + airOf(hop) / 2
 export const hangOver = (hop: number) => HANG.raise + HANG.crouch + airOf(hop) + HANG.look
+/** the highest any of them jumps for one, as high as anybody in the shop does for a thing (../staff/shortArm's REACHING); what's over that yet it's tossed up the last of the way, onto its nail */
+export const HOP_MOST = 0.6
 /** a jump as high as it takes for hands `reach` up him to be `to` up; next to nothing: he has it on his toes */
-export const hopFor = (to: number, reach: number) => (to - reach < 0.03 ? 0 : to - reach)
+export const hopFor = (to: number, reach: number) => (to - reach < 0.03 ? 0 : Math.min(HOP_MOST, to - reach))
 /** `up`: from before his chest to over his head (0..1); `on`: from there to the wall; `air`: how high he's off the floor; `down`: how far down on his heels (0..1); `look`: his
  * head back to look at it; `hung`: it's on the wall, his hands off it */
 export type HangBeat = { up: number; on: number; air: number; down: number; look: number; hung: boolean; over: boolean }

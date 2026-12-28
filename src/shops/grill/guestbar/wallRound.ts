@@ -147,7 +147,7 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THRE
 const F = new THREE.Vector3(), R = new THREE.Vector3(), C = new THREE.Vector3(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), HL = new THREE.Vector3(), HR = new THREE.Vector3(), PC = new THREE.Vector3()
 /** those in his hands drawn, `up` of the way from before his chest to over his head, `on` from there to the wall (the first of them; the rest under it), `big` as they come up into his hands; and his hands on
  * their edges */
-export function hold(r: Pick<Trip, 'ids'>, o: THREE.Object3D, par: THREE.Object3D, up: number, on: number, big: number) {
+export function hold(r: Pick<Trip, 'ids'>, o: THREE.Object3D, par: THREE.Object3D, up: number, on: number, big: number, left = 0) {
   const a = o.rotation.y, ud = o.userData, id = r.ids[0], h = WALL_HANDS.get(id)
   ud.holding = !!h
   if (!h || !restOf(id, par)) { ud.holdL = ud.holdR = undefined; return }
@@ -162,11 +162,15 @@ export function hold(r: Pick<Trip, 'ids'>, o: THREE.Object3D, par: THREE.Object3
   Q2.copy(Q1).slerp(Q, on)
   // (into the wall only at the last of it)
   PC.copy(C).lerp(P, on).addScaledVector(N, 0.035 * Math.sin(Math.PI * Math.min(1, on)))
+  // (up with him, as high over him as his arms have it (`left`: what's still to come of his jump); what that's short of its place it's tossed, at the top of it)
+  const short = P.y - C.y - left, toss = Math.max(0, short - 0.13 + OVER.up) * Math.max(0, (on - 0.72) / 0.28) ** 1.6
+  PC.y = C.y + Math.min(short, 0.13 - OVER.up) * on + toss
   const grow = Math.max(0.001, big), k = S.x * grow
   h.put(M.compose(PC, Q2, S.set(k, k, k)).premultiply(par.matrixWorld))
   // (his hands either side of it, low on it: the one on his right the model's left hand's: ownerWalker)
   ud.holdL = HL.set(0, -LOW * h.size[1], h.size[0] / 2 + PAST / k).applyMatrix4(M)
   ud.holdR = HR.set(0, -LOW * h.size[1], -h.size[0] / 2 - PAST / k).applyMatrix4(M)
+  HL.y -= toss * par.matrixWorld.elements[5]; HR.y -= toss * par.matrixWorld.elements[5]
   void wide
   // (the others under it, against his belly)
   r.ids.slice(1).forEach((other, i) => {
@@ -229,7 +233,7 @@ export function wallRound(o: THREE.Object3D, par: THREE.Object3D, dt: number, no
   o.updateWorldMatrix(true, false)
   ud.stoop = b.down > 0.05 ? DOWN : b.look > 0.05 ? LOOK_UP : false
   ud.reachRoom = b.up > 0 && !b.hung ? AT_THE_WALL : undefined
-  if (!b.hung) { hold(r, o, par, b.up, b.on, 1); return true }
+  if (!b.hung) { hold(r, o, par, b.up, b.on, 1, r.hop - b.air); return true }
   if (!was) {
     // (on the wall: a light tap, his hands off it)
     const id = r.ids[0], h = id && WALL_HANDS.get(id)
