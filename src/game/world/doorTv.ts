@@ -122,10 +122,10 @@ export function atBat(day: number, minute: number) {
 // ---------------------------------------------------------------------------------------------------- the weather
 export type ForecastSky = 'clear' | 'cloudy' | 'shower' | 'rain' | 'typhoon' | 'thunder'
 /** a business day's forecast: its sky (a cloudy day with a passing shower its own), the chance of rain (in tens, as the weather bureau gives
- * it), the day's high and low (Taipei's for the date: the shop's calendar, game/world/clock's FIRST_DAY on), and when a shower comes (its hour) */
+ * it), the day's high and low (Osaka's for the date: the shop's calendar, game/world/clock's FIRST_DAY on), and when a shower comes (its hour) */
 export type Forecast = { day: number; sky: ForecastSky; rain: number; hi: number; lo: number; from: number | null }
-/** Taipei's usual highs and lows, month by month (°C) */
-const HI = [19, 20, 22, 26, 29, 32, 34, 34, 31, 28, 25, 21], LO = [14, 14, 16, 19, 23, 25, 26, 26, 25, 22, 19, 15]
+/** Osaka's usual highs and lows, month by month (°C; item 2038: they were Taipei's, a December evening of 17 degrees with the snow boots out) */
+const HI = [10, 11, 14, 20, 25, 28, 32, 34, 30, 24, 18, 12], LO = [3, 3, 6, 11, 16, 20, 25, 26, 22, 16, 10, 5]
 /** the calendar's date of a business day (its month 0..11, the day of it, its weekday 0 a Sunday) */
 export function dateOfDay(day: number) {
   const d = new Date(FIRST_DAY.year, FIRST_DAY.month - 1, FIRST_DAY.date + Math.max(0, Math.floor(day) - 1))

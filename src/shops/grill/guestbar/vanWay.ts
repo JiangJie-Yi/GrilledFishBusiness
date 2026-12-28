@@ -11,9 +11,10 @@ import { turnToward } from '@/shops/grill/staff/commuteWalk'
 import { DOOR } from './doorBoxes'
 
 /** the truck on its way off before the door (guestbar/delivery, each frame of it): its horn sounded so many times, and when; its nose, its tail and its middle (the floor's frame); where its
- * driver's head is (the world's); whether it's raining, their umbrellas up; everybody out there as they're drawn; those who've made way for it, in turn */
+ * driver's head is (the world's); whether it's raining, their umbrellas up; everybody out there as they're drawn; those who've made way for it, in turn. `bike`: it's the owner on his scooter
+ * asking (item 2032, guestbar/marketRide), which way he goes along the road (1 as the truck does, -1 the other way); 0: the truck */
 export const VAN_WAY = keep(import.meta.hot, 'VAN_WAY', {
-  toots: 0, tootAt: -1e9, seen: -1e9, nose: 0, tail: 0, z: 0, cab: new THREE.Vector3(), rain: false, folk: [] as { x: number; z: number }[], n: 0, made: [] as number[],
+  toots: 0, tootAt: -1e9, seen: -1e9, nose: 0, tail: 0, z: 0, cab: new THREE.Vector3(), rain: false, folk: [] as { x: number; z: number }[], n: 0, made: [] as number[], bike: 0 as 0 | 1 | -1,
 })
 /** the strip they step in to, from where to where: clear of whoever's at the stacks by the door, and of the ground's end */
 const ENDS = [0.85, 2.62] as const
@@ -37,7 +38,7 @@ export const asideNow = (key: number) => SIDES.has(key)
 export const vanAsks = () => SIDES.size > 0 || (VAN_WAY.toots > 0 && performance.now() - VAN_WAY.seen < FRESH)
 /** one of them, `g` their figure placed where they'd stand (the bar's frame): out of its way if they're in it; whether they're stepping. `key` theirs among everyone out there, `id` a customer's own */
 export function giveWay(key: number, g: THREE.Object3D, dt: number, id = key): boolean {
-  const W = VAN_WAY, fl = DOOR.scene?.frame, now = performance.now()
+  const W = VAN_WAY, fl = DOOR.scene?.frame, now = performance.now(), dir = W.bike || 1
   let s = SIDES.get(key)
   const on = W.toots > 0 && now - W.seen < FRESH
   if (!fl || (!s && !on)) return false
@@ -45,7 +46,7 @@ export function giveWay(key: number, g: THREE.Object3D, dt: number, id = key): b
   P.copy(g.position).applyMatrix4(INV.copy(fl.matrix).invert())
   const base = g.rotation.y, bx = P.x, bz = P.z, lane = W.z - (W.rain ? BROLLY : 0), kerb = kerbOf(lane), inIt = bz > kerb && bz < W.z + TRUCK.half + ROOM.body
   if (!s) {
-    if (!inIt || bx < W.nose - ROOM.body || bx > ENDS[1]) { WAS.delete(key); return false }
+    if (!inIt || (bx - W.nose) * dir < -ROOM.body || bx > ENDS[1]) { WAS.delete(key); return false }
     const was = WAS.get(key), walks = !was || Math.hypot(bx - was.x, bz - was.z) > 0.2 * dt
     if (was) { was.x = bx; was.z = bz } else WAS.set(key, { x: bx, z: bz })
     if (walks) {
@@ -57,12 +58,12 @@ export function giveWay(key: number, g: THREE.Object3D, dt: number, id = key): b
     SIDES.set(key, s)
   }
   // (its tail by them, or it's gone: back in a moment; the line gone on in meanwhile, with it)
-  if (s.back === Infinity && (!on || W.tail > bx + s.x + 0.3)) s.back = now + backIn(unit(String(key), 'back')) * 1000
+  if (s.back === Infinity && (!on || (W.tail - bx - s.x) * dir > 0.3)) s.back = now + backIn(unit(String(key), 'back')) * 1000
   if (!s.to && s.back === Infinity && now >= s.at && inIt) {
     const others = W.folk.slice(0, W.n).filter((q) => Math.hypot(q.x - bx, q.z - bz) > 0.06)
     for (const [k, q] of SIDES) if (k !== key && q.to) others.push(q.to)
-    s.to = stepIns([{ k: 0, x: bx, z: bz }], others, lane, ENDS).get(0) ?? null
-    if (s.to && id === key && !W.made.includes(id)) W.made.push(id)
+    s.to = stepIns([{ k: 0, x: bx, z: bz }], others, lane, ENDS, dir).get(0) ?? null
+    if (s.to && id === key && !W.bike && !W.made.includes(id)) W.made.push(id)
   }
   const home = !s.to || now >= s.back || !inIt, tx = home ? 0 : s.to!.x - bx, tz = home ? 0 : s.to!.z - bz
   // (`by`: in past that place, or not begun; back, not past it yet)
@@ -80,7 +81,7 @@ export function giveWay(key: number, g: THREE.Object3D, dt: number, id = key): b
   if (far < NEAR) s.v = 0
   // (a look up at it, whichever of them; its driver by them, a nod back)
   if (now > s.look && now < s.back) {
-    const by = !s.nodded && !!s.to && W.nose - 0.5 > bx + s.x
+    const by = !s.nodded && !!s.to && (W.nose - bx - s.x) * dir > 0.5
     if (by) s.nodded = true
     if (id === key) GAZE.set(id, { x: W.cab.x, z: W.cab.z, from: now, until: now + 900, nod: by, walk: true })
     s.look = now + (by ? 1000 : 700)
@@ -88,7 +89,7 @@ export function giveWay(key: number, g: THREE.Object3D, dt: number, id = key): b
   // (the way they step, a step or two; stood there, out to the road and it; back, the way they faced)
   const stirs = now >= s.at && (!!s.to || far > NEAR), turn = fl.rotation.y
   if (stirs) {
-    const want = far > 0.16 ? Math.atan2(dx, dz) : home ? null : Math.atan2(Math.max(-0.9, Math.min(0.9, W.nose - 0.5 - (bx + s.x))), 1)
+    const want = far > 0.16 ? Math.atan2(dx, dz) : home ? null : Math.atan2(Math.max(-0.9, Math.min(0.9, W.nose - 0.5 * dir - (bx + s.x))), 1)
     s.yaw = want === null ? turnToward(s.yaw, base, dt) : turnToward(s.yaw, want + turn, dt * 0.8)
     g.rotation.y = s.yaw
   }

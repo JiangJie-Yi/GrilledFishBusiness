@@ -6,7 +6,7 @@ import { isSupply } from '@/game/stock/supplies'
 import { keepsDry, stockBudget } from '@/game/money/economy'
 import { getClock } from '@/ui/kit/clockStore'
 import { GAME_SPEED } from '@/scene/kit/speed'
-import { AGE_PER_GAME_MIN, ageFresh } from '@/game/stock/freshness'
+import { AGE_PER_GAME_MIN, ageFresh, fresherBy } from '@/game/stock/freshness'
 import { FREEZER_TEMP } from '@/shops/grill/decor/Decor'
 import type { MoneyCore } from '@/app/core/money'
 import type { KitchenCore } from '@/app/core/kitchen'
@@ -36,13 +36,15 @@ export function useStock(moneyCore: MoneyCore, kitchenCore: KitchenCore) {
   const stockWas = useRef(stock)
   useEffect(() => {
     stockWas.current = stock
+    const fresher = PANTRY.fresher ?? {}
+    PANTRY.fresher = {}
     // (the stock's count is the truth: more is a new lot, fewer came out of the stalest, and how fresh that was is what the dish is made of;
     // what isn't food doesn't go off: the seasonings, the charcoal)
     setLots((all) => {
       let next: Record<string, Lot[]> | null = null
       for (const k of Object.keys(stock)) {
         if (isSupply(k) || keepsDry(k) || lotsTotal(all[k]) === (stock[k] ?? 0)) continue
-        const s = settleLots(all[k], stock[k] ?? 0, getClock().day)
+        const s = settleLots(all[k], stock[k] ?? 0, getClock().day, fresher[k] ? fresherBy(k, fresher[k]) : 100)
         if (s.used > 0) PANTRY.used[k] = s.fresh
         ;(next ??= { ...all })[k] = s.lots
       }

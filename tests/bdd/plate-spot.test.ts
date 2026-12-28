@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { SERVED_SHAPES } from '@/data/servedShapes'
+import { isSpecial } from '@/data/specialFish'
 import { GARNISHES, GARNISH_OF, LEAF_AT, ON_LEAF, garnishFor } from '@/game/service/garnish'
 import { LAP_MOST, OFF_PLATE, OVER_MOST, PLATE_DIMS, fillsPlatter, offPlate, platePlan, plateSpotFor, platterHolds, takenAway, type PlatePlan } from '@/game/service/plateSize'
 
@@ -41,8 +42,8 @@ function check(plan: PlatePlan) {
   return { over, lap }
 }
 const said = (o: readonly string[]) => o.join('+')
-/** what can be ordered together (item 2024: what fills the platter by itself has nothing else on it) */
-const together = (o: readonly string[]) => o.every((id, i) => platterHolds(o.slice(0, i), [id]))
+/** what can be ordered together (item 2024: what fills the platter by itself has nothing else on it; item 2032: one rare fish off the market of a day, and one each) */
+const together = (o: readonly string[]) => o.filter(isSpecial).length < 2 && o.every((id, i) => platterHolds(o.slice(0, i), [id]))
 
 feature('盤上的擺法：照整張點單排好，每樣都在盤子裡、不疊住別的（第 557、1333、1831 項）', () => {
   scenario('單點一樣：在盤子中間，鋪滿盤子', ({ then, and }) => {
@@ -72,7 +73,7 @@ feature('盤上的擺法：照整張點單排好，每樣都在盤子裡、不�
   })
 
   scenario('一道就鋪滿大皿的（伊勢龍蝦、喜知次、鹽烤香魚踊串）：盤上不再放別的烤物（第 2024 項）', ({ then, and, but }) => {
-    then('就這三道', () => { expect(FOODS.filter(fillsPlatter).sort()).toEqual(['IseEbi', 'Kinki', 'OdoriAyu']); for (const id of FOODS.filter(fillsPlatter)) expect(platePlan([id]).kind, id).toBe('wide') })
+    then('就這三道，加上市集買回來的黑鮪魚下巴（第 2032 項）', () => { expect(FOODS.filter(fillsPlatter).sort()).toEqual(['IseEbi', 'Kinki', 'OdoriAyu', 'TunaKama']); for (const id of FOODS.filter(fillsPlatter)) expect(platePlan([id]).kind, id).toBe('wide') })
     and('點了其中一道，烤物都不再點；先點了別的烤物，也不再加這三道', () => {
       for (const id of FOODS.filter(fillsPlatter)) for (const x of FOODS) { expect(platterHolds([id], [x]), said([id, x])).toBe(false); expect(platterHolds([x], [id]), said([x, id])).toBe(false) }
       expect(platterHolds(['Rice', 'Kinki', 'MisoSoup'], ['Negi'])).toBe(false)
@@ -100,7 +101,8 @@ feature('盤上的擺法：照整張點單排好，每樣都在盤子裡、不�
     and('超出盤緣的不到半成，疊住的不到兩成', (w) => { for (const o of w.triples) { const c = check(platePlan(o)); expect(c.over, said(o)).toBeLessThan(0.07); expect(c.lap, said(o)).toBeLessThan(0.2) } })
     // (item 2024: of all of them, not of one in ten; it's three whole big fish together that touch, and there's one more of those, the two opened sardines)
     and('九成三的組合一點都不疊', (w) => { const bad = w.all.filter((o: string[]) => platePlan(o).lap > LAP_MOST || platePlan(o).over > OVER_MOST).length; expect(bad / w.all.length).toBeLessThan(0.07) })
-  }, 60000)
+    // (item 2032: with the market's rare fish among them there's half as many again to lay out: a minute wasn't enough of a busy computer)
+  }, 150000)
 
   scenario('加點白飯、味噌湯、清酒、爐子上的菜：已經在盤上的不會突然跳位置', ({ then, and }) => {
     // (what a customer orders once they're sat is a bowl of rice (okawari); what's grilled is all ordered as they sit down)

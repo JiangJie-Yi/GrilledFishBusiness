@@ -14,6 +14,8 @@ import { charmOf } from '@/game/staff/charm'
 import { nerveOf } from '@/game/staff/nerve'
 import type { StaffPopWho } from '@/ui/panels/StaffPop'
 
+import { spiritMost, spiritOf as ownSpirit } from '@/game/staff/bossVigor'
+
 const spiritOf = (fatigue: number) => Math.round(100 - fatigue)
 
 export function staffCard(lang: Lang, w: Worker, r: Rota, job: Job | undefined, pay: { hour: number; market: number }, live: DayWork | null, gone: boolean, resting = false): StaffPopWho {
@@ -25,8 +27,8 @@ export function staffCard(lang: Lang, w: Worker, r: Rota, job: Job | undefined, 
     bond: Math.round(bondOf(r.bond)), stage: tl(lang, stage.zh, stage.ja, stage.en), stats: { skill: w.skill, speed: w.speed, stamina: w.stamina, nerve: nerveOf(w), charm: charmOf(w) } } }
 }
 
-/** the owner's own: in every day the shop was open, by the books' days (their hours), and no pay */
-export function ownerCard(lang: Lang, name: string, fatigue: number, days: readonly DayRecord[], open: { day: number; from: string } | null): StaffPopWho {
+/** the owner's own: in every day the shop was open, by the books' days (their hours), and no pay; his spirit out of the most he can have (item 2032: `vigor` over the usual hundred) */
+export function ownerCard(lang: Lang, name: string, fatigue: number, vigor: number, days: readonly DayRecord[], open: { day: number; from: string } | null): StaffPopWho {
   const worked = (d: number, from: string, to: number | null): DayWork => {
     const a = d * 1440 + (minutesOf(from) ?? 0), b = d * 1440 + (to ?? 0)
     // (shut past midnight: the next day's small hours)
@@ -36,5 +38,5 @@ export function ownerCard(lang: Lang, name: string, fatigue: number, days: reado
   const c = getClock()
   return { id: 'owner', name, look: { female: false, age: 'middle' }, role: 'owner', about: tl(lang, '老闆・大廚', '店主・大将', 'Owner and head chef'),
     sheet: { live: open ? { ...worked(open.day, open.from, 0), min: Math.max(0, Math.round(c.day * 1440 + c.minute) - open.day * 1440 - (minutesOf(open.from) ?? 0)) } : null,
-      att: days.filter((x) => x.open && x.close).slice(-7).map((x) => worked(x.day, x.open!, minutesOf(x.close!))), spirit: spiritOf(fatigue), worn: isTired(fatigue) } }
+      att: days.filter((x) => x.open && x.close).slice(-7).map((x) => worked(x.day, x.open!, minutesOf(x.close!))), spirit: ownSpirit(fatigue, vigor), most: spiritMost(vigor), worn: isTired(fatigue) } }
 }

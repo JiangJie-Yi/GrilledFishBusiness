@@ -78,6 +78,10 @@ feature('閉店時老闆偶爾自己烤一條魚試吃（第 1360 項）', () =>
       for (const u of [0, 0.5, 0.99]) expect(grillFish({ Saury: 1, Kinki: 1 }, u)).toBe('Saury')
       expect(grillFish({ Kinki: 2, Yakitori: 5 }, 0.5)).toBeNull()
     })
+    and('掛出來賣的特殊魚不會被他拿去自己吃（第 2032 項）', () => {
+      expect(grillFish({ Sakuradai: 5, Saury: 1 }, 0.5)).toBe('Saury')
+      expect(grillFish({ Kue: 6 }, 0.5)).toBeNull()
+    })
   })
   scenario('大多烤得剛好，偶爾講電話烤過頭', ({ then, and }) => {
     then('多數時候比剛熟多一點才取下（最好吃的地方）', () => {

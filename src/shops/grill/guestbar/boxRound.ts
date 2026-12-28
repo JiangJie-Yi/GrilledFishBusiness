@@ -14,8 +14,9 @@ import { keep } from '@/game/system/hotKeep'
 import { OWNER_AT, SHOP } from '@/game/world/shopState'
 import { BOSS_BED, bossAway, CAT_FEED, OWNER_DUE, OWNER_GRILL, OWNER_OUT, ownerAway, ownerReady, ownerRound, ownerWaited, SELF_GRILL } from '@/shops/grill/bar'
 import { handsNow } from '@/shops/grill/kitchen/hearthHands'
-import { BOSS_DRINK, BOSS_TASTE } from '@/shops/grill/staff/Boss'
+import { BOSS_DRINK, BOSS_TASTE, drawnCentre } from '@/shops/grill/staff/Boss'
 import { COMMUTERS, turnEase } from '@/shops/grill/staff/commuteWalk'
+import { doorHands } from '@/shops/grill/staff/doorRun'
 import { FIRST_LINE, firstLineIn, SECOND_LINE, secondLineIn, waitLag } from '@/shops/grill/staff/ownerHands'
 import { LANTERN_WALKER, STONE_CANDLE } from './candleParts'
 import { DOOR, IN_BY, keeperAbout, leftOut } from './doorBoxes'
@@ -194,6 +195,7 @@ export function boxRound(o: THREE.Object3D, par: THREE.Object3D, dt: number, now
     ud.stoop = T.stoop ? TO_BOX : T.phase === 'sign' && T.nod > 0.1 ? TO_SIGN : false
     ud.armOut = !!T.pen
     carriedBy(T, o)
+    doorHands(o, T.front, T.pin, drawnCentre)
     if (on) return true
     // (none left for him: home by his own way)
     clear(o)

@@ -23,6 +23,7 @@ import { DoorRain } from './doorRain'
 import { RoofRain } from './roofRain'
 import { GRAVEL_Y } from './fixedSizes'
 import { MenuBoard } from './menuBoard'
+import { OwnerScooter } from './scooter'
 import { WIND_NOW, WIND_W } from './windNow'
 import { forceRain, forceSky } from '@/game/world/weather'
 import { StoneLantern, StoneLanternLight } from './stoneLantern'
@@ -341,6 +342,8 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
         <group ref={menuRock} position={MENU_BOARD_AT}><group rotation-y={MENU_BOARD_TURN}><MenuBoard /></group></group>
         <group position={MENU_BOARD_AT}><BlobShadow r={0.3} /></group>
       </Movable>
+      {/* (item 2032, the owner's 「然後這邊新增一台摩托車(紅框)」: his scooter beside the menu board, that he rides to the market on fine days (scooter.tsx)) */}
+      <OwnerScooter />
       {/* (item 1401: its light on the gravel, the steps and the building's foot round it, flickering with its candle) */}
       <StoneLanternLight />
       {/* (item 1365: the owner out to it each evening to light its candle, in the way in's frame: his figure walked out and back) */}

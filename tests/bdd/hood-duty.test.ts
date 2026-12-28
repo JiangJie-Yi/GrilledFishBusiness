@@ -2,8 +2,10 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
   CORD_BACK_S, cordBack, cordSwing, HOOD_EMBERS, HOOD_FIRST_LAST, HOOD_FIRST_MOST, HOOD_OFF_LAST, HOOD_ON_AFTER, hoodByHand, hoodHolds, hoodJob, newHoodDuty, newPullPose, PULL, PULL_CLICK, PULL_D,
-  PULL_LET, PULL_S, pullPose, type HoodDuty, type HoodJob, type HoodNow,
+  PULL_LET, PULL_S, pullActs, pullPose, type HoodDuty, type HoodJob, type HoodNow,
 } from '@/game/kitchen/hoodDuty'
+import { actAt, stillActing } from '@/game/staff/acting'
+import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import { readAir, writeAir } from '@/game/world/air'
 import { drawOf, LOADS } from '@/game/money/utilities'
 import { OPEN_AT, CLOSE_AT } from '@/game/world/hours'
@@ -229,6 +231,8 @@ feature('抽油煙機的電費：老闆開著才算（第 1836 項）', () => {
   })
 })
 
+/** how much taller than he stands he is `t` s into his pull (item 2026: the staff's table's own motion, no more numbers of its own here) */
+const tallAt = (t: number) => { const a = pullActs(t); return a ? -actAt(CREW_MOTIONS[a.id], a.t, stillActing()).squash * (a.amp ?? 1) : 0 }
 feature('老闆拉繩的動作（第 1836 項）', () => {
   scenario('手伸上去握住，往下拉到底才切換，放手後看它轉起來，前後約兩秒', ({ given, then, and }) => {
     given('他的動作一格一格看', (w) => { w.at = (t: number) => ({ ...pullPose(t, newPullPose()) }) })
@@ -244,11 +248,11 @@ feature('老闆拉繩的動作（第 1836 項）', () => {
     given('每 1/60 秒一格', (w) => { w.fr = Array.from({ length: Math.ceil(PULL_S * 60) + 2 }, (_, k) => ({ ...pullPose(k / 60, newPullPose()) })) })
     then('手、拉的長度、踮腳、轉身、抬頭，一格最多動一成多', (w) => {
       for (let k = 1; k < w.fr.length; k++) for (const key of ['up', 'drawn', 'turn', 'look'] as const) expect(Math.abs(w.fr[k][key] - w.fr[k - 1][key]), `${key} 第 ${k} 格`).toBeLessThan(0.17)
-      for (let k = 1; k < w.fr.length; k++) expect(Math.abs(w.fr[k].tall - w.fr[k - 1].tall)).toBeLessThan(0.02)
+      for (let k = 1; k < w.fr.length; k++) expect(Math.abs(tallAt(k / 60) - tallAt((k - 1) / 60))).toBeLessThan(0.02)
     })
   })
   scenario('有預備、有踮腳、有往下沉：先微微一蹲，伸手時踮高，拉下時往下沉，最後站回原來的高度', ({ given, then, and }) => {
-    given('每一刻他比平常高多少', (w) => { w.tall = (t: number) => pullPose(t, newPullPose()).tall })
+    given('每一刻他比平常高多少（動作表的「從高處拿」）', (w) => { w.tall = tallAt })
     then('先蹲一點', (w) => { expect(Math.min(...Array.from({ length: 20 }, (_, k) => w.tall((k / 20) * PULL.reach * 0.35)))).toBeLessThan(-0.01) })
     and('伸到頂時比平常高', (w) => { expect(w.tall(PULL.reach + PULL.grip * 0.5)).toBeGreaterThan(0.02) })
     and('拉到底時比平常低', (w) => { expect(w.tall(PULL_CLICK)).toBeLessThan(-0.01) })

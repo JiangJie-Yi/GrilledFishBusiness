@@ -3,6 +3,7 @@ import { OUTFIT_KEY, readOutfit, setOutfit } from '@/game/staff/bossOutfit'
 import { QUALITY } from '@/scene/render/quality'
 import { PhoneClosed } from '@/ui/screens/PhoneClosed'
 import { DISHES } from '@/data/menu'
+import { RARE_FISH } from '@/app/dishes'
 import { getClock, setClock } from '@/ui/kit/clockStore'
 import { useChatCore } from '@/app/core/chat'
 import { useViewCore } from '@/app/core/view'
@@ -18,6 +19,7 @@ import { useStaff } from '@/app/domains/staff'
 import { useGuests } from '@/app/domains/guests'
 import { useStock } from '@/app/domains/stock'
 import { useSupply } from '@/app/domains/supply'
+import { useMarket } from '@/app/domains/market'
 import { useOwnerTill } from '@/app/domains/ownerTill'
 import { useMenuEntries } from '@/app/domains/menu'
 import { useChef } from '@/app/domains/chef'
@@ -59,6 +61,7 @@ export default function App() {
   const guestsPart = useGuests(chatCore, viewCore, moneyCore, shopCore)
   const stockPart = useStock(moneyCore, kitchenCore)
   useSupply(chatCore, moneyCore, kitchenCore)
+  useMarket(chatCore, moneyCore, shopCore, kitchenCore, shopDayPart, staffPart, stockPart)
   const ownerTillPart = useOwnerTill(viewCore, moneyCore, shopCore, kitchenCore, tastingPart, panelsPart, shopDayPart, staffPart)
   const menuPart = useMenuEntries(moneyCore, shopCore, kitchenCore, stockPart)
   const chefPart = useChef(chatCore, moneyCore, shopCore, kitchenCore, tastingPart, guestsPart, stockPart)
@@ -110,3 +113,4 @@ export default function App() {
 for (const d of QUALITY.allDishes ? DISHES : []) {
   useGLTF.preload(d.model)
 }
+useGLTF.preload(RARE_FISH.url)

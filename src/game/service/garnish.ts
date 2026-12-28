@@ -6,6 +6,8 @@
  * its customer's front right where there's room: under a fish's tail.
  */
 
+import { SPECIAL_IDS } from '@/data/specialFish'
+
 export type GarnishBit = 'Leaf' | 'Sasa' | 'Lettuce' | 'Coriander' | 'Nori' | 'Daikon' | 'GingerPaste' | 'Cabbage' | 'Shichimi' | 'Salt' | 'Sesame' | 'Powder' | 'Scallion'
   | 'Mustard' | 'Mayo' | 'Butter' | 'Parsley' | 'Bonito' | 'Sudachi' | 'Lemon' | 'Ginger' | 'GingerRest' | 'Takuan'
 /** one bit's place in its set: along the plate (to its customer's right) and toward them from the set's middle, and up (centimetres at the
@@ -63,7 +65,8 @@ export const GARNISHES = {
 export type GarnishName = keyof typeof GARNISHES
 
 /** the whole fish and the squid, laid on a bamboo leaf (敷き笹): the leaf's place from the fish's own middle */
-export const ON_LEAF: ReadonlySet<string> = new Set(['Saury', 'Aji', 'Mackerel', 'ExtraFish', 'Nodoguro', 'Squid', 'Kinki', 'OdoriAyu', 'IseEbi'])
+// (item 2032: the market's rare fish on theirs, the roe and the eel too)
+export const ON_LEAF: ReadonlySet<string> = new Set(['Saury', 'Aji', 'Mackerel', 'ExtraFish', 'Nodoguro', 'Squid', 'Kinki', 'OdoriAyu', 'IseEbi', ...SPECIAL_IDS])
 export const LEAF_AT: GarnishAt = ['Sasa', -2.6, 2.7, 7]
 
 /** which set each dish has */
@@ -76,9 +79,10 @@ export const GARNISH_OF: Readonly<Record<string, GarnishName>> = {
   GrilledShiitake: 'daikonScallion', KingOyster: 'saltSudachi', GrilledCorn: 'butter', Eggplant: 'bonito', Negi: 'shichimiSalt', Onion: 'bonito', Carrot: 'butter', Gobo: 'sesame',
   Daikon: 'mustardScallion', Tomato: 'leafSudachi', Cucumber: 'mustardScallion', Okra: 'bonito', Shishito: 'saltSudachi', Piman: 'shichimiSalt', Paprika: 'saltSudachi', Asparagus: 'mayo',
   Onigiri: 'takuan', NetMochi: 'nori', Potato: 'parsley', SweetPotato: 'butterSesame',
+  Threadfin: 'shootDaikon', Tachiuo: 'sudachi', Karasumi: 'citrus', Sakuradai: 'shoot', Amadai: 'shootLeaf', TunaKama: 'shootDaikon', Unagi: 'shootLeaf', Kue: 'shoot',
 }
 /** the dishes a plate's set goes by, where there are several on it: the fish before what's off a stick, that before what's beside it */
-const FIRST: readonly string[] = ['IseEbi', 'Kinki', 'Nodoguro', 'Mackerel', 'Saury', 'Aji', 'ExtraFish', 'OdoriAyu', 'Hokke', 'Buri', 'Gindara', 'Salmon', 'Squid', 'ToroIwashi', 'Iwashi', 'Shishamo', 'ShrimpSkewer', 'EbiMaki', 'Scallop', 'Yakitori', 'PorkBelly',
+const FIRST: readonly string[] = ['IseEbi', 'Kinki', ...SPECIAL_IDS, 'Nodoguro', 'Mackerel', 'Saury', 'Aji', 'ExtraFish', 'OdoriAyu', 'Hokke', 'Buri', 'Gindara', 'Salmon', 'Squid', 'ToroIwashi', 'Iwashi', 'Shishamo', 'ShrimpSkewer', 'EbiMaki', 'Scallop', 'Yakitori', 'PorkBelly',
   'Sausage', 'BloodCake']
 /** the set for what's on a plate (`ids`) */
 export function garnishFor(ids: readonly string[]): GarnishName | undefined {

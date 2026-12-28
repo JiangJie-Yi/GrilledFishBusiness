@@ -42,6 +42,7 @@
 @import './styles/stock-office.css';     /* the stock panel in the office's finish */
 @import './styles/supply-table.css';     /* the stock's supplies as a table (item 1973) */
 @import './styles/delivery.css';         /* what's on its way: the suppliers' vans (item 1977) */
+@import './styles/market.css';           /* the owner's rides to the market, the rare fish (item 2032) */
 @import './styles/rice.css';             /* the seven rices: the stock's shelf of them, an opened sack's card (item 2021) */
 @import './styles/boss-floats.css';      /* the owner's answers, hearts, Zz, coins, the full house, a review's card */
 @import './styles/day-summary.css';      /* the day's closing sheet */

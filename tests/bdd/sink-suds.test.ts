@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BUBBLES, SUDS_REST, SUDS_S, bubbleAt, dollopAt, sudsStep } from '@/game/service/suds'
 import { SOAP_S, SPONGE_S, STAFF_PACE, TAP_OFF_S, staffStops, washPlateS } from '@/game/service/handWash'
-import { BEAT_S, TAKE_OPEN, itemAt, loadS, takeS, takenAt } from '@/game/service/washerLoad'
+import { BEAT_S, TAKE_OPEN, TAKE_SHUT, itemAt, loadS, takeS, takenAt, tookS } from '@/game/service/washerLoad'
 import type { PlateKind } from '@/game/service/plateSize'
 import { BIG_AT, DRAIN_CAP, DRYER_CAP, DRY_S, FOOD_FIRST, LOAD_AT, SINK_AT, SINK_FULL, UNLOAD_CARRY, WASHER_WAIT, fitsWasher, nextChore, sinkFirst, sinkSplit, stackSink, unload, waitsBy, type Dryer } from '@/game/service/plates'
 
@@ -75,6 +75,7 @@ feature('洗碗機真的會用（第 1889 項，店主「洗碗機我看到都�
   scenario('洗好拿出來：開門，兩個兩個疊到托盤上，一趟拿完', ({ then, and }) => {
     then('門還沒開完，盤子都在原位', () => { for (let i = 0; i < DRYER_CAP; i++) expect(takenAt(TAKE_OPEN, i)).toBe(0) })
     and('時間到，全部都在托盤上', () => { for (let i = 0; i < DRYER_CAP; i++) expect(takenAt(takeS(DRYER_CAP), i)).toBe(1) })
+    and('全部拿完，手才去扶著門推回去，推好才走開', () => { for (let i = 0; i < DRYER_CAP; i++) expect(takenAt(tookS(DRYER_CAP), i)).toBe(1); expect(takeS(DRYER_CAP) - tookS(DRYER_CAP)).toBeCloseTo(TAKE_SHUT) })
     and(`一趟拿 ${UNLOAD_CARRY} 個，洗碗機就空了`, () => { const r = unload({ n: DRYER_CAP, left: 0 }); expect(r.take).toBe(DRYER_CAP); expect(r.dryer).toEqual(idle) })
     and(`剩 ${WASHER_WAIT} 秒以內就在旁邊等，不走開`, () => { expect(waitsBy({ n: 8, left: WASHER_WAIT })).toBe(true); expect(waitsBy({ n: 8, left: WASHER_WAIT + 1 })).toBe(false); expect(waitsBy(idle)).toBe(false) })
   })

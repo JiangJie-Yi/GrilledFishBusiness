@@ -1,7 +1,9 @@
 import { expect } from 'vitest'
+import { CREW_MOTIONS } from '@/game/staff/crewMotions'
+import { gripAt } from '@/game/world/doorHands'
 import { feature, scenario } from './bdd'
 import {
-  BATH_GAP, BATH_MIN, OFF_BATH_AT, OWNER_BATH, afterBath, bathBeat, bathDoor, bathOf, bathedTonight, behindDoor, bookBath, changePuff, inYukata,
+  BATH_GAP, BATH_MIN, OFF_BATH_AT, OWNER_BATH, afterBath, atBathDoor, bathBeat, bathDoor, bathOf, bathedTonight, behindDoor, bookBath, changePuff, inYukata,
   newBathQueue, offBath, rebookBath, soakLength, type BathNow, type BathPhase, type BathQueue, type BathSlot, type BathWay,
 } from '@/game/staff/dormBath'
 
@@ -121,14 +123,26 @@ feature('下班後輪流洗澡：一次一個人，等的人先做別的事', ()
       for (const b of all) if (b.phase === 'walk' || b.phase === 'rise' || behindDoor(b)) expect(bathDoor(b)).toBe(0)
     })
     and('拉開的時候從關到開，走進去、走出來時整個開著，關上時從開到關', () => {
-      const open = all.filter((b) => b.phase === 'open').map(bathDoor)
+      const open = all.filter((b) => b.phase === 'open').map((b) => bathDoor(b))
       expect(open[0]).toBeLessThan(0.1)
       expect(open[open.length - 1]).toBeGreaterThan(0.9)
       for (const b of all) if (b.phase === 'in' || b.phase === 'out') expect(bathDoor(b)).toBe(1)
-      const shut = all.filter((b) => b.phase === 'reshut').map(bathDoor)
+      const shut = all.filter((b) => b.phase === 'reshut').map((b) => bathDoor(b))
       expect(shut[0]).toBeGreaterThan(0.9)
       expect(shut[shut.length - 1]).toBeLessThan(0.1)
     })
+    and('手碰到門把以前門不動，門跟著手走；放手以後自己滑到底，沒有一格跳開（第 2026 項）', () => {
+      const m = CREW_MOTIONS.slideOpen, h = { grip: 0, drawn: 0 }
+      let was = 0
+      for (let k = 0; k <= 1; k += 0.01) {
+        const b: BathNow = { phase: 'open', k }, at = atBathDoor(b)!, leaf = bathDoor(b)
+        if (gripAt(m, at.t, h).grip < 0.99 && at.t < 0.3) expect(leaf, `${k}`).toBe(0)
+        if (h.grip >= 0.999) expect(leaf, `${k}`).toBeCloseTo(h.drawn, 6)
+        expect(leaf - was, `${k}`).toBeLessThan(0.06); expect(leaf - was, `${k}`).toBeGreaterThan(-0.02)
+        was = leaf
+      }
+    })
+    and('人不在門邊的時候，沒有人在開關它', () => { for (const b of all) expect(atBathDoor(b) !== null).toBe(b.phase === 'open' || b.phase === 'shut' || b.phase === 'reopen' || b.phase === 'reshut') })
   })
 
   scenario('泡完澡出浴才穿浴衣，換的那一刻冒一團蒸氣', ({ then, and }) => {

@@ -338,7 +338,7 @@ def instant(name, w, h, ph, seed):
 
 
 PRINTS = {'fish': dict(fade=.05, warm=.3, sat=1.02, vig=.22, grain=.026, light=1.1), 'toast': dict(fade=.07, warm=.4, sat=.92, vig=.22, grain=.03, light=1.35),
-          'night': dict(date="'26 09 28", fade=.05, warm=.2, sat=1.0, vig=.18, grain=.03, light=1.7), 'cat': dict(fade=.07, warm=.3, sat=.95, vig=.2, grain=.028, light=1.6)}
+          'night': dict(fade=.05, warm=.2, sat=1.0, vig=.18, grain=.03, light=1.7), 'cat': dict(fade=.07, warm=.3, sat=.95, vig=.2, grain=.028, light=1.6)}
 
 
 def fish_print(zh):
@@ -358,7 +358,7 @@ def toast_print(zh):
     S = Sheet(img)
     H = Scribe(231, slant=.02, rise=.045, haste=.8, loose=.012, kana=.86, wide=.96)
     pen = ball(.85, col=(.08, .09, .22), dry=.06)
-    a, b = line(S, H, '同事聚餐 11/03' if zh else '会社の飲み会 11/03', 66, 90.5, 10.6, pen, 112, climb=.0)
+    a, b = line(S, H, '同事聚餐' if zh else '会社の飲み会', 66, 90.5, 11.6, pen, 112, climb=.0)
     way(S, [(a + 1, 97.8), ((a + b) / 2, 98.4), (b - 1, 97.4)], pen, 5, .12)
     return img, cut(img, rounded(w, h, 0.3, 1.2), 6, .04), pic
 
@@ -369,7 +369,7 @@ def night_print(zh):
     img, pic = instant('night', w, h, 70, 25)
     S = Sheet(img)
     H = Scribe(241, slant=.05, rise=.10, haste=.52, loose=.02, join=.35, kana=.86)
-    line(S, H, '秋夜' if zh else '秋の夜', 62, 86, 13.2, brush(1.55, dry=.45), 60, climb=.02)
+    line(S, H, '夜', 64, 86, 14.2, brush(1.55, dry=.45), 60, climb=.02)
     return img, cut(img, box(w, h, 0.2), 7, .04), pic
 
 
@@ -524,7 +524,6 @@ def birthday(zh):
     way(S, [(48.4, 24.4), (46.6, 22), (48.8, 18.6), (50.2, 22), (48.6, 24.4)], marker(1.0, col=(.93, .45, .08)), 28, .1)
     S = at
     line(S, Scribe(262, slant=.06, rise=.05, haste=.68, loose=.02), '小翔 6歲' if zh else 'しょう 6さい', 36, 83, 9.0, dark, 50, climb=.02)
-    line(S, Scribe(263, slant=.10, rise=.03, haste=.7), '2026.10', 72, 84.6, 6.0, marker(.95, col=(.27, .12, .08)), climb=.02)
     for i, (x, y, c) in enumerate(((13, 37, pink), (79, 34, (.95, .74, .16)), (80, 58, (.24, .54, .78)), (14.5, 60, (.33, .62, .36)))):
         star(S, x, y, 3.1, marker(1.1, col=c), 60 + i) if i % 2 else way(S, oval(x, y, 1.7, 1.6, i, .12, 1.1, n=9), marker(1.2, col=c), 60 + i, .1)
     return img, cut(img, box(w, h, 1, 6, .35), 10)

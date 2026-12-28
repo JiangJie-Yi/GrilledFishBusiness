@@ -2,6 +2,7 @@
 import { KITCHEN_DISHES } from './kitchenDishes'
 import { currencyNow, inCurrency, moneyFigure, type Currency } from './currency'
 import { yen } from './osaka'
+import { SPECIAL_FISH, SPECIAL_IDS } from './specialFish'
 export type MenuItem = {
   id: string
   name: string
@@ -241,7 +242,9 @@ export const DISHES: Dish[] = [
         Yakitori: 23, PorkBelly: 23, Squid: 19, Shishito: 11,  KingOyster: 15, Asparagus: 11, Okra: 11, Scallop: 15, BloodCake: 15,
         Onion: 19, Negi: 11, Carrot: 15, Gobo: 15, Daikon: 19,
         Tomato: 11, Cucumber: 11, Eggplant: 19, Piman: 11, Paprika: 15,
-        NetMochi: 19 },
+        NetMochi: 19,
+        // (item 2032: and the market's rare fish, on no menu but the day's own)
+        ...Object.fromEntries(SPECIAL_IDS.map((id) => [id, SPECIAL_FISH[id].time])) },
       names: { Fish: '香魚', ExtraFish: '香魚', Saury: '秋刀魚', Mackerel: '鯖魚', Aji: '竹筴魚', Iwashi: '沙丁魚', Shishamo: '柳葉魚',
         Salmon: '鮭魚', Hokke: '花魚', Buri: '鰤魚', Gindara: '銀鱈', Nodoguro: '紅喉', GrilledCorn: '玉米', GrilledShiitake: '香菇', Onigiri: '飯糰',
         ShrimpSkewer: '蝦串', Sausage: '香腸', Potato: '馬鈴薯', SweetPotato: '地瓜',
@@ -249,7 +252,7 @@ export const DISHES: Dish[] = [
         Yakitori: '雞肉串', PorkBelly: '五花串', Squid: '魷魚', Shishito: '獅子唐',  KingOyster: '杏鮑菇', Asparagus: '蘆筍', Okra: '秋葵', Scallop: '干貝', BloodCake: '米血',
         Onion: '洋蔥', Negi: '大蔥', Carrot: '紅蘿蔔', Gobo: '牛蒡', Daikon: '白蘿蔔',
         Tomato: '番茄', Cucumber: '小黃瓜', Eggplant: '茄子', Piman: '青椒', Paprika: '甜椒',
-        NetMochi: '年糕' },
+        NetMochi: '年糕', ...Object.fromEntries(SPECIAL_IDS.map((id) => [id, SPECIAL_FISH[id].name.zh])) },
       loose: ['Potato', 'SweetPotato', 'NetMochi', 'Onigiri', 'Onion', 'Daikon', 'IseEbi'],
       // toasted on the grill net, which holds three at a time between them (the rest wait their turn)
       // (the onion rounds and the daikon steak too: too wide for the ring of skewers, as they're done at a robata anyway)

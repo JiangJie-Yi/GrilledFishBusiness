@@ -1,8 +1,10 @@
 """The signed pieces on the wall by the way in (item 1880, the owner's 「美食家簽名可以更細緻、自然、真實些」), and the sheet they're all served in
 with the photographs: public/textures/wall/pieces.webp (decor/wallPics.ts's WALL_PICS says where each is on it) and, by blender/wallphotos.py,
-outing.webp. Each signer has a hand and a pen of their own (item 1925, the owner's 「還有不少AI感」: blender/wallflow.py, a hand's own movement, its strokes
-from blender/wallhand.py's table, not a font), each card laid out its own way; the names are made up. Two pixels a millimetre, painted at six and brought
-down. What else is on that wall: blender/wallvisitors.py.
+outing.webp, opening.webp. Item 2036, the owner's 「簽名要正式、好看!」: each an autograph as such a wall's are, on clean card with a thin gold edge, who it's
+for small down its right-hand side, the name large across the middle and climbing a little, its last stroke carried out long to stand it on, a small red
+seal, the rest left bare (blender/wallsign.py: the names' own ways, the characters as a copybook writes them); no two put together alike, none dated (they
+come one by one, and when's the game's to say); the names are made up. Two pixels a millimetre, painted at eight and brought down. What else is on that wall:
+blender/wallvisitors.py.
 
 Run after blender/wallphotos.py (its renders are in <work folder>), with Blender's own python (numpy and OpenImageIO):
     "<Blender>/5.2/python/bin/python.exe" blender/wallpieces.py <project> <work folder> [signed pieces to write again, or all]
@@ -14,10 +16,11 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from wallflow import BALL, Nib, Scribe, brush, gilt, heart, marker, sign, swing  # noqa: E402
+from wallflow import BALL, Nib, brush, gilt, marker  # noqa: E402
 from wallhand import Sheet, fbm, noise, ss  # noqa: E402
+from wallsign import GLYPHS, KENYUI, MISAKI, SAKURA, SHIRO, autograph, line, way  # noqa: E402
 
-SS = 3
+SS = 4
 PX = 2
 K = SS * PX
 
@@ -68,22 +71,6 @@ def paper(w, h, seed, base='#f5efdf', old=1.0):
 
 
 
-def smoked(img, w, h, seed, much=1.0, spots=6):
-    """years over a grill: browned from the top and in from its edges, a stain or two where a wet hand had it, a few rust-brown specks"""
-    X, Y = grid(w, h)
-    e = np.minimum(np.minimum(X, w - X), np.minimum(Y, h - Y))
-    a = much * (0.10 + 0.15 * ss(h, 0, Y) * (0.4 + 1.2 * fbm(X * 0.02, Y * 0.02, seed)) + 0.12 * np.exp(-e / 5) * (0.2 + 1.4 * fbm(X * 0.06, Y * 0.06, seed + 1)))
-    img[:] = img * (1 - a[..., None] * np.array([0.32, 0.5, 0.86], np.float32))
-    rnd = np.random.default_rng(seed)
-    for _ in range(spots):
-        cx, cy, r = rnd.random() * w, rnd.random() * h, 0.3 + rnd.random() ** 2 * 1.1
-        d = np.hypot(X - cx, Y - cy) + 0.5 * noise(X * 1.5, Y * 1.5, seed + 7)
-        img[:] = img * (1 - (0.3 * ss(r + 0.5, r * 0.3, d))[..., None] * np.array([0.35, 0.6, 0.9], np.float32))
-    cx, cy, r = w * (0.2 + 0.6 * rnd.random()), h * (0.75 + 0.2 * rnd.random()), 9 + 8 * rnd.random()
-    d = np.hypot(X - cx, (Y - cy) * 1.2) + 5 * (fbm(X * 0.08, Y * 0.08, seed + 9) - 0.5)
-    img[:] = img * (1 - much * (0.035 * ss(r + 1, r - 1, d) + 0.05 * np.exp(-((d - r) / 0.8) ** 2))[..., None] * np.array([0.5, 0.8, 1.0], np.float32))
-
-
 GOLD = [hexc(c) for c in ('#8a5f1e', '#c8983f', '#f0d48a')]
 
 
@@ -104,72 +91,60 @@ def edged(img, w, h, seed, rim):
     img *= (1 - 0.3 * ss(0.5, 0, e))[..., None]
 
 
-def curled(img, w, h, corners, reach=26):
-    """corners come a little away from the wall: the face there turned off the light, a crease of shade where the bend starts"""
-    X, Y = grid(w, h)
-    for c, k in corners.items():
-        cx, cy = (0 if 'l' in c else w), (0 if 't' in c else h)
-        d = (np.abs(X - cx) + np.abs(Y - cy)) / reach + 0.05 * noise(X * 0.1, Y * 0.1, 5)
-        up = -1 if 't' in c else 1
-        img *= (1 + k * (0.10 * up * ss(1, 0.2, d) - 0.10 * np.exp(-((d - 1) / 0.13) ** 2) + 0.05 * np.exp(-((d - 1.3) / 0.12) ** 2)))[..., None]
-
-
-def seal(img, chars, x, y, s, seed, white=True):
-    """a stone seal pressed in vermilion paste, `s` mm a side: its characters cut out of it, or its border and characters standing"""
+def seal(img, chars, x, y, s, seed, white=True, tall=None):
+    """a stone seal pressed in vermilion paste, `s` mm across (`tall` mm down): its characters cut out of it, their lines all of a thickness as a knife leaves them, or its border and
+    characters standing"""
+    t = tall or s
     X, Y = grid(img.shape[1] / K, img.shape[0] / K)
     a = np.zeros(X.shape + (3,), np.float32)
     S = Sheet(a)
     n = len(chars)
-    k = s * (0.8 if n == 1 else 0.46)
-    H = Scribe(seed, haste=0.8, rise=0.0, slant=0.0, kana=1.0, loose=0.01)
+    pw, ph = s * (0.80 if white else 0.68), (t - s * (0.20 if white else 0.32)) / n
+    pen = Nib(min(pw, ph) * K * (0.105 if n > 1 else 0.095), (1, 1, 1), 'ink', thin=0, dry=0, soft=1.0, pool=0)
     for i, ch in enumerate(chars):
-        cx, cy = (x, y) if n == 1 else (x, y + (i - (n - 1) / 2) * s * 0.47)
-        H.write(S, ch, cx * K, cy * K, k * K, Nib(k * K * (0.085 if n > 1 else 0.095), (1, 1, 1), 'ink', thin=0, dry=0, soft=1.0, pool=0), alpha=1.1)
+        cy = y - t / 2 + s * (0.10 if white else 0.16) + ph * (i + 0.5)
+        for g in GLYPHS[ch].split('|'):
+            C = way(g.split(' ', 1)[1])[0] - 50
+            pen.lay(S, np.stack([x + C[:, 0] / 100 * pw * 1.04, cy + C[:, 1] / 100 * ph * (1.0 if n == 1 else 0.94)], 1) * K, np.full(len(C), 0.5), seed=seed + i, alpha=1.1)
     cut = a[..., 0]
-    e = np.maximum(np.abs(X - x), np.abs(Y - y)) - s / 2 + 0.5 * (noise(X * 0.9, Y * 0.9, seed) - 0.5)
+    q = np.stack([np.abs(X - x) - s / 2 + 0.9, np.abs(Y - y) - t / 2 + 0.9])
+    e = np.where((q > 0).all(0), np.hypot(q[0], q[1]), q.max(0)) - 0.9 + 0.45 * (noise(X * 0.9, Y * 0.9, seed) - 0.5)
     face = ss(0.12, -0.12, e)
-    ink = face * (1 - cut) if white else np.maximum(face * ss(-s * 0.09, -s * 0.06, e), cut * face)
+    ink = face * (1 - cut) if white else np.maximum(face * ss(-s * 0.085, -s * 0.06, e), cut * face)
     # (pressed unevenly, the paste thin here and there)
-    ink *= 0.92 * ss(0.16, 0.42, fbm(X * 0.8, Y * 0.8, seed + 3)) * (0.86 + 0.14 * noise(X * 5, Y * 5, seed))
-    mix(img, hexc('#b8261c'), np.clip(ink, 0, 1))
+    ink *= 0.95 * ss(0.13, 0.36, fbm(X * 0.8, Y * 0.8, seed + 3)) * (0.88 + 0.12 * noise(X * 5, Y * 5, seed))
+    mix(img, hexc('#bb2419'), np.clip(ink, 0, 1))
 
 
-# the autographs, each one hand's runs of the pen, where it's thrown at and how each swing bows (wallflow's `swing`)
-KEN = [([(24, 8), (16, 50, .1), (8, 92, .1)], .7), ([(66, 6), (18, 52, .15), (38, 58, -.3), (74, 92, .1), (94, 58, -.7), (80, 44, -.9), (74, 74, -.9), (98, 84, -.5), (110, 52, -.4), (108, 84, .2), (126, 50, -.6), (132, 84, .3), (172, 44, -.3)], .55)]
-YUI = [([(6, 6), (22, 46, .25), (54, 2, -.15), (18, 100, .1), (-8, 104, .7), (34, 70, .4), (56, 46, -.3), (54, 78, .7), (76, 74, .6), (80, 44, -.3), (84, 80, .5), (104, 46, -.3), (108, 80, .5), (156, 40, -.3)], .5), ([(110, 22), (112, 26)], .7)]
-UNDER = [([(4, 12), (84, 2, .08), (188, -10, .05), (120, 8, .25), (40, 22, .05)], .6)]
-# a fish drawn without lifting the pen, its eye and its gill after; a rice ball with a face
-FISH = [([(92, 20), (74, 40, .1), (40, 22, .3), (8, 42, .3), (40, 64, .3), (74, 44, .3), (94, 66, .1), (87, 42, .1), (93, 21, .1)], .6), ([(22, 38), (24, 40)], .8), ([(34, 28), (37, 42, -.3), (33, 56, -.3)], .7),
-        ([(47, 32), (50, 42, -.3), (46, 52, -.3)], .7), ([(58, 35), (60, 42, -.3), (57, 50, -.3)], .7)]
-ONIGIRI = [([(50, 10), (18, 58, .12), (16, 84, .8), (80, 86, .15), (84, 60, .7), (52, 11, .12)], .7), ([(34, 86), (35, 62, 0), (65, 61, .02), (66, 86, 0)], .8), ([(38, 44), (39, 48)], .8), ([(60, 44), (61, 48)], .8), ([(43, 51), (50, 56, .5), (57, 51, .5)], .7)]
+def address(S, x, y, size, nib, seed=4, text='火鉢居酒屋さん江', **k):
+    """who it's for, down the card's side from (x, y) mm, `size` mm a character, in the signer's own pen: small and upright"""
+    line(S, text, x * K, y * K, size * K, nib, seed=seed, **{**dict(gap=1.05, rise=0.05, drift=0.02), **k})
 
 
 def shikishi():
-    """黒川, who writes about grilled fish: four characters with a full brush, 炭火一途 (nothing but the charcoal), his name small beside them"""
+    """黒川, who writes about grilled fish: four characters with a full brush, 炭火一途 (nothing but the charcoal), his name and his seal beside them"""
     w, h = 220, 245
-    img = paper(w, h, 11, base='#f3ead5', old=0.5)
+    img = paper(w, h, 11, base='#f7f1e2', old=0.12)
     S = Sheet(img)
-    B = Scribe(5, slant=0.05, rise=0.10, loose=0.028, haste=0.46, join=0.22)
-    B.write(S, '炭火', 146 * K, 68 * K, 90 * K, brush(12.5, dry=0.62, hairs=17), vertical=True, gap=1.03, load=1.0)
-    B.write(S, '一途', 73 * K, 74 * K, 78 * K, brush(12.0, dry=0.72, hairs=17), vertical=True, gap=1.0, load=0.86)
-    Scribe(6, slant=0.05, haste=0.55, join=0.4).write(S, '火鉢さん江', 203 * K, 25 * K, 13.5 * K, brush(1.9), vertical=True, drift=0.05)
-    Scribe(7, slant=0.06, haste=0.5, join=0.75).write(S, '黒川', 19 * K, 168 * K, 19 * K, brush(2.6), vertical=True, drift=0.05)
-    Scribe(8, haste=0.55, join=0.4).write(S, '令和七年師走', 202 * K, 176 * K, 8.6 * K, brush(1.15), vertical=True, drift=0.05)
-    seal(img, '黒川', 20, 218, 15, 3)
-    smoked(img, w, h, 11, 1.0)
-    curled(img, w, h, {'tr': 0.8, 'bl': 1})
-    edged(img, w, h, 2, 3.0)
+    B = brush(10.4, dry=0.40, hairs=15, thin=0.26)
+    k = dict(rise=0.045, alpha=1.05, drift=0.0)
+    line(S, '炭火', 146 * K, 66 * K, 88 * K, B, seed=5, gap=0.99, **k)
+    line(S, '一途', 67 * K, 73 * K, 88 * K, B, seed=9, gap=0.96, load=0.9, **k)
+    address(S, 205, 20, 9.2, brush(1.35, dry=0.15), seed=6)
+    line(S, '黒川', 19.5 * K, 164 * K, 18 * K, brush(2.35, dry=0.25), seed=7, gap=0.98, slant=0.05, rise=0.09, alpha=1.05)
+    seal(img, '黒川', 20, 212, 12, 3, tall=19)
+    edged(img, w, h, 2, 2.4)
     return img
 
 
 def round_board():
-    """さくら, who's been to a hundred grills: an ink fish, a green slice of sudachi, a slim brush"""
+    """さくら, who's been to a hundred grills: an ink fish, a green slice of sudachi, her name down beside them in one breath of a slim brush"""
     w, h = 180, 180
-    img = paper(w, h, 23, old=0.8)
+    img = paper(w, h, 23, base='#f9f5ea', old=0.12)
     X, Y = grid(w, h)
     S = Sheet(img)
     # the mackerel, rising to the right: `a` along it (0 its nose .. 1 its tail's root), `b` across it (-1 its back .. 1 its belly)
-    ox, oy, tx, ty = 26, 106, 130, 66
+    ox, oy, tx, ty = 23, 101, 121, 64
     L = math.hypot(tx - ox, ty - oy)
     ex, ey = (tx - ox) / L, (ty - oy) / L
     a = ((X - ox) * ex + (Y - oy) * ey) / L
@@ -211,15 +186,15 @@ def round_board():
     mix(img, hexc('#15171a'), np.maximum(ss(1.9, 1.5, e), 0.8 * np.exp(-((e - 2.9) / 0.25) ** 2)))
     mix(img, hexc('#ffffff'), ss(0.62, 0.4, np.hypot(X - fish(0.1, -0.2)[0] / K + 0.6, Y - fish(0.1, -0.2)[1] / K + 0.6)))
     # the sudachi, in two greens let run
-    sx, sy, r = 56, 137, 13.5
+    sx, sy, r = 52, 132, 13
     d = np.hypot(X - sx, (Y - sy) * 1.04) + 1.3 * (fbm(X * 0.16, Y * 0.16, 31) - 0.5)
     an = np.arctan2(Y - sy, X - sx)
     mix(img, hexc('#4c8a34'), 0.82 * ss(r + 0.3, r - 0.3, d) * ss(r - 3.2, r - 1.4, d) * (0.75 + 0.4 * fbm(X * 0.2, Y * 0.2, 7)))
     mix(img, hexc('#a9cc58'), 0.62 * ss(r - 2.6, r - 3.6, d) * (0.45 + 0.75 * np.abs(np.sin(an * 4.5)) ** 0.5) * (0.7 + 0.5 * fbm(X * 0.3, Y * 0.3, 8)))
-    Scribe(21, slant=0.06, rise=0.12, haste=0.55, join=0.3, kana=0.9).write(S, '百軒目！', 40 * K, 45 * K, 15.5 * K, brush(2.0, dry=0.3), drift=0.06)
-    Scribe(22, haste=0.6, join=0.3, kana=0.9).write(S, '火鉢さん江', 158 * K, 62 * K, 9 * K, brush(1.15, dry=0.2), vertical=True, drift=0.05)
-    Scribe(23, slant=0.10, haste=0.48, join=0.95, kana=1.0, loose=0.03).write(S, 'さくら', 116 * K, 108 * K, 25 * K, brush(3.1, dry=0.45), vertical=True, gap=0.74, drift=0.08)
-    seal(img, '桜', 136, 146, 9, 8, white=False)
+    line(S, '百軒目', 47 * K, 41 * K, 15.5 * K, brush(1.9, dry=0.2), seed=21, down=False, gap=1.02, rise=0.07, slant=0.04, alpha=1.05)
+    address(S, 158, 55, 7.4, brush(1.0, dry=0.1), seed=22)
+    autograph(S, SAKURA, 118, 91, 0.30, brush(3.3, dry=0.34, flat=0.62, thin=0.42), K, seed=23, slant=0.08, unit=30, lean=0.2)
+    seal(img, '桜', 141, 140, 9.5, 8)
     # the round's gold edge
     e = 90 - np.hypot(X - 90, Y - 90) + 0.12 * (noise(X * 0.5, Y * 0.5, 3) - 0.5)
     k = ss(3.1, 2.9, e)
@@ -229,40 +204,32 @@ def round_board():
 
 
 def black_card():
-    """健 and 結衣, a couple who eat their way round: a gold paint pen on black card, two hands, his square, hers quick and round"""
+    """健 and 結衣, who have a programme about eating out: a gold paint pen on black card, the two names signed in one line, what they came to say over them"""
     w, h = 170, 120
     X, Y = grid(w, h)
     img = np.ones(X.shape + (3,), np.float32) * hexc('#17171b')
-    img *= (1 + 0.16 * (noise(X * 3.2, Y * 3.2, 1) - 0.5) + 0.16 * (noise(X * 0.6, Y * 5, 2) - 0.5) + 0.3 * (fbm(X * 0.03, Y * 0.03, 3) - 0.5))[..., None]
-    # (rubbed grey at its edges, a scuff or two)
+    img *= (1 + 0.16 * (noise(X * 3.2, Y * 3.2, 1) - 0.5) + 0.12 * (noise(X * 0.6, Y * 5, 2) - 0.5) + 0.2 * (fbm(X * 0.03, Y * 0.03, 3) - 0.5))[..., None]
     e = np.minimum(np.minimum(X, w - X), np.minimum(Y, h - Y))
-    img += (0.09 * ss(1.2, 0, e) * noise(X * 1.1, Y * 1.1, 6))[..., None]
-    for y0, x0, x1 in ((88, 20, 70), (33, 110, 158)):
-        img += (0.035 * np.exp(-((Y - y0 - (X - x0) * 0.1) / 0.18) ** 2) * ss(x0, x0 + 15, X) * ss(x1, x1 - 20, X))[..., None]
-    # (a printed line of gold round it)
-    f = np.abs(e - 5.2)
-    a = ss(0.42, 0.2, f)
-    img[:] = img * (1 - a[..., None]) + gold(X, Y, 9) * 0.8 * a[..., None]
+    img += (0.07 * ss(0.9, 0, e) * noise(X * 1.1, Y * 1.1, 6))[..., None]
+    # (two printed lines of gold round it, a broad and a hair)
+    a = np.maximum(ss(0.52, 0.3, np.abs(e - 4.6)), 0.9 * ss(0.26, 0.1, np.abs(e - 6.6)))
+    img[:] = img * (1 - a[..., None]) + gold(X, Y, 9) * 0.86 * a[..., None]
     S = Sheet(img)
-    sign(S, KEN, 12, 24, 0.52, gilt(2.7), seed=80, tilt=-0.08)
-    sign(S, YUI, 96, 43, 0.40, gilt(2.0, col=(0.90, 0.74, 0.44)), seed=90, tilt=-0.10)
-    Scribe(33, haste=0.6).write(S, '&', 87 * K, 33 * K, 13 * K, gilt(1.2))
-    H = Scribe(31, slant=0.10, rise=0.05, haste=0.6, join=0.2, kana=0.9)
-    H.write(S, '一周年おめでとう！', 18 * K, 97 * K, 12 * K, gilt(1.5), drift=0.06)
-    H.write(S, '2026.11.8', 122 * K, 17 * K, 7.4 * K, gilt(1.0), drift=0.05)
-    heart(S, 150, 94, 11, gilt(1.4), 9, 0.2)
+    line(S, '祝', 23.5 * K, 24.5 * K, 15.5 * K, gilt(1.75, thin=0.2), seed=31, down=False, rise=0.05, alpha=1.05)
+    line(S, '開店百日', 44 * K, 25.5 * K, 10.6 * K, gilt(1.25, thin=0.2), seed=33, down=False, gap=1.12, rise=0.05, alpha=1.05)
+    autograph(S, KENYUI, 21, 82, 0.348, gilt(2.5, thin=0.3, dry=0.12), K, seed=80, tilt=-0.09, slant=0.17, unit=26, lean=0.22)
     return img
 
 
 def wood_board():
-    """阿翔, a regular who draws: a fat marker on a slip of hinoki, the ink crept a little along the grain"""
+    """阿翔, a regular: a slip of hinoki he planed himself, 商売繁盛 on it with a brush as a shop's are written, his name under; the ink crept a little along the grain"""
     w, h = 190, 120
     X, Y = grid(w, h)
-    yy = Y + 5 * (fbm(X * 0.008, Y * 0.02, 2) - 0.5) + 26 * np.exp(-(((X - 168) / 34) ** 2 + ((Y - 22) / 13) ** 2)) * np.sign(Y - 22) * 0.35
+    yy = Y + 5 * (fbm(X * 0.008, Y * 0.02, 2) - 0.5) + 26 * np.exp(-(((X - 27) / 34) ** 2 + ((Y - 97) / 13) ** 2)) * np.sign(Y - 97) * 0.35
     rings = np.sin(yy * 0.95 + 5 * fbm(X * 0.004, yy * 0.07, 3)) * 0.5 + 0.5
     img = hexc('#e3c48e') + (hexc('#c39a5c') - hexc('#e3c48e')) * (rings ** 3 * 0.75)[..., None]
     img *= (1 + 0.1 * (noise(X * 0.12, yy * 5.5, 4) - 0.5) + 0.05 * (noise(X * 0.5, yy * 12, 5) - 0.5) + 0.1 * (fbm(X * 0.02, Y * 0.02, 6) - 0.5))[..., None]
-    d = np.hypot((X - 168) / 1.35, Y - 22) + 0.5 * noise(X * 0.5, Y * 0.5, 9)
+    d = np.hypot((X - 27) / 1.35, Y - 97) + 0.5 * noise(X * 0.5, Y * 0.5, 9)
     mix(img, hexc('#7a4a22'), 0.85 * ss(4.4, 3.2, d) * (0.6 + 0.4 * np.sin(d * 6)))
     mix(img, hexc('#4a2a12'), 0.6 * np.exp(-((d - 4.3) / 0.5) ** 2))
     # (its edges handled brown)
@@ -270,12 +237,9 @@ def wood_board():
     mix(img, hexc('#8a6234'), 0.35 * ss(3.5, 0, e))
     base = img.copy()
     S = Sheet(img)
-    H = Scribe(41, slant=0.08, rise=0.09, haste=0.6, join=0.12, loose=0.03, wide=1.02)
-    H.write(S, '老闆加油！', 25 * K, 42 * K, 33 * K, marker(4.0), drift=0.05)
-    Scribe(42, slant=0.14, rise=0.10, haste=0.5, join=0.6).write(S, '阿翔', 104 * K, 86 * K, 24 * K, marker(2.5), drift=0.05)
-    sign(S, UNDER, 92, 106, 0.36, marker(1.9), seed=112)
-    H.write(S, '2026.11.15', 14 * K, 108 * K, 8 * K, marker(1.2), drift=0.05)
-    sign(S, FISH, 18, 62, 0.42, marker(1.7, col=(0.16, 0.3, 0.5)), seed=130, tilt=-0.08)
+    line(S, '商売繁盛', 30.5 * K, 47 * K, 41.5 * K, brush(4.7, dry=0.24, thin=0.24), seed=41, down=False, gap=1.03, rise=0.04, alpha=1.05)
+    line(S, '阿翔', 128 * K, 94 * K, 21 * K, brush(2.5, dry=0.24), seed=42, down=False, gap=1.02, rise=0.08, slant=0.07, alpha=1.05)
+    seal(img, '翔', 171.5, 97, 10, 5)
     # (bled along the grain)
     bleed = S.ink.copy()
     for s in (2, 4, 7):
@@ -285,9 +249,9 @@ def wood_board():
 
 
 def gold_shikishi():
-    """美咲, up from Osaka: a pink brush pen, round and quick, on paper strewn with gold"""
+    """美咲, an actress: her name in one flowing line of kana, on paper strewn with gold"""
     w, h = 136, 150
-    img = paper(w, h, 53, base='#fbf3ea', old=0.6)
+    img = paper(w, h, 53, base='#fbf6ee', old=0.08)
     X, Y = grid(w, h)
     # (砂子: dust and torn squares of leaf, thick at two corners)
     rnd = np.random.default_rng(9)
@@ -306,24 +270,20 @@ def gold_shikishi():
         dust[j0:j1, i0:i1] = np.maximum(dust[j0:j1, i0:i1], ss(s / 2 + 0.1, s / 2 - 0.1, q))
     img[:] = img * (1 - 0.9 * dust[..., None]) + g * 0.9 * dust[..., None]
     S = Sheet(img)
-    pink = (0.83, 0.17, 0.42)
-    H = Scribe(53, slant=0.06, rise=0.12, haste=0.62, join=0.2, kana=0.98, wide=1.02)
-    H.write(S, 'また来ます！', 21 * K, 44 * K, 20.5 * K, marker(2.4, col=pink, thin=0.25), drift=0.07)
-    H.write(S, '大阪より', 17 * K, 68 * K, 9.6 * K, marker(1.2, col=pink), drift=0.05)
-    Scribe(54, slant=0.12, rise=0.12, haste=0.48, join=0.95, kana=1.0, loose=0.03).write(S, 'みさき', 38 * K, 101 * K, 29 * K, marker(2.8, col=pink, thin=0.3), gap=0.86, drift=0.06)
-    sign(S, UNDER, 26, 121, 0.40, marker(2.0, col=pink), seed=141)
-    H.write(S, '2026.10.21', 66 * K, 137 * K, 7.4 * K, marker(1.0, col=pink), drift=0.05)
-    heart(S, 119, 92, 11, marker(1.5, col=pink), 15, 0.15)
-    sign(S, ONIGIRI, 90, 56, 0.21, marker(1.0, col=(0.2, 0.16, 0.16)), seed=160)
-    curled(img, w, h, {'tl': 0.7, 'br': 0.9}, 18)
-    edged(img, w, h, 7, 2.4)
+    ink = (0.075, 0.065, 0.085)
+    pen = marker(2.95, col=ink, thin=0.34, dry=0.24, swell=0)
+    autograph(S, MISAKI, 16, 90, 0.375, pen, K, seed=5, tilt=-0.09, slant=0.10, unit=30, lean=0.28)
+    address(S, 122.5, 15, 6.5, marker(0.86, col=ink, thin=0.2, dry=0.1, swell=0), seed=54)
+    line(S, 'また来ます', 24 * K, 126 * K, 8.8 * K, marker(1.05, col=ink, thin=0.2, dry=0.1, swell=0), seed=53, down=False, gap=1.0, rise=0.07, slant=0.05, sizes=[.94, .92, 1.08, .94, .94])
+    seal(img, '美', 111, 122, 10.5, 15)
+    edged(img, w, h, 7, 2.2)
     return img
 
 
 def tanzaku():
-    """青嵐, who writes haiku: a slim brush down the slip in one breath, half the strokes run on into the next"""
+    """青嵐, who writes haiku: a slim brush down the slip in one breath, the big characters and the small ones by turns"""
     w, h = 56, 320
-    img = paper(w, h, 71, base='#f7f0df', old=0.7)
+    img = paper(w, h, 71, base='#f8f2e3', old=0.15)
     X, Y = grid(w, h)
     # (打曇り: the clouds dyed in at its head and foot, indigo and violet, their edges the fibres')
     for col, at, up, sd in (('#2b4a86', 54, 1, 1), ('#6a4a8c', 262, -1, 2)):
@@ -338,12 +298,13 @@ def tanzaku():
         a = ss(s / 2 + 0.1, s / 2 - 0.1, np.maximum(np.abs(X - cx), np.abs(Y - cy)) + 0.6 * (noise(X * 1.3, Y * 1.3, 4) - 0.5))
         img[:] = img * (1 - 0.85 * a[..., None]) + g * 0.85 * a[..., None]
     S = Sheet(img)
-    H = Scribe(29, slant=0.10, rise=0.09, haste=0.48, join=0.72, loose=0.03, kana=0.9)
-    H.write(S, '串焼きの煙', 39 * K, 52 * K, 23.5 * K, brush(2.9, dry=0.5), vertical=True, drift=0.10)
-    H.write(S, 'やさしき夜長かな', 15.5 * K, 86 * K, 18.6 * K, brush(2.3, dry=0.5), vertical=True, load=0.9, drift=0.10)
-    Scribe(30, slant=0.10, haste=0.48, join=0.85).write(S, '青嵐', 38 * K, 214 * K, 17 * K, brush(1.9), vertical=True, drift=0.06)
-    seal(img, '青嵐', 39, 256, 11, 5)
-    edged(img, w, h, 11, 1.6)
+    # (炭の香に / 箸を忘れて / 夜半の雨: the charcoal's scent, the chopsticks forgotten, rain at midnight)
+    B, k = brush(2.55, dry=0.36, hairs=11), dict(slant=0.06, rise=0.09, alpha=1.05, drift=0.03)
+    line(S, '炭の香に箸を忘れて', 38.6 * K, 42.5 * K, 20.6 * K, B, seed=29, gap=1.03, sizes=[1.08, .80, 1.06, .80, 1.12, .84, 1.02, .84, .88], **k)
+    line(S, '夜半の雨', 16.2 * K, 119 * K, 20 * K, B, seed=31, gap=1.03, sizes=[1.06, 1.0, .80, 1.04], load=0.92, **k)
+    line(S, '青嵐', 16.8 * K, 212 * K, 13 * K, brush(1.6, dry=0.25), seed=33, gap=1.02, slant=0.06, rise=0.09, alpha=1.05)
+    seal(img, '青嵐', 16.8, 242, 8.5, 5, tall=14)
+    edged(img, w, h, 11, 1.4)
     return img
 
 
@@ -380,39 +341,6 @@ def blur(a, r):
             m = a.shape[ax]
             a = (np.take(c, np.arange(2 * n + 1, 2 * n + 1 + m), ax) - np.take(c, np.arange(0, m), ax)) / (2 * n + 1)
     return a
-
-
-SEG = {'0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc', '5': 'afgcd', '6': 'afgedc', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg'}
-
-
-def date_back(img, text, x, y, h):
-    """the day burnt into the corner by the camera's back, as they did: `text` its right end at x, its foot at y (pixels), `h` tall"""
-    H, W = img.shape[:2]
-    Y, X = np.mgrid[0:H, 0:W] + 0.5
-    a = np.zeros((H, W), np.float32)
-    w = h * 0.52
-    adv = {' ': 0.5, "'": 0.32}
-    x0 = x - sum(adv.get(c, 0.78) * h for c in text)
-
-    def bar(p, q, t):
-        d = np.array(q, float) - p
-        k = np.clip(((X - p[0]) * d[0] + (Y - p[1]) * d[1]) / (d @ d + 1e-6), 0, 1)
-        np.maximum(a, ss(t / 2 + 0.55, t / 2 - 0.55, np.hypot(X - p[0] - k * d[0], Y - p[1] - k * d[1])), out=a)
-    for c in text:
-        if c == "'":
-            bar((x0 + h * 0.12, y - h), (x0 + h * 0.08, y - h * 0.78), h * 0.13)
-        elif c != ' ':
-            s, g = h * 0.045, h * 0.08
-            q = {'a': ((g, -h), (w - g, -h)), 'b': ((w, -h + g), (w, -h / 2 - g)), 'c': ((w, -h / 2 + g), (w, -g)), 'd': ((g, 0), (w - g, 0)), 'e': ((0, -h / 2 + g), (0, -g)), 'f': ((0, -h + g), (0, -h / 2 - g)),
-                 'g': ((g, -h / 2), (w - g, -h / 2))}
-            for k in SEG[c]:
-                p, r = q[k]
-                bar((x0 + p[0] - p[1] * 0.08, y + p[1]), (x0 + r[0] - r[1] * 0.08, y + r[1]), h * 0.12)
-        x0 += adv.get(c, 0.78) * h
-    halo = np.clip(blur(a, h * 0.16) * 0.9, 0, 1)
-    # (its red light swamps what's under it: read as well on the pale ground as on the dark)
-    img[:] = np.clip(img * (1 - 0.45 * halo[..., None]) + halo[..., None] * np.array([0.42, 0.08, 0.0], np.float32), 0, 1)
-    mix(img, (1.0, 0.5, 0.1), np.clip(a, 0, 1))
 
 
 def film(img, seed, fade=0.05, warm=0.0, sat=0.94, vig=0.22, grain=0.03, light=1.0, yellow=0.0):
@@ -492,18 +420,11 @@ def written(img, k, draw):
 
 
 SILVER = (0.93, 0.93, 0.96)
-STAR_NAME = [([(8, 62), (34, 4, -.4), (38, 62, .2), (22, 30, -.5), (72, 22, -.3), (60, 52, .5), (84, 34, -.5), (88, 54, .4), (106, 34, -.5), (112, 52, .4), (200, 6, -.2)], .5),
-             ([(12, 86), (110, 66, .05), (192, 56, .05), (150, 74, .2), (92, 92, .05)], .6), ([(150, 2), (153, 6)], .7)]
 
 
 def outing_picture(work, k=1024 / 650):
     def p(name):
-        def f(w, h):
-            a = read(os.path.join(work, name), w, h)
-            a = film(a, 7, fade=0.06, warm=0.5, sat=1.0, vig=0.18, grain=0.024, light=1.12)
-            date_back(a, "'26 10 12", w * 0.965, h * 0.955, h * 0.043)
-            return a
-        return f
+        return lambda w, h: film(read(os.path.join(work, name), w, h), 7, fade=0.06, warm=0.5, sat=1.0, vig=0.18, grain=0.024, light=1.12)
     full = framed(p('raw_outing.png'), 650, 510, 26, 22, k, seed=3, edge=3.2)
     # (the board in Japanese: that much of the picture again, from the second render)
     x0, y0, x1, y1 = [float(v) for v in open(os.path.join(work, 'raw_outing_ja.txt')).read().split()]
@@ -514,27 +435,41 @@ def outing_picture(work, k=1024 / 650):
     return full, ja[r[1]:r[3], r[0]:r[2]], [r[0], r[1], r[2] - r[0], r[3] - r[1]]
 
 
-def opening_picture(work, first):
-    def f(w, h):
-        def words(S, s):
-            # (on the wall at the picture's left, in white paint pen: what, and when)
-            H, pen = Scribe(61, slant=0.08, rise=0.08, haste=0.6), Nib(1.5 * s, (0.99, 0.98, 0.94), 'ink', thin=0.1, dry=0.1, pool=0)
-            H.write(S, first, 20 * s, 22 * s, 20 * s, pen)
-            H.write(S, '2024', 24 * s, 46 * s, 17 * s, pen)
-        a = film(read(os.path.join(work, 'raw_opening.png'), w, h), 11, fade=0.1, warm=0.6, sat=0.82, vig=0.24, grain=0.028, yellow=0.14, light=1.3)
-        return written(a, 1, words)
-    return framed(f, 200, 150, 6, 5, PX, wood='#2e1c10', seed=9, edge=1.4)
+def opening_print(work, w, h, words, size, at, light, **k):
+    """the first evening's photograph, `w` by `h` pixels, what it was written on its sky in white paint pen (`size` a character, `at` the first one's middle)"""
+    # (the render's own shape: as wide as the print, what's over at its foot and its head left off alike)
+    tall = max(h, round(w * 764 / 1024))
+    top = (tall - h) // 2
+    a = film(read(os.path.join(work, 'raw_opening.png'), w, tall)[top:top + h], 11, light=light, **k)
+
+    def draw(S, s):
+        line(S, words, at[0] * s, at[1] * s, size * s, Nib(size * 0.085 * s, (0.99, 0.98, 0.94), 'ink', thin=0.2, dry=0.08, pool=0), seed=61, down=False, gap=1.06, rise=0.07, slant=0.05, alpha=1.05)
+    return written(a, 1, draw)
+
+
+def opening_picture(work, words):
+    """the small print of it, faded a little"""
+    return framed(lambda w, h: opening_print(work, w, h, words, 21, (21, 23), 1.24, fade=0.1, warm=0.5, sat=0.86, vig=0.2, grain=0.026, yellow=0.12), 200, 150, 6, 5, PX, wood='#2e1c10', seed=9, edge=1.4)
+
+
+def big_opening(work, k=1024 / 650):
+    """the big one (public/textures/wall/opening.webp; items 2034, 2036), in the outing's frame and mount; and the part of it that's another word in Japanese (記念, not 紀念), and where that goes"""
+    zh, ja = (framed(lambda w, h: opening_print(work, w, h, t, 47, (46, 50), 1.14, fade=0.04, warm=0.3, sat=1.0, vig=0.16, grain=0.02), 650, 510, 26, 22, k, seed=4, edge=3.2) for t in ('開店紀念', '開店記念'))
+    ys, xs = np.nonzero(np.abs(zh - ja).max(2) > 1 / 255)
+    x, y, r, b = int(xs.min()) - 3, int(ys.min()) - 3, int(xs.max()) + 4, int(ys.max()) + 4
+    return zh, ja[y:b, x:r], [x, y, r - x, b - y]
 
 
 def celebrity_picture(work):
+    """Shiro, who sings, in for a late supper after a show: signed in silver along the print's foot on his own side, clear of both faces"""
     def f(w, h):
         a = film(read(os.path.join(work, 'raw_celebrity.png'), w, h), 13, fade=0.05, warm=0.35, sat=1.0, vig=0.26, grain=0.026, light=1.45)
-        date_back(a, "'25 12 03", w * 0.965, h * 0.95, h * 0.055)
 
         def draw(S, s):
-            for i, (aims, haste) in enumerate(STAR_NAME):
-                C, v, _ = swing([((14 + q[0] * 0.82) * s, (h - 92 + q[1] * 0.72) * s) + tuple(q[2:]) for q in aims], haste, seed=300 + i)
-                Nib(3.6 * s, SILVER, 'ink', thin=0.14, dry=0.3, hairs=9, pool=0).lay(S, C, v, seed=300 + i)
+            # (its own shade under it first: silver over a light sleeve reads as well as over the dark)
+            for d, col, w_, al in ((0.8, (0.08, 0.06, 0.05), 4.9, 0.45), (0, SILVER, 3.9, 1.05)):
+                pen = Nib(w_, col, 'ink', dry=0.16 if al > 1 else 0, thin=0.28, hairs=9, soft=1.2 if al > 1 else 9, pool=0)
+                autograph(S, SHIRO, w * 0.36 + d, h - 27 + d, 0.70, pen, s, seed=5, tilt=-0.09, slant=0.18, unit=26, lean=0.2, w=s, alpha=al)
         return written(a, 1, draw)
     return framed(f, 200, 150, 6, 5, PX, wood='#2e1c10', seed=17, edge=1.4)
 
@@ -554,22 +489,19 @@ def instant(work, w=92, h=110, pw=80, ph=74):
     a[y0:y0 + ph * PX, x0 - 1:x0] *= 0.86
 
     def draw(S, s):
-        H, pen = Scribe(23, slant=0.10, rise=0.07, haste=0.6, join=0.2), Nib(0.75 * s, BALL, 'dye', thin=0.2, dry=0.1, hairs=5, soft=0.9)
-        H.write(S, '好吃到想哭！', 13 * s, 92 * s, 11.5 * s, pen, drift=0.05)
-        H.write(S, '小雨 2026.6.12', 38 * s, 104 * s, 6.4 * s, pen, drift=0.05)
+        pen, k = Nib(0.95 * s, BALL, 'dye', thin=0.26, dry=0.06, hairs=5, soft=0.9), dict(down=False, rise=0.05, loose=0.008, wide=0.98)
+        line(S, '好吃到想哭！', 14.5 * s, 91.5 * s, 11.4 * s, pen, seed=23, gap=1.07, slant=0.05, drift=0.03, **k)
+        line(S, '小雨', 67 * s, 102.6 * s, 8.6 * s, pen, seed=24, gap=1.04, slant=0.08, **k)
     return written(a, PX, draw)
 
 
-def small(work, name, w, h, date=None, **k):
-    a = film(read(os.path.join(work, 'raw_%s.png' % name), w, h), len(name) * 7, **k)
-    if date:
-        date_back(a, date, w * 0.965, h * 0.94, h * 0.085)
-    return a
+def small(work, name, w, h, **k):
+    return film(read(os.path.join(work, 'raw_%s.png' % name), w, h), len(name) * 7, **k)
 
 
 # where each goes on the sheet (pixels): decor/wallPics.ts's WALL_PICS says the same
 SHEET = (1024, 1072)
-AT = {'round': (0, 0), 'wood': (364, 0), 'gold': (748, 0), 'polaroid': (364, 244), 'outingJa': (552, 244), 'shikishi': (552, 337), 'tanzaku': (0, 364), 'openingJa': (116, 364), 'opening': (116, 468),
+AT = {'round': (0, 0), 'wood': (364, 0), 'gold': (748, 0), 'polaroid': (364, 244), 'outingJa': (552, 244), 'shikishi': (552, 337), 'tanzaku': (0, 364), 'openingJa': (116, 364), 'bigOpeningJa': (864, 836), 'opening': (116, 468),
       'celebrity': (116, 772), 'black': (520, 831)}
 # the opening's words, on its picture (x, y, w, h)
 OPENING_WORDS = (28, 28, 204, 42)
@@ -607,6 +539,7 @@ def main(project, work, fresh):
     # (the four photographs on the cork board: blender/wallnotes.py prints them, on their own cards)
     full, ja, at = outing_picture(work)
     pics['outingJa'] = ja
+    first, pics['bigOpeningJa'], there = big_opening(work)
     sheet = np.full((SHEET[1], SHEET[0], 3), 0.5, np.float32)
     used = np.zeros(sheet.shape[:2], bool)
     for name, p in pics.items():
@@ -616,9 +549,10 @@ def main(project, work, fresh):
         used[y:y + h, x:x + w] = True
         sheet[y:y + h, x:x + w] = p
         print("  %s: [%d, %d, %d, %d]," % (name, x, y, w, h))
-    print('  // the outing\'s board in Japanese goes on it at', at, 'the opening\'s words at', OPENING_WORDS)
+    print('  // the outing\'s board in Japanese goes on it at', at, 'the opening\'s words at', OPENING_WORDS, 'the big one\'s at', there)
     save_webp(os.path.join(out, 'pieces.webp'), sheet, 90)
     save_webp(os.path.join(out, 'outing.webp'), full, 90)
+    save_webp(os.path.join(out, 'opening.webp'), first, 90)
 
 
 if __name__ == '__main__':

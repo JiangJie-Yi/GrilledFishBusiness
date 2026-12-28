@@ -21,6 +21,8 @@ import { GAS_TAP_KEY } from '@/shops/grill/kitchen/gasState'
 import { ROOM_KEY } from '@/shops/grill/rooms/dorm/roomState'
 import { RICE_KEY } from '@/game/kitchen/riceBin'
 import { ORDERS_KEY } from '@/shops/grill/stock/onOrder'
+import { MARKET_KEY } from '@/shops/grill/stock/marketNow'
+import { specialByKey, SPECIAL_SAVE } from '@/shops/grill/stock/specialNow'
 import { startingSupplies } from '@/game/stock/supplies'
 import { useRef, useEffect, useCallback } from 'react'
 import { BOSS_FX } from '@/shops/grill/staff/Boss'
@@ -92,6 +94,9 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       localStorage.removeItem(RICE_KEY)
       // (and what was ordered and still on its way, how fast each good went (item 1977))
       localStorage.removeItem(ORDERS_KEY)
+      // (and the owner's rides to the market, the rare fish, his most spirit and his book of fish rubbings (item 2032))
+      localStorage.removeItem(MARKET_KEY)
+      localStorage.removeItem(SPECIAL_SAVE)
       // (and this tab's kept progress, from a lost 3D view: never brought back over the fresh start)
       sessionStorage.removeItem(RESUME_KEY)
     } catch {
@@ -314,7 +319,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
   const orderEntryRef = useRef(orderEntry)
   orderEntryRef.current = orderEntry
   const onOrderEntry = useCallback((key: string, guest: number, reuse?: Record<string, number>, atTill?: boolean, warm?: Record<string, number>) => {
-    const e = Object.values(menuByRef.current).flat().find((x) => x.key === key)
+    // (item 2032: or the day's special, not one of the menu's own)
+    const e = Object.values(menuByRef.current).flat().find((x) => x.key === key) ?? specialByKey(key, DISHES[0].id)
     return !!e && orderEntryRef.current(e, guest, reuse, atTill, warm)
   }, [menuByRef])
   // (in development, a dish on the menu ordered for a customer by its key, as Roasting's customers order: its parts out of stock, billed)

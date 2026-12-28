@@ -1,0 +1,103 @@
+/* ---- (item 2032) the owner's rides to the market and the rare fish (shops/grill/stock/MarketCards, IceBoxCard): small cards at the side of the shop, nothing veiled: the picture he sends of
+   the stalls, each good with its hand-written price ticket stuck up behind it; the scooter's; the ice box and the three things to be done with what's in it; the book of fish rubbings ---- */
+.mkt-card {
+  position: fixed; right: 20px; top: 50%; z-index: 45; width: 330px; max-height: calc(100vh - 40px); overflow: auto; box-sizing: border-box; translate: 0 -50%;
+  background: #fbf6ea; border: 3px solid #5a3d28; border-radius: 10px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); color: #2a1a10; font: 14px/1.3 var(--brush); white-space: nowrap;
+  animation: mkt-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+@keyframes mkt-in { from { opacity: 0; transform: translateX(26px); } }
+.mkt-card > header { display: flex; align-items: center; gap: 10px; padding: 5px 8px 5px 13px; background: var(--wood-bar); box-shadow: var(--wood-bar-lip); color: #f6e8cc; font-size: 16px; }
+.mkt-card > header > b { margin-right: auto; }
+.mkt-card button { font: inherit; color: inherit; cursor: pointer; }
+.mkt-card button:disabled { cursor: default; }
+.mkt-card button:focus-visible { outline: 2px solid var(--hanko); outline-offset: 2px; }
+.mkt-card small { font-size: 12px; color: var(--ink-soft); }
+.mkt-card .food-art { display: block; border-radius: 7px; background: var(--band-bg, #d9e6e6) center / cover; }
+/* (how long he'll wait for an answer) */
+.mkt-time { display: block; height: 4px; background: rgb(90 61 40 / 0.18); }
+.mkt-time s { display: block; height: 100%; background: #d08a1c; transition: width 1s linear; }
+/* (a price ticket: cream card, the figure in red marker, a little crooked as it's stuck up) */
+.mkt-price { display: grid; justify-items: center; padding: 3px 8px 2px; background: #fff6cf; border: 1.5px solid #d9b85a; box-shadow: 0 1px 2px rgb(60 40 20 / 0.28); line-height: 1.15; }
+.mkt-price b { color: #c4261b; font-size: 17px; font-variant-numeric: tabular-nums; }
+.mkt-price em { color: #2f6b45; font-size: 12px; font-style: normal; font-weight: 700; }
+.mkt-photo ul { list-style: none; margin: 0; padding: 8px 10px 4px; display: grid; gap: 7px; }
+.mkt-photo li { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto 80px; align-items: center; gap: 8px; }
+.mkt-photo li .food-art { width: 62px; height: 40px; }
+.mkt-photo li:nth-child(odd) .mkt-price { rotate: -1.6deg; }
+.mkt-photo li:nth-child(even) .mkt-price { rotate: 1.2deg; }
+.mkt-photo li:not(.is-on) .mkt-step b { opacity: 0.45; }
+.mkt-what { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.mkt-what b { font-size: 15px; }
+.mkt-step { display: flex; align-items: center; justify-content: space-between; }
+.mkt-step b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.mkt-step b small { font-weight: 400; }
+.mkt-step button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1.5px solid #8a5a2b; border-radius: 50%; background: #fffaf0; }
+.mkt-step button:not(:disabled):hover { background: #8a5a2b; color: #fffaf0; }
+.mkt-step button:disabled { opacity: 0.3; }
+/* (the rare one, on top, framed in red as the ticket on a day's special is) */
+.mkt-rare { position: relative; display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: calc(100% - 20px); margin: 10px 10px 2px; padding: 7px 8px 7px 7px; text-align: left;
+  border: 2px solid #c23b2a; border-radius: 9px; background: #fffaf0; }
+.mkt-rare .food-art { width: 92px; height: 58px; }
+.mkt-rare .mkt-price small { display: inline-flex; align-items: center; gap: 3px; }
+.mkt-rare.is-on { background: #fdeede; box-shadow: inset 0 0 0 2px rgb(194 59 42 / 0.35); }
+.mkt-rare.is-on .mkt-price small { color: #c23b2a; font-weight: 700; }
+.mkt-rare:disabled { filter: grayscale(0.7); opacity: 0.75; }
+.mkt-stamp { position: absolute; left: -7px; top: -9px; z-index: 1; padding: 1px 7px; border-radius: 4px; background: #c23b2a; color: #fff6e6; font-weight: 700; font-size: 12px; rotate: -7deg; box-shadow: 0 1px 2px rgb(0 0 0 / 0.3); }
+.mkt-sum { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: baseline; gap: 7px; margin: 4px 12px 0; padding-top: 6px; border-top: 1px dashed rgb(90 61 40 / 0.35); }
+.mkt-sum i { align-self: center; height: 6px; border-radius: 3px; background: rgb(90 61 40 / 0.16); overflow: hidden; }
+.mkt-sum i s { display: block; height: 100%; background: #6b9a4a; transition: width 0.2s; }
+.mkt-sum .money { font-size: 17px; color: #c4261b; }
+.mkt-card > footer { display: flex; align-items: center; gap: 7px; padding: 8px 10px 10px; }
+.mkt-photo footer button, .mkt-go { flex: 1; min-width: 0; padding: 6px 8px; border: 1.5px solid #8a5a2b; border-radius: 7px; background: #fffaf0; font-weight: 700; }
+.mkt-photo footer button:not(:disabled):hover { background: #f4e3c4; }
+.mkt-photo footer button:disabled { opacity: 0.45; }
+:is(.mkt-photo footer button.is-main, .mkt-go) { background: #b8392b; border-color: #7d2419; color: #fff6e6; }
+:is(.mkt-photo footer button.is-main, .mkt-go):not(:disabled):hover { background: #cf4635; }
+/* ---- the scooter's */
+.mkt-scooter { width: 250px; }
+.mkt-go { display: block; width: calc(100% - 24px); margin: 12px 12px 0; padding: 9px; font-size: 16px; }
+.mkt-go:disabled { background: #b9ab98; border-color: #8d806f; }
+.mkt-scooter p { margin: 7px 12px 9px; color: var(--ink-soft); font-size: 13px; white-space: normal; text-wrap: balance; }
+.mkt-book { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1.5px solid #c9a978; border-radius: 7px; background: #fffaf0; font-weight: 700; }
+.mkt-book:hover { background: #f4e3c4; }
+.mkt-book b { font-variant-numeric: tabular-nums; }
+.mkt-scooter .mkt-book { margin: 0 12px 12px; }
+/* ---- the ice box: the fish on its ice, the three uses under it */
+.mkt-box { width: 432px; }
+.mkt-ice { position: relative; display: grid; grid-template-columns: 158px minmax(0, 1fr); align-items: center; gap: 14px; margin: 12px 12px 0; padding: 10px 12px;
+  border: 5px solid #f7f7f3; border-radius: 12px; outline: 1.5px solid #b8bdb9;
+  background: radial-gradient(circle at 12% 22%, #fff 0 9px, transparent 10px), radial-gradient(circle at 38% 78%, #fff 0 11px, transparent 12px), radial-gradient(circle at 71% 18%, #fff 0 8px, transparent 9px),
+    radial-gradient(circle at 88% 70%, #fff 0 12px, transparent 13px), radial-gradient(circle at 55% 45%, #f2fafc 0 14px, transparent 15px), #cfe4ea; }
+.mkt-ice p { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; min-width: 0; }
+.mkt-ice p b { font-size: 19px; }
+.mkt-ice p small { white-space: normal; line-height: 1.35; color: #4b4037; }
+.mkt-ice .mkt-stamp { left: auto; right: -9px; top: -12px; rotate: 6deg; }
+.mkt-fish { cursor: grab; touch-action: none; }
+.mkt-fish .food-art { width: 158px; height: 88px; background: none; filter: drop-shadow(0 3px 3px rgb(30 60 70 / 0.35)); pointer-events: none; }
+.mkt-fish.is-held { position: relative; z-index: 5; cursor: grabbing; pointer-events: none; }
+.mkt-uses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 12px 0; }
+.mkt-uses button { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 2px; min-width: 0; padding: 8px 5px 6px; border: 2px solid #c9a978; border-radius: 9px; background: #fffaf0; transition: translate 0.12s, background 0.12s; }
+.mkt-uses button b { width: 100%; font-size: 16px; text-align: center; }
+.mkt-uses button span { width: 100%; font-size: 12px; text-align: center; color: #4b4037; }
+.mkt-uses button small { display: inline-flex; align-items: center; gap: 3px; }
+.mkt-uses button svg { color: #8a5a2b; }
+.mkt-uses .is-special { border-color: #c23b2a; }
+.mkt-uses .is-special svg { color: #c23b2a; }
+.mkt-uses button:not(:disabled, .is-on):hover, .mkt-uses .is-over { translate: 0 -2px; background: #f9e8c8; }
+.mkt-uses .is-on { background: #f3dfb8; border-color: #8a5a2b; }
+.mkt-uses .is-on small { color: #b8392b; font-weight: 700; }
+.mkt-uses button:disabled:not(.is-on) { opacity: 0.5; }
+.mkt-box > footer { justify-content: space-between; }
+.mkt-empty { margin: 16px 14px; text-align: center; color: var(--ink-soft); }
+/* ---- the book of fish rubbings: washi, each fish printed in ink off itself, its season under one not met yet */
+.mkt-prints { width: 508px; background: #f7f1e0; }
+.mkt-prints ol { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin: 0; padding: 11px 12px 4px; }
+.mkt-prints li { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 1px; min-width: 0; padding: 6px 5px 5px; border: 1px solid #ddcfae; border-radius: 4px; background: #fffdf4; box-shadow: 0 1px 2px rgb(80 60 30 / 0.16); }
+.mkt-prints li .food-art { width: 100%; height: 56px; background: none; filter: brightness(0) opacity(0.1); }
+.mkt-prints li.is-had .food-art { filter: grayscale(1) contrast(2.1) brightness(0.82); mix-blend-mode: multiply; }
+.mkt-prints li b { width: 100%; text-align: center; font-size: 15px; }
+.mkt-prints li:not(.is-had) b { color: #b7a98c; }
+.mkt-prints li span { width: 100%; text-align: center; font-size: 12px; color: #4b4037; font-variant-numeric: tabular-nums; }
+.mkt-prints li small { min-height: 16px; color: #b8392b; font-weight: 700; }
+.mkt-prints > p { margin: 5px 14px 11px; text-align: center; color: var(--ink-soft); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .mkt-card { animation: none; } }

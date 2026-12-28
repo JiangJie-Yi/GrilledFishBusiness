@@ -212,7 +212,7 @@ type Cut = { at: THREE.Vector3; r: number; a: THREE.Vector3 | null }
  * is cut (a fish's head; a lobster's shell). (item 2024) `so`, what's gone after each mouthful and where, if that isn't each one's hollow on top of those before it */
 type Whole = { box: THREE.Box3; cuts: Cut[]; tops: THREE.Vector3[]; lumps: THREE.BufferGeometry[]; left: Cut[]; so?: { box: THREE.Box3; cuts: Cut[] }[] }
 const WHOLES = new WeakMap<THREE.BufferGeometry, Map<string, Whole>>()
-const FISH = new Set(['Aji', 'ExtraFish', 'Hokke', 'Mackerel', 'Nodoguro', 'Saury', 'Kinki'])
+const FISH = new Set(['Aji', 'ExtraFish', 'Hokke', 'Mackerel', 'Nodoguro', 'Saury', 'Kinki', 'Threadfin', 'Tachiuo', 'Sakuradai', 'Amadai', 'Kue'])
 /** (item 2024) what leaves bones, a fish or the two ayu on their skewers; and what leaves its shell, empty, only as the last of it goes */
 const BONY = new Set([...FISH, 'OdoriAyu']), SHELLS = SHELLED
 

@@ -1,4 +1,5 @@
 import type * as THREE from 'three'
+import { newFigureReach } from '@/scene/people/bodyReach'
 import { addSleeves, SLEEVE_ARM } from '@/scene/people/sleeves'
 
 /*
@@ -19,3 +20,7 @@ export const ARM_PARTS = ['BossUpperL', 'BossUpperR', 'BossUpperLCuff', 'BossUpp
 export function addArmParts(at: THREE.Object3D, body: number[]) {
   addSleeves(at, body, { name: (s) => `BossUpper${s}`, hand: (s) => `BossHand${s}` })
 }
+
+/** (item 2012) for one of his figures' body to go after its hands, his arms as short as they are (scene/people/bodyReach): `body` the group his model's in */
+export const shortArms = (body: THREE.Object3D) =>
+  newFigureReach(body, [body.getObjectByName('BossHandL'), body.getObjectByName('BossHandR')], [body.getObjectByName('BossUpperL'), body.getObjectByName('BossUpperR')])

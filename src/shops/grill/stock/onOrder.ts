@@ -27,6 +27,8 @@ import { minutesNow, onClock } from '@/ui/kit/clockStore'
 import { keptText } from '@/ui/kit/saveStore'
 import { DRINK_BACK, DRINKS, SUPPLIES } from '@/shops/grill/bar'
 import { RICE_BIN, sacksIn, sacksSewn } from '@/shops/grill/kitchen/riceStore'
+import { withPicks } from '@/game/stock/marketStalls'
+import { bringing } from './specialNow'
 
 /** where they're kept (a key of its own: a game from before it has nothing on its way) */
 export const ORDERS_KEY = 'jgs-deliveries-1'
@@ -73,8 +75,11 @@ export function useStages() {
     return o.id === at || boxesDown(o) > 0 ? 'door' : s === 'door' ? 'soon' : s
   }
 }
-/** a stock with what's coming in it: what more to order goes by it, and what there's room for */
-export const withOrders = (stock: Goods) => (ON_ORDER.orders.list.length ? withComing(stock, ON_ORDER.orders) : (stock as Record<string, number>))
+/** a stock with what's coming in it (item 2032: and what the owner's bringing from the market): what more to order goes by it, and what there's room for */
+export function withOrders(stock: Goods): Record<string, number> {
+  const s = ON_ORDER.orders.list.length ? withComing(stock, ON_ORDER.orders) : (stock as Record<string, number>), his = bringing()
+  return his ? withPicks(s, his) : s
+}
 /** whether any food's on its way (the shop waits for it rather than shutting for want of it) */
 export const foodComing = () => ON_ORDER.orders.list.some((o) => o.van === 'food' && toCome(o))
 /** the soonest any food is at the door (absolute minutes; null: none's coming) */

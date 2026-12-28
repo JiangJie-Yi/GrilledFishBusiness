@@ -5,6 +5,9 @@
 // out of it and into a yukata on the mat, out again; then to bed. Those off today have theirs of an evening, the bath to themselves.
 // Pure rules on the clock's minutes (one a second at the game's ×1): the turns, and where one is in theirs; shops/grill's DormRoom draws
 // them, its Boss walks the owner up to it and down again.
+import type { Motion } from './acting'
+import { CREW_MOTIONS } from './crewMotions'
+import { leafAlone } from '@/game/world/doorHands'
 import { CLIMB_S, SETTLE_S, SLEEP_TO, WALK_MPS } from './dormLife'
 
 /** a turn in the bathroom: from setting off for it to its door shut behind them on the way out (the clock's minutes) */
@@ -69,12 +72,12 @@ export function offBath(day: number, minute: number, k: number, out: BathSlot = 
 export const BATH_BEAT = {
   /** up off their cushion */
   rise: 0.5,
-  /** the bathroom's door slid open as they stand before it (and from inside, on the way out) */
-  open: 0.5,
+  /** the bathroom's door slid open as they stand before it (and from inside, on the way out): item 2026, their hand out to it, on its pull, and it drawn along by that (0.5 once, and nobody's on it) */
+  open: 1.3,
   /** through it, up its step onto the changing room's boards and on to the mat before the bath (and back the other way) */
   in: 1.2,
   /** slid shut behind them */
-  shut: 0.5,
+  shut: 1.3,
   /** out of their clothes on the mat, their back to the door; then into the tub */
   strip: 1.5,
   /** out of the tub onto the mat again, dried and into the yukata */
@@ -129,17 +132,28 @@ export function bathBeat(t: number, len: number, way: BathWay, out: BathNow = ne
     const back = Math.max(0.01, way.back) / WALK_MPS
     if (s < back) return put(out, 'back', s / back)
     s -= back
-    if (s < CLIMB_S) return put(out, 'down', s / CLIMB_S)
+    if (s < CLIMB_S - 1e-6) return put(out, 'down', s / CLIMB_S)
   }
   return put(out, 'done', 1)
 }
-const ease = (k: number) => k * k * (3 - 2 * k)
-/** how far open the bathroom's door is (0 shut .. 1 open) as one is at this beat */
-export function bathDoor(b: BathNow): number {
-  if (b.phase === 'open' || b.phase === 'reopen') return ease(b.k)
+/** (item 2026) at the bathroom's door at this beat: whether they're opening it or shutting it, and how far on they are in the motion of it (0..1, and on past its end, `ROLLED`, as the leaf let go of
+ * rolls on home); null: they're not at it */
+const ROLLED = 1.25
+const AT_IT = { does: 'open' as 'open' | 'shut', t: 0 }
+export function atBathDoor(b: BathNow): Readonly<typeof AT_IT> | null {
+  const open = b.phase === 'open' || b.phase === 'reopen'
+  if (!open && b.phase !== 'shut' && b.phase !== 'reshut') return null
+  AT_IT.does = open ? 'open' : 'shut'; AT_IT.t = b.k * ROLLED
+  return AT_IT
+}
+/** how far open the bathroom's door is (0 shut .. 1 open) as one is at this beat: as their hand has it, and let go of, rolled on to its end by the end of the beat (`open`, `shut`: the motions as they
+ * are now) */
+export function bathDoor(b: BathNow, open: Motion = CREW_MOTIONS.slideOpen, shut: Motion = CREW_MOTIONS.slideShut): number {
   if (b.phase === 'in' || b.phase === 'out') return 1
-  if (b.phase === 'shut' || b.phase === 'reshut') return 1 - ease(b.k)
-  return 0
+  const at = atBathDoor(b)
+  if (!at) return 0
+  const k = leafAlone(at.does === 'open' ? open : shut, at.t, at.does), home = Math.max(0, (b.k - 0.92) / 0.08)
+  return k + ((at.does === 'open' ? 1 : 0) - k) * home
 }
 /** whether they're in the bathroom, its door shut on them (none may open it on them) */
 export const behindDoor = (b: BathNow) => b.phase === 'strip' || b.phase === 'soak' || b.phase === 'dress'

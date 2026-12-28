@@ -5,6 +5,7 @@
 // collar at the top, the legs along the foot). game/rainGear says who has what and the beats of it; FolkFigure and GuestBar3D draw them.
 import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
+import type { MotionId } from '@/data/motions'
 import { COAT_COLOURS, UMB_COLOURS, VINYL, type CoatPose, type HoodAt, type UmbPose } from '@/game/guests/rainGear'
 import type { HoodFit } from '@/game/guests/hoodFit'
 import type { EavePose } from './eavePose'
@@ -100,7 +101,14 @@ export type GearAt = { umb: number; pose: UmbPose; standAt: THREE.Vector3 | null
   shoe?: { at: THREE.Vector3; k: number; left?: boolean; face?: { at: THREE.Vector3; out: THREE.Vector3; on: boolean; ends?: [THREE.Vector3, THREE.Vector3]; endsOn?: boolean } }
   /** (item 1146) the genkan door's pull in a hand (the world's: its face toward them), how far that hand's out to it (0..1), and whether it's
    * their left (coming in, the pull's on their left; going out, the right) */
-  door?: { at: THREE.Vector3; k: number; left: boolean }
+  door?: { at: THREE.Vector3; k: number; left: boolean
+    /** (item 2026) and what their body does with it (data/motions' slideOpen, slideShut: how far on, 0..1), mirrored for their left hand */
+    act?: { id: 'slideOpen' | 'slideShut'; t: number } | null
+    /** (and the way into its leaf from where they are: the world's, flat, length 1) */
+    into?: THREE.Vector3 | null }
+  /** (item 2026) what their body does at a moment of their visit (data/motions' shoes, sitDown, standUp, fridge, pay), how far on in it (0..1), told each frame by whoever moves them (`at`,
+   * the page's clock: not heard of a while, let go of) */
+  act?: { id: MotionId; t: number; at: number } | null
   /** (item 1931) at a drinks fridge (game/guests/fridgeHands), told by whoever stands them there */
   fetch?: FetchAt
   /** (item 1686) the way a typhoon's wind blows (the world's, level, unit), for an umbrella it's pulling at (UmbPose's pull) */

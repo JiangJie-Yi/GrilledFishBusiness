@@ -109,6 +109,7 @@ import { CAT_BOX } from './catBox'
 // (item 1851: its back's joint, each coat's way of going, over on its back, a stretch: guestbar/catMoves)
 import { BACK, MANNER, SPINE, STRETCH_S, backWalk, overPose, overTurn, splitSpine, squint, stretchPose, type Manner, type Rubbed } from './catMoves'
 import { boxPat, boxScratch, boxThump } from '@/shops/grill/sounds/cardboardSound'
+import { alongScooter } from './scooterNow'
 import { VAN_NOW, alongVan } from './vanNow'
 
 export const CAT_URL = import.meta.env.BASE_URL + 'models/strayCat.glb'
@@ -3378,7 +3379,9 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, home, grou
       people.current.push({ x: tmp.v.x, z: tmp.v.z })
     }
     const k = inYard.current ? -1 : 1
-    alongVan((x, z) => people.current.push({ x: k * x, z: k * z }))
+    const seen = (x: number, z: number) => { people.current.push({ x: k * x, z: k * z }) }
+    alongVan(seen)
+    alongScooter(seen)
   }
   useFrame((three, dt0) => {
     const dt = tick(Math.min(dt0, 0.1))

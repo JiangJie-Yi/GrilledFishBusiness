@@ -22,6 +22,7 @@ import type { BoardPart } from '@/app/domains/board'
 import { Glyph } from '@/ui/art/GameIcons'
 import { dayPrice, marketDay } from '@/game/money/market'
 import { useClock } from '@/ui/kit/clockStore'
+import { useSpecial } from '@/shops/grill/stock/specialNow'
 import { money } from '@/data/currency'
 
 export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsPart, guestsPart, ownerTillPart, chefPart, devicePart, stagePart, boardPart }: { chatCore: ChatCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; panelsPart: PanelsPart; guestsPart: GuestsPart; ownerTillPart: OwnerTillPart; chefPart: ChefPart; devicePart: DevicePart; stagePart: StagePart; boardPart: BoardPart }) {
@@ -38,6 +39,8 @@ export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsP
   const { phone } = devicePart
   const { entryStockNow, restockCostNow } = stagePart
   const { menuBoard, menuCost, menuEv, menuLayout } = boardPart
+  // (item 2032: the day's special, first on the open board)
+  const special = useSpecial((s) => s.kept.up)
   // (item 1737: the stock's cards priced at the day's market (game/money/market), against the usual (costOf); the page drawn again for it only as
   // the business day turns)
   const day = useClock(marketDay)
@@ -80,7 +83,7 @@ export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsP
       <div className="menu-backing" aria-hidden="true" />
       {/* (the cash and the restocks' costs only for buying in, researching: the open board doesn't show them, nor drawn again as they change) */}
       <Suspense fallback={null}><MenuM key={dish.id + (hand ? '' : '-menu')} dish={menuBoard} research={hand} open={ai}
-        layoutLike={menuLayout}
+        layoutLike={menuLayout} special={hand ? null : special}
         cash={hand ? budget : undefined} unitCost={menuCost} days={days}
         onBuy={!hand ? undefined : menuEv.onBuy} onRestock={!hand ? undefined : menuEv.onRestock} onClose={hand ? menuEv.onClose : undefined}
         restockCost={hand ? restockCostNow : undefined}

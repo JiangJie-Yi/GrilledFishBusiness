@@ -32,6 +32,8 @@ export const frozenRate = (temp: number) => Math.pow(2, (temp + 20) / 5)
 /** freshness after `mins` game-minutes kept where this food is kept (the frozen in a freezer at `temp`); down to nothing, spoiled */
 export const ageFresh = (id: string, fresh: number, mins: number, temp = -20) => Math.max(0, fresh - paceOf(id, temp) * mins)
 
+/** (item 2032) how fresh what's so many days fresher than the vans' comes in: over 100, down to it as they'd be the day after */
+export const fresherBy = (id: string, days: number) => 100 + STALE_PER_MIN[storageOf(id)] * AGE_PER_GAME_MIN * 1440 * days
 /** how long food fresh in (100) keeps fit to eat where it's kept (the frozen in a freezer at `temp`), in the game's hours */
 export const keepsFor = (id: string, temp = -20) => (100 - INEDIBLE) / (paceOf(id, temp) * AGE_PER_GAME_MIN) / 60
 
