@@ -74,8 +74,8 @@ feature('上桌的份量：豐富、飽滿，從火上到客人面前一樣大�
   })
 
   scenario('擺盤用的大小與輪廓，就是模型的', ({ given, then, and }) => {
-    given('菜單上每一樣烤的東西', (w) => { w.shapes = shapesOf(MODEL, Object.keys(ROAST.times), ROAST.loose) })
-    then('菜單上每一樣上盤的烤物，表上都有', () => { expect(GRILLED).toHaveLength(38); for (const id of GRILLED) expect(SERVED_SHAPES[id], id).toBeDefined() })
+    given('菜單上每一樣烤的東西', (w) => { w.shapes = shapesOf(MODEL, Object.keys(ROAST.times), ROAST.loose, ROAST.asOne) })
+    then('菜單上每一樣上盤的烤物，表上都有', () => { expect(GRILLED).toHaveLength(43); for (const id of GRILLED) expect(SERVED_SHAPES[id], id).toBeDefined() })
     and('跟模型量出來的一模一樣（換了模型要重跑 scripts/served-shapes.mjs）', (w) => { for (const id of Object.keys(w.shapes)) expect(SERVED_SHAPES[id], id).toEqual(w.shapes[id]) })
   })
 

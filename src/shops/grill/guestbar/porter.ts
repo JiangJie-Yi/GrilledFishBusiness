@@ -153,7 +153,7 @@ function iNow(T: PortTrip) {
 function go(T: PortTrip, w: Way, aim: PortTrip['aim'], to: THREE.Vector3, i: number) {
   const { out, ks } = along(w, T.i, i), inward = T.i < i, holds: Hold[] = [], door = ks.includes(w.door) && ks.includes(w.far)
   // (the owner, setting out from in there: by the counter's end first, while there's no room out there for him, or somebody's on their way in; where he is, on his way out from in there already: they go in by there for him)
-  const out0 = !inward && door && !ks.includes(w.cut), crossed = out0 && (staysIn(T) || comersIn(DOOR.scene!.frame) || !stepMine(T.id, true)), waits = crossed || (out0 && DOOR_ASK.comes()), inside = T.did.has('in'), aside = crossed && !inside, late = aside && another(T, comesNext), n = (k: number) => ks.indexOf(k) + (aside ? 2 : 1)
+  const out0 = !inward && door && !ks.includes(w.cut), crossed = out0 && (staysIn(T) || comersIn(DOOR.scene!.frame) || !stepMine(T.id, true)), waits = crossed || (out0 && DOOR_ASK.comes()), inside = T.did.has('in'), aside = (crossed || (waits && byGate(T.who))) && !inside, late = aside && another(T, comesNext), n = (k: number) => ks.indexOf(k) + (aside ? 2 : 1)
   T.ks = [T.i, ...(aside ? [LET_BY.i] : []), ...ks, i]
   if (aside) out.unshift(late ? new THREE.Vector3(GATE_MOUTH.x, 0, GATE_MOUTH.z) : new THREE.Vector3(LET_BY.x, 0, LET_BY.z))
   if (waits) { holds.push(holdAt(aside ? 1 : 0, WAITS.out, (t) => staysIn(T) || (late && another(T, nextIn)) || comersIn(DOOR.scene!.frame) || customersFirst(true, t) || !stepMine(T.id, true))) }
@@ -208,14 +208,16 @@ function another(T: PortTrip, is: (o: PortTrip) => boolean) {
   for (const o of TRIPS.values()) if (o !== T && is(o)) return true
   return false
 }
-/** `who` of those out of the kitchen is on his way out past the bar's gate to it */
-export const comesOutBy = (who: Porter, now: number) => { DOOR.comingAt = now; DOOR.comingBy = who }
+/** `who` of those out of the kitchen is on his way out past the bar's gate to it: his turn at the front door too, the next of the customers up from the street after him */
+export const comesOutBy = (who: Porter, now: number) => { DOOR.comingAt = now; DOOR.comingBy = who; VAN_NOW.turnAt = now }
 /** (one of them walking between the counter's end and the stacks, out or in; stood out there with his arms full yet, he sees who's in the door before he sets off) */
 const byThere = (o: PortTrip) => o.phase === 'walk' && o.at.z > INSIDE_Z - 0.4 && o.at.z < 4.9 && !(o.aim === 'store' && o.walk!.d < 0.02)
-/** `who`, that near coming out: whether there's room for him past the bar's gate just now, none of the others on his way by there, out or in, or coming out at it himself */
+/** `who`, that near coming out: whether there's room for him past the bar's gate just now, none of the others on his way by there, out or in, or coming out at it himself; nor (item 2029) a customer
+ * on their way in: past there's their way too, and out there he'd stand in it as he let them in first */
 export function roomOut(now: number, who: Porter): boolean {
   if (DOOR.comingBy !== who && now - DOOR.comingAt < 300) return false
   for (const o of TRIPS.values()) if (o.who !== who && byThere(o)) return false
+  if (customersFirst(true, 0)) return false
   comesOutBy(who, now)
   return true
 }

@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { CHEF_TALK } from '@/data/chefTalk'
 import type { Lang } from '@/data/i18n'
 import type { Dish } from '@/data/menu'
 import { findItem, MENU_MAX, MENU_MIN, partName, recipeKey, signature,
-  type Entry, type Part, type Seasoning } from '@/data/recipes'
+  houseLeft, type Entry, type Part, type Seasoning } from '@/data/recipes'
 import { menuKindName, menuMix, offMenu } from '@/game/kitchen/menuMix'
 import { Glyph } from '@/ui/art/GameIcons'
+import { BOOK_AT, bookAsked, bookAskedAt, onOfficeFocus, type BookView } from '@/ui/kit/officeFocus'
 import { panelSound } from '@/ui/kit/uiSound'
 import { sectionRank } from '@/data/kitchenDishes'
 import type { Notes, Talk, Try } from '@/game/types'
@@ -120,7 +121,10 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
   const recipes = recipesOf(dish, notes, partCost), off = offMenu(recipes, entries).length
   // one thing at a time: the menu, what's not on it, or the second chef (to begin with, him, once there's one and nothing's been tried; nothing on the menu
   // yet, the dishes there are to put on it)
-  const [view, setView] = useState<'menu' | 'off' | 'chef'>(() => (chef && !Object.keys(notes).length ? 'chef' : !entries.length && off ? 'off' : 'menu'))
+  // (item 2024: or the one asked for as the office was opened, or since (ui/kit/officeFocus))
+  const askedAt = useSyncExternalStore(onOfficeFocus, bookAskedAt)
+  const [at, setAt] = useState<{ view: BookView; of: number }>(() => ({ view: bookAsked() ?? (chef && !Object.keys(notes).length ? 'chef' : !entries.length && off ? 'off' : 'menu'), of: askedAt }))
+  const view = askedAt > at.of ? BOOK_AT.view : at.view, setView = (v: BookView) => setAt({ view: v, of: askedAt })
   const T = CHEF_TALK[lang]
   const [hello] = useState(() => T.hello())
   const log = useRef<HTMLOListElement>(null)
@@ -237,7 +241,8 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
                   </form>
                   {/* (things often said, one tap away; the cooking uses up the food) */}
                   <div className="nb-chef-acts">
-                    {T.chips.map((c) => <button key={c} type="button" onClick={() => send(c)}><Glyph id="chat" size={12} className="is-lead" />{c}</button>)}
+                    {/* (item 2024: and while any of the house's new dishes hasn't been tried, that first) */}
+                    {[...(houseLeft(notes).length ? [T.newChip] : []), ...T.chips].map((c) => <button key={c} type="button" onClick={() => send(c)}><Glyph id="chat" size={12} className="is-lead" />{c}</button>)}
                   </div>
                 </>
               ) : (

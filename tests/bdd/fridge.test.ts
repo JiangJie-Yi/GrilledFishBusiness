@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { DISHES } from '@/data/menu'
 import { storageOf } from '@/data/storage'
-import { PAR, averageOrder, eachOrder, goodsOf, inPacks, keepsDry, packOf, topUpOrder, type Stock, parOf } from '@/game/money/economy'
+import { PAR, averageOrder, eachOrder, goodsOf, inPacks, keepsDry, packOf, plainGoods, topUpOrder, type Stock, parOf } from '@/game/money/economy'
 
 const grill = DISHES.find((d) => d.id === 'grilledfish')!
 
@@ -24,7 +24,8 @@ feature('食材櫃分冷凍、冷藏、常溫', () => {
 feature('三個補貨鍵', () => {
   scenario('補到平均：低於平均的拉到平均，其他不動', ({ given, when, then, and }) => {
     given('有的食材很多，有的很少', (w) => {
-      const goods = goodsOf(grill)
+      // (item 2024: the lobster and the kinki aren't bought with the rest)
+      const goods = plainGoods(grill)
       w.stock = Object.fromEntries(goods.map((g, i) => [g.id, i % 2 ? 12 : 2])) as Stock
       w.goods = goods
     })
@@ -36,7 +37,7 @@ feature('三個補貨鍵', () => {
   })
   scenario('各補 5：每樣都多 5 份，白米整袋買', ({ when, then, and }) => {
     when('按「各補 5」', (w) => { w.o = eachOrder(grill, 5) })
-    then('每樣都買 5 份', (w) => { for (const g of goodsOf(grill)) if (packOf(g.id) === 1) expect(w.o.buy[g.id]).toBe(5) })
+    then('每樣都買 5 份', (w) => { for (const g of plainGoods(grill)) if (packOf(g.id) === 1) expect(w.o.buy[g.id]).toBe(5) })
     and(`白米買一整袋（5 公斤，${packOf('Onigiri')} 份）`, (w) => { expect(w.o.buy.Onigiri).toBe(packOf('Onigiri')) })
   })
   scenario('白米以袋計：一袋 5 公斤約 60 份（第 210 項：以前一袋 10 份），不會壞', ({ then, and }) => {
@@ -52,6 +53,6 @@ feature('三個補貨鍵', () => {
     given('庫存全空', (w) => { w.stock = {} as Stock })
     when('按「補滿」', (w) => { w.o = topUpOrder(grill, w.stock) })
     // (the sides' rice and soup to a day's worth: item 207)
-    then(`每樣都補到 ${PAR}，白飯與味噌湯補到一天的量`, (w) => { for (const g of goodsOf(grill)) expect(w.o.buy[g.id]).toBe(parOf(g.id)) })
+    then(`每樣都補到 ${PAR}，白飯與味噌湯補到一天的量`, (w) => { for (const g of plainGoods(grill)) expect(w.o.buy[g.id]).toBe(parOf(g.id)) })
   })
 })
