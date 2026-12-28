@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { kindOf } from '@/data/guests'
 import { tl } from '@/data/i18n'
-import { FAME_ASK, FAME_BY, FAME_THANKS, howOf, NOTE_SAYS, NOTE_THANKS, type FameId } from '@/data/wallFame'
+import { CREW_THANKS, FAME_ASK, FAME_BY, FAME_THANKS, howOf, NOTE_SAYS, NOTE_THANKS, type FameId } from '@/data/wallFame'
 import { visitStars, type Visit } from '@/game/guests/reputation'
 import { comesItself, leftBy, mayLeave, type Night } from '@/game/play/wallFame'
 import { SHOP, STAFF_SAY } from '@/game/world/shopState'
@@ -15,6 +15,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { onStampUp } from '@/ui/kit/stampStore'
 import { treasuresGot } from '@/ui/kit/treasureStore'
 import { beginWall, gainPiece, hangPiece, wallNow, wentOnTrip } from '@/ui/kit/wallFameStore'
+import { atHisFire } from '@/shops/grill/bar'
 import { PARCEL } from '@/shops/grill/guestbar/parcelGift'
 import { bringSigning, onSigning, SIGNING } from '@/shops/grill/guestbar/signGift'
 import { SAVED } from '@/app/saved'
@@ -51,7 +52,8 @@ export function useWallFame(chatCore: ChatCore, shopCore: ShopCore, dayLogPart: 
     const { what, whose, on, say } = FAME_BY[id], lang = langRef.current
     if (say && (whose === 'owner' || whose === 'post')) talk('owner', tl(lang, ...say))
     else if (on === 'cork') talk('staff', tl(lang, `${what[0]}，打烊後貼到留言板。`, `${what[1]}、閉店後に伝言板へ。`, `${what[2][0].toUpperCase()}${what[2].slice(1)}: on the board after closing.`))
-    else talk('owner', tl(lang, `${what[0]}，打烊後掛到門口的牆上。`, `${what[1]}、店を閉めたら入口の壁に掛けよう。`, `${what[2][0].toUpperCase()}${what[2].slice(1)}: up on the wall by the door after closing.`))
+    // (a customer's, him away from his fire: told by the staff)
+    else talk(atHisFire() || whose === 'owner' || whose === 'post' ? 'owner' : 'staff', tl(lang, `${what[0]}，打烊後掛到門口的牆上。`, `${what[1]}、店を閉めたら入口の壁に掛けよう。`, `${what[2][0].toUpperCase()}${what[2].slice(1)}: up on the wall by the door after closing.`))
   }, [talk, langRef])
   /** one come: kept, and that said */
   const come = useCallback((id: FameId) => {
@@ -119,7 +121,8 @@ export function useWallFame(chatCore: ChatCore, shopCore: ShopCore, dayLogPart: 
       const said = f.say ? tl(lang, ...f.say) : NOTE_SAYS[lang][s.id % NOTE_SAYS[lang].length]
       talk('guest', said, s.id)
       window.clearTimeout(thanks)
-      thanks = window.setTimeout(() => STAFF_SAY.say('owner', f.on === 'cork' ? NOTE_THANKS : FAME_THANKS), echoAfter(said) + 500)
+      // (by him, there to have it held out to him; else by one of the floor's staff)
+      thanks = window.setTimeout(() => { if (atHisFire()) STAFF_SAY.say('owner', f.on === 'cork' ? NOTE_THANKS : FAME_THANKS); else if (SIGNING.by !== 'owner') STAFF_SAY.say(SIGNING.by, CREW_THANKS) }, echoAfter(said) + 500)
     })
     return () => { off(); window.clearTimeout(thanks) }
   }, [talk, langRef, tell])

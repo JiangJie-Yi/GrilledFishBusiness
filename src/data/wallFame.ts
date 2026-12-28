@@ -136,6 +136,12 @@ export const NOTE_THANKS: Lines = {
   ja: ['ありがとうございます。閉店後に貼りますね。', 'はい、必ず貼ります。'],
   en: ['Thank you. It goes up after closing.', 'It’ll be up there tonight.'],
 }
+/** one of the staff's, for either, him away from his fire */
+export const CREW_THANKS: Lines = {
+  zh: ['謝謝您！我先收好，等一下拿給老闆。', '謝謝！老闆看到一定很高興。'],
+  ja: ['ありがとうございます！お預かりして、店主に渡しますね。', 'ありがとうございます！店主も喜びます。'],
+  en: ['Thank you! I’ll keep it safe for the owner.', 'Thank you! The owner will be so pleased.'],
+}
 /** the owner's thanks for one, and for a name's */
 export const FAME_THANKS: Lines = {
   zh: ['謝謝！打烊後就掛起來。', '真的可以嗎？謝謝，一定掛在最顯眼的地方。', '太感謝了，我會好好掛著。'],

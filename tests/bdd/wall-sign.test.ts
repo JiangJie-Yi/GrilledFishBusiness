@@ -1,7 +1,7 @@
 // (item 2034) How a piece for the wall by the way in is come by: written at the customer's own place and handed to the owner, hung by him once the shop's shut.
 import { expect } from 'vitest'
-import { FAME_ASK, FAME_HUNG, FAME_THANKS, howOf, NOTE_SAYS, NOTE_THANKS, WALL_FAME, type FameHow } from '@/data/wallFame'
-import { LINES, newBeat, newPen, penAt, pressAt, printed, signBeat, signPlan, WRITES } from '@/game/guests/signing'
+import { CREW_THANKS, FAME_ASK, FAME_HUNG, FAME_THANKS, howOf, NOTE_SAYS, NOTE_THANKS, WALL_FAME, type FameHow } from '@/data/wallFame'
+import { LINES, newBeat, newPen, penAt, pressAt, printed, signBeat, signGoesTo, signPlan, WAITS, WRITES } from '@/game/guests/signing'
 import { HANG, hangBeat, hangOver, HOP_MOST, hopFor, hungAt, newHang, pinBeat, swayAt, SWAYS } from '@/game/play/wallHang'
 import { gained, readWall, wallText } from '@/game/play/wallFame'
 import { feature, scenario } from './bdd'
@@ -59,6 +59,29 @@ feature('簽名在座位上寫、打烊後老闆掛上（第 2034 項）', () =>
     given('手掌還沒放下去，板子上沒有手印', () => { expect(pressAt(0)).toBe(0); expect(printed(0.3)).toBe(false) })
     when('手掌整個貼在板子上', () => { expect(pressAt(0.5)).toBe(1) })
     then('手抬起來才看得到手印', () => { expect(printed(0.6)).toBe(false); expect(printed(1)).toBe(true); expect(pressAt(1)).toBe(0) })
+  })
+
+  scenario('老闆不在火邊，紙不會自己動，也不由他開口', ({ given, when, then, and }) => {
+    const p = signPlan('board'), dt = 1 / 60
+    /** `away` from when to when he's off his fire: when it's held out, when it's down off the rail */
+    const run = (away: (t: number) => boolean) => {
+      let was = 0, waited = 0, out = -1, took = -1
+      for (let t = 0; t < 200 && took < 0; t += dt) {
+        const want = was + dt, to = signGoesTo(p, want, was, !away(t), waited), b = signBeat(p, to, newBeat())
+        waited += want - to; was = to
+        if (out < 0 && b.b === 'out' && b.k > 0) out = t
+        if (b.a === 'rail' && b.b === 'under' && b.k > 0) took = t
+      }
+      return { out, took }
+    }
+    const here = run(() => false)
+    given('老闆在火邊時，寫完就遞、放上台他就收走', () => { expect(here.out).toBeCloseTo(p.out, 1); expect(here.took).toBeCloseTo(p.gone - 0.55, 1) })
+    when('他寫到一半老闆離開，幾秒後回來：等他回來才遞出去', () => { const r = run((t) => t > 4 && t < p.out + 6); expect(r.out).toBeCloseTo(p.out + 6, 1) })
+    then('等太久就先放到台上，紙留在那裡，老闆回來才收', () => {
+      const r = run((t) => t > 4 && t < 60)
+      expect(r.out).toBeCloseTo(p.out + WAITS, 1); expect(r.took).toBeCloseTo(60, 1)
+    })
+    and('那時候由外場的人道謝，三種語言都有', () => { for (const l of ['zh', 'ja', 'en'] as const) expect(CREW_THANKS[l].length).toBeGreaterThan(1) })
   })
 
   scenario('筆尖一直在紙上，一行寫完才換下一行', ({ given, then, and }) => {

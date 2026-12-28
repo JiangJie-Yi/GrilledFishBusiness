@@ -21,6 +21,16 @@ export function signPlan(how: How): Plan {
   const from = how === 'give' ? 0 : down + DOWN_S + 0.4, to = how === 'give' ? -0.35 : from + WRITES[how], out = to + 0.85, lays = out + 2.05
   return { how, asked, down, from, to, out, says: out + OUT_S + 0.05, lays, over: lays + 0.5, gone: lays + 2 }
 }
+/** how long (s, the bar's clock) one sits on for him to be back at his fire, to be asked, or to hold it out to him: longer, it isn't asked for (told of after), or it's set on the rail for him */
+export const WAITS = 10
+/** how long it takes him to have it down off the rail */
+const TAKE_S = 0.55
+/** him away from his fire (`here`), it stays as it is: what's written before them (no longer than WAITS, `waited` so far), or on the rail till he's there to take it. How far into it it may be, `t` by the clock, `was` a moment ago */
+export function signGoesTo(p: Plan, t: number, was: number, here: boolean, waited: number): number {
+  if (here) return t
+  if (was <= p.out && waited < WAITS) return Math.min(t, p.out)
+  return was <= p.gone - TAKE_S ? Math.min(t, p.gone - TAKE_S) : t
+}
 /** where it is (on its way from `a` to `b`, `k` of it); how far out to it the right hand and the left are, how much of the right's at the pen, not at its side of the
  * paper; whether it's in their hands; how much is written (0 .. 1); how far they're bowed over it, their eyes up at the owner; how big it's drawn (coming up from
  * behind the rail, going down behind it) */
@@ -28,7 +38,7 @@ export type SignBeat = { a: Spot; b: Spot; k: number; right: number; left: numbe
 export const newBeat = (): SignBeat => ({ a: 'under', b: 'rail', k: 0, right: 0, left: 0, pen: 0, held: false, write: 0, bow: 0, face: 0, big: 1 })
 export function signBeat(p: Plan, t: number, o: SignBeat): SignBeat {
   const go = (a: Spot, b: Spot, k: number) => { o.a = a; o.b = b; o.k = k }, writes = p.how !== 'give'
-  if (t >= p.gone - 0.55) go('rail', 'under', ease(t, p.gone - 0.55, p.gone))
+  if (t >= p.gone - TAKE_S) go('rail', 'under', ease(t, p.gone - TAKE_S, p.gone))
   else if (t >= p.lays - LAY_S) go('out', 'rail', ease(t, p.lays - LAY_S, p.lays))
   else if (t >= p.out) go(writes ? 'desk' : 'lap', 'out', ease(t, p.out, p.out + OUT_S))
   else if (writes && t >= p.down) go(p.asked ? 'rail' : 'lap', 'desk', ease(t, p.down, p.down + DOWN_S))
