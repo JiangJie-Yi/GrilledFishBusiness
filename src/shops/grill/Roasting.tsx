@@ -2868,8 +2868,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       return
     }
     if (G.step === 'on') {
-      // (item 2028: called off to something else before it was on)
-      if (G.trial && !trialToFire(false)) return
+      // (item 2028: not back at his fire yet, from the till or a cat at the door, or called off again before it was on: it went onto the fire and salted itself; the time not counted)
+      if (G.trial && !trialToFire(false, !atHisFire())) { G.began = mins; return }
       if (now < OWNER_GRILL.pierceUntil + 300 || CHEF_CARRY.key !== null) return
       // (his fire out: lit first, a handful of charcoal on it, the torch to that (item 1943), and a moment for it to catch)
       if (fire && heatOf() < 0.16) { if ((space !== 'open' || now - G.at > 9000) && !lightIt() && fire.current < 0.25) selfCoal(); return }

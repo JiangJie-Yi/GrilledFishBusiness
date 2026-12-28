@@ -22,11 +22,11 @@ export const cookHere = () => seenLately(CHEF_TRIP.seenAt) && !SHOP.leaving && O
 /** the owner's not to be had for it: off on a job of his (out to the market, carrying the boxes in), abed, or up with those upstairs */
 export const ownerOff = () => OWNER_OUT.on || BOSS_BODY.bed !== 'off' || HOME_VISIT.on
 /**
- * It's ready at the board: whether he begins on it over the fire (`used`, somebody else is at it). Begun on with him out at the door it lay there two minutes with nobody by the fire, and was then
- * called made and tasted
+ * It's ready at the board: whether he goes on with it over the fire (`used`, somebody else is at it; `away`, he isn't to be had for it, or, called to it, isn't back at his fire yet). Begun on with
+ * him out at the door it lay there two minutes with nobody by the fire, and was then called made and tasted
  */
-export function trialToFire(used: boolean) {
-  const hold = ownerOff() ? 'owner' : used ? 'hearth' : null
+export function trialToFire(used: boolean, away = ownerOff()) {
+  const hold = used ? 'hearth' : away ? 'owner' : null
   trialAt('fire', hold)
   return hold === null
 }
