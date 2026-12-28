@@ -86,6 +86,9 @@ export function paintBigFrame(g: CanvasRenderingContext2D, w: number, h: number,
   g.setTransform(1, 0, 0, 1, 0, 0)
   g.fillStyle = '#3a2416'; g.fillRect(0, 0, w, h)
   g.imageSmoothingQuality = 'high'
-  if (got.opening) g.drawImage(got.opening, 0, 0, w, h)
-  else drawWallPic(g, 'opening', 0, 0, w, h)
+  if (!got.opening) { drawWallPic(g, 'opening', 0, 0, w, h); return }
+  g.drawImage(got.opening, 0, 0, w, h)
+  // (item 2036: what's written on it in Japanese, on a page not in Chinese)
+  const k = w / OUTING_PX[0], [x, y, bw, bh] = BIG_OPENING_WORDS
+  if (!zh) drawWallPic(g, 'bigOpeningJa', x * k, y * k, bw * k, bh * k)
 }
