@@ -14,7 +14,7 @@ import type { Lang } from '@/data/i18n'
 import { allDown, calledFor, columnOf, placesFor, SIGN_WAIT, toTheDoor, whoSigns } from '@/game/stock/doorStack'
 import { comesTo, CREEP, driverDoes, goesOver, hushed, inTheWay, neverPast, newDriver, restsInCab, wouldTouch, type Body, type Driver, type Toot } from '@/game/stock/vanHorn'
 import { aisleLine, driveTo, floorPlace, HIS_HALF, LOTS_MOST, lotsOf, newDrive, onCrossing, PACE, roadOf, SAT_BACK, smooth, truckPlace, TRUCK, type Drive, type Road } from '@/game/stock/vanRun'
-import type { BoxKind, Goods, Order, Van } from '@/game/stock/deliveries'
+import { VANS, type BoxKind, type Goods, type Order, type Van } from '@/game/stock/deliveries'
 import { payStepTop } from '@/game/world/payStep'
 import { groundTop } from '@/game/world/doorGround'
 import { GROUND_FADE } from '@/game/world/groundEdge'
@@ -202,7 +202,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
   const bye = (v: Visit, text: string) => { COURIER.byeAt = performance.now(); say(v, text) }
   const say = (v: Visit, text: string) => { STAFF_TALK.push(crewWord(performance.now() + 0.4, courierId(v.van), text, 2600)) }
   const courier = useMemo<Courier | undefined>(() => (van ? {
-    cloth: CLOTH[van],
+    cloth: CLOTH[van], mark: VANS.indexOf(van),
     tag: () => courierName(van, langNow()),
     hint: () => courierSays(van, langNow()).hint,
     onHit: () => { const v = visit.current; if (v && v.phase !== 'ask') say(v, courierSays(van, langNow()).chat(leftOf(v))) },

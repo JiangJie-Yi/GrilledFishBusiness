@@ -181,6 +181,8 @@ import { dabOn, dabWaits, inAir, letUp, type DabLot } from '@/game/staff/dabs'
 import { BOUT, busyOf, flankLead, offFirst } from '@/game/staff/fireActs'
 import { comesOff, dueLong, isDue, leftPace, outOfHeat, takenFrom } from '@/game/staff/ownerDue'
 import { CrewWalk } from './roasting/crewWalk'
+import { doneIn, goesWith, nextTo, offWith, twoPlaces } from '@/game/kitchen/handful'
+import { alsoTake, goOff, goOn, toBeLifted } from './roasting/handful'
 import { TOP_AT } from './roasting/hearthGuard'
 import { ASH_TIDY, IRONS_S, RAKED_AT, TIDY_GAIN, CookTable } from './roasting/cookTable'
 import { bringArms, heldAt, heldDir, layDown, layFrom, layHands, type HeldBox } from './roasting/inArms'
@@ -2055,7 +2057,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
    * leaves its bare stick behind; clicking that clears it away.
    */
   /** carry a piece from the tray onto the fire (skewers only while there's room among the coals) */
-  const putOnFire = (p: Piece) => {
+  const putOnFire = (p: Piece, place?: number) => {
     if (!p.staged) return false
     // (researching: not on the fire till it's been skewered by hand)
     if (space !== 'open' && p.sticks.length && p.skewerAt === undefined) {
@@ -2067,7 +2069,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // on the board, the second cook waiting with what he's brought (the owner's, 2026-11-10: in a rush they stood all round it, crowded))
     if (!p.loose) {
       const taken = new Set(pieces.current.filter((q) => q !== p && q.ringSlot !== undefined).map((q) => q.ringSlot!))
-      const k = p.ringSlot !== undefined && !taken.has(p.ringSlot) ? p.ringSlot : freeRingSlot(taken)
+      // (item 1965: or the one given, beside the other's he has with it)
+      const k = place !== undefined ? (taken.has(place) ? null : place) : p.ringSlot !== undefined && !taken.has(p.ringSlot) ? p.ringSlot : freeRingSlot(taken)
       if (k === null) {
         // (told only to the player putting it on by hand: with the shop open the kitchen does, and waits on its own; the notice, "take the done
         // ones off first", came up for the player, who can't (the owner's item 35, found on a whole day's audit))
@@ -2088,6 +2091,28 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // it lights up as it goes on, so you see it took
     flashUntil.current.set(p.key, performance.now() + 900)
     return true
+  }
+  /** (item 1965) one that stands on its rod round the fire: his tongs have two of those at once */
+  const onItsRod = (p: Piece) => !p.loose && p.sticks.length > 0 && !roast.net?.includes(p.id)
+  /** (item 1965) two waiting on the board taken over to the fire on the one trip (roasting/handful): the nearer him as they lie first, its rod up beside the other's as he closes on that; that one,
+   * set down first, with the first one beside it still, and their places next to one another; null: no such two */
+  const twoUp = (a: Piece, b: Piece | undefined) => {
+    const at = b && twoPlaces(new Set(pieces.current.filter((q) => q.ringSlot !== undefined).map((q) => q.ringSlot!)))
+    if (!at) return null
+    const near = (p: Piece) => ON_BOARD_AT.get(p)?.at.dot(LAY_DIR) ?? 0, [x, y] = near(a) >= near(b) ? [a, b] : [b, a]
+    return goOn(y) ? { first: x, then: y, at } : goOn(x) ? { first: y, then: x, at } : null
+  }
+  /** (item 1965) one in his tongs beside the one he has, as big as it's drawn this frame (Dish has the menu's in its own) */
+  const sized = (p: Piece) => {
+    const made = menuIds.has(p.id) ? (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s : undefined
+    if (made) p.node.scale.copy(made).multiplyScalar((p.node.userData.shrink as number | undefined) ?? 1)
+  }
+  /** (item 1965) its place on the tray as it is now: moved along for another while it was still in his tongs */
+  const rowAgain = (p: Piece) => {
+    const o = p.trayAt !== undefined || p.container?.startsWith('bowl') ? IN_ROW.get(p) : undefined
+    if (!o) return
+    o.x = o.to
+    p.local.copy(rowSpot(p, p.toP)).sub(containerAt(p.container!))
   }
 
   const eat = (p: Piece) => {
@@ -3264,10 +3289,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     OWNER_GRILL.done = !!ready && handLive
     OWNER_GRILL.late = !!ready && handLive && offFirst(ready.progress / roast.times[ready.id])
-    if (ready && !busy()) {
+    const takeOff = (ready: Piece, up: boolean) => {
       collect(ready)
       // (off the fire in his hands to the plating place, or kept warm in the bowl; one waiting by the fire for a place there is taken over when one's free (above))
-      if (handLive && ready.collected && !inBasket(ready) && (ready.via === 'plated' ? ready.readyAt !== undefined : !!ready.container)) takeUp(ready, 'toPlate')
+      const his = handLive && ready.collected && !inBasket(ready) && (ready.via === 'plated' ? ready.readyAt !== undefined : !!ready.container)
+      if (his && up) takeUp(ready, 'toPlate')
       say(L().done(nameOfP(ready)))
       // (and called out over his head, as a real kitchen calls a dish ready (item 180, the owner's: "the owner's words don't sound natural"))
       // (once for a dish however many of its pieces come off together: the same called three times running in two seconds (item 324));
@@ -3281,6 +3307,26 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         }
       }
       for (const k of planOf(ready)) if (!ready.dabs[k] && bestStage(k) === 'after') dab(ready, k)
+      return his
+    }
+    // (item 1965: and with the first in his tongs, another beside it that's done too, or all but, comes off with it, each to its own plate: roasting/handful)
+    const farOf = (q: Piece) => q.progress / roast.times[q.id], offAt = (q: Piece) => takenFrom(pullOf(q), !!q.outOfHeat)
+    const alsoOff = (first: Piece) => {
+      const rate = roastRate(heatOf()), taken = new Set<number>(), there: Piece[] = []
+      for (const q of pieces.current) {
+        if (q === first || q.ringSlot === undefined) continue
+        taken.add(q.ringSlot)
+        // (what's still to go on it is seen to first, as with any; none of his own, nor the cat's)
+        if (present(q) && !q.eaten && q.trash < 0 && !q.carried && !mealFish(q.id) && !q.collected && !q.staged && q.homeFlight >= 1 && (offFirst(farOf(q)) || !(dabWaits(DABBING, q) || planOf(q).some((k) => !q.dabs[k])))) there.push(q)
+      }
+      return offWith(there.filter((q) => first.ringSlot !== undefined && nextTo(first.ringSlot, q.ringSlot!, taken) && goOff(first, q)), (q) => doneIn(farOf(q), offAt(q), roast.times[q.id] / Math.max(0.05, rate)), farOf) ?? null
+    }
+    if (ready && !busy()) {
+      const first = ready
+      if (takeOff(first, true) && onItsRod(first)) alsoTake(first, {
+        which: () => alsoOff(first), now: (q) => farOf(q) >= offAt(q), sized,
+        take: (q) => { const his = takeOff(q, false); rowAgain(first); return his },
+      })
       return
     }
     // (half way through, the chef tends what's on: the salted ones' coals fanned a moment (a little heat banked for the fire), a glaze
@@ -3313,18 +3359,28 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (item 1842: and from last orders on, what those sat in are owed before the takeaways' (dinersFirst): the last dish of a busy night set down at 05:16)
     const still = space === 'open' && SHOP.closing ? wantedOf(board, stillOwed(), onFireNow()) : board
     const wanted = space === 'open' && still.length > 1 && (LAST_CALL.on || SHOP.closing) ? dinersFirst(still, stillOwed(true), onFireNow()) : still
-    const next = wanted.find((p) => !((p.prepUntil ?? 0) > performance.now()) && (!p.sticks.length || rodIn(p, performance.now())))
+    const isUp = (p: Piece) => !((p.prepUntil ?? 0) > performance.now()) && (!p.sticks.length || rodIn(p, performance.now()))
+    const next = wanted.find(isUp)
     // (item 1383: nothing more put on while his fire's held for his round out to the stone lantern: let clear for him to go, and with him
     // out there (guestbar/lanternRound.tsx): what's on the board waits till he's back)
     // (item 1832: nor while he's off at the charcoal, or waiting for his fire to be clear to go to it)
-    if (next && !busy() && !STONE_CANDLE.holdFire && !letClear && putOnFire(next)) {
-      // (item 1837: how long it took to get to it: the kitchen's pace tonight, what a takeaway asked for is reckoned by)
-      const on = minutesNow()
-      TAKEOUT_NIGHT.gaps = [...TAKEOUT_NIGHT.gaps.slice(1 - EACH_OF), gapOf(on, TAKEOUT_NIGHT.on, askedAt(next) ?? on)]
-      TAKEOUT_NIGHT.on = on
-      // (in his hands from the board to its place in the fire)
-      if (handLive) takeUp(next, 'toFire')
-      say(L().onFire(nameOfP(next)))
+    const goes = !!next && !busy() && !STONE_CANDLE.holdFire && !letClear
+    const two = goes && handLive && onItsRod(next) ? twoUp(next, goesWith(next, wanted.filter((p) => p !== next && onItsRod(p) && isUp(p)), (p) => roast.times[p.id])) : null, first = two?.first ?? next
+    if (goes && first && putOnFire(first, two?.at[0])) {
+      const isOn = (p: Piece) => {
+        // (item 1837: how long it took to get to it: the kitchen's pace tonight, what a takeaway asked for is reckoned by)
+        const on = minutesNow()
+        TAKEOUT_NIGHT.gaps = [...TAKEOUT_NIGHT.gaps.slice(1 - EACH_OF), gapOf(on, TAKEOUT_NIGHT.on, askedAt(p) ?? on)]
+        TAKEOUT_NIGHT.on = on
+        say(L().onFire(nameOfP(p)))
+      }
+      // (in his hands from the board to its place in the fire; item 1965: the other with it, but with one on the fire that can't wait)
+      if (handLive) takeUp(first, 'toFire')
+      isOn(first)
+      if (two) alsoTake(first, {
+        which: () => (two.then.staged && !two.then.fetching && present(two.then) && !OWNER_GRILL.late ? two.then : null), now: () => true, sized,
+        take: (q) => { const on = putOnFire(q, two.at[1]); if (on) isOn(q); return on },
+      })
       return
     }
     // (item 1837: and what's over cleared off the board, one a round, its skewer with the used ones: the staff's supper, as what's been cooked for
@@ -5803,7 +5859,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     readyByThemselves(pieces.current, fetchLive, performance.now())
     // (item 1212: no one to fetch it, out on the board at once; the freezer's lid no longer springs up by itself for it, no one at it)
     if (!fetchLive) for (let pi = 0, all = pieces.current; pi < all.length; pi++) { const p = all[pi]; if (p.fetching) { p.fetching = false; p.fresh = true; p.node.userData.shrink = undefined } }
-    const onTray = pieces.current.filter((p) => p.staged && !p.fetching && present(p) && !p.carried && p.trash < 0)
+    // (item 1965: and the one the owner's tongs are on their way to, till they have it up: the rest closed up over it as it still lay there)
+    const onTray = pieces.current.filter((p) => (p.staged ? !p.fetching : toBeLifted(p)) && present(p) && !p.carried && p.trash < 0)
       .sort((a, b) => a.stagedAt - b.stagedAt)
     // (those on the raw dish don't take a place on the tray; nor the potatoes in their foil, which wait in the basket (item 583))
     const onDish = (p: Piece) => !!roast.rawDish?.items.includes(p.id) && !BROUGHT.has(p)
@@ -5815,7 +5872,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const onRawDish = onTray.filter(onDish)
     const inFridge = new Set([...boardSticks.slice(TRAY_CAP), ...boardLoose.slice(LOOSE_CAP), ...onRawDish.slice(RAW_DISH_CAP)])
     // (how many are on the board, for the freezer to hold back more while it's full (item 115) and the board to say)
-    BOARD.n = onBoard.length
+    BOARD.n = onBoard.reduce((n, p) => n + (p.staged ? 1 : 0), 0)
     layBoard(boardSticks.slice(0, TRAY_CAP), boardLoose.slice(0, LOOSE_CAP))
 
     // ---- the places round the fire (game/fireSlots): each given up as what holds it leaves it, in his hands to the plating place, flying off

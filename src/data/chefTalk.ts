@@ -141,7 +141,7 @@ export const CHEF_TALK = {
       `好，菜單弄好了！${who}做了${dishes.join('、')}，共 ${dishes.length} 道，已經上架。`]),
     menuNone: () => pick(['沒得排了：要嘛都上架了，要嘛材料不夠，先補貨吧。', '材料不夠排菜單，先叫點貨。']),
     /** (item 1999) the food for it ordered and not in yet: due `when`; its time come and nothing of it down yet; put down by the front door, to be carried in */
-    menuWaits: (at: { when: string } | 'soon' | 'door') => (at === 'door' ? '貨送到門口了，等搬進倉庫我就排菜單。' : at === 'soon' ? '食材就快到了，搬進倉庫我就排菜單。'
+    menuWaits: (at: { when: string } | 'asked' | 'soon' | 'door') => (at === 'asked' ? '食材正在叫，送到搬進倉庫我就排菜單。' : at === 'door' ? '貨送到門口了，等搬進倉庫我就排菜單。' : at === 'soon' ? '食材就快到了，搬進倉庫我就排菜單。'
       : pick([`手上的材料排不出來。貨訂了，${at.when} 會到，搬進來我就排。`, `食材還在路上，${at.when} 到，到了我馬上排菜單。`])),
     menuShut: () => pick(['現在營業中，菜單先不動，打烊後我再排。', '客人還在點菜，現在換菜單會亂掉。打烊後跟我說一聲。']),
     menuFull: (max: number) => pick([`菜單已經滿 ${max} 道了，要換新的就先下架幾道。`, `滿了滿了，${max} 道都排上了。想換菜的話，先拿掉幾道吧。`]),
@@ -213,7 +213,7 @@ export const CHEF_TALK = {
     chips: ['メニュー40品おまかせ', 'おすすめは？', '3品おまかせ', '在庫は？'],
     menuMade: (dishes: string[], who: string) => `${who}で${dishes.length}品作って、メニューに載せました：${dishes.join('、')}`,
     menuNone: () => 'もう載せられるものがないか、材料が足りません。',
-    menuWaits: (at: { when: string } | 'soon' | 'door') => (at === 'door' ? '食材は店先に届いています。倉庫に入れたら、すぐ組みますね。' : at === 'soon' ? 'まもなく食材が届きます。倉庫に入れたら、すぐ組みますね。'
+    menuWaits: (at: { when: string } | 'asked' | 'soon' | 'door') => (at === 'asked' ? 'いま食材を注文しています。届いて倉庫に入れたら、すぐ組みますね。' : at === 'door' ? '食材は店先に届いています。倉庫に入れたら、すぐ組みますね。' : at === 'soon' ? 'まもなく食材が届きます。倉庫に入れたら、すぐ組みますね。'
       : `今ある材料では組めません。注文した食材は${at.when}に届くので、運び込んだら組みますね。`),
     menuShut: () => '営業中はお品書きを変えられません。閉店後に組みましょう。',
     menuFull: (max: number) => `お品書きはもう ${max} 品でいっぱいです。入れ替えるなら、先にいくつか下げてください。`,
@@ -292,7 +292,8 @@ export const CHEF_TALK = {
     chips: ['Make a 40-dish menu', 'Any recommendations?', 'Try 3 at random', 'Enough stock?'],
     menuMade: (dishes: string[], who: string) => `${who} put together ${dishes.length} dishes: ${dishes.join(', ')}. All on the menu; check the prices.`,
     menuNone: () => pick(['Nothing more to add: all on already, or not enough ingredients. Stock up first.']),
-    menuWaits: (at: { when: string } | 'soon' | 'door') => (at === 'door' ? "The food's at the front door. I'll do the menu as soon as it's in the stock room."
+    menuWaits: (at: { when: string } | 'asked' | 'soon' | 'door') => (at === 'asked' ? "The food's being ordered. I'll do the menu as soon as it's in the stock room."
+      : at === 'door' ? "The food's at the front door. I'll do the menu as soon as it's in the stock room."
       : at === 'soon' ? "The food's nearly here. I'll do the menu as soon as it's in the stock room." : `Not enough in for a menu yet. The food's ordered and due ${at.when}: I'll do it once it's in.`),
     menuShut: () => 'Not while we’re open: I’ll put the menu together once we’ve shut.',
     menuFull: (max: number) => `The menu’s full already, all ${max}. Take a few off first if you want new ones on.`,

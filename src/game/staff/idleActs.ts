@@ -13,7 +13,7 @@
  */
 import { IDLE_TALK, type IdleTopic } from '@/data/idleTalk'
 import type { NatureId } from '@/data/natures'
-import type { PhoneHabit, PhoneStance } from '@/game/people/phoneActs'
+import type { PhoneBeat, PhoneHabit, PhoneStance } from '@/game/people/phoneActs'
 import { keep } from '@/game/system/hotKeep'
 import type { TvShow } from '@/game/world/doorTv'
 
@@ -155,6 +155,8 @@ export type CrewPhone = {
   own?: boolean
   /** a page of his own first, read something out of (the owner's: phoneActs' ownAt) */
   reads?: boolean
+  /** (item 1977) a call by its own beats, not one made up to its length (phoneActs' roundAt): the suppliers rung (game/stock/stockTake's orderCall) */
+  round?: readonly (readonly [PhoneBeat, number])[]
 }
 export const CREW_PHONE = keep(import.meta.hot, 'CREW_PHONE_1951', new Map<string, CrewPhone>())
 /** what each of them's at with nothing to do, just now (none: at their work, or only just stood by): the TV's looks go by it, and the checks */

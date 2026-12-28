@@ -89,13 +89,13 @@ type Props = {
   onRemove: (id: string) => void
   onClear: () => void
   /** (item 1737: each buy says what it paid, nought if nothing was bought: the button's float of the sum, or its shake) */
-  onBuy: (id: string, n: number) => number | void
+  onBuy: (id: string, n: number) => number | 'asked' | void
   /** a food's spoiled portions thrown out (item 203) */
   onToss?: (id: string) => void
-  onRestock: (how: Restock) => number | void
+  onRestock: (how: Restock) => number | 'asked' | void
   restockCost: Record<Restock, number>
   /** (item 1973) packs of any of the supplies bought (game/stock/supplyTable): eight of these there were, one a kind */
-  onBuySupply: (id: string, packs: number) => number | void
+  onBuySupply: (id: string, packs: number) => number | 'asked' | void
   onClose: () => void
 }
 
@@ -249,8 +249,8 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
   const goods = p.foods.filter((x) => storageOf(x.id) === zone && x.id !== RICE_STOCK)
   const seasonings = SEASONINGS.filter((k) => storageOf(seasonId(k)) === zone)
   const count = p.foods.reduce((n, x) => n + (p.quantities[x.id] ?? 0), 0)
-  /** why its 補 does nothing: enough there, or (item 1977) what's wanting ordered already */
-  const enough = (ordered: boolean) => (ordered ? deliverySays(lang).allComing : tl(lang, '已經夠了', '十分あります', 'Enough already'))
+  /** why its 補 does nothing: enough there, or (item 1977) what's wanting ordered already, or handed over to be */
+  const enough = (id: string, ordered: boolean) => (ordered ? deliverySays(lang)[orders.asked?.goods[id] ? 'allHanded' : 'allComing'] : tl(lang, '已經夠了', '十分あります', 'Enough already'))
   const bin = (x: Dish['items'][number]) => {
     const n = p.quantities[x.id] ?? 0
     const name = stockNameOf(x.id, lang) ?? nameIn(lang, x)
@@ -343,7 +343,7 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
                 : room < 10 ? tl(lang, `只放得下 ${room} 份`, `あと ${room} しか入らない`, `Room for ${room} only`) : tl(lang, '叫 10 份', '10個仕入れる', 'Order 10')} onClick={buy(10)}>+10</span>
           </>}
           {!dear && <span role="button" tabIndex={-1} className={`chiller-btn chiller-fill${can(need) ? '' : ' is-off'}`}
-            title={need ? tl(lang, `補到 ${par} 份（${need} 份，${money(cost * need)}）`, `${par}まで補充（${need}）`, `Fill up to ${par} (${need}, ${money(cost * need)})`) : enough(due > 0 && have < par)}
+            title={need ? tl(lang, `補到 ${par} 份（${need} 份，${money(cost * need)}）`, `${par}まで補充（${need}）`, `Fill up to ${par} (${need}, ${money(cost * need)})`) : enough(x.id, due > 0 && have < par)}
             onClick={buy(need)}>{tl(lang, '補', '補', '+')}</span>}
         </span>
       </div>
@@ -376,7 +376,7 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
         <span className="chiller-buy season-buy">
           <span role="button" tabIndex={-1} className={`chiller-btn${can(10) ? '' : ' is-off'}`} title={tl(lang, `叫 10${unit.trim()}`, `10${unit.trim()}仕入れる`, 'Order 10')} onClick={buy(10)}>+10</span>
           <span role="button" tabIndex={-1} className={`chiller-btn chiller-fill${can(need) ? '' : ' is-off'}`}
-            title={need ? tl(lang, `補到 ${par}${unit}（${money(unitCost * need)}）`, `${par}${unit.trim()}まで補充`, `Fill up to ${par} (${money(unitCost * need)})`) : enough(due > 0 && have < par)}
+            title={need ? tl(lang, `補到 ${par}${unit}（${money(unitCost * need)}）`, `${par}${unit.trim()}まで補充`, `Fill up to ${par} (${money(unitCost * need)})`) : enough(id, due > 0 && have < par)}
             onClick={buy(need)}>{tl(lang, '補', '補', '+')}</span>
         </span>
       </div>
@@ -399,7 +399,7 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
         <span className="chiller-buy season-buy">
           <span role="button" tabIndex={-1} className={`chiller-btn${can(10) ? '' : ' is-off'}`} title={tl(lang, '叫 10 份', '10回分仕入れる', 'Order 10')} onClick={buy(10)}>+10</span>
           <span role="button" tabIndex={-1} className={`chiller-btn chiller-fill${can(need) ? '' : ' is-off'}`}
-            title={need ? tl(lang, `補到 ${SEASON_PAR} 份（${money(cost * need)}）`, `${SEASON_PAR}まで補充`, `Fill up to ${SEASON_PAR} (${money(cost * need)})`) : enough(due > 0 && have < SEASON_PAR)}
+            title={need ? tl(lang, `補到 ${SEASON_PAR} 份（${money(cost * need)}）`, `${SEASON_PAR}まで補充`, `Fill up to ${SEASON_PAR} (${money(cost * need)})`) : enough(id, due > 0 && have < SEASON_PAR)}
             onClick={buy(need)}>{tl(lang, '補', '補', '+')}</span>
         </span>
       </div>

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { type CrewPhone, CREW_PHONE, drops } from '@/game/staff/idleActs'
-import { callAt, newPhoneDoes, newPhoneFlow, newPhoneSpan, ownAt, phoneAt, phoneDoes, phoneFlows, PHONE_STOW_S, type PhoneDoes, type PhoneFlow, type PhoneSpan, type PhoneStance } from '@/game/people/phoneActs'
+import { callAt, newPhoneDoes, newPhoneFlow, newPhoneSpan, ownAt, phoneAt, phoneDoes, phoneFlows, PHONE_STOW_S, roundAt, type PhoneDoes, type PhoneFlow, type PhoneSpan, type PhoneStance } from '@/game/people/phoneActs'
 import type { ActPose } from '@/data/moodActs'
 import { keep } from '@/game/system/hotKeep'
 import { NO_RAY } from '@/scene/interact/pickable'
@@ -104,7 +104,7 @@ export function phoneStep(H: CrewPhoneAt, id: string, dt: number, shown: boolean
     if (H.e !== e) { H.e = e; H.stow = -1; H.nods = 0 }
     H.nods += ((now.nods && H.does.hand > 0.98 ? 1 : 0) - H.nods) * Math.min(1, dt * NODS_RATE)
     if (H.nods < 0.3) e.at = Math.min(e.len, e.at + dt)
-    const s = e.call ? callAt(e.seed, e.at, e.len, e.call, H.span) : e.reads ? ownAt(e.seed, e.at, e.len, H.span) : phoneAt(e.seed, e.at, e.len, e.habit, H.span)
+    const s = e.round ? roundAt(e.round, e.at, H.span) : e.call ? callAt(e.seed, e.at, e.len, e.call, H.span) : e.reads ? ownAt(e.seed, e.at, e.len, H.span) : phoneAt(e.seed, e.at, e.len, e.habit, H.span)
     if (e.who !== undefined) s.who = e.who
     if (import.meta.env?.DEV) Object.assign(s, (globalThis as { __phoneSpan?: Partial<PhoneSpan> }).__phoneSpan)
     phoneFlows(H.flow, s, phoneDoes(s, e.seed, H.does), dt)

@@ -26,17 +26,18 @@ const REST_YAW = Math.atan2(ALONG.x, ALONG.z)
  * up (radians), their wood's back end on the table and their arms in its groove */
 const ON_REST = { at: new THREE.Vector3(0, 0.0116, -0.0621), pitch: (6.23 * Math.PI) / 180 }
 const X_AXIS = new THREE.Vector3(1, 0, 0), ONE = new THREE.Vector3(1, 1, 1)
-/** how far each arm swings out from as it was modelled (radians): shut (the teeth touching) .. wide */
-const SHUT = -0.011, WIDE = 0.07
+/** how far each arm swings out from as it was modelled (radians): shut (the teeth touching) .. wide; (item 1965) with two in them, so many times that at the most */
+const SHUT = -0.011, WIDE = 0.07, WIDER = 1.9
 
 /** (Origin's, after item 1732's first go: 「看起來像拿著夾子卻用手拿串」) what the tongs are to do just now, Roasting's each frame as the owner
  * takes a skewer up off the fire or the board and sets it down: `aim`, their teeth to `at` (the world: where he's to take it by, or where
  * it's to go); `holding`, something in them (carried or being set down), `rod` thick there (the world), shut on it. Item 1829: `up`, what they're
  * at goes this way (the world: a skewer's rod), and lies between their two arms; `piece`, put with what it's held by at `tip` (the world: where
  * their teeth were as it was), goes on with them as they're drawn (holdTongs), whichever of the two is drawn first; `over`, his hand no lower than
- * this over the table's top there (what's on the seasonings' rack under it); `by`, turned in his hand to come at it by so long after he sets out (s) */
+ * this over the table's top there (what's on the seasonings' rack under it); `by`, turned in his hand to come at it by so long after he sets out (s). Item 1965: `two` of them in them,
+ * opened as wide as that takes, `also` the other one, going on with the first */
 export const TONGS_AIM = { aim: false, at: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), over: 0, by: 0.26, holding: false, rod: 0,
-  piece: null as THREE.Object3D | null, tip: new THREE.Vector3() }
+  piece: null as THREE.Object3D | null, tip: new THREE.Vector3(), two: false, also: null as THREE.Object3D | null }
 /** where the teeth's middle is (the world), and the grip's, as drawn last; `on` while they're in his right hand, to be used; `reach` from grip to
  * teeth; `long`, that in their own frame (his hand's), as their model's made: where its hinge is from the grip, and the teeth on past it. (Item 1829:
  * put down as a number, from where the script builds the hinge before it moves the grip to the origin, it was 4.3 cm short, and he stopped with their
@@ -97,7 +98,7 @@ const NOW = {
 const M = new THREE.Matrix4(), INV = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), WAS = new THREE.Vector3()
 
 function setOpen(k: number) {
-  const g = SHUT + (WIDE - SHUT) * Math.min(1, Math.max(0, k))
+  const g = SHUT + (WIDE - SHUT) * Math.min(TONGS_AIM.two ? WIDER : 1, Math.max(0, k))
   if (NOW.armL) NOW.armL.rotation.y = -g
   if (NOW.armR) NOW.armR.rotation.y = g
 }
@@ -125,14 +126,16 @@ export function holdTongs(parent: THREE.Object3D, local: THREE.Matrix4, open: nu
     const held = able && TONGS_AIM.holding ? TONGS_AIM.piece : null
     if (held?.parent) {
       held.position.add(held.parent.worldToLocal(P.copy(TONGS_TIP.at))).sub(held.parent.worldToLocal(WAS.copy(TONGS_AIM.tip)))
+      TONGS_AIM.also?.position.add(P).sub(WAS)
       TONGS_AIM.tip.copy(TONGS_TIP.at)
     }
   }
 }
 
 /** (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」) how much longer than on their rest they're held out, by their very end, to what's past where his arm and his body get him: a griller's
- * long tongs; `now` just now, eased. The fire's as deep as he's tall */
-const LONG = { most: 2.8, rate: 9, now: 1 }
+ * long tongs; `now` just now, eased. The fire's as deep as he's tall. (Item 1965: 2.8 at the most left them 27 to 40 cm short of the three places across the fire from him: a second waited there
+ * each time for his teeth to come to it, and off it went without them, a metre and more in the one frame. 1.45 m has them at the furthest) */
+const LONG = { most: 3.9, rate: 9, now: 1 }
 const TO_AT = new THREE.Vector3(), TO_WAY = new THREE.Vector3(), TO_WAS = new THREE.Vector3(), TO_Q = new THREE.Quaternion()
 /** them in his hand at `pos`, turned `q` (his model's frame, `own`): their teeth right on what they're aimed at, or as near it as they go; not after anything (`at`), as long as they are; into `out` */
 export function tongsTo(own: THREE.Object3D, pos: THREE.Vector3, q: THREE.Quaternion, dt: number, at: boolean, out: THREE.Matrix4) {
@@ -155,7 +158,7 @@ export function openOn(w: number) {
   if (!t) return 0
   t.matrixWorld.decompose(P, Q, S)
   const g = (w / 2 / (S.x || 1) - TEETH.x) / TEETH.z
-  return Math.min(1, Math.max(0, (g - SHUT) / (WIDE - SHUT)))
+  return Math.min(TONGS_AIM.two ? WIDER : 1, Math.max(0, (g - SHUT) / (WIDE - SHUT)))
 }
 
 /** (item 1843) how they lie on their rest just now, in `own`'s frame (his model's): where their grip is (`at`) and how they're turned (`q`); false, no rest */

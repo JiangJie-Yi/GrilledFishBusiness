@@ -220,4 +220,14 @@ export const FILL_LATE = 6
 export const WITH_FOOD = 90
 /** whether a customer's bowls are a trip of their own: asked for `waited` minutes ago (-1: not asked), their first dish off the fire yet to come (`foodToCome`) */
 export const bowlsAlone = (waited: number, foodToCome: boolean) => waited >= 0 && (!foodToCome || waited >= WITH_FOOD)
+/**
+ * (item 1965, the owner's 「把每位員工的效益最大化，盡可能不有閒置狀況」) what whoever's off for a customer's plate does about the rice and soup that customer's still owed (`owed`: some of it there to be
+ * filled now): filled on the way ('fill'), all of it out on the one tray, whoever it is that goes: the floor's server, the one at the dishes, a cook lending a hand. Only the floor's server did. A plate
+ * any other took went out alone, the bowls a trip of their own after it, behind the till and the places to clear: of 32 never served one evening 25 were rice and soup, cooked and there all the while,
+ * those who'd asked for them sat 48 minutes by a finished fish and gave them up. There's room at the cooker and the pot for one: with somebody else there (`taken`), a plate that's stood less than
+ * COOKER_WAIT is let stand a moment ('wait': another customer's first, if one's ready); after that it goes as it is ('go'), the bowls after it ahead of the next plate (bowlsBeforeFood)
+ */
+export const COOKER_WAIT = 8
+export const bowlsWithPlate = (s: { owed: boolean; taken: boolean; wait: number }): 'fill' | 'wait' | 'go' =>
+  !s.owed ? 'go' : !s.taken ? 'fill' : s.wait < COOKER_WAIT ? 'wait' : 'go'
 export const bowlsBeforeFood = (bowlsWait: number, foodWait: number) => bowlsWait >= 0 && (foodWait < 0 || bowlsWait - FILL_LATE >= foodWait)
