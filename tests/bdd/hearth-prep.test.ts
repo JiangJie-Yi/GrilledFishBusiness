@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { HEARTH_SAYS, hearthSays, type HearthStep } from '@/data/hearthText'
 import { KINDLING, LIGHT_AT, LIT, lightStep, STICK_EACH_S } from '@/game/kitchen/fireTend'
-import { BED_BY, bagsBy, bedAt, FILL_LEAST, firstBed, freshBed, FULL_LAST, hearthAt, hearthBy, hearthDue, LAST_S, lastDue, LUMPS_FILL, planHearth, POUR, PREP_FROM, QUICK_LAST, STEP_NO, STEPS, TIP, usedBed, wearOf, WORK, wornBed, type Bed, type HearthPlan } from '@/game/kitchen/hearthPrep'
+import { BED_BY, bagsBy, bedAt, FILL_LEAST, firstBed, freshBed, FULL_LAST, hearthAt, hearthBy, hearthDue, LAST_S, lastDue, LEFT_S, LUMPS_FILL, planHearth, playersFire, POUR, PREP_FROM, QUICK_LAST, STEP_NO, STEPS, STICKS_MOST, TIP, usedBed, wearOf, WORK, wornBed, type Bed, type HearthPlan } from '@/game/kitchen/hearthPrep'
 import { GRILL_LAST } from '@/game/kitchen/selfGrill'
 import { OPEN_AT } from '@/game/world/hours'
 
@@ -120,6 +120,19 @@ feature('什麼時候整理爐子（第 2025 項）', () => {
     and('手上有別的事（自己的魚還在火上、去看門口的貓、還在睡）：等忙完', () => expect(hearthDue({ ...s, free: false })).toBe('wait'))
     and('玩家正在灶台試烤：讓給玩家，等他用完', () => expect(hearthDue({ ...s, cooking: true })).toBe('wait'))
     but('店已經開了，或太晚了，就不整理', () => { expect(hearthDue({ ...s, open: true })).toBe('no'); expect(hearthDue({ ...s, minute: QUICK_LAST + 1 })).toBe('no') })
+  })
+  scenario('中午自己生過火、走開了：他一樣整理；人還在爐邊，或還沒請員工，就不動那爐火', ({ then, and, but }) => {
+    const fire = { laid: 20, crew: true }
+    then('手剛離開爐子，火還是玩家的，他等著', () => expect(playersFire({ ...fire, left: 3 })).toBe(true))
+    but('走開半分鐘，他就把那爐火收掉、開始整理', () => {
+      expect(playersFire({ ...fire, left: LEFT_S })).toBe(false)
+      expect(hearthDue({ minute: PREP_FROM + 20, done: false, open: false, free: true, cooking: playersFire({ ...fire, left: LEFT_S }) })).toBe('go')
+    })
+    and('還沒請員工，晚上沒有人會幫忙重新生火：那爐火他不動', () => expect(playersFire({ ...fire, crew: false, left: 3600 })).toBe(true))
+    and('剩下幾根的，不管誰留的，他都收', () => {
+      expect(playersFire({ laid: STICKS_MOST, crew: false, left: 0 })).toBe(false)
+      expect(playersFire({ laid: 0, crew: true, left: 0 })).toBe(false)
+    })
   })
   scenario('時間被跳過：照該做到的地方接著做', ({ given, then, and }) => {
     given('平常的一天', (w) => { w.p = planHearth(PREP_FROM, 1) })

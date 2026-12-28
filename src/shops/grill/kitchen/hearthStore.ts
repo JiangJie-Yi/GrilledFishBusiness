@@ -6,7 +6,7 @@ import { keep } from '@/game/system/hotKeep'
 import { keepsInSave } from '@/game/system/savePoint'
 import type { HearthStep } from '@/data/hearthText'
 import { KINDLING, LIGHT_AT } from '@/game/kitchen/fireTend'
-import { bagsBy, bedAt, hearthBy, hearthDue, lastDue, LIT_BY, planHearth, PREP_FROM, STUBS, usedBed, type Bed, type HearthPlan, type Lying } from '@/game/kitchen/hearthPrep'
+import { bagsBy, bedAt, hearthBy, hearthDue, lastDue, LIT_BY, planHearth, playersFire, PREP_FROM, STUBS, usedBed, type Bed, type HearthPlan, type Lying } from '@/game/kitchen/hearthPrep'
 import { bedBy, HEARTH_KEY, hearthText, newHearth, oldHearth, readHearth, type HearthKept } from '@/game/kitchen/hearthKept'
 import { workBed } from '@/game/kitchen/hearthWork'
 import { layBed, newSalt, SALT_H, type SaltField } from '@/game/kitchen/saltField'
@@ -18,12 +18,14 @@ import { getClock } from '@/ui/kit/clockStore'
 import { keptText } from '@/ui/kit/saveStore'
 import { SUPPLIES } from '@/shops/grill/bar'
 import { KINDLED } from './kindled'
-import { handsNow } from './hearthHands'
+import { handsLeft, handsNow } from './hearthHands'
 
 /** his going over it this afternoon: what's to be done and in what order, the bed as he found it, how far he's got (s), how far the salt's been worked, how many bags he's tipped in */
 export type HearthRun = { plan: HearthPlan; from: Bed; t: number; sent: number; bags: number }
 /** the real sticks still lying on the bed as he comes to it, Roasting's: `lie`, the nearest of them, where each lies (the rest crumble: burnt through); `move` one in his irons; `bin` it's in the pail */
-type Sticks = { lie: (most: number) => Lying[]; move: (i: number, p: Readonly<V3>, q: Readonly<Q4>) => void; bin: (i: number) => void }
+type Sticks = { lie: (most: number) => Lying[]; move: (i: number, p: Readonly<V3>, q: Readonly<Q4>) => void; bin: (i: number) => void
+  /** a whole fire of the player's, left: all of it but those comes down from the top as he sets the irons to it (`now`: it's gone at once) */
+  fall: (now: boolean) => void }
 
 export const HEARTH = keep(import.meta.hot, 'HEARTH_2025', {
   kept: null as HearthKept | null,
@@ -52,6 +54,8 @@ export const HEARTH = keep(import.meta.hot, 'HEARTH_2025', {
    * it's all done, of how many of those there were (the day's log) */
   bagsOn: null as ((day: number) => number) | null, onSalt: null as ((bags: number) => void) | null, onDone: null as ((plan: HearthPlan) => void) | null,
   sticks: null as Sticks | null,
+  /** whether anybody's hired (Roasting's): then the evening's fire is his to light */
+  crew: false,
   /** the clock as it was last looked at (the game's minutes) */
   clock: -1,
 })
@@ -109,16 +113,14 @@ export const PAIL_FULL = { stubs: 1, lumps: 2 } as const
 /** whether he's to be at it now, `free` to leave his place (not while the player's cooking on it themselves: only looking on at it, they're there to see him) */
 export function hearthCalls(free: boolean): 'no' | 'wait' | 'go' {
   const c = getClock(), h = kept()
-  return hearthDue({ minute: c.minute, done: h.done === c.day, open: SHOP.open, free, cooking: handsNow() || KINDLED.laid > STICKS_MOST })
+  return hearthDue({ minute: c.minute, done: h.done === c.day, open: SHOP.open, free, cooking: handsNow() || playersFire({ laid: KINDLED.laid, left: handsLeft(), crew: HEARTH.crew }) })
 }
-/** as many sticks left burning or burnt on it as he'd clear away himself (more of them there: the player's laying a fire) */
-export const STICKS_MOST = 9
 /** (Roasting's lightStep) whether the charcoal may be laid on it: it's been seen to today, or won't be any more */
 export const bedReady = () => HEARTH.run === null && hearthCalls(true) === 'no'
 /** what he'd do, begun now */
 function planNow(minute: number, lies: Lying[]): HearthPlan {
   const h = kept(), c = getClock(), had = h.pouredOn === c.day ? h.poured : 0, wanted = Math.max(0, (HEARTH.bagsOn?.(c.day) ?? 1) - had)
-  const plan = planHearth(minute, Math.max(0, SUPPLIES.has(BED_SALT)), wanted, usedBed(bedNow()), lies)
+  const plan = planHearth(minute, Math.max(0, SUPPLIES.has(BED_SALT)), wanted, usedBed(bedNow()) || lies.length > 0, lies)
   plan.pile = Math.max(HEARTH.deck, plan.bags)
   return plan
 }
@@ -142,14 +144,17 @@ export function dropHearth() {
 }
 /** whether it's been seen to today */
 export const bedSeenTo = () => kept().done === getClock().day
+/** the irons at the bed (s, into the first step) */
+const IRONS_IN_S = 1.05
 /** the most real sticks he takes out one by one */
 export const PICKS_MOST = 3
 /** `dt` s on with it, him there; whether there's more of it */
 export function stepHearth(dt: number): boolean {
   const r = HEARTH.run
   if (!r) return false
-  const h = kept(), o = HEARTH.pose, f = bedField(), was = o.drops
+  const h = kept(), o = HEARTH.pose, f = bedField(), was = o.drops, before = r.t
   r.t = Math.min(r.plan.s, r.t + dt)
+  if (before < IRONS_IN_S && r.t >= IRONS_IN_S) HEARTH.sticks?.fall(false)
   // (cut open: off the stock, in the books)
   while (r.bags < bagsBy(r.plan, r.t)) {
     r.bags++
@@ -194,6 +199,7 @@ export function rushHearth() {
   const r = HEARTH.run
   if (!r) return
   for (let i = 0; i < (r.plan.lies?.length ?? 0); i++) if (r.plan.lies![i].real) HEARTH.sticks?.bin(i)
+  HEARTH.sticks?.fall(true)
   endHearth()
   // (as it's left with everything done)
   layBed(bedField(), 0)

@@ -16,6 +16,8 @@ const HANDS = keep(import.meta.hot, 'HANDS', {
 export const onHands = (f: () => void) => { HANDS.told.add(f); return () => { HANDS.told.delete(f) } }
 /** the player's hands at the hearth just now, from whatever view */
 export const handsNow = () => HANDS.busy
+/** how long since the player last had a hand in it, or anything of theirs cooking on it (s) */
+export const handsLeft = () => (performance.now() - HANDS.doneAt) / 1000
 
 /** this frame: the shop open, something of the hearth's in the player's hand, how much of theirs is cooking */
 export function handsTick(open: boolean, inHand: boolean, cooking: number, now: number) {

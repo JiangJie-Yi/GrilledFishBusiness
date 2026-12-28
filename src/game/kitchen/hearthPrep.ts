@@ -214,6 +214,15 @@ export function hearthDue(s: { minute: number; done: boolean; open: boolean; fre
   if (s.done || s.open || s.minute < PREP_FROM || s.minute > QUICK_LAST) return 'no'
   return s.free && !s.cooking ? 'go' : 'wait'
 }
+/** as many sticks as he'd take for what's left of the night's, or of his own fish's fire; more of them, it's a fire the player's laid */
+export const STICKS_MOST = 9
+/** how long the player's let it be before he takes it for done with (s) */
+export const LEFT_S = 30
+/**
+ * Whether the `laid` sticks on it are a fire of the player's own for him to keep off: as long as they're at it, `left` s gone by since they last had a hand in it or anything cooking on it;
+ * for good with nobody hired (`crew`), as then he lights none himself (item 1858). (One lit of a morning to try a dish out on kept him from the bed the whole day, nobody near it for hours)
+ */
+export const playersFire = (s: { laid: number; left: number; crew: boolean }) => s.laid > STICKS_MOST && (!s.crew || s.left < LEFT_S)
 /** the hours gone by in one go (on to the next day, the guide's skip), the clock at `minute` now: how far he'd have got, begun on time (s); past the plan's end, it's done */
 export const hearthBy = (minute: number) => Math.max(0, minute - PREP_FROM)
 /** the last handful of salt: the fire caught (most of its charcoal red), the doors not open yet, nothing of anybody's on it, once a day */

@@ -154,7 +154,8 @@ import { PIT_SCALE, PIT_TALL, EmberBed, UP_AXIS, COAL_LAST_S, COAL_HOLD_S, PIT_L
 import { HearthBed } from './roasting/hearthBed'
 import { HearthTools } from './roasting/hearthTools'
 import { bedReady, bedSeenTo, cookedOne, handfulDue, handfulThrown, HEARTH, hearthHis, hearthHours } from './kitchen/hearthStore'
-import type { Lying } from '@/game/kitchen/hearthPrep'
+import { STICKS_MOST, type Lying } from '@/game/kitchen/hearthPrep'
+import { fireCleared } from '@/data/hearthText'
 import type { Q4, V3 } from '@/game/staff/keyed'
 import { SALT } from '@/game/kitchen/hearthBox'
 import { Bar } from './roasting/bar'
@@ -526,6 +527,8 @@ const FOIL_GREY = new THREE.Color(0.42, 0.45, 0.5)
 const SMOKY_QUIET = 6
 /** (item 1835) how long a stick burnt to ash and being cleared takes to crumble out of the way of those it held (s) */
 const CLEARED_S = 0.45
+/** a fire cleared off the hearth by the owner: one stick after another coming down (s) */
+const FALL_EACH_S = 0.07
 /** (item 1945, ms) a beat after a customer's order's been said back to them, before they have one dish more */
 const MORE_BEAT_MS = 500
 /** (item 1832, s) how long between the times the chef says there's no charcoal left */
@@ -1274,13 +1277,21 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (left) restack()
   }
   /** (item 2025, the owner's 「然後最重要的是前置作業」) last night's charcoal still on the hearth as he comes to make it ready (kitchen/hearthStore): the `most` of it that lies uppermost his to take out one by one in
-   * the irons, the rest, burnt through, crumbling where it lies; each told of in the hearth's own frame, and `own` how it was turned about its length as he took hold of it */
+   * the irons, the rest, burnt through, crumbling where it lies; each told of in the hearth's own frame, and `own` how it was turned about its length as he took hold of it. (A whole fire of the
+   * player's, left burning: what lies at the foot of it for the irons, the rest of it coming down from the top, one after another, as he sets them to it: hisFall) */
   const hisLot = useRef<{ c: Coal; own: THREE.Quaternion | null }[]>([])
+  const hisFall = useRef<{ list: Coal[]; on: boolean; t: number }>({ list: [], on: false, t: 0 })
+  /** charcoal cleared off the hearth: the crate's again if it never caught */
+  const cleared = (c: Coal) => { if (!c.burnt) backToCrate() }
   const hisSticks = (most: number): Lying[] => {
-    const F = HEARTH.frame, on = coals.current.filter((c) => c && !c.gone && !c.dying && !c.tongs).sort((a, b) => b.top - a.top), up = F ? on.slice(0, most) : []
-    for (const c of on.slice(up.length)) c.dying = true
-    if (up.length < on.length) restack()
-    if (fire) fire.current = Math.min(fire.current, up.length * coalCharge(1).boost)
+    const F = HEARTH.frame, on = coals.current.filter((c) => c && !c.gone && !c.dying && !c.tongs).sort((a, b) => b.top - a.top), whole = !!F && on.length > STICKS_MOST
+    const up = !F ? [] : whole ? on.slice(-most) : on.slice(0, most), rest = whole ? on.slice(0, -most) : on.slice(up.length)
+    hisFall.current = { list: whole ? rest : [], on: false, t: 0 }
+    if (!whole) {
+      for (const c of rest) { c.dying = true; cleared(c) }
+      if (rest.length) restack()
+      if (fire) fire.current = Math.min(fire.current, up.length * coalCharge(1).boost)
+    }
     hisLot.current = up.map((c) => ({ c, own: null }))
     if (!F) return []
     F.updateWorldMatrix(true, false); coalDraw.group.updateWorldMatrix(true, false)
@@ -1305,17 +1316,36 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     c.x = c.g.position.x; c.y = c.g.position.y; c.z = c.g.position.z
     coalDraw.moved(c)
   }
+  const hisFire = (now: boolean) => {
+    const F = hisFall.current
+    if (!F.list.length) return
+    if (now) { for (const c of F.list) if (!c.gone) { c.gone = true; c.g.visible = false; cleared(c) } F.list = []; restack(); return }
+    F.on = true
+    window.dispatchEvent(new CustomEvent('jgs-owner-says', { detail: fireCleared(lang) }))
+  }
+  /** (each frame) one more of them down every FALL_EACH_S, the fire with them */
+  const fallStep = (dt: number) => {
+    const F = hisFall.current
+    if (!F.on) return
+    for (F.t += dt; F.t >= FALL_EACH_S && F.list.length; F.t -= FALL_EACH_S) {
+      const c = F.list.shift()!
+      if (!c.gone && !c.dying) { c.dying = true; cleared(c) }
+      if (fire) fire.current = Math.min(fire.current, (F.list.length + hisLot.current.length) * coalCharge(1).boost)
+    }
+    if (!F.list.length) { F.on = false; restack(); coalClink(0.4) }
+  }
   const binHisStick = (i: number) => {
     const h = hisLot.current[i]
     if (!h || h.c.gone) return
     const lay = !h.c.tongs
     h.c.tongs = h.c.lifted = false
     h.c.gone = true; h.c.g.visible = false
+    cleared(h.c)
     if (fire) fire.current = Math.min(fire.current, hisLot.current.filter((x) => !x.c.gone).length * coalCharge(1).boost)
     if (lay) restack()
   }
   useEffect(() => {
-    HEARTH.sticks = { lie: hisSticks, move: hisStickAt, bin: binHisStick }
+    HEARTH.sticks = { lie: hisSticks, move: hisStickAt, bin: binHisStick, fall: hisFire }
     return () => { HEARTH.sticks = null }
   })
   useEffect(() => {
@@ -5191,6 +5221,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     {
       const on = burningNow.current
       on.length = 0
+      HEARTH.crew = crew.length > 0
+      fallStep(delta)
       for (const c of coals.current) if (c && !c.gone && !c.dying && !c.tongs) on.push(c)
       keepBurning(on, fire ? glowingFor(fire.current) : COAL_MAX)
       brokeAgo.current += delta
