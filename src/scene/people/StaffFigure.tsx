@@ -1202,6 +1202,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const actS = useRef<CrewActing | null>(null)
   // (item 2012: their arms short, the body after their hands (./bodyReach); what they have that hangs on them, and the hand that has it (0 handL, 1 handR, 2 both, -1 neither: on the
   // floor, on the board, the tray with what's on it, which GuestBar3D has where it is))
+  const asPosed = useMemo(() => new THREE.Object3D(), [])
   const reaching = useMemo(() => newFigureReach(fig.body, [fig.handL, fig.handR], [fig.root.getObjectByName('armL'), fig.root.getObjectByName('armR')], [[() => fig.fan, 1], [() => fig.tray, -1], [() => fig.clip, 2],
     [() => fig.roll, 2], [() => fig.tissue, 2], [() => fig.knife, 0], [() => fig.sticks, 0], [() => broom, -1], [() => pan, -1], [() => mop, -1], [() => handheld, 2], [() => cloths?.floor.mesh, -1],
     [() => (clothAt.current.k > 0.5 ? cloths?.table.mesh : null), 1], ...(fig.bits ?? []).map((b) => [() => b, -1] as const)], [fig.head]), [fig, broom, pan, mop, handheld, cloths])
@@ -1510,9 +1511,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (item 1960, the owner's 「看看書、看看漫畫或電視、幫忙打掃…整體很生活化」) upstairs, off duty: how they hold themselves at what they're doing there
        * (game/staff/dormPoses, worked out by rooms/dorm), over their own standing and breathing; and their body, set here, for what's in their hands to go
        * with it */
-      home?: HomePose | null; homeBody?: THREE.Object3D } | undefined
+      home?: HomePose | null; homeBody?: THREE.Object3D; homeRoom?: Room } | undefined
     const home = job?.home ?? null
-    if (home && job) job.homeBody = fig.body
     const going = moving || !!job?.walking
     // (items 1951, 1958, 1959: at their phone with nothing to do, the figure that's drawn; anything come up for them (a job, a customer, the owner by, a click, told off) and it's dropped
     // this very frame, their hands gone to it (./crewPhone))
@@ -2450,10 +2450,12 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       fig.tray.matrixWorldNeedsUpdate = true
     }
     // (item 2012, last of all: their hands no further off than a short arm goes, their body after them; sat, from the waist up; at something of the shop's, off the floor for it if need be)
-    const room = reachK.current > 0.002 || (oneK.current > 0.002 && holder && !job?.trayDown) ? AT_WORK : home || phoning ? AT_HOME : holder || job?.prep || job?.shape !== undefined || job?.scrub !== undefined || job?.sweep !== undefined || job?.mopping !== undefined
+    const room = reachK.current > 0.002 || (oneK.current > 0.002 && holder && !job?.trayDown) ? AT_WORK : home || phoning ? (home && job?.homeRoom) || AT_HOME : holder || job?.prep || job?.shape !== undefined || job?.scrub !== undefined || job?.sweep !== undefined || job?.mopping !== undefined
       || job?.floorWipe !== undefined || job?.broom || job?.mop || oneK.current > 0.002 || toCloth > 0.001 ? WORKING : POSED
     // (both hands at nothing but the tray they carry: it goes with them, there's no stepping up to it nor leaning over to it)
     const lifted = (job?.trayLift ?? 0) > 0.12, onlyTray = trays && holder && !job?.trayDown && !job?.handsAt && !(reachK.current > 0.002 || oneK.current > 0.002)
+    // (what they have in their hands upstairs is laid by their body as they're posed: the hands stay where that had them as the body goes after them)
+    if (home && job) { asPosed.position.copy(fig.body.position); asPosed.quaternion.copy(fig.body.quaternion); asPosed.scale.copy(fig.body.scale); job.homeBody = asPosed }
     applyReach(reaching, dt, satK > 0.5 ? SAT : (walk > 0.5 && !(job?.trayOff && !aside)) || onlyTray ? (lifted ? LIFTING : CARRYING) : aside > 0 ? AT_THE_BINS : job?.byBar !== undefined ? byTheBar(job.byBar, room) : job?.handsAt?.room ?? room)
     if (job && trays) {
       let deep = -1
