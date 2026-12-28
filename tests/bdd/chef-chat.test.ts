@@ -133,8 +133,9 @@ feature('跟二廚說話（中、日、英都聽得懂）', () => {
       expect(understand('set it to US$8.50', shop)).toMatchObject({ kind: 'price', to: { n: 8.5, cur: 'USD' } })
     })
     and('新菜：有甚麼新菜、幫我想新菜是問他；開發新菜是請他做', () => {
-      kinds(['有甚麼新菜', '有什麼新菜？', '幫我想新菜', '甚麼好吃', '什麼好吃？', '哪個好吃', '新メニューを考えて', 'any new dishes?'], is('advise'))
-      kinds(['開發新菜', '做個新菜', '新メニューを作って', 'make a new dish'], is('batch', { n: 1 }))
+      kinds(['有甚麼新菜', '有什麼新菜？', '幫我想新菜', '新メニューを考えて', 'any new dishes?'], is('fresh', { ask: true }))
+      kinds(['甚麼好吃', '什麼好吃？', '哪個好吃'], is('advise'))
+      kinds(['開發新菜', '做個新菜', '新メニューを作って', 'make a new dish'], is('fresh', { n: 1 }))
     })
     and('哪道賣得好、賣得差', () => {
       kinds(['最近賣最好的是哪道', '哪道賣最好', '最暢銷的是什麼', '一番売れてるのは？', 'what sells best?'], is('sales', { end: 'best' }))

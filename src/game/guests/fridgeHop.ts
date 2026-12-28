@@ -5,8 +5,9 @@ import { CHILD_FETCHING, FETCHING, newReach, reachFor, UPRIGHT } from '@/game/st
 // the owner and his staff never had one from there at all.
 // Pure: fridgeHands' beats and GuestBar3D's go by it. In a body's own measure (the figures': a grown-up 1.07 tall).
 
-/** their shoulder; the highest anyone jumps (a small child for the top shelf, twice their height up); how near enough (their measure) a hand is to a drink it has */
-const SHOULDER = [{ x: 0.21, y: 0.475, z: 0 }], DRINK = [{ x: 0.13, y: 0, z: 0 }], AT = newReach(), NEAR = 0.06
+/** their shoulder; the highest anyone jumps (a small child for the top shelf, twice their height up); how near enough (their measure) a hand is to a drink it has, and how far short of one from the
+ * floor it may be and still have it, no jump for that: it's off its shelf toward them into it, a fifth of their height at the most (item 2012: a grown-up's second shelf, no higher than their eyes) */
+const SHOULDER = [{ x: 0.21, y: 0.475, z: 0 }], DRINK = [{ x: 0.13, y: 0, z: 0 }], AT = newReach(), NEAR = 0.06, BY_FINGERS = 0.2
 export const HOP_MOST = 1.4
 /** how high to jump for a drink `y` up and `z` out before their middle (0: had from the floor, sideways in to it and drawn out tall on their toes). (Item 2012: on an arm as short as
  * everybody's (game/staff/shortArm): it had been 0.78 of their height long up there; as high as it takes for the body that goes after the hand to have it) */
@@ -15,8 +16,9 @@ export function hopFor(y: number, z: number, child = false): number {
   DRINK[0].z = z
   const left = (up: number) => { DRINK[0].y = y - up; return reachFor(SHOULDER, DRINK, UPRIGHT, 1, room, AT) }
   let best = 0, least = left(0)
+  if (least <= BY_FINGERS) return 0
   // (no higher than it's worth: what's too far in for them, not too high, is no nearer for a jump)
-  for (let up = 0.02; least > NEAR && up <= HOP_MOST; up += 0.02) { const l = left(up); if (l < least - (up - best) * 0.3) { least = l; best = up } }
+  for (let up = 0.02; least > NEAR && up <= HOP_MOST; up += 0.02) { const l = left(up); if (l < least - (up - best) * 0.4) { least = l; best = up } }
   return best < 0.1 ? 0 : Math.min(HOP_MOST, best)
 }
 /** how things fall here (the world's, a metre near enough): quicker than they do, as everybody here moves */

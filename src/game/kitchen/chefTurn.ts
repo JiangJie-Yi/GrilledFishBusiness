@@ -41,6 +41,8 @@ export type Deed =
   | { do: 'make'; id: string; dabs: Seasoning[] | null; put?: boolean }
   /** cook n of his own choosing */
   | { do: 'batch'; n: number }
+  /** (item 2024) the house's new dishes, those not tried yet: so many of them (null: all) */
+  | { do: 'fresh'; n: number | null }
   | { do: 'retune'; dish: DishSaid; dabs: Seasoning[] | null }
   /** another idea, said and not made yet */
   | { do: 'offer' }
@@ -102,7 +104,7 @@ function putting(shop: ShopNow, x: DishSaid, price?: number): Deed {
   return out ? { do: 'askSwap', out: out.key, dish: x, ...(price ? { price } : {}) } : { do: 'putOn', dish: x }
 }
 /** the menu isn't touched, and nothing's tried out, with customers in: kept till it's shut (what's only said or asked, now) */
-const WAITS = new Set<Deed['do']>(['make', 'batch', 'retune', 'putOn', 'askSwap', 'swap', 'takeOff', 'price'])
+const WAITS = new Set<Deed['do']>(['make', 'batch', 'fresh', 'retune', 'putOn', 'askSwap', 'swap', 'takeOff', 'price'])
 const timed = (shop: ShopNow, deed: Deed): Deed => (shop.open && WAITS.has(deed.do) ? { do: 'later', deed } : deed)
 
 /** what he does about it, and what he has in mind after (what he does with a dish sets the one they're on: app/domains/chef) */
@@ -169,6 +171,7 @@ export function deedOf(intent: Intent, memo: Memo, shop: ShopNow): { deed: Deed;
     case 'undo': return next({ do: 'undo' })
     case 'make': return next({ do: 'make', id: intent.id, dabs: intent.dabs })
     case 'batch': return next({ do: 'batch', n: intent.n })
+    case 'fresh': return next(intent.ask ? { do: 'answer', intent } : { do: 'fresh', n: intent.n ?? null })
     default: return next({ do: 'answer', intent })
   }
 }

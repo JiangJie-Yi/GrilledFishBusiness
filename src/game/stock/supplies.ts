@@ -69,6 +69,8 @@ export const GARNISH: Record<string, Record<string, number>> = {
   Onigiri: { [NORI]: 1 },
   Potato: { [FOIL]: 1 },
   SweetPotato: { [FOIL]: 1 },
+  // (item 2024: a leaf of shiso round each of its two prawns, under the pork)
+  EbiMaki: { [SHISO]: 2 },
   ...Object.fromEntries(KITCHEN_DISHES.map((d) => [d.id, Object.fromEntries(([[EGG, d.eggs], [FRYOIL, d.oil], [NORI, d.nori], [SHISO, d.shiso ?? 0],
     [BATTER, d.batter ?? 0]] as [string, number][]).filter(([, n]) => n > 0))])),
 }

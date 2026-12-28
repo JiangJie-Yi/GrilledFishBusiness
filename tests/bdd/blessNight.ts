@@ -10,6 +10,7 @@ import { eatsUp } from '@/game/guests/leftovers'
 import { okawariChance } from '@/game/guests/okawari'
 import { orderBy, readyIn } from '@/game/guests/phoneOrders'
 import { flowOf, visitStars, writesReview, type Visit } from '@/game/guests/reputation'
+import { treatIn } from '@/game/guests/purse'
 import { EAT_MINUTES, gaveUpOnNext, overstayed } from '@/game/guests/stay'
 import { takeoutGap, TAKEOUT_MAX, takeoutSize, type OrderBy } from '@/game/guests/takeout'
 import { appetite, likes, worthTo } from '@/game/guests/tastes'
@@ -26,7 +27,8 @@ const KITCHEN = { hands: 18, dish: [62, 90], clear: 26, pay: 6 } as const
 /** a takeaway's own way (phoneOrders' readyIn: about as long on the fire, half of what's on the go still to get to it), and its fetching */
 const FIRE_MIN = 12, FETCHED = 5
 const DISH = DISHES[0], SIDES = new Set(['Rice', 'MisoSoup', 'Sake']), priceOf = (id: string) => DISH.items.find((x) => x.id === id)!.price
-const MENU = [...DISH.items.filter((x) => !SIDES.has(x.id)).map((x) => ({ parts: [{ id: x.id }], price: x.price })),
+// (item 2024: none of the lobster and the kinki, dear as they are: one or two of a night have them, those with an occasion for it (game/guests/purse), the blessing on the shop or not)
+const MENU = [...DISH.items.filter((x) => !SIDES.has(x.id) && !treatIn([{ id: x.id }])).map((x) => ({ parts: [{ id: x.id }], price: x.price })),
   ...DISH.bases.map((b) => ({ parts: Object.keys(b.includes ?? {}).map((id) => ({ id })), price: b.price }))]
 
 type Dish = { price: number; ready: number }

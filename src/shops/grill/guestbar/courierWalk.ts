@@ -15,6 +15,9 @@ export type Walk = {
   /** the points of it between which he's in the doorway: nobody gone round there */
   door: readonly [number, number] | null
   ground: Ground | null
+  /** (item 2029) how far along it he's to stand for now, the aisle before him somebody else's; how much of his pace he has there behind one of the staff (aisleTurn) */
+  stop?: number
+  ease?: number
   /** how long he's been kept behind somebody in it (s) */
   behind: number
 }
@@ -30,8 +33,8 @@ const PICK_UP = 7, BRAKE = 9
 const LOOK = 0.8
 /** (item 1999) the doorway and its steps: nobody gone round there, so whoever's in it before him goes on first. From how far before it he looks, and going out how far before it they're in it, stood
  * just in from it (the way's own measure); how far behind them he keeps, how much more he slows down over, how far to either side of his way they're in it (the world's); and how long he stands so before he's to come by after
- * all, at that share of his pace */
-const BEHIND = { from: 1.4, in: 0.45, keep: 0.82, over: 1.5, half: 0.72, most: 8, by: 0.4 } as const
+ * all, at that share of his pace. (Item 2029: `soon`: ... or on their way to it yet, that far in from it, before him: off out from the counter's end he went by one of them just in from it, 0.21 apart) */
+const BEHIND = { from: 1.4, in: 0.45, soon: 1, keep: 0.82, over: 1.5, half: 0.72, most: 8, by: 0.4 } as const
 /** those come in to work, coming at him: he makes room for them as they do for him, half of it each (their pace, the world's a second) */
 const AT_HIM: number[] = [], THEIRS = 2.6
 const ME = { id: '', p: new THREE.Vector3(), dir: new THREE.Vector3(), was: new THREE.Vector3(), go: new THREE.Vector3(), to: new THREE.Vector3() }
@@ -68,13 +71,14 @@ export function walkOn(w: Walk, id: string, dt: number, floor: THREE.Object3D, r
     if (left < -1e-3 || left > LOOK) continue
     if (h.waited < h.most && h.wait(h.waited)) { end = w.at[h.at]; if (left < 0.03) h.waited += dt; break }
   }
+  if (w.stop !== undefined) end = Math.min(end, Math.max(w.d, w.stop))
   // (behind one of the staff on their way ahead of him)
   along(w)
   floor.localToWorld(offOf(g, ME.p))
   let c = COMMUTERS.get(id)
   const seen = !!c
   if (!c) COMMUTERS.set(id, (c = { p: new THREE.Vector3(), go: new THREE.Vector3(), trip: true }))
-  let slow = 1
+  let slow = w.ease ?? 1
   AT_HIM.length = 0
   if (seen && w.v > 0.05 && ME.go.copy(ME.p).sub(c.p).setY(0).lengthSq() > 1e-10) {
     ME.go.normalize()
@@ -95,8 +99,8 @@ export function walkOn(w: Walk, id: string, dt: number, floor: THREE.Object3D, r
     // (along his way, not as he's stepping aside of it)
     ME.id = id
     const to = ME.to.copy(ME.dir).transformDirection(floor.matrixWorld), outward = w.way[w.door[1]].z > w.way[w.door[0]].z
-    const from = Math.max(0.05, (w.at[w.door[0]] - (outward ? BEHIND.in : 0) - w.d) * g.perM)
-    const k = Math.min(1, Math.max(0, (nextAhead(ME.p.x, ME.p.z, to.x, to.z, from, BEHIND.half, inLine, notHim) - BEHIND.keep) / BEHIND.over))
+    const inFrom = (d: number) => Math.max(0.05, (w.at[w.door![0]] - (outward ? d : 0) - w.d) * g.perM)
+    const k = Math.min(1, Math.max(0, (nextAhead(ME.p.x, ME.p.z, to.x, to.z, inFrom(BEHIND.in), BEHIND.half, inLine, notHim, inFrom(BEHIND.soon)) - BEHIND.keep) / BEHIND.over))
     kept = k < 1
     w.behind = k < 0.12 ? w.behind + dt : Math.max(0, w.behind - 2 * dt)
     slow = Math.min(slow, w.behind > BEHIND.most ? BEHIND.by : k)

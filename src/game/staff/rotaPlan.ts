@@ -145,8 +145,9 @@ export const STOCK_DAYS: ReadonlySet<number> = new Set([1, 3, 5, 6])
 export const stockNight = (day: number, guests: number, first = false) =>
   guests >= STOCK_AT && (first || guests >= MID_AT || STOCK_DAYS.has(dateAt({ day, minute: 0 }).getDay()))
 /**
- * (Item 2029, the owner's 「工讀生多半是打雜(打掃、洗碗、搬貨)」) how many customers a night's worth a part-timer for, in the middle shift, the busiest of it in his hours; and a second one, in the
- * place of a third on the floor, who asks for more
+ * (Item 2029, the owner's 「工讀生多半是打雜(打掃、洗碗、搬貨)」) how many customers a night's worth a part-timer for, in the middle shift, the busiest of it in his hours (on a night with no stock
+ * keeper, the early one, in from a quarter to four: what the vans have put down by the front door that afternoon's his to carry in); and a second one, in the place of a third on the floor, who
+ * asks for more
  */
 export const PART_AT = 30, PARTS_AT = MID_AT
 /**
@@ -162,7 +163,7 @@ export function crewFor(guests: number, till = false, stock = true, parts = 0): 
   const out: Need[] = [{ role: 'chef', duty: 'early' }, { role: 'server', duty: 'early' }, { role: 'sous', duty: 'late' }, { role: 'server', duty: 'late' }]
   if (stock && guests >= STOCK_AT) out.push({ role: 'stock', duty: 'early' })
   const n = Math.min(parts, guests >= PARTS_AT ? 2 : guests >= PART_AT ? 1 : 0)
-  for (let i = 0; i < n; i++) out.push({ role: 'part', duty: 'mid' })
+  for (let i = 0; i < n; i++) out.push({ role: 'part', duty: i || stock ? 'mid' : 'early' })
   if (guests >= MID_AT && n < 2) out.push({ role: 'server', duty: 'mid' })
   if (till) out.push({ role: 'manager', duty: 'all' })
   return out
@@ -220,6 +221,17 @@ export function planWeek(hands: readonly Hand[], from: number, come: readonly nu
   }
   return week
 }
+/**
+ * (Item 2029, the owner's 「薪水條件也不會太高」: students, at their classes by day) A part-timer's week as they're taken on, whatever each night's crew is worth: the middle shift, NIGHTS_MOST nights of
+ * the seven from business day `from` on, the busiest of them (`come`), the late end of the week where they're all alike; with another of them hired (`others`, their weeks), the nights that one's off
+ * first, so somebody's in on all seven. `tonight`: the shop's open, so tonight's one of them. More than that is the player's to put down (整 is theirs to press, as for anyone)
+ */
+export function partWeek(from: number, come: readonly number[], others: readonly (readonly Duty[])[] = [], tonight = false): Duty[] {
+  const weekday = (day: number) => dateAt({ day, minute: 0 }).getDay(), beside = (day: number) => others.filter((w) => w[weekSlot(day)] !== 'off').length
+  const on = new Set(come.map((n, i) => ({ n, day: from + i, now: tonight && i === 0 }))
+    .sort((a, b) => Number(b.now) - Number(a.now) || beside(a.day) - beside(b.day) || b.n - a.n || weekday(b.day) - weekday(a.day)).slice(0, NIGHTS_MOST).map((x) => weekSlot(x.day)))
+  return Array.from({ length: WEEK_DAYS }, (_, s) => (on.has(s) ? 'mid' : 'off'))
+}
 /** a night's crew as a word to compare: each place's job and part of the night, in order (the till's one place, whoever has it) */
 const crewWord = (on: readonly { role: Role; duty: Duty }[]) => on.filter((x) => x.duty !== 'off').map((x) => `${x.role === 'manager' ? 'cashier' : x.role}:${x.duty}`).sort().join()
 /**
@@ -241,10 +253,15 @@ export function weekPlanned(mine: Readonly<Record<string, Rota>>, hands: readonl
   // (every night the same crew as it has: who's in is left as it was too, a place there's nobody for left open and no one moved about over it)
   const words = (dutyAt: (id: string) => readonly Duty[]) => Array.from({ length: WEEK_DAYS }, (_, s) => crewWord(hands.map((h) => ({ role: h.role, duty: dutyAt(h.id)[s] })))).join('|')
   if (made && words((id) => weekFrom(mine[id], from)) === words((id) => week[id])) return { ...mine }
+  // (item 2029: a part-timer's, as they're taken on, their own (partWeek))
+  if (only) {
+    const theirs = hands.filter((h) => h.role === 'part').map((h) => h.id), others = theirs.filter((id) => !only.includes(id)).map((id) => week[id])
+    for (const id of theirs) if (only.includes(id)) others.push((week[id] = partWeek(from, come, others, open)))
+  }
   // (one taken on with the shop open's wanted now: in tonight, if there's a place)
   if (only && open) for (const id of only) {
     const role = hands.find((h) => h.id === id)?.role, slot = weekSlot(from)
-    if (role && hands.filter((h) => h.role === role && h.id !== id && week[h.id][slot] !== 'off').length < PLACES[role]) week[id][slot] = 'all'
+    if (role && role !== 'part' && hands.filter((h) => h.role === role && h.id !== id && week[h.id][slot] !== 'off').length < PLACES[role]) week[id][slot] = 'all'
   }
   return Object.fromEntries(Object.entries(mine).map(([id, r]) => [id, week[id] && (!only || only.includes(id) || r.week?.some((d, s) => week[id][s] !== d))
     ? { ...r, week: week[id], own: hold || (only && !only.includes(id)) ? r.own : undefined } : r]))

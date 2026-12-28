@@ -69,6 +69,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** (item 1403) on their last steps up to the till: the phone ringing then waits for them, not they for it */
   goesUp?: boolean
   id: number; seat: number; phase: 'enter' | 'sit' | 'leave' | 'wcGo' | 'wcIn' | 'wcWash' | 'wcBack'; t: number
+  /** (item 2022) stood in line outside, whoever's before them at the door yet: how far along their way in (game/guests/doorLine) */
+  line?: number
   /** (item 1853) what their figure was last told of what they're doing (game/guests/figureTold) */
   told?: string
   /** (in a toilet) sat on it just now; whether they switched its light on going in (and so put it out after, if they're the last); their
@@ -332,8 +334,8 @@ export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo
   'mopTo', 'mopTake', 'mopGo', 'mop', 'mopTidyGo', 'mopTidy', 'wring', 'mopPut',
   // (item 1407: with the floor's cloth; and their own for the bar washed at the sink, hung up on the stock room's hooks, a dry one taken)
   'kitCloth', 'kitHang', 'clothSinkGo', 'clothWash', 'clothGo', 'clothWait', 'clothIn', 'clothHook',
-  // (item 2029: a part-timer off on the stock keeper's round)
-  'stockGo', 'stockWait', 'lent',
+  // (item 2029: a part-timer off on the stock keeper's round; to what's by the front door, and carrying it in)
+  'stockGo', 'stockWait', 'lent', 'boxGo', 'boxOut',
   // (items 1299, 1303: to a drink lying on the floor, taken up, carried to its fridge in the right hand and put back; or, no room in either
   // fridge, into the stock room with it, item 1299)
   'strayGo', 'strayUp', 'strayCarry', 'strayPull', 'strayPut', 'strayOff', 'strayStowGo', 'strayStowWait', 'strayStowIn', 'strayStow',

@@ -52,6 +52,13 @@ feature('灶台的固定位置：火邊、砧板（尖峰時段不再疊成一�
         for (let i = 1; i < col.length; i++) expect(Math.max((foot[i] - foot[i - 1]) * s - col[i - 1].t, foot[i] - col[i].w * c - foot[i - 1] - col[i - 1].t * s), `${i}`).toBeGreaterThan(-0.02)
       }
     })
+    // (item 2024: it lay in the rice cakes' row along the board's back, 48 cm deep in a row of 18: out over the back of it, the fish before it half on it)
+    and('剖半的龍蝦（寬 48 公分）排在魚的這一列：跟一條魚、一串雞肉一起還是平放，彼此隔開', () => {
+      const LOBSTER: OnBoard = { w: 0.476, t: 0.13 }, s = spans([LOBSTER, FISH]), more = boardColumn([LOBSTER, FISH, STICK, FISH], DEEP)
+      expect(boardColumn([LOBSTER, FISH], DEEP).lean).toBe(0)
+      expect(s[1][0] - s[0][1]).toBeGreaterThanOrEqual(BOARD_AIR - 1e-9)
+      expect(more.lean).toBeGreaterThan(0); expect(more.lean).toBeLessThan(BOARD_LEAN)
+    })
     and('越少東西斜得越少', () => { expect(boardColumn(Array(4).fill(FISH), DEEP).lean).toBeLessThan(boardColumn(Array(5).fill(FISH), DEEP).lean) })
     and('空的一列沒事', () => { expect(boardColumn([], DEEP)).toEqual({ lean: 0, at: [] }) })
   })
