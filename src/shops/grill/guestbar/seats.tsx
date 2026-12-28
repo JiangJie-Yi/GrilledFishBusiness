@@ -72,6 +72,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** (item 1403) on their last steps up to the till: the phone ringing then waits for them, not they for it */
   goesUp?: boolean
   id: number; seat: number; phase: 'enter' | 'sit' | 'leave' | 'wcGo' | 'wcIn' | 'wcWash' | 'wcBack'; t: number
+  /** (item 2022) stood in line outside, whoever's before them at the door yet: how far along their way in (game/guests/doorLine) */
+  line?: number
   /** (item 1853) what their figure was last told of what they're doing (game/guests/figureTold) */
   told?: string
   /** (in a toilet) sat on it just now; whether they switched its light on going in (and so put it out after, if they're the last); their
