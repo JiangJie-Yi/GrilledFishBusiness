@@ -17,9 +17,9 @@ export const DORM_TALK: Record<DormTopic, { zh: readonly Pair[]; ja: readonly Pa
     en: [['So... are we, like, together now?', "Yeah. Don't tell the boss yet."], ['I kept sneaking looks at you at work today.', 'I noticed, dummy.'], ['Movie on our day off?', "Sure. You're paying."]],
   },
   dating: {
-    zh: [['{n}，肩膀給我靠一下。', '只能五分鐘喔。'], ['今天客人說你烤的魚很香。', '那你呢？你覺得呢？'], ['下次放假去淡水好不好？', '好，去吃阿給。'], ['你手好冰。', '那你幫我握著啊。']],
-    ja: [['{n}、ちょっと肩貸して。', '五分だけね。'], ['今日、お客さんが焼き魚いい匂いって。', 'で、あなたは？どう思う？'], ['今度の休み、海の方に行こうよ。', 'いいね、何か美味しいもの食べよう。'], ['手、冷たいね。', 'じゃあ握っててよ。']],
-    en: [['{n}, lend me your shoulder a bit.', 'Five minutes, tops.'], ['A customer said your fish smelled amazing today.', 'And you? What did you think?'], ['Next day off, Tamsui?', 'Deal. Street snacks on the pier.'], ['Your hands are freezing.', 'Then hold them.']],
+    zh: [['{n}，肩膀給我靠一下。', '只能五分鐘喔。'], ['今天客人說你烤的魚很香。', '那你呢？你覺得呢？'], ['下次放假去神戶港好不好？', '好，去吃牛肉可樂餅。'], ['你手好冰。', '那你幫我握著啊。']],
+    ja: [['{n}、ちょっと肩貸して。', '五分だけね。'], ['今日、お客さんが焼き魚いい匂いって。', 'で、あなたは？どう思う？'], ['今度の休み、神戸の港に行こうよ。', 'いいね、牛肉コロッケ食べよう。'], ['手、冷たいね。', 'じゃあ握っててよ。']],
+    en: [['{n}, lend me your shoulder a bit.', 'Five minutes, tops.'], ['A customer said your fish smelled amazing today.', 'And you? What did you think?'], ['Next day off, Kobe harbour?', 'Deal. Beef croquettes on the pier.'], ['Your hands are freezing.', 'Then hold them.']],
   },
   crush: {
     zh: [['{n}，你有喜歡的人嗎？', '……幹嘛突然問這個。'], ['你今天頭髮不一樣耶。', '你……有注意到喔？'], ['這個布丁分你一半。', '欸，謝……謝謝。'], ['外面好冷，你被子夠不夠？', '夠啦……你自己也是。']],
