@@ -1,13 +1,16 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { CALM, type CalmKind } from '@/game/guests/calm'
-import { CALM_HOLD, CALM_STEPS, EASED_STEPS, GIVEN, PLACE_WAIT, STANDS_BY, backInQueue, beforeFire, calmedBy, carryOut, easedFace, handOver, letGo, newTreat, queueTreat, setOut, sorryBy, standsBy, staysFor, takeUp, treatDue,
-  treatOn, treatStep, waitsForPlace, whoGreets, type Free, type Treat } from '@/game/guests/calmServe'
+import { CALM_HOLD, CALM_LEAST, CALM_STEPS, EASED_STEPS, GIVEN, PLACE_WAIT, STANDS_BY, backInQueue, beforeFire, calmedBy, calmedIn, carryOut, easedFace, handOver, letGo, newTreat, queueTreat, setOut, sorryBy, standsBy, staysFor,
+  takeUp, treatDue, treatOn, treatStep, waitsForPlace, walksOut, whoGreets, type Free, type Treat } from '@/game/guests/calmServe'
 import { BOW, BOW_LEN, BOW_OVER, BOW_TAKEN, bowAt, claspAt } from '@/game/staff/bow'
 import { HASTE_MOST, HASTE_PACE, hasteOf, hastePace } from '@/game/staff/rushPace'
 import { ticketHead, ticketTitle } from '@/ui/kit/ticketWords'
-import { CALM_ASK } from '@/shops/grill/bar'
-import { CALM_FLOOR, calmGot, calmKind, calmRound, pressCalm } from '@/shops/grill/guestbar/calmRun'
+import { patienceIn } from '@/game/world/roomLights'
+import { calmSideLines } from '@/data/calmLines'
+import { BOWLS, CALM_ASK, KITCHEN } from '@/shops/grill/bar'
+import { CALM_FLOOR, calmKind, calmRound, calmShut, kidDrink, pressCalm, treatServed, treatTake } from '@/shops/grill/guestbar/calmRun'
+import type { CalmSide } from '@/game/guests/calmSide'
 import type { Ticket } from '@/game/kitchen/orderTickets'
 
 /** a kitchen's order waiting to be made */
@@ -57,6 +60,51 @@ feature('送小菜是一張真的招待單（第 2023 項，店主 12-27：「�
     and('正在被道歉、被招呼也留下來', () => { expect(staysFor(5, 'sorry')).toBe(true); expect(staysFor(5, 'greet')).toBe(true) })
     but(`廚房卡住超過 ${CALM_HOLD.side} 秒：還是會走`, () => { expect(staysFor(CALM_HOLD.side + 1, 'side')).toBe(false) })
     and('沒有人在安撫他：照平常，用完就走', () => { expect(staysFor(0.1, null)).toBe(false) })
+  })
+
+  /** a customer sat waiting, as the shop looks them over (four times a second): their patience, since when they've waited, what they've not felt of it */
+  type Sat = { limit: number; now: number; since: number; eased: number; left: number | null }
+  const felt = (w: Sat) => (since: number) => Math.max(0, w.now - since - Math.min(w.eased, (w.now - since) / 2))
+  const gives = (w: Sat, share: number, least: number) => { w.since = calmedIn(w.since, w.now, w.limit, share, least, felt(w)) }
+  const sits = (w: Sat, secs: number, kind: CalmKind | null, eating: boolean) => {
+    for (let t = 0; t < secs; t += 0.25) { w.now += 0.25; if (w.left === null && walksOut({ felt: felt(w)(w.since), limit: w.limit, none: false, kind, eating })) w.left = w.now }
+  }
+  /** nearly out of it, the room's lights off */
+  const dark = (w: Record<string, any>, eased = 0) => { w.limit = 150 * patienceIn('dark'); w.now = 1000; w.eased = eased; w.left = null; w.since = 1000 - 0.95 * w.limit - eased }
+
+  scenario('耐心用到 95% 才按、燈全關、只有老闆一人：端到了，客人一定吃完才可能走', ({ given, when, then, and }) => {
+    given('燈全關，耐心已經用掉 95%', (w) => dark(w))
+    when('按送小菜，老闆自己做、自己端，70 秒後才端到', (w) => { gives(w as Sat, GIVEN.side.told, 0); sits(w as Sat, 70, 'side', false) })
+    then('等的時候留著，可是耐心早就用完了', (w) => { expect(w.left).toBeNull(); expect(felt(w as Sat)(w.since)).toBeGreaterThan(w.limit) })
+    when('那一盤放到他面前', (w) => { gives(w as Sat, GIVEN.side.done, CALM_LEAST.side) })
+    then('超過的不算，至少還有 25%，也至少還能等 20 秒', (w) => {
+      const over = felt(w as Sat)(w.since)
+      expect(over).toBeLessThanOrEqual(w.limit * 0.75 + 1e-6)
+      expect(w.limit - over).toBeGreaterThanOrEqual(CALM_LEAST.side - 1e-6)
+    })
+    and('慢慢吃，吃了一分鐘：吃完以前不會走', (w) => { sits(w as Sat, 60, null, true); expect(w.left).toBeNull() })
+    and('吃完了，點的還是沒來：這時才會走', (w) => { sits(w as Sat, 1, null, false); expect(w.left).not.toBeNull() })
+  })
+
+  scenario('最後一刻才道歉：鞠躬完至少再等 20 秒', ({ given, when, then, and }) => {
+    given('燈全關，耐心已經用掉 95%', (w) => dark(w))
+    when('外場走過去鞠躬，花了 25 秒', (w) => { sits(w as Sat, 25, 'sorry', false) })
+    then('鞠躬的時候沒有走掉', (w) => { expect(w.left).toBeNull() })
+    when('鞠躬完', (w) => { gives(w as Sat, GIVEN.sorry.done, CALM_LEAST.sorry) })
+    then('再等 20 秒都還在', (w) => { sits(w as Sat, 20, null, false); expect(w.left).toBeNull() })
+    and('再久就不一定了', (w) => { sits(w as Sat, 5, null, false); expect(w.left).not.toBeNull() })
+  })
+
+  scenario('邊等邊看電視的人（那段時間只算一半）最後一刻才安撫，也一樣留得住', ({ given, when, then }) => {
+    given('燈全關，耐心用掉 95%，其中 10 秒在看電視', (w) => dark(w, 10))
+    when('按送小菜，60 秒後端到', (w) => { gives(w as Sat, GIVEN.side.told, 0); sits(w as Sat, 60, 'side', false); gives(w as Sat, GIVEN.side.done, CALM_LEAST.side) })
+    then('至少還能等 20 秒', (w) => { expect(w.left).toBeNull(); expect(w.limit - felt(w as Sat)(w.since)).toBeGreaterThanOrEqual(CALM_LEAST.side - 1e-6) })
+  })
+
+  scenario('平常按（還有耐心的時候）：補的跟以前一樣，不會多補', ({ given, when, then }) => {
+    given('燈開著，等了 100 秒', (w) => { w.limit = 150; w.now = 1000; w.eased = 0; w.left = null; w.since = 900 })
+    when('鞠躬完', (w) => { gives(w as Sat, GIVEN.sorry.done, CALM_LEAST.sorry) })
+    then('剛好補 25%', (w) => { expect(w.since).toBeCloseTo(900 + 0.25 * 150) })
   })
 
   scenario('端到以前客人走了：還沒動手的不扣，動手了的只扣一次', ({ given, when, then, and }) => {
@@ -127,7 +175,9 @@ feature('小孩的「給飲料」（第 1293 項的流程照舊，第 2023 項�
   const told = (w: Record<string, any>) => {
     w.back = 0
     CALM_ASK.used.clear(); CALM_ASK.treats.clear()
+    w.took = []
     CALM_ASK.give = (_id, share) => { w.back += share; return share }
+    CALM_ASK.onTreat = (_id, drink) => { w.took.push(drink) }
     Object.assign(CALM_FLOOR, { seat: (id: number) => (id === 12 ? 3 : -1), here: (id: number) => id === 12 && !w.left })
     w.pressed = pressCalm(12, 'drink')
   }
@@ -140,19 +190,66 @@ feature('小孩的「給飲料」（第 1293 項的流程照舊，第 2023 項�
     and('再按一次沒有用，不會補兩次', (w) => { expect(pressCalm(12, 'drink')).toBe(false); expect(w.back).toBeCloseTo(0.5) })
     when('走到冰箱的路上', () => { later(20000) })
     then('還在進行', () => { expect(calmKind(12)).toBe('drink') })
-    when('拿到了', () => { calmGot(12); later(100) })
+    when('手伸進冰箱，拿到一瓶養樂多', () => { kidDrink(12, 'yakult'); later(100) })
     then('完成，等一下就收起來，耐心不再多補', (w) => { expect(calmKind(12)).toBeNull(); later(3000); expect(w.back).toBeCloseTo(0.5) })
+    and('那一瓶記成店裡招待，一次', (w) => { expect(w.took).toEqual(['yakult']) })
   })
-  scenario('走到冰箱才發現被拿光', ({ given, when, then }) => {
-    given('按了「給飲料」', told)
-    when('冰箱裡沒有小孩喝的了', () => { calmGot(12, false) })
-    then('馬上收起來，不會卡在那裡', () => { expect(calmKind(12)).toBeNull() })
+  scenario('走到冰箱前，最後一瓶剛被別人拿走', ({ given, when, then, and }) => {
+    given('按了「給飲料」，他走到冰箱前', (w) => { told(w); later(8000) })
+    when('手伸進去，什麼都沒有', () => { kidDrink(12, null) })
+    then('「去冰箱拿」馬上收起來，不會掛在頭上', () => { expect(calmKind(12)).toBeNull() })
+    and('沒有拿到，店裡不記成本', (w) => { expect(w.took).toEqual([]) })
   })
   scenario('還沒去拿就走了', ({ given, when, then, and }) => {
     given('按了「給飲料」', told)
     when('他跟家人先走了', (w) => { w.left = true; later(100) })
     then('收起來', () => { expect(calmKind(12)).toBeNull() })
     and('冰箱那一瓶不再留給他', () => { expect(CALM_ASK.treats.has(12)).toBe(false) })
+  })
+})
+
+feature('送小菜按下去以後（第 2023 項，審查 12-28 補的）', () => {
+  const names = (id: string) => ({ Hiyayakko: { zh: '冷豆腐', ja: '冷奴', en: 'Chilled Tofu' }, MisoSoup: { zh: '味噌湯', ja: '味噌汁', en: 'Miso Soup' } })[id]!
+  const side = (id: string) => ({ entry: { parts: [{ id }] }, cost: 8, price: 180, names: names(id), take: {} }) as unknown as CalmSide
+  /** customer 7 sat at the bar, `dish` theirs for the asking while there's any (`w.stock`): what's given back, what's taken out of stock */
+  const sat = (w: Record<string, any>, dish: string) => {
+    calmShut()
+    Object.assign(w, { back: [], took: 0, stock: 1 })
+    KITCHEN.want = []; BOWLS.want = []
+    CALM_ASK.used.clear(); CALM_ASK.treats.clear()
+    CALM_ASK.give = (_id, share) => { if (share > 0) w.back.push(share); return share }
+    CALM_ASK.sideNow = () => side(dish)
+    CALM_ASK.takeSide = () => (w.stock > 0 ? (w.stock--, w.took++, side(dish)) : null)
+    CALM_ASK.onSide = () => {}
+    Object.assign(CALM_FLOOR, { seat: (id: number) => (id === 7 ? 3 : -1), here: (id: number) => id === 7, fed: () => false, soup: () => false })
+  }
+  scenario('答應了以後賣光，又補了貨：可以再送，答應的那一半只補一次', ({ given, when, then, and }) => {
+    given('按了送冷豆腐，補了 25%', (w) => { sat(w, 'Hiyayakko'); w.first = pressCalm(7, 'side'); expect(w.back).toEqual([0.25]) })
+    when('廚師要拿料時已經賣光', (w) => { w.stock = 0; expect(treatTake(KITCHEN.want.shift()!, 'sous')).toBe(false) })
+    then('收起來，還可以再送', () => { expect(calmKind(7)).toBeNull() })
+    when('補了貨，再按一次', (w) => { w.stock = 1; w.again = pressCalm(7, 'side') })
+    then('真的又做一份，但答應的 25% 不再補', (w) => { expect(w.again).toBe(true); expect(KITCHEN.want.map((x) => x.guest)).toEqual([7]); expect(w.back).toEqual([0.25]) })
+    when('做好，端到面前', (w) => { expect(treatTake(KITCHEN.want.shift()!, 'sous')).toBe(true); treatServed(7, 'ren'); w.end = [...w.back] })
+    then('端到的 25% 照補，前後加起來就是 50%', (w) => { expect(w.end).toEqual([0.25, 0.25]) })
+    and('庫存只少一份', (w) => { expect(w.took).toBe(1) })
+  })
+  scenario('菜單上只有味噌湯可以送：排進盛湯的單子最前面，不是廚房的爐台', ({ given, when, then, and }) => {
+    given('別的客人的白飯還沒盛，按了送味噌湯', (w) => { sat(w, 'MisoSoup'); BOWLS.want = [{ guest: 3, rice: true, soup: false }]; pressCalm(7, 'side') })
+    then('先盛他的湯，再盛別人的飯', () => { expect(BOWLS.want.map((x) => [x.guest, x.soup, !!x.treat])).toEqual([[7, true, true], [3, false, false]]); expect(KITCHEN.want).toEqual([]) })
+    when('他先走了', () => { Object.assign(CALM_FLOOR, { here: () => false }); calmRound(performance.now() + 100) })
+    then('他那一碗收掉，別人的還在', () => { expect(BOWLS.want.map((x) => x.guest)).toEqual([3]) })
+    and('沒有動到庫存', (w) => { expect(w.took).toBe(0) })
+  })
+  scenario('端上去時說的話，看他自己點的來了沒有', ({ then, and }) => {
+    const d = names('Hiyayakko'), stopgap = /墊|先|お先|先に|while you wait/
+    then('點的還沒來：先墊墊肚子', () => { expect(calmSideLines(d, 'first').zh.join()).toMatch(/墊墊肚子/) })
+    and('點的已經在桌上、或同一趟一起端來：不說「先墊墊肚子」，三種語言都是', () => {
+      for (const when of ['after', 'with'] as const) for (const l of ['zh', 'ja', 'en'] as const) for (const s of calmSideLines(d, when)[l]) expect(s, s).not.toMatch(stopgap)
+    })
+    and('每一句都說得出是哪一道、是店裡請的', () => {
+      const free = { zh: /招待|請的/, ja: /サービス|お店から/, en: /on the house|on us/ }
+      for (const when of ['first', 'after', 'with'] as const) for (const l of ['zh', 'ja', 'en'] as const) for (const s of calmSideLines(d, when)[l]) { expect(s).toMatch(free[l]); expect(s.toLowerCase()).toContain(d[l].toLowerCase()) }
+    })
   })
 })
 
