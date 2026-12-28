@@ -259,15 +259,16 @@ export type CatBox = { x: [number, number]; z: [number, number] }
 /** (item 1615) what stands before the shop between the bins and the steps, as a cat keeps to the building's foot and goes round it on its
  * way to them (the floor's frame): the plinth's foot (`wall`, its z), where along it it's clear to walk from (`from`: past the recycling
  * cart's end); the menu board, an A-frame (its middle, its turn, how far its feet stand from its middle across it and front to back, half a
- * foot's size); the stone lantern's base and the bamboo's pot (their boxes) */
+ * foot's size); the stone lantern's base and the bamboo's pot (their boxes); (item 2032) how far along the front the tail of the owner's scooter comes, parked before the board (`bike`) */
 export type CatFront = { wall: number; from: number; board: { x: number; z: number; turn: number; feet: [number, number]; foot: number }
-  lantern: CatBox; pot: CatBox }
+  lantern: CatBox; pot: CatBox; bike?: number }
 /** (item 1615) a dry spot up on the way in's upper step, and the way there: which way it sits along the step (`face`, 1 toward the door's
  * end: the spot at the step's end toward the bins'), its way over the ground from where it leaves the front's line (`way`: its first on
  * that line, its last where it springs up onto the step), the points of that way it can come in to or go out from straight across from
  * the front's line (`cut`, their indices), and where it sits (`sit`) */
 // (item 1974, the owner's 「貓咪除了會在階梯以外也會在菜單勘板下避雨」: `board`: one under the menu board, lain facing `yaw` (boardWays))
-export type CatDry = { face: 1 | -1; way: CatPoint[]; cut: number[]; sit: CatPoint; board?: true; yaw?: number }
+// (item 2032: `slant`: the one of them it comes slanting in to, from how far along the front's line)
+export type CatDry = { face: 1 | -1; way: CatPoint[]; cut: number[]; sit: CatPoint; board?: true; yaw?: number; slant?: { at: number; x: number } }
 /** (item 1974) the menu board as a cat goes under it: its middle, its two mouths (toward the bins, toward the steps), how it faces lain there (on toward the steps, back toward the
  * bins); clear of the board's front foot out of the far one, where it comes round to or from it; and before the stone lantern's near front corner */
 export type CatBoard = { mid: CatPoint; mouth: CatPoint; exit: CatPoint; yaw: number; back: number; round: CatPoint; corner: CatPoint }
@@ -298,6 +299,10 @@ export const IN_BACK = 0.15, IN_SLANT = 1.257, IN_ROUND = 0.55, IN_STEP = 0.21
  * line through its middle turned half as far as it is (the line along the front ran 8 cm off its middle at either mouth, by the one board
  * going in and the other coming out: its trailing tail swept the near foot), from this far before its middle to this far past it */
 export const OUT_SLANT = 1.2, UNDER_IN = 0.38, UNDER_OUT = 0.28
+/** (item 2032, the owner's 「門口的機車」) with his scooter parked before the board, its tail 0.26 short of the board's near foot: along the building's foot behind it to just past its tail (`out`), out
+ * between the two of them (`via`: from the board's middle) and in under the board this near its middle (`in`); from the front's line slanting in to there from this far short of it (`slant`: run
+ * straight in, its nose was at the foot). Against the scooter's own triangles, trotting: its nose, its sides and its tail's tip 4 cm clear of it and of the feet at the least */
+export const BY_BIKE = { out: 0.01, via: { x: -0.372, z: -0.053 }, in: 0.27, slant: 0.217 } as const
 /** (item 1615) round the stone lantern's near front corner: this far on along its front past the corner, this far out from it (out from
  * under the board straight to there, its tail clear of the board's near foot behind it as it comes round), along its front to the steps' end */
 export const ROUND_ON = 0.02, LANTERN_OFF = 0.11
@@ -424,8 +429,10 @@ export function dryWays(st: CatStreet, sp: CatSteps, fr: CatFront): CatDry[] {
   // (under the board, on its line through its middle half its turn round: in at its near mouth, out at its far one; out to it from the
   // building's foot, slanting out from short of it)
   const th = b.turn / 2, under = (t: number) => ({ x: b.x + t * Math.cos(th), z: b.z - t * Math.sin(th) })
-  const mouth = under(-UNDER_IN), exit = under(UNDER_OUT)
-  const near: CatPoint[] = [{ x: x0, z: st.laneZ }, ...bend, { x: mouth.x - (mouth.z - wz) * OUT_SLANT, z: wz }, mouth, exit,
+  // (item 2032: round the scooter's tail, parked before it)
+  const parked = fr.bike !== undefined, mouth = under(parked ? -BY_BIKE.in : -UNDER_IN), exit = under(UNDER_OUT)
+  const outTo: CatPoint[] = parked ? [{ x: fr.bike! + BY_BIKE.out, z: wz }, { x: b.x + BY_BIKE.via.x, z: b.z + BY_BIKE.via.z }] : [{ x: mouth.x - (mouth.z - wz) * OUT_SLANT, z: wz }]
+  const near: CatPoint[] = [{ x: x0, z: st.laneZ }, ...bend, ...outTo, mouth, exit,
     { x: L.x[0] + ROUND_ON, z: L.z[1] + LANTERN_OFF }, take(1)]
   // (down the bed's end, round toward the steps a quarter turn, on to where it springs)
   const px = P.x[1] - POT_IN, t1 = take(-1), arc = Array.from({ length: 7 }, (_, k) => {
@@ -433,7 +440,7 @@ export function dryWays(st: CatStreet, sp: CatSteps, fr: CatFront): CatDry[] {
     return { x: px - POT_ROUND + POT_ROUND * Math.cos(t), z: t1.z + POT_ROUND - POT_ROUND * Math.sin(t) }
   })
   const far: CatPoint[] = [{ x: px, z: st.laneZ }, ...arc, t1]
-  const ways: CatDry[] = [{ face: 1, way: near, cut: [0, near.length - 4, near.length - 1], sit: sit(1) },
+  const ways: CatDry[] = [{ face: 1, way: near, cut: [0, near.length - 4, near.length - 1], sit: sit(1), ...(parked && { slant: { at: near.length - 4, x: mouth.x - BY_BIKE.slant } }) },
     { face: -1, way: far, cut: [0, far.length - 1], sit: sit(-1) }]
   // (with item 1664, the door slid open on its other side and the customers up and down the steps' other half: the owner's ringed spot, the
   // upper step's end by the lantern, was the one before the shut leaves, clear of them; sat at the end they go up by, it'd be sent off
@@ -446,7 +453,7 @@ export function dryWays(st: CatStreet, sp: CatSteps, fr: CatFront): CatDry[] {
 /** (item 1974) the menu board as it goes under it (dryWays' line under it, half its turn round) */
 export function boardUnder(fr: CatFront): CatBoard {
   const b = fr.board, L = fr.lantern, th = b.turn / 2, under = (t: number) => ({ x: b.x + t * Math.cos(th), z: b.z - t * Math.sin(th) })
-  return { mid: { x: b.x, z: b.z }, mouth: under(-UNDER_IN), exit: under(UNDER_OUT), yaw: Math.PI / 2 + th, back: th - Math.PI / 2,
+  return { mid: { x: b.x, z: b.z }, mouth: under(fr.bike === undefined ? -UNDER_IN : -BY_BIKE.in), exit: under(UNDER_OUT), yaw: Math.PI / 2 + th, back: th - Math.PI / 2,
     round: { x: b.x + BOARD_ROUND.x, z: b.z + BOARD_ROUND.z }, corner: { x: L.x[0] + ROUND_ON, z: L.z[1] + LANTERN_OFF } }
 }
 /** (item 1974) the dry spots under the menu board and the ways to them: in at its mouth toward the bins, from their end (dryWays' way to the step as far as that; or straight in to it
@@ -454,7 +461,7 @@ export function boardUnder(fr: CatFront): CatBoard {
 export function boardWays(st: CatStreet, sp: CatSteps, fr: CatFront): CatDry[] {
   const B = boardUnder(fr), near = dryWays({ ...st, doorWay: undefined }, sp, fr)[0], m = near.cut[1], c = Math.sin(B.yaw), s = Math.cos(B.yaw)
   const sit = (f: 1 | -1) => ({ x: B.mid.x + f * BOARD_SIT * c, z: B.mid.z + f * BOARD_SIT * s })
-  return [{ face: 1, way: near.way.slice(0, m + 1), cut: [0, m], sit: sit(1), board: true, yaw: B.yaw },
+  return [{ face: 1, way: near.way.slice(0, m + 1), cut: [0, m], sit: sit(1), board: true, yaw: B.yaw, slant: near.slant },
     { face: -1, way: [{ x: B.round.x, z: st.laneZ }, B.round, B.exit], cut: [0], sit: sit(-1), board: true, yaw: B.back }]
 }
 /** (item 1974) whether a cat's under the board there */
@@ -566,7 +573,7 @@ export function wayToShelter(st: CatStreet, p: CatPoint, board = false, yaw?: nu
     if (len < far) { far = len; best = { R, i } }
   }
   const { R, i } = best!, c = R.pts[i]
-  return { ...joinWays(plain([...front, { x: c.x, z: st.laneZ }]), sliceWay(R, R.cum[i], R.sitAt)), ...lain(R.d) }
+  return { ...joinWays(plain([...front, { x: R.d.slant?.at === i ? R.d.slant.x : c.x, z: st.laneZ }]), sliceWay(R, R.cum[i], R.sitAt)), ...lain(R.d) }
 }
 /** (item 1615) a way to a dry spot, and which way it's facing there; (item 1974) under the menu board, how (`yaw`) */
 export type Sheltered = CatWay & { face: 1 | -1; board?: true; yaw?: number }

@@ -315,9 +315,11 @@
    showed as a pale line round every face; then the track) */
 .ofc-seat-spirit circle:first-child { stroke: #3b2a20; stroke-width: 1.8; }
 .ofc-seat-spirit circle:nth-child(2) { stroke: rgb(59 42 32 / 0.16); }
-.ofc-seat-spirit circle:last-child { stroke: #5fa040; transition: stroke-dasharray 0.6s ease, stroke 0.6s ease; }
-:is(.ofc-seat, .ofc-face).is-low .ofc-seat-spirit circle:last-child { stroke: #d49a2a; }
-:is(.ofc-seat, .ofc-face).is-worn .ofc-seat-spirit circle:last-child { stroke: #c4442f; }
+.ofc-seat-spirit circle:nth-child(3) { stroke: #5fa040; transition: stroke-dasharray 0.6s ease, stroke 0.6s ease; }
+:is(.ofc-seat, .ofc-face).is-low .ofc-seat-spirit circle:nth-child(3) { stroke: #d49a2a; }
+:is(.ofc-seat, .ofc-face).is-worn .ofc-seat-spirit circle:nth-child(3) { stroke: #c4442f; }
+/* (item 2032: past the usual hundred, the owner having eaten well: the last stretch of his ring, gilt) */
+.ofc-seat-spirit circle:nth-child(4) { stroke: #c8921f; stroke-linecap: butt; }
 /* (item 2007: the face and its ring, and the ring's number right under them; worn out, said under that) */
 .ofc-face { display: grid; justify-items: center; gap: 4px; padding-top: 2px; white-space: nowrap; }
 .ofc-face > span { position: relative; display: grid; place-items: center; width: 40px; height: 40px; }
@@ -603,6 +605,21 @@
 @media (prefers-reduced-motion: reduce) {
   .nb-chat .is-thinking i { animation: none; opacity: 0.6; }
 }
+
+/* (item 2028) a dish he's making: what he's at with it, on one line, and a stop for each part of it under that */
+.nb-chat .is-trial { min-width: 210px; }
+.nb-trial, .nb-trial-steps { display: flex; }
+.nb-trial { flex-direction: column; gap: 5px; }
+.nb-trial-now { white-space: nowrap; }
+.nb-trial-steps { gap: 4px; padding-bottom: 2px; }
+.nb-trial-steps i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(196 68 47 / 0.18);
+}
+.nb-trial-steps .is-done { background: #c4442f; }
+.nb-trial-steps .is-now { background: #e8963c; }
 
 .nb-chat .from-me {
   align-self: flex-end;

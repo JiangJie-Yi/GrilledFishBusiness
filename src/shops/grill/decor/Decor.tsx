@@ -48,6 +48,7 @@ import { soupSurface } from '@/shops/grill/kitchen/soupSurface'
 import { LOW_SCALE, LowPlateRack, PlateRack, RACK_SCALE } from '@/shops/grill/kitchen/PlateRack'
 import { SINK_SETS, STEP_STOOL_AT, SinkModel, SinkPart, StepStoolModel } from '@/shops/grill/kitchen/Sink'
 import { CharcoalSack, ProduceSacks, VegBasket, type VegNode } from '@/shops/grill/kitchen/KitchenStores'
+import { IceBox } from '@/shops/grill/kitchen/IceBox'
 import { coolerDoorSound, lightSwitchSound } from '@/shops/grill/sounds/restroomSound'
 import { pourSakeAt } from '@/shops/grill/sounds/shrineSound'
 import { getEdit } from '@/shops/grill/edit'
@@ -922,6 +923,14 @@ function CharcoalSackAt() {
   const floor = GRILL_OFFSET.y - KITCHEN_DROP
   const p = new THREE.Vector3().addScaledVector(ALONG, COAL_SACK_AT.along).addScaledVector(LAY, COAL_SACK_AT.lay)
   return <Movable id="coalsack" label="備長炭麻袋" baseScale={1.25} ground={floor}><group name="coal-sack" position={[p.x, floor, p.z]} rotation-y={Math.atan2(LAY.x, LAY.z)}><CharcoalSack /></group></Movable>
+}
+/** (item 2032) the rare fish's box of ice: on the kitchen's floor against the stove's near end, its front to the way through from the sink to the fire, across from the owner's place:
+ * along and across, in the fire's frame; its lid stands up behind it against the stove as it's opened */
+const ICE_BOX_AT = { along: 4.362, lay: 2.728 }
+function IceBoxAt() {
+  const floor = GRILL_OFFSET.y - KITCHEN_DROP
+  const p = new THREE.Vector3().addScaledVector(ALONG, ICE_BOX_AT.along).addScaledVector(LAY, ICE_BOX_AT.lay)
+  return <Movable id="icebox" label="冰盒" ground={floor}><group name="look-icebox" position={[p.x, floor, p.z]} rotation-y={Math.atan2(LAY.x, LAY.z)}><IceBox /></group></Movable>
 }
 const KNIVES_URL = import.meta.env.BASE_URL + 'models/knives.glb'
 /** the cook's knives on their folded cloth (blender/knives.py), laid along the table behind the hearth */
@@ -2303,7 +2312,7 @@ function DecorImpl({ held, lanternAt, fanAt }: { held: RefObject<Held>; lanternA
       <Movable id="gasstove" label="瓦斯爐"><Suspense fallback={null}><GasStove /><EggLid /></Suspense></Movable>
       <Movable id="fryer" label="油炸台"><Suspense fallback={null}><Fryer /></Suspense></Movable>
       <Movable id="knives" label="刀具組" blocks><KnifeSet /></Movable>
-      <group position={[0, 0, 0]}><FridgeAt /><RackAt /><SinkAt /><SacksAt /><VegAt /><CharcoalSackAt /></group>
+      <group position={[0, 0, 0]}><FridgeAt /><RackAt /><SinkAt /><SacksAt /><VegAt /><CharcoalSackAt /><IceBoxAt /></group>
     </>
   )
 }

@@ -264,8 +264,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '【照片】開店紀念': ['【写真】開店記念', '[Photo] Opening day'],
   '開店第一天，老闆在店門口拍的': ['開店初日、店の前の大将', 'The owner at his own door, day one'],
   // (item 1925: each thing on the signed wall its own name and a line on it (wallPhotos' WALL_PIECES))
-  '【合照】名人來店': ['【写真】有名人の来店', '[Photo] A famous guest'],
-  '歌手唱完來吃宵夜，簽在照片上': ['歌手がライブのあとに。写真にサイン', 'A singer after the show, signed on the print'],
+  '【合照】歌手 Shiro': ['【写真】歌手 Shiro', '[Photo] Shiro, the singer'],
+  '唱完來吃宵夜，簽在照片上': ['ライブのあとに来て、写真にサイン', 'Came after the show, signed on the print'],
   '【合照】開店紀念': ['【写真】開店記念', '[Photo] Opening day'],
   '老闆開店那天，在店門口拍的': ['大将、開店の日に店の前で', 'The owner at his door on opening day'],
   '【色紙】黒川': ['【色紙】黒川', '[Signed board] Kurokawa'],
@@ -284,7 +284,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '俳人，等烤串時寫下的一句': ['俳人。串を待つ間に詠んだ一句', 'A haiku poet, while the skewers grilled'],
   '【手形】鯖ノ海': ['【手形】鯖ノ海', '[Handprint] Sabanoumi'],
   '相撲力士的手，比菜單還大': ['お相撲さんの手形。品書きより大きい', 'A sumo wrestler’s hand, bigger than the menu'],
-  '【色紙】17 號': ['【色紙】背番号 17', '[Signed board] Number 17'],
+  '【色紙】Riky（17 號）': ['【色紙】Riky（背番号 17）', '[Signed board] Riky, number 17'],
   '投手，贏球那晚來的': ['投手。勝った夜に来た', 'A pitcher, the night of a win'],
   '【貼紙】飢情大探索': ['【ステッカー】飢情大探索', '[Sticker] Hunger Hunters'],
   '電視節目播出後，寄來的推薦貼紙': ['番組の放送後に届いた、おすすめ店の証', 'A TV show’s pick, sent once it had aired'],
@@ -358,7 +358,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   放開就掛回鑰匙圈: ['放すとキーリングに戻る', 'Let go and it’s back on the ring'],
   就是這個鎖: ['この錠だ', 'This is the one'],
   機車的鑰匙: ['バイクの鍵', 'Motorbike key'],
-  '車還沒牽回來，先掛著': ['バイクはまだ来ていない、掛けておく', 'No bike yet. It hangs here till then'],
+  老闆去市集時帶著它: ['市場へ行くときに持って出る', 'He takes it when he rides to the market'],
   店門的鑰匙: ['店の表戸の鍵', 'Front door key'],
   '開店、打烊時老闆用的': ['開店と閉店に店主が使う', 'The owner’s, to open and close up'],
   儲藏室的鑰匙: ['倉庫の鍵', 'Store room key'],
@@ -873,6 +873,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '【掛鐘】黑貓掛鐘': ['【掛け時計】黒猫の時計', '[Clock] Black cat'],
   '尾巴當鐘擺左右搖，指針跟著店裡的時間走': ['しっぽが振り子、針は店の時間', 'Its tail is the pendulum; its hands keep the shop’s time'],
   '【電子鐘】現在的時間': ['【デジタル時計】今の時刻', '[Digital clock] The time now'],
+  // (item 2032: the day's special's strip on the wall)
+  '【牆上】本日限定': ['【壁】本日限定', "[Wall] Today's special"],
   '時間跟你的電腦一樣；綠色是店裡的溫度，藍色是濕度': ['時刻はパソコンと同じ。緑は店の温度、青は湿度', 'Your computer’s time. Green: the room’s temperature, blue: its humidity'],
   // ---- the shrine
   供花: ['供花', 'Altar flowers'],

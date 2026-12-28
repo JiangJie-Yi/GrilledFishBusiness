@@ -74,15 +74,16 @@ export const kerbOf = (z: number) => z - TRUCK.half - ROOM.stood - ROOM.body - 0
 export type Stood<K> = { k: K; x: number; z: number }
 /**
  * Where each of those in its way steps to, in the order they stand (the nearest the door first): straight in to that line if there's room there, else along it, the way the truck's going
- * first, clear of everyone already there (`others`: those staying where they are) and between its ends. One already clear of it isn't in it
+ * first, clear of everyone already there (`others`: those staying where they are) and between its ends. One already clear of it isn't in it. (`dir`: -1 for what comes the other way along the
+ * road, the owner on his scooter riding home (item 2032): on before it, never across its nose)
  */
-export function stepIns<K>(line: readonly Stood<K>[], others: readonly { x: number; z: number }[], z: number, ends: readonly [number, number]): Map<K, { x: number; z: number }> {
+export function stepIns<K>(line: readonly Stood<K>[], others: readonly { x: number; z: number }[], z: number, ends: readonly [number, number], dir: 1 | -1 = 1): Map<K, { x: number; z: number }> {
   const kerb = kerbOf(z), out = new Map<K, { x: number; z: number }>(), there = [...others]
   for (const p of [...line].sort((a, b) => a.z - b.z)) {
     if (p.z <= kerb) { there.push(p); continue }
     let at = { x: p.x, z: kerb }, room = -1
     for (let i = 0; i <= TRIES * 2; i++) {
-      const x = p.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * APART
+      const x = p.x + (i % 2 ? dir : -dir) * Math.ceil(i / 2) * APART
       if (x < ends[0] || x > ends[1]) continue
       const near = there.reduce((m, q) => Math.min(m, Math.hypot(q.x - x, q.z - kerb)), Infinity)
       // (the first with room; with none anywhere, the one with the most of it: a squeeze, but out of the road)

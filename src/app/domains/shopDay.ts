@@ -28,10 +28,11 @@ import { goalStreak, goalBonus, dayGoal } from '@/game/money/dayGoal'
 import { openDay } from '@/game/staff/shifts'
 import { hhmm } from '@/game/world/clock'
 import { linesFor, OPEN_DORM, OPEN_HOME, type Spoken } from '@/data/commuteLines'
-import { heardBy, staffIn } from '@/game/staff/hearers'
+import { heardBy, ownerHears, staffIn } from '@/game/staff/hearers'
 import { BOSS_BODY, dayOn } from '@/game/staff/bossStamina'
 import { BLESS_MS, offering, POUR_S } from '@/game/play/omiki'
 import { takeOffering } from '@/shops/grill/dining/offeringBottle'
+import { onTheRoad } from '@/shops/grill/stock/marketNow'
 import type { DayLogPart } from './dayLog'
 import type { ShopCore } from '@/app/core/shop'
 import type { ChatCore } from '@/app/core/chat'
@@ -120,8 +121,8 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
     const crew = staffOf(d).filter((w) => commuteOf(w.role, w.id) === 'home')
     return staffOf(d, 'server').length ? crew : [...crew, { id: 'house-server', zh: '', ja: '', role: 'server' as Role, ...HOUSE_STAFF.get('house-server') }]
   }
-  /** (item 1983) whether the owner's down in the shop: up and about, or he was a moment ago (off up the stair, or to his futon) */
-  const ownerIn = () => BOSS_BODY.bed === 'off' || performance.now() - OWNER_AT.hereAt < 8000
+  /** (item 1983) whether the owner's down in the shop: up and about, or he was a moment ago (off up the stair, or to his futon); (item 2032) not out at the market */
+  const ownerIn = () => ownerHears(BOSS_BODY.bed === 'off', performance.now() - OWNER_AT.hereAt, onTheRoad())
   /** a word from one of the staff (or the owner): over their head, and in the log with their name; (item 1983, the owner's 「她第一個到(員工)，卻說大家好。」) put as it is to
    * those there to hear it just then: the staff in and him, or for what he says to the customers, those in */
   const sayStaff = useRef<(id: string, pool: Spoken, day: number, k?: number) => void>(() => {})

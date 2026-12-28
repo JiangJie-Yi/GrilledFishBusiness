@@ -139,9 +139,11 @@ class Nib:
         soft = self.soft
         # (its edge: the paper's tooth takes it unevenly)
         cov = ss(soft * 0.5, -soft * 0.5, sd + (noise(X * 0.45, Y * 0.45, 91) - 0.5) * (0.9 if self.kind != 'crayon' else 3.0))
-        hair = 0.6 * noise(V * self.hairs * 0.5 + 40, U / (w * 7), seed + 21) + 0.4 * noise(V * self.hairs * 1.2 + 90, U / (w * 2.6), seed + 33)
-        tooth = noise(X * 0.7, Y * 0.7, 17)
-        body = ss(Dy - 0.12, Dy + 0.12, 0.72 * hair + 0.28 * tooth + 0.1 * (1 - np.abs(V)))
+        # (item 2036: each of its hairs has its own ink and runs dry at a place of its own, all along the stroke from there on, broken up by the paper's grain: a
+        # soft wash of noise, as it was, read as a blur)
+        hair = 0.40 * noise(V * self.hairs * 0.5 + 40, U * 0 + 3, seed + 21) + 0.26 * noise(V * self.hairs * 1.3 + 90, U * 0 + 7, seed + 33) + 0.34 * noise(V * self.hairs * 0.5 + 11, U / (w * 6), seed + 45)
+        tooth = 0.5 * noise(X * 0.5, Y * 0.5, 17) + 0.5 * noise(X * 1.1, Y * 1.1, 18)
+        body = ss(Dy - 0.045, Dy + 0.045, 0.8 * hair + 0.2 * tooth + 0.08 * (1 - np.abs(V)))
         body = np.where(Dy < 0.04, 1, body)
         A = cov * body * alpha
         c = np.array(col if col is not None else self.col, np.float32)
@@ -285,7 +287,7 @@ class Scribe:
 
 
 # ---- the pens the wall's pieces are written with, their tips in millimetres (`MM` the pixels to one, as blender/wallpieces.py paints them)
-MM = 6
+MM = 8
 BLACK, BALL = (0.055, 0.05, 0.055), (0.08, 0.13, 0.45)
 
 

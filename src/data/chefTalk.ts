@@ -37,6 +37,19 @@ export const WHY: Record<Lang, (say: string, food: string, k: string, salty: boo
   en: (say, food, k, salty) => (({ suits: `${k} suits ${food}`, steady: `${k} on ${food}: solid`, clash: `${k} doesn’t suit ${food}`, crowded: 'Too many seasonings', plain: `${food} is best plain`, bare: `A bit plain, wants ${k}`, heat: 'Cooked just right', crisp: 'Fried crisp', neat: 'Neatly cut', off: 'The heat was a little off' }) as Record<string, string>)[say] + (salty ? ', a bit salty' : ''),
 }
 
+/** (item 2028) what he's at with a dish he's been asked for, on the talk's line of it (game/kitchen/trialRun): `food`, what it's made of; `rod`, it goes on a skewer */
+export const TRIAL_WORDS: Record<Lang, (at: { step: string; hold: string | null }, dish: string, food: string, rod: boolean) => string> = {
+  zh: ({ step, hold }, dish, food, rod) => (hold === 'in' ? `${dish}：上班就做` : hold === 'shut' ? `${dish}：收店後做` : hold === 'hearth' ? (rod ? '串好了，等你用完爐子' : '備好料了，等你用完爐子')
+    : hold === 'owner' ? (step === 'wait' ? `${dish}：等你回來就做` : rod ? '串好了，等你回來上火' : '備好料了，等你回來上火')
+    : ({ wait: `${dish}：排下一道`, fetch: `去拿${food}`, cut: rod ? `${food}切好、串起來` : `處理${food}`, fire: rod ? '串好了，上火' : '備好了，上火', cook: '調味、顧火候', plate: '裝盤', serve: '端過去給你', taste: '請你嚐一口' } as Record<string, string>)[step] ?? dish),
+  ja: ({ step, hold }, dish, food, rod) => (hold === 'in' ? `${dish}：出勤したら作ります` : hold === 'shut' ? `${dish}：閉店後に作ります` : hold === 'hearth' ? `${rod ? '串打ち完了' : '仕込み完了'}、火が空くのを待っています`
+    : hold === 'owner' ? (step === 'wait' ? `${dish}：お戻りになったら作ります` : `${rod ? '串打ち完了' : '仕込み完了'}、お戻りを待っています`)
+    : ({ wait: `${dish}：この次に作ります`, fetch: `${food}を取りに行きます`, cut: rod ? `${food}を切って串打ち` : `${food}を仕込み中`, fire: rod ? '串打ち完了、火にかけます' : '仕込み完了、火にかけます', cook: '味付けと火加減', plate: '盛り付け', serve: 'お持ちします', taste: '味見をどうぞ' } as Record<string, string>)[step] ?? dish),
+  en: ({ step, hold }, dish, food, rod) => (hold === 'in' ? `${dish}: once I’m in` : hold === 'shut' ? `${dish}: after we shut` : hold === 'hearth' ? `${rod ? 'Skewered' : 'Prepped'}, waiting for the fire`
+    : hold === 'owner' ? (step === 'wait' ? `${dish}: once you’re back` : `${rod ? 'Skewered' : 'Prepped'}, waiting for you`)
+    : ({ wait: `${dish}: next up`, fetch: `Fetching: ${food}`, cut: rod ? `Cutting and skewering: ${food}` : `Prepping: ${food}`, fire: rod ? 'Skewered, onto the fire' : 'Prepped, onto the fire', cook: 'Seasoning, minding the fire', plate: 'Plating up', serve: 'Bringing it over', taste: 'Have a taste' } as Record<string, string>)[step] ?? dish),
+}
+
 export const CHEF_TALK = {
   zh: {
     hello: () => pick(['老闆好！今天想試什麼？', '在呢，要做什麼跟我說。', '老闆，有什麼吩咐？', '來了來了，今天想吃點什麼？', '老闆，炭我先顧著，要做什麼喊一聲。']),
@@ -89,6 +102,9 @@ export const CHEF_TALK = {
     noWay: (dish: string) => pick([`${dish}能配的我都試過了，就這個味道最好。`, `${dish}沒有別的配法了，換一道試試？`]),
     /** with customers in: kept till the shop's shut */
     laterMenu: (dish: string) => `營業中菜單先不動，${dish}收店後我再提醒你。`,
+    /** (item 2028) asked for again while he's at it; tasted, told on the screen too (the talk may be put away) */
+    trialOn: (dish: string) => `${dish}已經在做了，好了端給你嚐。`,
+    triedNote: (dish: string, taste: number) => `${dish}試做好了，${taste} 分`,
     laterCook: (dish: string | null) => `現在客人多，走不開。收店後我就${dish ? `做${dish}` : '去試'}。`,
     menuBusy: '營業中菜單先不動，收店後再改。',
     /** and brought out again */
@@ -169,6 +185,8 @@ export const CHEF_TALK = {
     undone: (dish: string) => `${dish}を元に戻しました。`, noUndo: '元に戻すものはありません。',
     noWay: (dish: string) => `${dish}は合う味付けを全部試しました。別の料理にしますか？`,
     laterMenu: (dish: string) => `営業中はメニューを変えられません。${dish}は閉店後に声をかけますね。`,
+    trialOn: (dish: string) => `${dish}はもう作っています。できたらお持ちします。`,
+    triedNote: (dish: string, taste: number) => `${dish}の試作ができました：${taste}点`,
     laterCook: (dish: string | null) => `今は手が離せません。閉店後に${dish ? `${dish}を` : ''}作りますね。`,
     menuBusy: '営業中はメニューを変えられません。閉店後にしましょう。',
     remind: { putOn: (dish: string) => `閉店しました。さっきの${dish}、もう載せられますよ。`, takeOff: (dish: string) => `閉店しました。さっきの${dish}、もう外せますよ。`, price: (dish: string) => `閉店しました。さっきの${dish}の値段、もう変えられますよ。` },
@@ -244,6 +262,8 @@ export const CHEF_TALK = {
     undone: (dish: string) => `${dish} is back as it was.`, noUndo: 'Nothing on the menu to take back.',
     noWay: (dish: string) => `I’ve tried everything that goes with ${dish}. Another dish?`,
     laterMenu: (dish: string) => `Not while we’re open. I’ll remind you about ${dish} once we’ve shut.`,
+    trialOn: (dish: string) => `${dish} is on its way already. I’ll bring it to you.`,
+    triedNote: (dish: string, taste: number) => `${dish} tried out: ${taste} points`,
     laterCook: (dish: string | null) => `Too busy with customers now. I’ll make ${dish ?? 'it'} once we’ve shut.`,
     menuBusy: 'Not while we’re open: once we’ve shut.',
     remind: { putOn: (dish: string) => `We’ve shut. ${dish} can go on the menu now.`, takeOff: (dish: string) => `We’ve shut. ${dish} can come off now.`, price: (dish: string) => `We’ve shut. The price of ${dish} can be changed now.` },

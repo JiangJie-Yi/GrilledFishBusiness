@@ -78,7 +78,7 @@ feature('吧台的座位：全店 10 個，兩座吧台各 5 個，每個座位�
         sharedAlong(c).forEach((x, j) => {
           expect(PLACE.basket[1] + basketR(0.1)).toBeLessThan(0.25)
           for (const p of [all[first + j], all[first + j + 1]]) for (const [name, t] of Object.entries(roundsAt(p.side))) {
-            const h = name === '湯碗' ? SETTING_H.soup : name === '醬油碟' ? SETTING_H.soy : 0.1
+            const h = name === '湯碗' ? SETTING_H.soup : name === '醬油碟' ? SETTING_H.soy : name === '爐子的菜' ? SETTING_H.dish : 0.1
             const d = Math.hypot(x + PLACE.basket[0] - p.x - t.at[0], PLACE.basket[1] - t.at[1]) - t.r - basketR(h)
             expect(d, `第 ${first + j} 個垃圾桶、${name}`).toBeGreaterThan(0.002)
           }

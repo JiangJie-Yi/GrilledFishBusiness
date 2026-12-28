@@ -3,7 +3,8 @@
  * and into it by themselves, half a second each, while whoever it was circled their hands in the basin, and its door shut by itself): its door
  * drawn down by its bar and its basket out with it (`open`); each thing taken up, a rinse under the tap, and over into its place in the basket
  * (`item`); the door swung up (`shut`); the button pressed (`press`), and it washes. And taking them out: its door down, a cloud of steam, and
- * the plates over onto the tray two at a time. In the seconds of whoever's at it.
+ * the plates over onto the tray two at a time, and (item 2026, every door there is by somebody's hand) its door swung up again by its bar: it had shut
+ * by itself behind them as they went off with the plates. In the seconds of whoever's at it.
  */
 export type LoadBeat = 'open' | 'item' | 'shut' | 'press'
 export const BEAT_S: Readonly<Record<LoadBeat, number>> = { open: 0.45, item: 0.6, shut: 0.4, press: 0.3 }
@@ -20,9 +21,11 @@ export function itemAt(k: number): { rinse: number; over: number; arc: number; w
   return { rinse: ease(k / UNDER_BY), over, arc: Math.sin(Math.PI * over), wet: k >= UNDER_BY * 0.8 && k <= UNDER_TILL }
 }
 
-/** taking a load out: the door down first, then two plates at a time, each pair so long, onto the tray */
-export const TAKE_OPEN = 0.45, TAKE_PAIR = 0.3
-export const takeS = (n: number) => TAKE_OPEN + Math.ceil(n / 2) * TAKE_PAIR + 0.1
+/** taking a load out: the door down first, then two plates at a time, each pair so long, onto the tray; the door up again last */
+export const TAKE_OPEN = 0.45, TAKE_PAIR = 0.3, TAKE_SHUT = 0.45
+/** when the last of `n` are on it, and their hand's on the door's bar again; and when it's shut */
+export const tookS = (n: number) => TAKE_OPEN + Math.ceil(n / 2) * TAKE_PAIR + 0.05
+export const takeS = (n: number) => tookS(n) + TAKE_SHUT
 /** the `i`th plate of those being taken out `t` seconds in: 0 in its place in the basket .. 1 on the tray */
 export const takenAt = (t: number, i: number) => ease((t - TAKE_OPEN - Math.floor(i / 2) * TAKE_PAIR) / TAKE_PAIR)
 /** (item 1955) and off the draining rack by the sink, a trip's worth, two at a time again, each pair so long: the hand out to them for the first

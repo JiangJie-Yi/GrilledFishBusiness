@@ -48,9 +48,9 @@ const LEVEL = 0.75, BACK_MOST = 0.9, RAISED = 0.9
 const FURLED = 0.1
 /** the shop's own umbrella's colour: a plain dark one, the navy of the shop's noren */
 const COLOUR = Math.max(0, UMB_COLOURS.findIndex((c) => c.name === 'navy'))
-/** the tall things out front a canopy keeps off (the way in's own pieces, entrance.tsx): the stone lantern, the door's bamboo, the menu board;
+/** the tall things out front a canopy keeps off (the way in's own pieces, entrance.tsx): the stone lantern, the door's bamboo, the menu board, the scooter;
  * measured by bands of their height this deep (the bamboo's branches spread wider up by the eave than at a canopy's height) */
-const OUT_PROPS = new Set(['stonelantern', 'doorbamboo', 'menuboard'])
+const OUT_PROPS = new Set(['stonelantern', 'doorbamboo', 'menuboard', 'scooter'])
 const BAND = 0.1
 /** (item 1976, the bins moved to the yard behind the shop) the two ways out into the rain: the front's, and the stock room's back door, the same measures out from
  * the house (guestbar/floors mounts its frame, game/world/yard's backWay); the tall things out there, looked for under the frame itself or what it stands on */

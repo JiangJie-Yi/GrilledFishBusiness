@@ -4,6 +4,7 @@ import { OWNER_TIES } from '@/data/heartNews'
 import { charmOf, SEEN } from '@/game/staff/charm'
 import { nerveOf } from '@/game/staff/nerve'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
+import { spiritMost, spiritOf as ownSpirit } from '@/game/staff/bossVigor'
 import { personName } from '@/data/people'
 import { canDismiss } from '@/game/staff/hiring'
 import { createPortal } from 'react-dom'
@@ -100,6 +101,8 @@ type Props = {
   onStay?: (w: Worker, act: 'yes' | 'no' | 'end') => void
   /** the owner's own tiredness (0..100, item 444): his spirit round his face in the roster */
   bossFatigue?: number
+  /** (item 2032) how far over the usual hundred his most spirit is */
+  vigor?: number
   /** (item 1860) a face on the roster clicked: their card (ui/panels/StaffPop) opened there, their pay and attendance out; the owner's by 'owner' */
   onCard: (id: string, x: number, y: number, by: { left: number; right: number; foot: number }) => void
   onClose: () => void
@@ -151,11 +154,13 @@ const STRIP: readonly Role[] = ['manager', 'chef', 'sous', 'cashier', 'server', 
  * under them an ink rim, from inside the face's own inked edge to under the ring (item 1761, the owner's 「SVG頭像有白邊感，要處理掉」: the 38 px
  * face's edge ends 18.8 px out and the ring begins at 19.2, the paper showed between them, a pale line all round the face) */
 const SPIRIT_C = 2 * Math.PI * 20.5
-const SpiritRing = ({ spirit }: { spirit: number }) => (
+/** (`over` item 2032: how far past the usual hundred the owner's most spirit's come: the ring's last stretch, gilt, for what's over) */
+const SpiritRing = ({ spirit, over = 0 }: { spirit: number; over?: number }) => (
   <svg className="ofc-seat-spirit" viewBox="0 0 44 44" aria-hidden="true">
     <circle cx="22" cy="22" r="18.9" />
     <circle cx="22" cy="22" r="20.5" />
-    <circle cx="22" cy="22" r="20.5" strokeDasharray={`${(SPIRIT_C * spirit) / 100} ${SPIRIT_C}`} />
+    <circle cx="22" cy="22" r="20.5" strokeDasharray={`${(SPIRIT_C * spirit) / (100 + over)} ${SPIRIT_C}`} />
+    {over > 0 && <circle cx="22" cy="22" r="20.5" strokeDasharray={`0 ${(SPIRIT_C * 100) / (100 + over)} ${SPIRIT_C}`} opacity={spirit > 100 ? 1 : 0.5} />}
   </svg>
 )
 const spiritOf = (fatigue: number) => Math.round(100 - fatigue)
@@ -168,7 +173,7 @@ const spiritCls = (fatigue: number) => (isTired(fatigue) ? ' is-worn' : spiritOf
  */
 export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, ledger, rota: { night, ...rota }, shopOpen = false, rollsLeft, onRoll, today, onSwap,
   pairs, ties, atmos, mealWait, mealCost, tripWait, tripCost, onPraise, onMeal, onTrip, praiseOk, hoursOf, payOf, marketOf, onPay, lodgers = 0,
-  onLodge, onGift, onStay, three, onTalkTo, onChoose, bossFatigue = 0, onCard }: Props) {
+  onLodge, onGift, onStay, three, onTalkTo, onChoose, bossFatigue = 0, vigor = 0, onCard }: Props) {
   const roles = ROLES[dish.id] ?? []
   const people = CANDIDATES[dish.id] ?? []
   const ja = lang === 'ja'
@@ -286,12 +291,12 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                 {/* (his spirit round his face (item 444): green, amber as he tires, red worn out; asleep on his futon down in the shop, a 睡 by
                     it) */}
                 {(() => {
-                  const spirit = spiritOf(bossFatigue), worn = isTired(bossFatigue), asleep = BOSS_BODY.bed === 'asleep' || BOSS_BODY.bed === 'laying'
+                  const spirit = ownSpirit(bossFatigue, vigor), worn = isTired(bossFatigue), asleep = BOSS_BODY.bed === 'asleep' || BOSS_BODY.bed === 'laying'
                   return (
                     <button type="button" className={`ofc-seat is-owner${spiritCls(bossFatigue)}`} onClick={(e) => card('owner', e)}
-                      title={`${ownerName(owner, lang)}${dot}${t('大廚（你）', '大将（あなた）')}${dot}${t('精神', '元気')} ${spirit}${worn ? `${dot}${t('疲勞', '疲労')}` : ''}${asleep ? `${dot}${t3('在一樓打地舖睡', '一階で布団を敷いて寝ている', 'asleep on a futon downstairs')}` : ''}`}>
+                      title={`${ownerName(owner, lang)}${dot}${t('大廚（你）', '大将（あなた）')}${dot}${t('精神', '元気')} ${spirit}${vigor ? ` / ${spiritMost(vigor)}` : ''}${worn ? `${dot}${t('疲勞', '疲労')}` : ''}${asleep ? `${dot}${t3('在一樓打地舖睡', '一階で布団を敷いて寝ている', 'asleep on a futon downstairs')}` : ''}`}>
                       <Avatar id="owner" look={{ female: false, age: 'middle' }} role="owner" size={38} />
-                      <SpiritRing spirit={spirit} />
+                      <SpiritRing spirit={spirit} over={vigor} />
                       {asleep && <span className="ofc-seat-zz">{t3('睡', '寝', 'Zz')}</span>}
                     </button>
                   )

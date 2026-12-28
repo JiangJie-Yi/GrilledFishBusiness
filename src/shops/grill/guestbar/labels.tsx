@@ -30,6 +30,7 @@ import { dashHand } from './condiments'
 import { OPENING, capOff, nearOf, openHands, placeOpening } from './uncapping'
 import { capIs, opensAtPlace } from '@/game/guests/uncap'
 import { parcelHand } from './parcelGift'
+import { signHand } from './signGift'
 import { menuHand } from './barMenus'
 import { CalmButton } from './calmStrip'
 import { qrHand } from './qrScan'
@@ -233,8 +234,8 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
     feel={() => { const m = MEALS.get(s.id); return m ? feelNow(m, s.id) : FED.has(s.id) ? EAT_FEEL.get(s.id) ?? 'tender' : RICE_SEATS.has(s.seat) ? 'soft' : feelOf(KITCHEN.seats.get(s.seat)?.[0] ?? '') }}
     chew={(beat, feel, head) => chewHeard(s.id, beat, feel, head.getWorldPosition(MOUTH_AT), GULPER[GULPS_AS[folkSpec(s.id).face]].low)}
     // (item 1979: or both hands on their present for the owner; item 1947: or on their bottle, opening it)
-    // (item 1957: or their phone, held to the card at their place; item 1964: or the menu before them)
-    dash={() => (s.phase === 'sit' ? parcelHand(s.id, clock.current) ?? openHands(s, clock.current, folkSpec(s.id).size) ?? qrHand(s.id, clock.current, dashOut) ?? (s.menu ? menuHand(s.seat, () => place?.(s.seat) ?? null, clock.current, dashOut) : null) ?? dashHand(s.id, clock.current, dashOut) : null)}
+    // (item 1957: or their phone, held to the card at their place; item 1964: or the menu before them; item 2034: or on what they're writing for the wall, and the pen)
+    dash={() => (s.phase === 'sit' ? parcelHand(s.id, clock.current) ?? signHand(s.id, clock.current) ?? openHands(s, clock.current, folkSpec(s.id).size) ?? qrHand(s.id, clock.current, dashOut) ?? (s.menu ? menuHand(s.seat, () => place?.(s.seat) ?? null, clock.current, dashOut) : null) ?? dashHand(s.id, clock.current, dashOut) : null)}
     soup={() => (s.phase === 'sit' && s.soupSipAt !== undefined ? (clock.current - s.soupSipAt) / SOUP_SIP_S : -1)} soupAt={() => soupOf?.(s.seat) ?? null}
     soupKey={s.phase === 'sit' ? `soup:${s.seat}` : undefined} fume={() => FUMING.get(s.id) ?? 0}
     // (item 1565: the chopsticks to what they're eating: the plate off the grill; else their rice or a dish from the stove; and taken up off

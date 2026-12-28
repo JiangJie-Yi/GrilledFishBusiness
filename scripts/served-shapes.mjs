@@ -103,9 +103,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   })
   const { DISHES } = await import('../src/data/menu.ts')
   const file = process.argv[2] ?? path.join(HERE, '../public/models/grilledFish.glb'), roast = DISHES[0].roast
-  const shapes = shapesOf(file, Object.keys(roast.times), roast.loose, roast.asOne)
+  // (item 2032: and the market's rare fish, in a model of their own)
+  const shapes = { ...shapesOf(file, Object.keys(roast.times), roast.loose, roast.asOne), ...shapesOf(path.join(HERE, '../public/models/marketFish.glb'), Object.keys(roast.times), roast.loose, roast.asOne) }
   const row = ([id, s]) => `  ${id}: { size: [${s.size.join(', ')}], chunks: ${s.chunks}${s.back ? `,\n    back: [${s.back.join(', ')}],\n    front: [${s.front.join(', ')}]` : ''} },`
-  fs.writeFileSync(path.join(HERE, '../src/data/servedShapes.ts'), `// Made by scripts/served-shapes.mjs from public/models/grilledFish.glb: not edited by hand (run it again when the models are made again).
+  fs.writeFileSync(path.join(HERE, '../src/data/servedShapes.ts'), `// Made by scripts/served-shapes.mjs from public/models/grilledFish.glb (and marketFish.glb): not edited by hand (run it again when the models are made again).
 
 /**
  * How big a grilled food is as it lies on its plate (items 1824 and 1831), in the bar's millimetres: \`size\` its length, its width across the

@@ -11,6 +11,7 @@ import { eatClick } from '@/scene/interact/eatClick'
 import { glyphCursor } from '@/ui/art/glyphs'
 import { tipOver } from '@/shops/grill/bar'
 import { feelLocks, grabFor, KEY_GLIDE, KEY_NEAR, KEY_STEP_S, keyAim, keyPathAt, keyWayPoints, nearFor, newKeyFeel, type KeyFeel, type KeyStep } from '@/game/money/spareDrawer'
+import { SCOOTER } from '@/shops/grill/guestbar/scooterNow'
 import { hangRing, holdRing, justDragged, KEY_RUN, letGoRing, nearWords, RING_DRAG, STAND, touchRingLock } from './standKey'
 import { FAN, FAN_HAND, fanKey, fanWords, sendCatKey, TillKeyFan } from './TillKeyFan'
 import { keyInSound, keysSound } from './tillSounds'
@@ -33,6 +34,7 @@ import { keyInSound, keysSound } from './tillSounds'
  * saying what it opens; the cat's key (the cats' doors', guestbar/catKey) on it too, taken off it by itself (TillKeyFan).
  */
 const URL = import.meta.env.BASE_URL + 'models/tillKeys.glb'
+const BIKE_KEY = 'TillKeyBike'
 
 type Ring = {
   root: THREE.Object3D
@@ -95,6 +97,8 @@ type Ring = {
   jingleAt: number
   /** whether each part's drawn in the one copy as things are this frame (the copy's test, made once), and what it reads */
   homeAt: (i: number) => boolean
+  /** (item 2032) his scooter's key, a mesh of its own in the bunch */
+  bikes: THREE.Object3D | undefined
   free: boolean
   still: boolean
   onRing: boolean
@@ -235,8 +239,9 @@ function ringOf(gltf: { scene: THREE.Group }): Ring {
   const hole = holeOf(root.getObjectByName('TillKeyRing') as THREE.Mesh | undefined, rel)
   const reach = reachOf(swing, door, swingQ)
   base.attach(door)
-  // (the bunch, which only ever swings as one: a mesh a material, the ring's wire with them)
-  mergeByMaterial(swing)
+  // (the bunch, which only ever swings as one: a mesh a material, the ring's wire with them; item 2032: but his scooter's key, off with him as he rides it)
+  mergeByMaterial(swing, (o) => o.name === BIKE_KEY)
+  const bikes = swing.getObjectByName(BIKE_KEY)
   // (the ring and its keys under one node of their own, the hook apart: lit together as they're pointed at, the hook not)
   const held = new THREE.Group()
   held.name = 'TillKeyHeld'
@@ -249,7 +254,7 @@ function ringOf(gltf: { scene: THREE.Group }): Ring {
     inHand: false, w: 0, hp: new THREE.Vector3(), hv: new THREE.Vector3(), fresh: true, drag: { x: 0, y: 0, rect: null, camera: null, aim: [0, 0.1, 0.2], seen: [0, 0.1] },
     feel: newKeyFeel(), near: KEY_NEAR, grab: 0, litK: -1, said: null, jingleAt: 0,
     // (the hook always; the bunch and the key only while they're still on it (item 1637: off it, the bunch goes with the key))
-    homeAt: (i) => R.free && (i === 0 || (R.still && R.onRing)), free: true, still: true, onRing: true, settled: false }
+    homeAt: (i) => R.free && (i === 0 || (R.still && R.onRing && (i !== 1 || !SCOOTER.keyOut))), bikes, free: true, still: true, onRing: true, settled: false }
   // (the unseen box over the bunch, a little bigger, after the copy's made: the copy's of what's seen)
   const hit = new THREE.Mesh(HIT_BOX, HIT_MAT)
   hit.visible = false
@@ -508,6 +513,8 @@ function ringWords() {
 function poseRing(R: Ring, dt: number) {
   const r = KEY_RUN, step = r.step, mat = STAND.mat, key = r.now.key
   const onRing = key === 'ring' && !step
+  // (item 2032: his scooter's key taken off it as he sets out, or hung back on it: the rest of them set swinging)
+  if (R.bikes && R.bikes.visible === SCOOTER.keyOut) { R.bikes.visible = !SCOOTER.keyOut; R.v += SCOOTER.keyOut ? KNOCK_TAKEN : KNOCK_HUNG; R.settled = false }
   // (still on its hook, posed so once already: nothing's to change till something moves it)
   if (onRing && R.settled && R.v === 0 && R.a === 0 && R.hover === !R.free) return
   // (the swing on its hook as it is now)

@@ -25,6 +25,7 @@ import { ROAD_Y } from '@/game/world/yard'
 import { BlobShadow, blobOf } from '@/scene/effects/BlobShadow'
 import { setTip } from '@/scene/interact/hoverTip'
 import { NO_RAY } from '@/scene/interact/pickable'
+import { timedTo, type Said } from '@/game/staff/crewActs'
 import { tick } from '@/scene/kit/speed'
 import { StaffFigure, type Courier } from '@/scene/people/StaffFigure'
 import { holdPacer } from '@/scene/render/FramePacer'
@@ -32,12 +33,14 @@ import { KITCHEN_FOLK, AISLE, aisleCornerOf, askPantry, CARRIED, doorOf, doorOut
 import { bagRustle } from '@/shops/grill/sounds/restroomSound'
 import { backingBeep, boxDown, engineRunning, vanDoor, vanHorn } from '@/shops/grill/sounds/vanSound'
 import { turnToward } from '@/shops/grill/staff/commuteWalk'
+import { SHOP_ME } from '@/game/world/doorHands'
+import { doorHands, leaveDoor, newPin, workingDoor, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 import { floorAt } from '@/shops/grill/staff/goBy'
 import { boxIn, downBy, goodsSaid, ON_ORDER, signBy, vanAt } from '@/shops/grill/stock/onOrder'
 import { managerSat } from '@/shops/grill/till/paying'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { measureWall, type WallKeep } from './aisle'
-import { comersIn, comingOut, holdAt, newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Walk } from './courierWalk'
+import { byFront, comersIn, comingOut, holdAt, newWalk, offHisFeet, stoodAt, stoodBy, walkedAll, walkOn, type Walk } from './courierWalk'
 import { BEFORE, carryPose, COL, COL_YAW, colX, DOOR, drawDoor, dropFloor, footOf, gripAt, handsNow, keepFloor, layStack, MEET, onStand, onStep, PILED, ROUND, signersNow, slotsFor, stacksNow, standMine, stepMine, TO_SHOP, type DoorScene, type Pose, type Way } from './doorBoxes'
 import { drawTarp, LAYS, layTarp, makeTarp, TARP, WET } from './doorTarp'
 import { RAIN_NOW } from './shopFront'
@@ -49,6 +52,7 @@ import { DOOR_BOUND } from './shopFront'
 import { STOCKER_FIG } from './stocker'
 import { STOOLS_HELD } from './stoolsHeld'
 import { BOX, CLOTH, layRoad, paintOf, shownAt, VAN_URL, vanModel } from './vanModel'
+import { alongScooter, SCOOTER } from './scooterNow'
 import { COURIER, courierId, customersFirst, DOOR_ASK, SIGNING, SIGNS, VAN_NOW } from './vanNow'
 import { VAN_WAY } from './vanWay'
 import { LANE_TAKEN, ownerInLane, wayOf } from './walking'
@@ -57,6 +61,8 @@ import { BACK_LEAF, backDoorAlong, barToFloor, floorToBar, floorYaw, YARD_PLACE 
 useGLTF.preload(VAN_URL)
 const langNow = (): Lang => { const l = document.documentElement.lang; return l.startsWith('ja') ? 'ja' : l.startsWith('en') ? 'en' : 'zh' }
 
+/** (item 2026) his body in it as he takes boxes up into his arms (where in `heave` he has hold of them) and puts them down */
+const LIFTS: Said = { id: 'heave', t: 0, free: 0 }, SETS: Said = { id: 'setDown', t: 0, free: 0 }, HOLDS_IT = 0.43
 /** his pace with boxes in his arms (the floor's servers'), without (a delivery man's half run), and round the truck; (item 1999) out along the shop's front, nobody about there: brisker */
 const HIS = { loaded: 2.1, empty: 2.7, near: 1.9, out: 2.5, back: 3.2 } as const
 /** how long each of it takes him (s): before the truck backs up; stopped, before he gets out; out of the cab and its door shut; the doors at its back; a step up to the boxes, a hold
@@ -118,6 +124,8 @@ type Visit = {
   /** (item 2022) his patience with those in its way (vanHorn's); how long since his lights flashed at them, since he looked out at them, since he thanked them (s) */
   driver: Driver; flash: number; peer: number; thanks: number
   said: boolean
+  /** (item 2026) at the front door: opened by him (his arms full, shoved along with what's in them), left open while there's more to bring in, shut after him as he goes for good */
+  front: DoorWalk | null
   /** (item 1999) the places by the front door his armfuls go to (null: nobody in to carry them in from there, he takes them to the stock room himself, to its place `spot`); how long he's waited
    * for someone to sign (s), and whether it's at the till */
   places: number[] | null; spot: number; waited: number; till: boolean
@@ -125,6 +133,7 @@ type Visit = {
 
 const AT = new THREE.Vector3(), W = new THREE.Vector3(), P = new THREE.Vector3(), OUT = new THREE.Vector3(), BY = new THREE.Vector3(), INV = new THREE.Matrix4()
 const ON: [number, number, number, number] = [0, 0, 0, 0]
+const DOOR_HOW: How = { hands: 'free' }, DOOR_PIN = newPin()
 const HOLDS = { left: new THREE.Vector3(), right: new THREE.Vector3(), arm: 0 }, REACH = new THREE.Vector3(), LIFT = { k: 0 }
 const IN_ARMS: Pose = { x: 0, y: 0, z: 0, yaw: 0 }, THERE: Pose = { x: 0, y: 0, z: 0, yaw: 0 }, NOW: Pose = { x: 0, y: 0, z: 0, yaw: 0 }
 /** (item 1999) at the till: where the slip lies to be signed, on the change tray (the floor's frame), and where his hand has it from; the pen's length and the slip's size (`PEN`: its colour) */
@@ -157,6 +166,11 @@ function onRoad(role: unknown, o: THREE.Object3D) {
   // (before the steps, or on them: only one on their way out to the street)
   const w = wayOf(o), end = w && (w.back ? w.path[0] : w.path[w.path.length - 1])
   if (end && ROAD_FOLK.c && barToFloor(ROAD_FOLK.c, end)[1] > ROAD_FOLK.z) ROAD_FOLK.cross = true
+}
+/** (item 2032: and the owner's scooter as he has it out there, its front wheel down on the road already with him still at the curb: the shop's own, no horn at it) */
+function scooterOn(x: number, z: number) {
+  const b = (ROAD_FOLK.out[ROAD_FOLK.n++] ??= { x, z, stood: false, ours: true })
+  b.x = x; b.z = z; b.stood = false; b.ours = true
 }
 
 export const Delivery = memo(function Delivery({ counters }: { counters: Counter[] }) {
@@ -287,11 +301,12 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     holdPacer()
     return { id: o.id, van: o.van, phase: 'in', t: 0, min: minutesNow(), road, z, drive: newDrive(road), lots, lot: 0, walk: null, done: new Set(),
       at: new THREE.Vector3(), y: 0, lift: 0, yaw: Math.PI / 2, k: CAB.k, afoot: false, cab: 0, rear: 0, rock: 0, rockV: 0, beep: 0, claim: 0, held: 0, wall: 1, wallAt: 0, said: false,
-      places: null, spot: 0, waited: 0, till: false, driver: newDriver(), flash: Infinity, peer: Infinity, thanks: Infinity }
+      front: null, places: null, spot: 0, waited: 0, till: false, driver: newDriver(), flash: Infinity, peer: Infinity, thanks: Infinity }
   }
   /** it's all over: nothing of it to be seen */
   const over = (v: Visit) => {
     offHisFeet(courierId(v.van))
+    leaveDoor(v.front); v.front = null
     dropFloor(courierId(v.van))
     if (SIGNING.ask?.id === v.id) SIGNING.ask = null
     const o = him.current
@@ -426,10 +441,10 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
   const atDoors = (v: Visit, q: Walk, w: Way, now: number) => {
     const o = him.current, carrying = v.phase === 'carry'
     if (q.door) {
-      const a = q.at[q.door[0]], b = q.at[q.door[1]], out = q.way[q.door[1]].z > q.way[q.door[0]].z
-      if (q.v > 0.05 && q.d > a - (out ? 1.9 : 1.1) && q.d < b + 1.1) ON_WAY.door = now
+      const a = q.at[q.door[0]], b = q.at[q.door[1]], out = q.way[q.door[1]].z > q.way[q.door[0]].z, on = q.v > 0.05 || workingDoor(v.front)
+      if (on && q.d > a - (out ? 1.9 : 1.1) && q.d < b + 1.1) ON_WAY.door = now
       if (out && !carrying && q.d > a - 0.9 && v.at.x > 0.6 && v.at.z < 5.3) VAN_NOW.outAt = now
-      if (q.v > 0.05 && onStep(v.at.z)) stepMine(courierId(v.van), q.way[0].z < q.way[q.way.length - 1].z)
+      if (on && onStep(v.at.z)) stepMine(courierId(v.van), q.way[0].z < q.way[q.way.length - 1].z)
       if (o) { if (q.d > a - 0.9 && q.d < b + 0.1) DOOR_BOUND.add(o); else DOOR_BOUND.delete(o) }
       if (carrying && !v.said && q.d > b - 0.3) hail(v)
     }
@@ -449,7 +464,9 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
       const nose = d.x + TRUCK.nose
       ROAD_FOLK.cross = false; ROAD_FOLK.road = v.road; ROAD_FOLK.z = v.z; ROAD_FOLK.c = c0; ROAD_FOLK.dt = dt; ROAD_FOLK.n = 0
       FIGURES.forEach(onRoad)
+      alongScooter(scooterOn)
       let stood = Infinity, going = Infinity, ours = Infinity, most = Infinity
+      if (VAN_WAY.bike) VAN_WAY.bike = VAN_WAY.toots = 0
       VAN_WAY.n = ROAD_FOLK.n
       for (let i = 0; i < ROAD_FOLK.n; i++) {
         const b = ROAD_FOLK.out[i], f = (VAN_WAY.folk[i] ??= { x: 0, z: 0 })
@@ -461,13 +478,25 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
       if (toot) honk(v, toot, now)
       VAN_WAY.seen = now; VAN_WAY.nose = nose; VAN_WAY.tail = d.x - TRUCK.tail; VAN_WAY.z = v.z; VAN_WAY.rain = RAIN_NOW.k > 0.1
       VAN_WAY.cab.copy(soundAt(d.x + CAB.z, v.z - CAB.x, 0.75))
-      return comesTo(d, stood, Math.min(going, ours), most, v.driver.creeps)
+      // (item 2032: nor off from its place while the owner's riding in along the road toward it)
+      return SCOOTER.coming && d.v < 0.06 && !v.driver.creeps ? d.x : comesTo(d, stood, Math.min(going, ours), most, v.driver.creeps)
     }
     /** a step of his way (the last `square` of it faced to the back wall, or `to`); true at its end */
     const walk = (square = 0, to = Math.PI) => {
-      const q = v.walk!, on = walkOn(q, id, dt, fl, room, OUT), face = q.len - q.d < square ? to : on
+      const q = v.walk!, o = him.current
+      // (item 2026: through the front door by his own hand: it had slid open for him by itself; left open while he's to be out through it again)
+      if (o) {
+        const lot = v.phase === 'carry' ? v.lots[v.lot] : null
+        DOOR_HOW.hands = lot ? 'full' : 'free'
+        DOOR_HOW.load = lot ? (ARM.out + BOX[lot.kinds[0]].d / 2) / SHOP_ME : undefined
+        DOOR_HOW.back = v.phase === 'carry' || v.phase === 'empty' || (v.phase === 'meet' && v.till)
+        v.front = byFront(v.front, q, o, fl, dt, DOOR_HOW)
+      }
+      const on = walkOn(q, id, dt, fl, room, OUT), face = q.len - q.d < square ? to : on
       v.at.set(OUT.x, 0, OUT.z)
-      if (face !== null) v.yaw = turnToward(v.yaw, face, dt)
+      const toLeaf = stoodBy(v.front, fl, v.at)
+      if (toLeaf !== null) v.yaw = turnToward(v.yaw, toLeaf, dt)
+      else if (face !== null) v.yaw = turnToward(v.yaw, face, dt)
       atDoors(v, q, w, now)
       return walkedAll(q)
     }
@@ -755,8 +784,12 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     // (item 1999: his board out to whoever's coming to sign, a bow as he turns to them and as he has it back; at the till the slip laid down to them on the change tray)
     const a = v.phase === 'ask' && SIGNING.ask?.id === v.id ? SIGNING.ask : null, slipping = !!a && v.till && a.t >= 0
     u.note = (v.phase === 'note' && v.t > 0.25 && v.t < TAKES.note - 0.3) || (v.phase === 'ask' && !slipping && !v.done.has('left')) || (v.phase === 'meet' && v.walk!.len - v.walk!.d < 0.4)
-    u.nod = v.phase === 'note' ? Math.sin(Math.PI * Math.min(1, Math.max(0, (v.t - 1.55) / 0.7))) * 1.5
-      : a && a.t >= 0 ? Math.max(Math.sin(Math.PI * Math.min(1, a.t / 0.5)), Math.sin(Math.PI * Math.min(1, Math.max(0, (a.t - SIGNS.done + 0.45) / 0.45)))) * 1.1 : 0
+    // (item 2026: a bow as everyone's is, game/staff/crewMotions' `bow`; the boxes taken out and up into his arms, and borne down to the floor, with all of him)
+    const bows = v.phase === 'note' ? (v.t - 1.55) / 0.85 : a && a.t >= 0 ? (a.t < 0.5 ? a.t / 0.5 : (a.t - SIGNS.done + 0.45) / 0.45) : -1, sets = v.phase === 'set' || v.phase === 'down'
+    u.bow = bows >= 0 && bows < 1 ? bows : undefined
+    u.nod = u.bow === undefined ? 0 : Math.sin(Math.PI * bows)
+    u.act = taking ? ((LIFTS.t = timedTo(HOLDS_IT, v.t, TAKES.step + TAKES.grab, TAKES.step + TAKES.grab + TAKES.pull + (deep ? TAKES.far : 0) + TAKES.low)), LIFTS)
+      : sets ? ((SETS.t = v.t / ((v.phase === 'set' ? TAKES.set : TAKES.down) + TAKES.up)), SETS) : undefined
     if (seated && v.thanks < THANKS) u.nod = Math.sin(Math.PI * (v.thanks / THANKS)) * 1.3
     u.stoop = (v.phase === 'set' && v.t > 0.12 && v.t < TAKES.set + 0.1) || (v.phase === 'down' && footOf(v.places![v.lot]) < v.lift + 0.12 && v.t > 0.08 && v.t < TAKES.down + 0.1)
     u.lean = taking ? smooth((v.t - TAKES.step * 0.5) / 0.3) * (1 - smooth((v.t - TAKES.step - TAKES.grab - 0.1) / 0.4)) * (deep ? 0.42 : 0.2) : 0
@@ -767,6 +800,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     u.handsDown = !held && !u.note && !laying
     u.handsAt = u.reachR = undefined
     o.updateWorldMatrix(true, false)
+    doorHands(o, v.front, DOOR_PIN)
     const me = o.matrixWorld.elements
     Object.assign(COURIER, { on: v.afoot && show > 0.5, id: v.id, who: courierId(v.van), van: v.van, x: me[12], y: me[13], z: me[14], yaw: Math.atan2(me[8], me[10]), carrying: !!lot && lot.at === 'arms', inside: v.at.z < 3.7, allIn: !v.places, waits: v.at.z > 3.7 && !u.walking })
     const { left, right } = HOLDS, p = truck.part

@@ -32,7 +32,9 @@ export type Stage = 'before' | 'early' | 'late' | 'after'
 export type Notes = Record<string, { name: string; tries: Try[] }>
 
 /** one thing said in the talk with the second chef: by the owner or by him; (item 2028) under his words a card to press (ui/panels/ChefCard), or a few things to say with a press */
-export type Talk = { id: number; from: 'me' | 'chef'; text: string; card?: TalkCard; chips?: readonly string[] }
+export type Talk = { id: number; from: 'me' | 'chef'; text: string; card?: TalkCard; chips?: readonly string[]; trial?: TalkTrial }
+/** (item 2028) in the place of his words while he's making it: the dish, what he's at with it, and why it waits (game/kitchen/trialRun) */
+export type TalkTrial = { n: number; id: string; dabs: Seasoning[]; step: 'wait' | 'fetch' | 'cut' | 'fire' | 'cook' | 'plate' | 'serve' | 'taste'; hold: null | 'in' | 'shut' | 'hearth' | 'owner' }
 /** (item 2028) a dish he's made, to put on the menu at `price`; a dish to take off the menu, or to price anew (as it was, `entry`): asked (brought out again once the shop's shut), or `did` */
 export type TalkCard =
   | { kind: 'dish'; id: string; dabs: Seasoning[]; taste: number | null; price: number; did?: MenuDid }

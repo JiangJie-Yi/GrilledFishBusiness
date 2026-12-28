@@ -8,6 +8,7 @@ import { newRest, restStep, type BreakId, type Rest } from '@/game/staff/breaks'
 import { BOUT, busyOf, DAB_ACT, paced, strokeSize } from '@/game/staff/fireActs'
 import { newGo, newPlayer, play, type Go, type Player } from '@/game/staff/player'
 import { tongsClack, tongsOpen, tongsOver, tongsTurning } from '@/game/staff/tongsBeat'
+import type { Said } from '@/game/staff/crewActs'
 import type { CrewMotionId } from '@/game/staff/crewMotions'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { motionOf } from '@/scene/people/crewMotionStore'
@@ -86,6 +87,8 @@ export type FireNow = {
   feels: boolean
   fanning: boolean
   clock: number
+  /** (item 2026) at a door, on the stair, over the cat's bowl, at the hood's cord, his phone: what he does there (by its own time: `t` NaN) */
+  said?: Said | null
 }
 /** a frame of it: what to lay over him just now, at `act` (Boss's), `dt` s of the game's on from the last */
 export function bossActs(k: BossActing, act: string, now: FireNow, dt: number): Acting {
@@ -107,6 +110,9 @@ export function bossActs(k: BossActing, act: string, now: FireNow, dt: number): 
   if (rest) {
     // (what he does with a moment to himself is no quicker nor bigger for the fire's being busy)
     go.id = rest; go.t = u; go.side = k.side; go.amp = 1; go.crisp = 0
+  } else if (now.said) {
+    const s = now.said
+    go.id = s.id; go.t = s.t; go.side = s.side ?? 1; go.amp = s.amp ?? 1; go.crisp = 0; go.free = s.free ?? 1; go.freeL = s.freeL ?? go.free
   } else if (act === 'hold') {
     if (G.beat.id) { go.id = G.beat.id; go.t = G.beat.t; go.free = G.beat.free; go.side = G.beat.side }
   } else if (act === 'dab') {

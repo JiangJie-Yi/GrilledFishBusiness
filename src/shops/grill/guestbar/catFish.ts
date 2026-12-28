@@ -26,7 +26,7 @@ export const FISH_WORLD = 0.36
 /** the model's units to the world's */
 export const FISH_K = FISH_WORLD / (2 * FISH_HALF)
 
-type FishParts = { body: THREE.BufferGeometry; mat: THREE.MeshToonMaterial; ink: THREE.ShaderMaterial; bites: Bites; looks: Looks }
+export type FishParts = { body: THREE.BufferGeometry; mat: THREE.MeshToonMaterial; ink: THREE.ShaderMaterial; bites: Bites; looks: Looks }
 /** (each fish's own, made as it's first wanted) */
 const made = new Map<string, FishParts>()
 let madeFrom: THREE.Object3D | null = null
@@ -76,7 +76,7 @@ function oneFish(g: THREE.BufferGeometry): THREE.BufferGeometry | null {
 }
 
 /** (item 1995) one that's a whole fish to a serving, along its rod head first (the dish's -x): turned end for end into this file's frame, its middle at the origin, FISH_HALF either way */
-function wholeFish(g: THREE.BufferGeometry): THREE.BufferGeometry {
+export function wholeFish(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const out = g.clone().rotateY(Math.PI)
   out.computeBoundingBox()
   const box = out.boundingBox!, mid = box.getCenter(new THREE.Vector3()), k = (2 * FISH_HALF) / (box.max.x - box.min.x)
@@ -110,7 +110,7 @@ function partsOf(scene: THREE.Object3D, id = NOW.id): FishParts | null {
 }
 
 /** its line, that fish's: as wide on the screen as ever, bitten where it is */
-function dressInk(ink: THREE.Mesh, p: FishParts) {
+export function dressInk(ink: THREE.Mesh, p: FishParts) {
   ink.material = p.ink
   ink.onBeforeRender = () => {
     ink.getWorldScale(WS)

@@ -7,7 +7,7 @@ import type { Look, Role } from '@/data/staff'
 import { commuteOf, unit } from '@/game/staff/commute'
 import { CLIMB_S, SLEEP_TO, WAKE_SPREAD, WALK_MPS, dormDoing, upstairs, type SitsUp } from '@/game/staff/dormLife'
 import { BACK, BELLY, homePose, newPose, type PoseIn } from '@/game/staff/dormPoses'
-import { OWNER_AT_HOME, UP_S, callAway, canTalk, enterHome, leaveHome, onErrand, onlyThose, wakeHome, wantsTv, wayOut, type HomePerson } from '@/game/staff/dormHome'
+import { OWNER_AT_HOME, UP_S, backSoon, callAway, canTalk, enterHome, leaveHome, onErrand, onlyThose, wakeHome, wantsTv, wayOut, type HomePerson } from '@/game/staff/dormHome'
 import { FACES, wallsAway } from '@/game/staff/dormView'
 import { SLEEP, STAIR_TOP, footOver, lengthOfWay, onStair, stepAlong, wayBetween, type Pt } from '@/game/staff/dormPlaces'
 import { UP_FUTONS } from '@/game/staff/bossBedUp'
@@ -21,8 +21,9 @@ import { COMPANION, LATE_IN, SHOP, PREP_CREW, SPEAKERS } from '@/game/world/shop
 import { DORM_SAT, REST_UP } from '@/game/world/dormNow'
 import { BEHIND_CURTAIN, rested } from '@/game/staff/dormRest'
 import { lampK } from '@/game/staff/dormThings'
+import { AT_THE_SAFE, POSED } from '@/game/staff/shortArm'
 import { ERRAND_DOWN } from '@/game/staff/dormChores'
-import { BATH_BEAT, OWNER_BATH, afterBath, bathBeat, bathDoor as doorBeat, bathOf, behindDoor, changePuff, inYukata, newBathNow, offBath,
+import { BATH_BEAT, OWNER_BATH, afterBath, atBathDoor, bathBeat, bathOf, behindDoor, changePuff, inYukata, newBathNow, offBath,
   type AfterNow, type BathNow, type BathWay } from '@/game/staff/dormBath'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { Steam } from '@/scene/effects/Steam'
@@ -42,11 +43,14 @@ import { LOOK_S, SAFE_DROP, crouchOf, dialOf, doorOf, leverOf, lookAt, reachOf, 
 import { safeHolds } from '@/game/money/safeBox'
 import { AWAKE_BREATH, AWAKE_SAY, BankBag, BossModel, HAND_HANG_L, HAND_HANG_R, HAND_LIE, bossSpecs, counterRoll, drawnCentre, handsOut, holdW, inNightwear, langNow, lapOf, newTache, nodHead, palmOnQuilt, pressTache, setBossYukata } from '@/shops/grill/staff/Boss'
 import { drawFuton, useKeptFuton, type FutonParts, type QuiltPrint } from '@/shops/grill/roasting/bossBed'
+import { newOwnerHands, ownerAtDoor } from '@/shops/grill/staff/ownerDoor'
 import { putSpecs, specsAway, specsState, stepSpecs, type Specs } from '@/shops/grill/staff/specsAside'
 import { SPECS_S, type SpecsSay } from '@/game/staff/specsAside'
 import { lieTiltOf } from '@/game/staff/layFromHead'
 import { HANDS, LAP, OVER_STAFF, PASSES, coverSat, crestOf, edgeShort, newQuilt, quiltAs, type QuiltOver, type QuiltUnder } from '@/game/staff/sleepQuilt'
 import { reachArm } from '@/scene/people/sleeves'
+import { applyReach, undoReach, type FigureReach } from '@/scene/people/bodyReach'
+import { shortArms } from '@/shops/grill/staff/bossArms'
 import { Html } from '@/scene/interact/Html'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import type { CrewFace } from '@/scene/people/faceSheet'
@@ -72,6 +76,9 @@ import { BIN_WIRE, HALO_H, HALO_W, buildRoom, type Marks, type SafeNodes } from 
 import { LIFE_URL, type Life } from './dorm/life'
 import { makeHeld } from './dorm/held'
 import { AT_HOME, HOME_CTX, stepAtHome, walkerAt, type Folk, type HomeJob } from './dorm/homeNow'
+import type { Acting } from '@/game/staff/acting'
+import { bathActing, bathHand, bathLeaf, newBathHand } from './dorm/bathHand'
+import { atBalcony, newAtBalcony } from './dorm/balconyHand'
 import { Balcony } from './dorm/Balcony'
 import { LITS, type LitId } from './dorm/lit'
 import { LooseThings } from './dorm/LooseThings'
@@ -337,8 +344,8 @@ const bathFloorY = (z: number) => 0.055 + 0.12 * THREE.MathUtils.smoothstep(-z, 
 const turnFrom = (a: number, b: number, k: number) => a + wrapPi(b - a) * THREE.MathUtils.smoothstep(k, 0, 1)
 /** those in their turn this frame (those living in by their place, the owner last): read by the room's frame (its door, its tub's lid,
  * the steam, what's heard); who they are, for the door's tag */
-type Bather = { on: boolean; b: BathNow; was: string; who: string; at: THREE.Vector3 }
-const BATHERS: Bather[] = [0, 1, 2, 3].map(() => ({ on: false, b: newBathNow(), was: '', who: '', at: new THREE.Vector3() }))
+type Bather = { on: boolean; b: BathNow; was: string; slid: string; who: string; at: THREE.Vector3 }
+const BATHERS: Bather[] = [0, 1, 2, 3].map(() => ({ on: false, b: newBathNow(), was: '', slid: '', who: '', at: new THREE.Vector3() }))
 /** (item 1960) as many live in as the lodging has room for (game/staff/lodging's DORM_CAP), the owner's place in BATHERS after theirs */
 const LIVE_IN = 3, OWNER_K = LIVE_IN
 const NOBODY: readonly Living[] = []
@@ -540,7 +547,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
   const inBed = useMemo(() => newPose(), [])
   const [pose, setPose] = useState(POSE_REST)
   /** (item 1960) what their figure's told of how they hold themselves, and what's in their hands */
-  const job = useMemo<HomeJob>(() => ({ home: null }), []), own = useMemo(() => newPose(), []), held = useMemo(() => makeHeld(life, lifeMat), [life, lifeMat])
+  const job = useMemo<HomeJob>(() => ({ home: null }), []), hand = useMemo(() => newBathHand(), []), glass = useMemo(() => newAtBalcony(), []), own = useMemo(() => newPose(), []), held = useMemo(() => makeHeld(life, lifeMat), [life, lifeMat])
   useLayoutEffect(() => {
     if (inner.current) inner.current.userData = job
     AT_HOME.jobs.set(m.id, job)
@@ -548,7 +555,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
   }, [job, m.id])
   /** (item 1960) which of it they're in, for how long (s); the way they're on, its length; as they were when they set off (down on a cushion or the mat, how far); which way they're turned;
    * and how long they've been waited for, the light to go out */
-  const st = useRef({ mode: null as ResMode | null, t: 0, way: [] as Pt[], len: 0, path: [] as THREE.Vector3[], stance: 'stand' as HomePerson['stance'], low: 0, yaw: 0, wait: 0, laidAt: -1 })
+  const st = useRef({ mode: null as ResMode | null, t: 0, way: [] as Pt[], len: 0, path: [] as THREE.Vector3[], stance: 'stand' as HomePerson['stance'], low: 0, yaw: 0, wait: 0, laidAt: -1, most: Infinity })
   const bathWay = useRef<BathWay>({ from: 'seat', walk: 1 }), offTurn = useRef({ from: 0, to: 0 }), specs = useBedSpecs(lifeMat)
   useFrame((_, dt) => {
     // (item 1769: none unless this frame finds them lying asleep (below): not while they're in the bath, getting up, not up here)
@@ -564,7 +571,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
     // (item 1741: whether they could see the owner at the safe (staff/Boss asks rooms/safeWatch): up here and not lying asleep)
     const eye = SAFE_EYES.get(m.id) ?? SAFE_EYES.set(m.id, { sees: false, at: 0 }).get(m.id)!
     eye.at = performance.now(); eye.sees = here && s.mode !== 'bed'
-    const go = (mode: ResMode) => { s.mode = mode; s.t = 0; s.wait = 0 }
+    const go = (mode: ResMode) => { s.mode = mode; s.t = 0; s.wait = 0; s.most = Infinity }
     /** set off for somewhere from wherever they are, on foot from then on */
     const setOff = (to: Pt, mode: ResMode) => {
       const p = H.who.get(m.id), foot = { x: spot.x, z: spot.z + TWO_STAND }
@@ -621,13 +628,17 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
       o.position.set(spot.x - TWO.sd * (TWO.side - TWO.over) * two, spot.y + 0.04 + 0.04 * e + lieRise(e), spot.z + len + (TWO_STAND - len) * (1 - e))
       o.rotation.set(-Math.PI / 2 * e, TWO.sd * TWO_ROLL * two, 0, 'XYZ')
     }
-    const ownPose = (which: 'lay' | 'roll', t: number, len: number) => { OWN_IN.pose = which; OWN_IN.t = t; OWN_IN.s = len; job.home = homePose(OWN_IN, own) }
-    /** along the way they're on, `d` metres in; whether there's any left */
-    const walkOn = (d: number) => {
+    const ownPose = (which: 'lay' | 'roll', t: number, len: number) => { OWN_IN.pose = which; OWN_IN.t = t; OWN_IN.s = len; job.home = homePose(OWN_IN, own); job.homeRoom = undefined }
+    /** along the way they're on, `d` metres in; whether they're stepping (item 2026: not stood at the balcony's door, called in from out there: slid open by them first; `waits`: they
+     * can be held there) */
+    const walkOn = (d: number, waits = true) => {
+      const held = waits && d > s.most
+      if (held) { s.t -= (d - s.most) / WALK_MPS; d = s.most }
       stepAlong(s.way, s.len, Math.min(d, s.len), STEP_AT)
       s.yaw += wrapPi(STEP_AT.yaw - s.yaw) * Math.min(1, dt * 9)
       placeAs(o, STEP_AT.x, STEP_AT.z, s.yaw, 'stand', 0, marks.beds, floor)
-      return d < s.len
+      s.most = atBalcony(glass, o, inner.current!, s.way, Math.min(d, s.len), s.len, false, s.yaw, dt)
+      return !held
     }
     /** up off wherever they were first; how long that took of `t`, and whether they're still at it */
     const upFirst = () => { const len = s.stance === 'stand' ? 0 : UP_S[s.stance] * s.low; if (s.t < len) placeAs(o, s.way[0].x, s.way[0].z, s.yaw, s.stance, s.low * (1 - s.t / len), marks.beds, floor); return len }
@@ -639,6 +650,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
     let nap = ROOM.naps.get(m.id)
     if (nap !== undefined && (A.out || s.mode === 'gone' || s.mode === 'down' || s.mode === 'bath')) { ROOM.naps.delete(m.id); nap = undefined }
     if (s.mode !== 'home') { job.home = null; job.face = undefined }
+    job.act = undefined; job.pin = undefined
     switch (s.mode) {
       case 'gone': shown = false; break
       case 'climb': case 'down': {
@@ -647,7 +659,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
         if (s.mode === 'down') {
           const lead = upFirst(), walk = s.len / WALK_MPS
           if (s.t < lead) { doing = 'down'; break }
-          if (s.t < lead + walk) { walkOn((s.t - lead) * WALK_MPS); moving = true; doing = 'down'; break }
+          if (s.t < lead + walk) { moving = walkOn((s.t - lead) * WALK_MPS); doing = 'down'; break }
           c = 1 - (s.t - lead - walk) / CLIMB_S
           if (c <= 0) { go('gone'); shown = false; out?.(m.id); break }
           if (c < 0.55) yukata = false
@@ -671,7 +683,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
         if (s.path.length !== 1) s.path = [new THREE.Vector3()]
         s.path[0].set(s.way[0].x, floor, s.way[0].z)
         if (b.phase === 'rise') placeAs(o, s.way[0].x, s.way[0].z, s.yaw, s.stance, s.low * (1 - b.k), marks.beds, floor)
-        else if (b.phase === 'walk') { walkOn(b.k * s.len); moving = true }
+        else if (b.phase === 'walk') moving = walkOn(b.k * s.len, false)
         else {
           bathPlace(b, s.path, WATER_Y + CHIN_OVER - CREW_CHIN * FIG_SCALE, AT, DIR, -SIDE_ON)
           o.position.copy(AT)
@@ -679,6 +691,8 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
           o.rotation.set(0, BEAT.yaw, 0, 'YXZ')
           s.yaw = BEAT.yaw
           shown = BEAT.shown; moving = BEAT.moving; soak = BEAT.soak
+          // (item 2026: their hand on its pull as they slide it)
+          if (bathHand(hand, b, o, BEAT.yaw)) { job.act = hand.said; job.pin = hand.pin }
         }
         bt.at.copy(o.position)
         yukata = inYukata(b); doing = soak ? 'soak' : 'bath'
@@ -695,11 +709,14 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
         const on = onErrand(p)
         if (on !== null) {
           onStair(on, o.position)
+          p.most = Infinity
           p.yaw = s.yaw = p.t < ERRAND_DOWN.s / 2 ? DOWN_YAW : UP_YAW
           o.rotation.set(0, s.yaw, 0, 'YXZ')
           moving = on < 1; shown = on > 0
         } else {
           placeAs(o, p.x, p.z, p.yaw, p.stance, p.low, marks.beds, floor)
+          // (item 2026: no further than the balcony's glass door till their hand has it out of the way)
+          p.most = atBalcony(glass, o, inner.current!, p.way, p.s, p.len, p.hold !== null, p.yaw, dt, backSoon(p))
           s.yaw = p.yaw
           moving = p.moving
         }
@@ -714,7 +731,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
         let u = s.t - lead
         doing = 'bed'
         if (u < 0) break
-        if (u < walk) { walkOn(u * WALK_MPS); moving = true; break }
+        if (u < walk) { moving = walkOn(u * WALK_MPS); break }
         u -= walk
         const foot = s.way.at(-1)!
         if (u < TO_BED.lay) {
@@ -744,7 +761,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
         const two = NIGHT_WITH.id === m.id && TWO.k > 0 ? TWO.k : 0
         layAt(1, 1, 0, 1, two)
         // (item 2030: lying still beside him, not rolling to and fro as they do alone (her cheek came out of it), and with no room to let it out on her side, that arm in along her)
-        if (two > 0) job.home = armIn(inBed, TWO.sd > 0 ? -1 : 1, two * TWO.armHer)
+        if (two > 0) { job.home = armIn(inBed, TWO.sd > 0 ? -1 : 1, two * TWO.armHer); job.homeRoom = POSED }
         asleep = bare = true
         zzNow.current = true
         // (up in the morning each in their own time; item 2031: up again from a lie-down in the day once it's been long enough, or as they're called)
@@ -990,6 +1007,7 @@ const OwnerBath = memo(function OwnerBath({ living, marks }: { living: readonly 
   const [soak, setSoak] = useState(false)
   const st = useRef({ ph: 0, key: '', way: [] as THREE.Vector3[], len: 0, endYaw: Math.PI })
   const after = useRef<AfterNow>({ phase: 'walk', k: 0 })
+  const hand = useMemo(() => newBathHand(), []), slides = useMemo(() => newOwnerHands(), []), does = useRef<Acting | null>(null), acting = useCallback(() => does.current, [])
   // (his ways up here: from the stair's head to the bathroom's door (and back from it, to bed downstairs); up the stair and down it)
   const ways = useMemo(() => {
     const there = [marks.top, BATH_AT.front], len = lengthOf(there)
@@ -1001,7 +1019,7 @@ const OwnerBath = memo(function OwnerBath({ living, marks }: { living: readonly 
     OWNER_UP.walking = false
     if (!o || !b) return
     const nowS = smoothMinutes(), slot = BOSS_BATH.up ? bathOf(BATH_NIGHT, OWNER_BATH, nowS) : null
-    let shown = false, moving = false, yaw = 0, soaking = false, bob = 0
+    let shown = false, moving = false, yaw = 0, soaking = false, bob = 0, atIt = false
     if (slot && nowS < slot.to) {
       // (his turn: from his foot on the stair to its end)
       const from = Math.min(BOSS_BATH.upMin, nowS)
@@ -1015,6 +1033,7 @@ const OwnerBath = memo(function OwnerBath({ living, marks }: { living: readonly 
       OWNER_UP.walking = true
       // (in his own yukata from out of the tub on: the room's figure of him and the shop's dressed as one)
       setBossYukata(inYukata(beat))
+      atIt = bathHand(hand, beat, o, yaw)
       if (import.meta.env.DEV) DORM_SEEN[OWNER_K] = { id: 'owner', bath: beat.phase, k: +beat.k.toFixed(2), x: +AT.x.toFixed(3), y: +AT.y.toFixed(3), z: +AT.z.toFixed(3), shown }
     } else if (slot && ((BOSS_BATH.then === 'her' && NIGHT_WITH.up && NIGHT_WITH.id) || (BOSS_BATH.then === 'up' && DORM_FUTONS.on && DORM_FUTONS.k >= 0))) {
       // (item 1557: or to the room's free futon, alone (OwnerAlone lays him down on it): to its foot's middle)
@@ -1058,12 +1077,15 @@ const OwnerBath = memo(function OwnerBath({ living, marks }: { living: readonly 
     const ph = st.current.ph
     b.position.y = moving ? Math.abs(Math.sin(ph * Math.PI)) * 0.035 : bob
     b.rotation.set(moving ? 0.09 : 0, 0, moving ? Math.sin(ph * Math.PI) * 0.09 : 0)
+    // (item 2026: at its door, his body with it and his hand on its pull)
+    does.current = atIt ? bathActing(hand, does.current) : null
+    if (b.children[0]) ownerAtDoor(slides, b.children[0], atIt ? hand.pin : null, dt)
     if (soaking !== soak) setSoak(soaking)
   })
   return (
     <group ref={g} name="owner-bath" visible={false}>
       <group scale={BOSS_FIG}>
-        <group ref={body}><BossModel face={soak ? 'half' : 'idle'} /></group>
+        <group ref={body}><BossModel face={soak ? 'half' : 'idle'} acting={acting} /></group>
       </group>
     </group>
   )
@@ -1101,7 +1123,7 @@ type SafeParts = { hr?: THREE.Object3D; hl?: THREE.Object3D; hips?: THREE.Object
 const SAFE_LOOK = { t: 0 }, SAFE_SHUT = lookAt(0)
 const OwnerSafe = memo(function OwnerSafe({ marks, safe: { door, dial, lever, cash } }: { marks: Marks; safe: SafeNodes }) {
   const g = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), bag = useRef<THREE.Group>(null)
-  const st = useRef({ ph: 0, parts: null as SafeParts | null, was: '' as string })
+  const st = useRef({ ph: 0, parts: null as SafeParts | null, was: '' as string, short: null as FigureReach | null })
   const way = useMemo(() => {
     const at = SAFE_AT.stand, w = wayOn(marks.top, at.x, at.z), n = w.length
     return { w, back: w.slice().reverse(), len: lengthOf(w), walkYaw: Math.atan2(w[n - 1].x - w[n - 2].x, w[n - 1].z - w[n - 2].z), faceYaw: Math.atan2(SAFE_AT.face.x - at.x, SAFE_AT.face.z - at.z) }
@@ -1111,6 +1133,7 @@ const OwnerSafe = memo(function OwnerSafe({ marks, safe: { door, dial, lever, ca
   useFrame((_, dt) => {
     const o = g.current, b = body.current, bg = bag.current, s = st.current, room = o?.parent
     if (!o || !b || !bg || !room) return
+    if (s.short) undoReach(s.short)
     const on = SAFE_TRIP.on && performance.now() - SAFE_TRIP.at < 2000
     // (how far his way is, for Boss's beats)
     if (on) SAFE_TRIP.walk = way.len
@@ -1225,6 +1248,8 @@ const OwnerSafe = memo(function OwnerSafe({ marks, safe: { door, dial, lever, ca
       case 'shut': toward(pr.hl, e(k / 0.25), handle); break
       case 'lock': toward(pr.hl, k < 0.25 ? 1 : 1 - e((k - 0.85) / 0.15), (v) => { const a = handle(SAFE_V); return dialW(v).lerp(a, 1 - e(k / 0.25)) }); break
     }
+    // (item 2012: his arms no longer than they are: round to it and along with its door for it, down on his haunches)
+    applyReach((s.short ??= shortArms(b)), dt, moving ? POSED : AT_THE_SAFE)
     // (the bag in his hand till it's let go inside)
     const has = !SAFE_TRIP.put && (bt.phase !== 'put' || k < SAFE_DROP)
     if (bg.visible !== has) bg.visible = has
@@ -1325,6 +1350,7 @@ function specsLetGo(sg: THREE.Object3D | undefined, so: Specs) {
 
 const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonly Living[]; marks: Marks }) {
   const g = useRef<THREE.Group>(null), bed = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), over = useRef<THREE.Group>(null)
+  const short = useRef<FigureReach | null>(null)
   const st = useRef({ key: '', way: [] as THREE.Vector3[], back: [] as THREE.Vector3[], len: 0, endYaw: 0, t: 0, ph: 0, bath: false, first: false,
     toss: null as TossNow | null, wakeRoll: 0, face: 'idle' as CrewFace, sayUntil: 0, breathK: 0, inBed: false, laidAt: -1, specs: specsState(),
     // (item 1773: what's said of his glasses each frame he's drawn (bossSpecs))
@@ -1348,6 +1374,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
   useFrame((_, dt) => {
     const o = g.current, b = body.current, q = bed.current
     if (!o || !b) return
+    if (short.current) undoReach(short.current)
     const on = DORM_FUTONS.on && DORM_FUTONS.k >= living.length && DORM_FUTONS.k < UP_FUTONS ? DORM_FUTONS.k : -1
     // (the free futons up here: none of them laid but the one he's on or coming onto)
     for (let j = living.length; j < UP_FUTONS; j++) if (j !== on) BEDS_LAID[j] = false
@@ -1593,6 +1620,8 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
     } else { reachArm(pr.hr, 0); reachArm(pr.hl, 0) }
     pr.hr?.position.copy(pr.hr0).add(R)
     pr.hl?.position.copy(pr.hl0).add(L)
+    // (item 2012: a stretch, the quilt's edge: his hands no further off than his arms go, as downstairs)
+    applyReach((short.current ??= shortArms(b)), dt, POSED)
     // (item 1674: his own futon, laid at its mark as the room's was: spread out from its head as he comes to it, its pillow put down, its quilt
     // drawn up over him and turned back off him (f, turned), its middle up and down with his breath, as downstairs (bossBed's drawFuton))
     const fp = UP_BED.parts
@@ -1799,17 +1828,18 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
       const b = bt.b
       held = true
       if (behindDoor(b)) { door = Math.max(door, 0); inside = bt.who }
-      else if (b.phase === 'open' || b.phase === 'reopen') door = Math.max(door, doorBeat(b), BATH_STATE.cur / BATH.slide)
-      else if (b.phase === 'in' || b.phase === 'out' || b.phase === 'shut' || b.phase === 'reshut') door = Math.max(door, doorBeat(b))
+      else if (b.phase === 'open' || b.phase === 'reopen') door = Math.max(door, bathLeaf(b), BATH_STATE.cur / BATH.slide)
+      else if (b.phase === 'in' || b.phase === 'out' || b.phase === 'shut' || b.phase === 'reshut') door = Math.max(door, bathLeaf(b))
       lid = Math.max(lid, lidOf(b))
       puff = Math.max(puff, changePuff(b))
       billow = Math.max(billow, b.phase === 'reopen' ? b.k : b.phase === 'out' ? 1 : b.phase === 'reshut' ? 1 - b.k : 0)
+      // (the door heard as it's slid, item 2026: from when their hand has it moving)
+      const at = atBathDoor(b), slid = at && (at.does === 'open' ? bathLeaf(b) > 0.01 : bathLeaf(b) < 0.99) ? b.phase : ''
+      if (at && slid && bt.slid !== slid) slideDoorSound(at.does === 'open', heard(DOOR_W).near * 0.7, Math.max(0.2, (BATH_BEAT.open * 0.7) / Math.max(1, GAME_SPEED.value)))
+      bt.slid = slid
       if (bt.was !== b.phase) {
-        // (as each beat begins: the door slid open, slid shut; the water as they get into the tub and out of it)
-        const sp = Math.max(1, GAME_SPEED.value)
-        if (b.phase === 'open' || b.phase === 'reopen') slideDoorSound(true, heard(DOOR_W).near * 0.7, Math.max(0.2, BATH_BEAT.open / sp))
-        else if (b.phase === 'shut' || b.phase === 'reshut') slideDoorSound(false, heard(DOOR_W).near * 0.7, Math.max(0.2, BATH_BEAT.shut / sp))
-        else if ((b.phase === 'soak' || b.phase === 'dress') && bt.was) washSplash(TUB_W)
+        // (as each beat begins: the water as they get into the tub and out of it)
+        if ((b.phase === 'soak' || b.phase === 'dress') && bt.was) washSplash(TUB_W)
         bt.was = b.phase
       }
       // (in the tub: a drip off the ceiling into it now and then)

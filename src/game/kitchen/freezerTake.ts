@@ -23,8 +23,8 @@ export const FZ_TAKE = {
   held: 1.48,
   /** done: the lid hand in off the lid beside it (from `shut`), and off to the board */
   done: 1.7,
-  /** how far up the lid's held (radians, 18 degrees): its front edge as high as his short arm has it, drawn up on his toes, his other hand in over the rim under it (item 2012: 29 degrees, as it was,
-   * was over his head: to hold it there and reach in he was up on the freezer, his head through the lid) */
+  /** how far up the lid goes (radians, 18 degrees): his other hand in over the rim under it (item 2012: 29 degrees, as it was, was over his head: to hold it there and reach in he was up on the freezer, his
+   * head through the lid; his hand goes up with it only as far as FZ_LETS_GO) */
   hold: 0.32,
   /** how far he bends to it reaching in (radians at the waist; the rest is his body's after his hands: shortArm's AT_THE_FREEZER) */
   lean: 0.08,
@@ -69,6 +69,12 @@ export function freezerLidAt(t: number, up: boolean): number | null {
   const k = clamp01((t - B.lower) / (B.shut - B.lower))
   return B.hold * (1 - k * k)
 }
+
+/** (item 2012) how far up his hand goes with the lid (radians, 6 degrees): its front edge no higher than his short arm has it from where he stands. It goes on up from there by itself on its stays, and stays up */
+export const FZ_LETS_GO = 0.1
+/** where his lid hand is with the lid `up` so far, as how far up its edge would be there: with it, then down on the rim it shuts on (0) while it's up by itself, and under its edge again for the last of
+ * its way down */
+export const freezerGripUp = (up: number) => (up <= FZ_LETS_GO ? up : Math.max(0, FZ_LETS_GO - 0.6 * (up - FZ_LETS_GO)))
 
 /**
  * Where the reaching hand is along its way `t` into the take: 0 before the freezer's front at its rim's height, 1 just over the rim, 2

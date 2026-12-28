@@ -7,6 +7,8 @@ import { riceNow } from '@/shops/grill/kitchen/riceStore'
 import { dishName, understand, bestDabs, expectedTaste, partOf, type Heard, type Intent } from '@/game/kitchen/chefChat'
 import { deedOf, NEW_MEMO, onMenuAs, nextWay, priceSaid, worstSeller, type CardAct, type Deed, type DishSaid, type Memo, type ShopNow } from '@/game/kitchen/chefTurn'
 import { menuChanged, priceAsk } from '@/game/kitchen/menuEdit'
+import { routeOf, tryScore } from '@/game/kitchen/trialRun'
+import { onTrial, TRIAL, trialAsk, type Trial } from '@/shops/grill/kitchen/trial'
 import { money } from '@/data/currency'
 import { panelSound, stampSound } from '@/ui/kit/uiSound'
 import { nameIn, tl } from '@/data/i18n'
@@ -44,7 +46,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   const { book, entriesOf, entryCountNow, savings, setMenuBy } = moneyCore
   /** (item 1645) what may be spent on the stock: the cash, and past nought the suppliers' credit, down to the line where it closes */
   const budget = stockBudget(savings)
-  const { ai, hired, staffOf } = shopCore
+  const { ai, hired, hiredOf, staffOf } = shopCore
   const { active, dish, orders, setLots, setOrders, setStock, shiftStockRef, stock } = kitchenCore
   const { notes, setNotes } = tastingPart
   const { guestsBy } = guestsPart
@@ -67,23 +69,25 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
       spent += partCost(d, { id: x.id, dabs: x.dabs, name: '', ja: '' }, riceNow())
       // (several cooks take turns, dish by dish, each as able as they are)
       const skill = Array.isArray(skills) ? skills[made.length % skills.length] : skills
-      const taste = Math.round(Math.max(5, Math.min(98, x.taste + (skill - 0.7) * 15 + (Math.random() - 0.5) * (1 - skill) * 30)))
+      const taste = tryScore(x.taste, skill, Math.random())
       made.push({ id: x.id, dabs: x.dabs, taste, name: dishName(d, x.id, x.dabs, lang) })
     }
     if (!made.length) return made
     setStock(left)
     book('food', spent, 'research')
-    setNotes((all) => {
-      const next = { ...all }
-      for (const tr of made) {
-        const item = findItem(d, tr.id)!
-        next[tr.id] = { name: nameIn(lang, item), tries: [...(next[tr.id]?.tries ?? []), { taste: tr.taste, doneness: 1.1,
-          dabs: Object.fromEntries(tr.dabs.map((k) => [k, 1])), ...(d.roast ? { steps: idealSteps(tr.dabs) } : {}), at: Date.now() }] }
-      }
-      return next
-    })
+    noteTries(d, made)
     return made
   }
+  /** in the notebook, as the owner's own tries are */
+  const noteTries = (d: DishInfo, made: readonly { id: string; dabs: Seasoning[]; taste: number }[]) => setNotes((all) => {
+    const next = { ...all }
+    for (const tr of made) {
+      const item = findItem(d, tr.id)!
+      next[tr.id] = { name: nameIn(lang, item), tries: [...(next[tr.id]?.tries ?? []), { taste: tr.taste, doneness: 1.1,
+        dabs: Object.fromEntries(tr.dabs.map((k) => [k, 1])), ...(d.roast ? { steps: idealSteps(tr.dabs) } : {}), at: Date.now() }] }
+    }
+    return next
+  })
   /** (item 2028) what a dish is called, whichever order its seasonings come in: one name, one dish; and what those on the menu are (a set's each of its own) */
   const calledAs = (d: DishInfo, id: string, dabs: Seasoning[]) => dishName(d, id, signature(dabs), 'zh')
   const onMenu = (d: DishInfo) => new Set(entriesOf(d.id).flatMap((e) => e.parts.map((p) => calledAs(d, p.id, p.dabs))))
@@ -92,12 +96,17 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   const untriedIdeas = (d: DishInfo, skill: number) => {
     const known = onMenu(d)
     for (const [id, n] of Object.entries(notes)) if (findItem(d, id)) for (const tr of n.tries) known.add(calledAs(d, id, signature(tr.dabs)))
+    // (item 2028: nor those he's asked to make already)
+    for (const x of makingNow()) known.add(calledAs(d, x.id, x.dabs))
     return freshIdeas(trialIdeas(d).filter((x) => !dearGood(x.id)), known, (x) => calledAs(d, x.id, x.dabs))
       .map((x) => ({ ...x, guess: x.taste + (Math.random() - 0.5) * (1 - skill) * 40 }))
       .sort((a, b) => b.guess - a.guess)
   }
+  /** (item 2028) those asked for and not made yet, the one he's on first */
+  const makingNow = (): Trial[] => [...(TRIAL.now ? [TRIAL.now] : []), ...TRIAL.line]
+  /** the second cook, or the third with him off; (item 2028) both off today, whichever's on the payroll: what he's asked for he makes the day he's in */
   const chefNow = (d: DishInfo) => {
-    const c = staffOf(d.id, 'chef')[0] ?? staffOf(d.id, 'sous')[0]
+    const all = hiredOf(d.id), c = staffOf(d.id, 'chef')[0] ?? staffOf(d.id, 'sous')[0] ?? all.find((w) => w.role === 'chef') ?? all.find((w) => w.role === 'sous')
     return c ? { c, skill: effective(c, hired[d.id]?.[c.id]?.fatigue ?? 0, LATE.on) } : null
   }
   /** everyone in the kitchen who can try dishes out: the second chef and the third, each with how able they are now */
@@ -166,7 +175,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     talkNow.current = { ...talkNow.current, [shop]: change(talkNow.current[shop] ?? []) }
     setTalkBy(talkNow.current)
   }
-  const addTalk = (shop: string, from: Talk['from'], text: string, more?: Pick<Talk, 'card' | 'chips'>) =>
+  const addTalk = (shop: string, from: Talk['from'], text: string, more?: Pick<Talk, 'card' | 'chips' | 'trial'>) =>
     setTalk(shop, (all) => [...all.slice(-40), { id: ++talkSeq.current, from, text, ...more }])
   const setCard = (shop: string, id: number, card: TalkCard) => setTalk(shop, (all) => all.map((t) => (t.id === id ? { ...t, card } : t)))
   // (the menu, the notes and the stock as they are when he gets to it, not as they were when he was told: his dishes come one after another)
@@ -218,7 +227,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   }
   /** (item 2024) the house's new dishes not tried yet: how many, those there's food for, each made its own way, and what to buy in first for the rest, with what one costs */
   const freshNow = (d: DishInfo) => {
-    const left = houseLeft(notes), can = left.filter((id) => hasFood(d, stock, id))
+    const left = houseLeft(notes).filter((id) => !makingNow().some((x) => x.id === id)), can = left.filter((id) => hasFood(d, stock, id))
     const short = left.filter((id) => !can.includes(id)).flatMap((id) => Object.keys(takesOf(d, id)).filter((k) => !(stock[k] > 0)))
       .filter((k, i, all) => all.indexOf(k) === i).map((k) => { const g = findItem(d, k)!; return `${ingredientName(g, lang)} ${money(dayPrice(g, marketDay(getClock())))}` })
     return { left: left.length, can: can.map((id) => ({ id, dabs: withWay(id, []) })), needs: short.length ? CHEF_TALK[lang].newNeeds(short) : '' }
@@ -228,14 +237,65 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     const can = untriedIdeas(d, skill).filter((x) => hasFood(d, stock, x.id)), two = can.filter((x, i) => can.findIndex((o) => o.id === x.id) === i).slice(0, 2)
     return [...two.map((x) => CHEF_TALK[lang].chipMake(sayName(d, x))), CHEF_TALK[lang].chips[1], ...(two.length < 2 ? [CHEF_TALK[lang].chips[3]] : [])].slice(0, 3)
   }
-  /** a dish made: his word on it over its card, and it's the one they're on */
-  const servedUp = (d: DishInfo, m: { id: string; dabs: Seasoning[]; taste: number }, chose: boolean, exp: number, wait: number) => {
-    const T = CHEF_TALK[lang], x = { id: m.id, dabs: signature(m.dabs) }, on = !!onMenuAs(shopNow(d), x), e = entryFor(d, x)
-    window.setTimeout(() => {
-      addTalk(d.id, 'chef', (exp < 50 ? T.warn(sayName(d, x)) : '') + T.made(sayName(d, x), m.taste, chose, on), { card: { kind: 'dish', ...x, taste: m.taste, price: e.price } })
-      remember(d.id, { about: { ...x, as: on ? 'menu' : 'made', price: e.price }, ask: !on && m.taste < POOR ? { kind: 'retune', dish: x } : null })
-    }, wait)
+  /** (item 2028, the owner's 「會真的有人料理有人端去送」) asked to make this: into the kitchen's line (shops/grill/kitchen/trial), a line of it in the talk that goes as he goes; how it came out, on its card, only
+   * once it's been tasted. `chose`: left to him what goes on it */
+  const asked = useRef(new Map<number, { shop: string; chose: boolean }>())
+  const tryOut = (d: DishInfo, x: DishSaid, chose: boolean, skill: number) => {
+    const dabs = signature(x.dabs), n = trialAsk({ id: x.id, dabs, how: routeOf(d, x.id), score: tryScore(expectedTaste(d, x.id, dabs), skill, Math.random()) })
+    asked.current.set(n, { shop: d.id, chose })
+    const on = makingNow().find((q) => q.n === n)
+    addTalk(d.id, 'chef', '', { trial: { n, id: x.id, dabs, step: on?.step ?? 'wait', hold: on?.hold ?? null } })
+    remember(d.id, { about: { id: x.id, dabs, as: 'offer' }, ask: null })
   }
+  /** those of them there's food for, in turn, what's asked for already counted */
+  const canMake = <X extends DishSaid>(d: DishInfo, plans: readonly X[], max: number): X[] => {
+    let left = { ...stock }
+    for (const x of makingNow()) if (x !== TRIAL.now || !TRIAL.taken) left = takeNeed(left, usedBy(d, x.id)) ?? left
+    const can: X[] = []
+    for (const x of plans) {
+      if (can.length >= max) break
+      const next = takeNeed(left, usedBy(d, x.id))
+      if (next) { left = next; can.push(x) }
+    }
+    return can
+  }
+  /** the kitchen's word of them: each one's line in the talk as he goes on with it; tasted, his word on it over its card, and it's the one they're on */
+  const trialNews = () => {
+    const over = TRIAL.over.splice(0)
+    for (const [n, a] of asked.current) {
+      const d = DISHES.find((q) => q.id === a.shop), x = over.find((q) => q.n === n) ?? makingNow().find((q) => q.n === n)
+      const line = talkNow.current[a.shop]?.find((q) => q.trial?.n === n)
+      if (!d || !x) { asked.current.delete(n); continue }
+      const said = (to: Partial<Talk>) => { if (line) setTalk(d.id, (all) => all.map((q) => (q.id === line.id ? { ...q, ...to } : q))); else if (to.text) addTalk(d.id, 'chef', to.text, { card: to.card }) }
+      if (!x.end) { if (line?.trial && (line.trial.step !== x.step || line.trial.hold !== x.hold)) said({ trial: { ...line.trial, step: x.step, hold: x.hold } }); continue }
+      asked.current.delete(n)
+      const T = CHEF_TALK[lang], dish = { id: x.id, dabs: x.dabs }, name = sayName(d, dish)
+      if (x.end === 'short') { said({ trial: undefined, text: T.noStock(name) }); continue }
+      noteTries(d, [{ ...dish, taste: x.score }])
+      const on = !!onMenuAs(shopNow(d), dish), e = entryFor(d, dish)
+      said({ trial: undefined, text: (expectedTaste(d, x.id, x.dabs) < 50 ? T.warn(name) : '') + T.made(name, x.score, a.chose, on), card: { kind: 'dish', ...dish, taste: x.score, price: e.price } })
+      remember(d.id, { about: { ...dish, as: on ? 'menu' : 'made', price: e.price }, ask: !on && x.score < POOR ? { kind: 'retune', dish } : null })
+      say(T.triedNote(name, x.score))
+    }
+  }
+  /** one made off the fire, or while the clock was put on: its food out of the stock as he takes it (what's grilled comes out as the player's own does, Roasting's onOrder) */
+  const takeFood = (x: Trial) => {
+    const d = DISHES.find((q) => q.id === asked.current.get(x.n)?.shop)
+    if (!d || !takeNeed(stock, usedBy(d, x.id))) return false
+    setStock((st) => takeNeed(st, usedBy(d, x.id)) ?? st)
+    book('food', partCost(d, { id: x.id, dabs: x.dabs, name: '', ja: '' }, riceNow()), 'research')
+    return true
+  }
+  const newsRef = useRef(trialNews), takeRef = useRef(takeFood)
+  newsRef.current = trialNews
+  takeRef.current = takeFood
+  useEffect(() => {
+    TRIAL.take = (x) => takeRef.current(x)
+    // (told in the middle of a frame: taken up once that's over)
+    let due = 0
+    const off = onTrial(() => { window.clearTimeout(due); due = window.setTimeout(() => newsRef.current(), 0) })
+    return () => { off(); window.clearTimeout(due) }
+  }, [])
   /** (item 2028) what he does about it: cooks, changes the menu, or keeps it till the shop's shut (game/kitchen/chefTurn says which) */
   const carry = (d: DishInfo, deed: Deed) => {
     const now = chefNow(d)
@@ -250,27 +310,28 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
       // (left to him, a less able chef sometimes reaches for the second best)
       // (item 2024: one named for how it's made, always so, whatever else is on it)
       const dabs = asked ?? withWay(id, best.length ? [Math.random() < skill || best.length < 2 ? best[0] : best[1]] : [])
-      const exp = expectedTaste(d, id, dabs), made = chefCook(d, [{ id, dabs, taste: exp }], 1, skill)
-      if (made.length) servedUp(d, made[0], asked === null, exp, beat)
-      else say1(T.noStock(sayName(d, { id, dabs })))
+      const x = { id, dabs: signature(dabs) }
+      if (makingNow().some((q) => calledAs(d, q.id, q.dabs) === calledAs(d, x.id, x.dabs))) say1(T.trialOn(sayName(d, x)))
+      else if (canMake(d, [x], 1).length) tryOut(d, x, asked === null, skill)
+      else say1(T.noStock(sayName(d, x)))
     }
     switch (deed.do) {
       case 'make': cook(deed.id, deed.dabs); break
       case 'batch': {
         const passed = new Set(memoOf(d.id).passed)
-        const made = chefCook(d, untriedIdeas(d, skill).filter((x) => !passed.has(calledAs(d, x.id, x.dabs))), deed.n, skill)
-        if (!made.length) say1(T.batchNone())
+        const can = canMake(d, untriedIdeas(d, skill).filter((x) => !passed.has(calledAs(d, x.id, x.dabs))), deed.n)
+        if (!can.length) say1(T.batchNone())
         // (one after another, each on a card of its own)
-        made.forEach((m, k) => servedUp(d, m, true, 100, beat + k * 900))
+        for (const x of can) tryOut(d, x, true, skill)
         break
       }
       case 'fresh': {
         // (item 2024) the house's new dishes not tried yet, each made its own way, those there's food for; the rest, what to buy in first and for how much; (item 2028) all of them tried, an idea of his own
         const { can, needs, left } = freshNow(d)
         if (!left) { carry(d, { do: 'batch', n: deed.n ?? 1 }); break }
-        const made = chefCook(d, can.map((x) => ({ ...x, taste: expectedTaste(d, x.id, x.dabs) })), deed.n ?? can.length, skill)
-        made.forEach((m, k) => servedUp(d, m, true, 100, beat + k * 900))
-        if (needs && !(deed.n && made.length)) window.setTimeout(() => addTalk(d.id, 'chef', needs), beat + made.length * 900)
+        const all = canMake(d, can, deed.n ?? can.length)
+        for (const x of all) tryOut(d, x, true, skill)
+        if (needs && !(deed.n && all.length)) say1(needs)
         break
       }
       case 'retune': {
@@ -629,6 +690,8 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     orderIn({ [id]: o.n }, o.cost)
     return o.cost
   }
-  return { addTalk, buyIn, buySupply, chefChat, cooksNow, makeMenu, onChefCard, outFor, putAllBack, restock, talkBy, tossFood, tossRef }
+  /** whose name's on the talk (none: nobody on the payroll cooks) */
+  const chefName = (d: DishInfo) => { const now = chefNow(d); return now ? personName(now.c, lang) : null }
+  return { addTalk, buyIn, buySupply, chefChat, chefName, cooksNow, makeMenu, onChefCard, outFor, putAllBack, restock, talkBy, tossFood, tossRef }
 }
 export type ChefPart = ReturnType<typeof useChef>

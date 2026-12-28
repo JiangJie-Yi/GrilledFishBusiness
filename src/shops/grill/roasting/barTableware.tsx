@@ -22,6 +22,7 @@ import { wareDesign } from '@/shops/grill/kitchen/wareDesigns'
 import { COND_AT, COND_MODEL, CONDIMENTS, heldKey, SOY_TURN, SPOON_IN, SPOON_REST, TRAY_AT } from '@/shops/grill/guestbar/condiments'
 import { CondimentsHeld } from '@/shops/grill/guestbar/condimentsHeld'
 import { ParcelHeld } from '@/shops/grill/guestbar/parcelHeld'
+import { SignHeld } from '@/shops/grill/guestbar/signHeld'
 import { TRAY } from '@/shops/grill/guestbar/seatTrays'
 import type { Condiment } from '@/game/guests/condiments'
 import { SEATS_SAT, DRAWER_KICK, TISSUE_REACH_MS, seatLabel, CHOPS_UP, CHOPS_OFF, CHOPS_LOOSE, PLACE, sharedAlong, seatAlong, tipOver, sauceSide, BAR_GATES, GRILL_COUNTERS, nameOver, SOY_DISH_AT, BASKETS, type Counter } from '@/shops/grill/bar'
@@ -159,6 +160,8 @@ export const BarTableware = memo(function BarTableware() {
       <CondimentsHeld />
       {/* (item 1979: a customer's present for the owner, on its way over the bar) */}
       <ParcelHeld />
+      {/* (item 2034: a board or a note being written on for the wall by the way in, and its pen) */}
+      <SignHeld />
       {GRILL_COUNTERS.map((c, ci) => {
         const yaw = Math.atan2(-c.along.z, c.along.x), gate = BAR_GATES[ci]
         const base = first

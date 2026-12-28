@@ -31,6 +31,7 @@ export const KTX2_MODELS = [
   { file: 'grilledFish.glb', only: /^T_(Food\w+?\d?(_N)?|GrillNet|Robuchi|RobuchiBurnt|LedgeCedar)$/, skip: /_M$/ },
   // (all but the sacks' cloth, which KitchenStores dyes and prints on (dyeBurlap, printSack))
   // (nor the vegetables' third picture, how rough each spot of them is: numbers, as the grill food's)
+  { file: 'marketFish.glb', skip: /_M$/ },
   { file: 'produce.glb', skip: /^(ProduceSack|CharcoalSack)|_M$/ },
   // (what's beside it on the plates (guestbar/garnish), and the stove's, the fryer's and the board's dishes (kitchen/stoveFood): as the grill food)
   { file: 'garnish.glb', skip: /_M$/ },

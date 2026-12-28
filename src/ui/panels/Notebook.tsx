@@ -12,7 +12,9 @@ import { sectionRank } from '@/data/kitchenDishes'
 import type { Notes, Talk, Try } from '@/game/types'
 import type { CardAct } from '@/game/kitchen/chefTurn'
 import { ChefCard } from './ChefCard'
+import type { DaySpecial } from '@/game/kitchen/daySpecial'
 import { DishList } from './DishList'
+import { TrialLine } from './TrialLine'
 import { SYMBOL, currencyNow, inCurrency, money, PLACES, RATE } from '@/data/currency'
 import { onYenGrid } from '@/data/osaka'
 /** (item 1738) a price in the books (NT$) as typed in the currency shown, and back (to the books' cent) */
@@ -81,6 +83,8 @@ type Props = {
   onReprice: (key: string, price: number) => void
   /** (item 1917) the shop open: the menu's looked at only, changed once it's shut */
   open: boolean
+  /** (item 2032) the day's special, where there's one: first on the menu's list */
+  special?: DaySpecial | null
   /** what a part costs to make (the food and what goes on it), and what it's put on the menu at */
   partCost: (p: Part) => number
   putAt: (p: Part) => number
@@ -118,7 +122,7 @@ export function MenuProgress({ dish, lang, entries }: { dish: Dish; lang: Lang; 
  * aren't on it, to put on, and the second cook to ask what's worth trying (料理研製). The first two one list between them (panels/DishList; item 1900: the
  * recipe book was a tab of its own beside this one, item 1156, the same dishes over again)
  */
-export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, onReprice, open, partCost, putAt, chef, talk, onTalk, onCard, outFor }: Props) {
+export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, onReprice, open, special, partCost, putAt, chef, talk, onTalk, onCard, outFor }: Props) {
   const [prices, setPrices] = useState<Record<string, string>>({})
   const [picked, setPicked] = useState<string[]>([])
   const [setName, setSetName] = useState('')
@@ -182,7 +186,7 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
               {entries.length === 0 ? (
                 <p className="notebook-empty">{t(lang, '菜單還是空的：到「未上架」把做過的菜上架。上架兩樣以上，就能在這裡組套餐。', 'メニューはまだ空です。「未掲載」から作った料理を載せてください。二品以上でセットも組めます。', 'The menu’s empty: put on what you’ve made from “Off menu”. With two or more on, you can make up sets here.')}</p>
               ) : (
-                <DishList shelf="on" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} putAt={putAt} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} open={open} />
+                <DishList shelf="on" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} putAt={putAt} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} open={open} special={special} />
               )}
               {/* make up a set from what's on the menu */}
               {!open && singles.length >= 2 && (
@@ -232,7 +236,7 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
                   <ol className="nb-chat" ref={log} aria-live="polite">
                     <li className="from-chef"><b>{chef}</b>{hello}</li>
                     {talk.map((m) => (
-                      <li key={m.id} className={`from-${m.from}${m.card ? ' has-card' : ''}`}>{m.from === 'chef' && <b>{chef}</b>}{m.text}
+                      <li key={m.id} className={`from-${m.from}${m.card ? ' has-card' : ''}${m.trial ? ' is-trial' : ''}`}>{m.from === 'chef' && <b>{chef}</b>}{m.trial ? <TrialLine at={m.trial} dish={dish} lang={lang} /> : m.text}
                         {/* (item 2028: the dish he's made, to put on the menu from here; what he's to be told, a press away) */}
                         {m.card && <ChefCard id={m.id} card={m.card} dish={dish} lang={lang} entries={entries} open={open} partCost={partCost} onCard={onCard} outFor={outFor} />}
                         {m.chips && <span className="nb-say">{m.chips.map((c) => <button key={c} type="button" disabled={m !== latest} onClick={() => send(c)}>{c}</button>)}</span>}
