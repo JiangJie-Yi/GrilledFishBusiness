@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import * as THREE from 'three'
 import { feature, scenario } from './bdd'
-import { armsLength, AT_A_FRONT, AT_THE_DOOR, AT_THE_FIRE, AT_THE_FREEZER, AT_THE_POT, atTill, AT_WORK, BY_THE_BAR, byTheBar, CARRYING, easeReach, edgeFor, facing, FETCHING, headDown, HIS_NOTCH, inBelly, JUMP, LEAN, letGo, LIFTING, LOST, movedBy, NEAR_ENOUGH, newReach, newReachEase, overEdge, OVER_THE_LEDGE, POSED, reachFor, REACHING, SAT, trayPast, SHORT_ARM, topUnder, UPRIGHT, WORKING, type BodyReach, type Placed, type Room } from '@/game/staff/shortArm'
+import { armsLength, AT_A_FRONT, AT_THE_DOOR, AT_THE_FIRE, AT_THE_FREEZER, AT_THE_POT, atTill, AT_WORK, BY_THE_BAR, byTheBar, CARRYING, easeReach, edgeFor, facing, FETCHING, headDown, HIS_NOTCH, homeRoom, inBelly, JUMP, LEAN, letGo, LIFTING, LOST, movedBy, NEAR_ENOUGH, newReach, newReachEase, overEdge, OVER_THE_LEDGE, POSED, reachFor, REACHING, SAT, trayPast, SHORT_ARM, topUnder, UPRIGHT, WORKING, type BodyReach, type Placed, type Room } from '@/game/staff/shortArm'
 import { applyReach, holdTaken, newFigureReach, undoReach } from '@/scene/people/bodyReach'
 import { FZ_LETS_GO, FZ_TAKE, freezerGripUp } from '@/game/kitchen/freezerTake'
 
@@ -420,5 +420,29 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
       expect(down).toBeGreaterThan(0); expect(down).toBeLessThan(0.06); expect(Math.hypot(flat, w.up - down)).toBeCloseTo(w.most, 4)
     })
     and('本來就搆得到的不低頭；杯底朝天那一下也不會把頭縮進身體裡', (w) => { expect(headDown(w.most - 0.01, 0.2, w.most)).toBe(0); expect(headDown(0.5, 0.4, w.most)).toBeLessThanOrEqual(0.1) })
+  })
+
+  scenario<{ gone: string[]; back: number }>('坐在二樓矮桌邊伸手拿杯子，再收回嘴邊：人一直都在，不會連手一起不見', ({ given, when, then, and }) => {
+    given('坐在矮桌邊、站著、躺著，還有店裡吧台、檯前、火前的每一種站位', () => {})
+    when('手伸到桌子那一頭，再收回嘴邊，身子跟著過去、回來；中間店裡停住一下', (w) => {
+      w.gone = []; w.back = 0
+      const rooms: [string, Room][] = [['矮桌邊', homeRoom('sit', true)], ['坐著', homeRoom('sit', false)], ['在家站著', homeRoom('stand', false)], ['躺著', homeRoom('belly', false)], ['吧台客人', overEdge(0.4, 0.3)], ['檯前', AT_WORK], ['火前', AT_THE_FIRE], ['端著', CARRYING], ['搬著', LIFTING], ['吧台邊', BY_THE_BAR]]
+      for (const [name, room] of rooms) {
+        const body = new THREE.Group(), stand = new THREE.Group().add(body), hands = [new THREE.Group(), new THREE.Group()], arms = [new THREE.Group(), new THREE.Group()], head = new THREE.Group()
+        head.position.set(0, 0.63, 0); body.add(head)
+        arms.forEach((a, i) => { const hang = [i ? 0.23 : -0.23, 0.29, 0.06]; a.userData.arm = { T: [i ? 0.21 : -0.21, 0.475, 0], Wh: hang, rest: hang }; body.add(a, hands[i]) })
+        const reach = newFigureReach(body, hands, arms, [], [head])
+        for (let i = 0; i < 180; i++) {
+          undoReach(reach)
+          hands[0].position.set(-0.23, 0.29, 0.06); hands[1].position.set(i < 60 ? 0.2 : 0.08, i < 60 ? 0.42 : 0.66, i < 60 ? 0.72 : 0.3)
+          applyReach(reach, i === 40 || i === 75 ? 0 : 1 / 60, room)
+          stand.updateWorldMatrix(false, true)
+          if ([body, head, ...hands].some((o) => o.matrixWorld.elements.some((x) => !Number.isFinite(x)))) { w.gone.push(`${name} 第 ${i} 格`); break }
+        }
+        if (name === '矮桌邊') w.back = Math.max(Math.abs(reach.now.lx), Math.abs(reach.now.lz), Math.abs(reach.now.on), Math.abs(reach.now.tall))
+      }
+    })
+    then('每一格身體、頭、兩隻手都有位置', (w) => { expect(w.gone).toEqual([]) })
+    and('矮桌邊的人收手以後坐回原來的樣子', (w) => { expect(w.back).toBeLessThan(0.06) })
   })
 })
