@@ -956,6 +956,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       // eased straight back up to its full strength here every frame, the cook table lit with the lamps out); a fire lights it with its own)
       s.intensity += (look.spot * (lamp ? HEARTH_LAMP_K : dishLight.spotIntensity ?? 1) * lampGlow(lights.on) - s.intensity) * k
       HEARTH_LAMP.k = lamp ? s.intensity / (LIGHTING.night.spot * HEARTH_LAMP_K) : 0
+      HEARTH_LAMP.fire = look.fire * heat.current / LIGHTING.night.fire
       s.shadow.radius = dishLight.shadowSoftness ?? SPOT_SOFTNESS
     }
     if (floor.current) {

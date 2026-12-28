@@ -101,14 +101,19 @@ export const FATTY = /^(Saury|saury|Mackerel|mackerel|Salmon|Buri|Gindara|Hokke|
 /** (item 2024, 「炎と煙が立ち上る」: 強火快烤，油滴到炭上竄火) how many times as often as the others' fat flares up on the coals: the opened sardines', their skin down to a high flame; the kinki's */
 export const FLARES: Readonly<Record<string, number>> = { ToroIwashi: 5, Kinki: 3, EbiMaki: 1.5 }
 /** (item 2024) how much of its own colour what's white and lies face up on the net has there, right under the hood's lamp (a metre up, enough to light the coals and what's dark
- * by them): a lobster's meat was a blank white block in it, its miso as pale, none of their browning to be seen. That's with the lamp as it is by night (`lamp`, 1; by day it's half
- * that, and two fifths of its colour is enough to be seen as well by it: the square of it; off it's none); the whole of its colour by the time it's clear of it, `off` from the net's
- * middle on */
+ * by them), and the fire's own light a hand's breadth under it, several times as strong as the lamp's: a lobster's meat was a blank white block in it, its miso as pale, none of their
+ * browning to be seen. That's by night, the fire a quarter up; less of it the higher the fire (by day too: cooked by hand before the doors open, the fire full, it was a white block
+ * again with the lamp's alone reckoned), more with the lamp half on by day and no fire yet: `lamp` and `fire`, each of its strength by night (hearthLamp's HEARTH_LAMP), `LIT` how much
+ * of its light there each is; the whole of its colour by the time it's clear of them, `off` from the net's middle on (the fire's light, so near it, falls off much sooner than the lamp's:
+ * let go of together, the piece went dark a moment on its way to its plate) */
 export const UNDER_LAMP: Readonly<Record<string, number>> = { IseEbi: 0.15 }
 export const LAMP_CLEAR = { from: 0.3, off: 1 }
-export const underLamp = (id: string, out: number, lamp: number) => {
+const FIRE_CLEAR = { from: 0.05, off: 0.4 }
+const LIT = { lamp: 0.5, fire: 2 }
+const near = (out: number, by: { from: number; off: number }) => 1 - THREE.MathUtils.smoothstep(out, by.from, by.off)
+export const underLamp = (id: string, out: number, lamp: number, fire: number) => {
   const k = UNDER_LAMP[id]
-  return k === undefined ? 1 : k / (k + (1 - k) * lamp * lamp * (1 - THREE.MathUtils.smoothstep(out, LAMP_CLEAR.from, LAMP_CLEAR.off)))
+  return k === undefined ? 1 : k / (k + (1 - k) * (LIT.lamp * lamp * near(out, LAMP_CLEAR) + LIT.fire * fire * near(out, FIRE_CLEAR)))
 }
 export const TRAY_REST = 0.03 + 0.023
 export const TRAY_YAW = Math.atan2(0.59, 0.81)
