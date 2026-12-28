@@ -91,6 +91,8 @@ import { cashNow, coinsShape, dressCash, notesShape } from '@/shops/grill/till/c
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
 import { bagToSafe, intoBag, intoSafe } from '@/game/money/safeBox'
 import { safeWatch } from '@/shops/grill/rooms/safeWatch'
+import { WASH_S } from '@/game/staff/dormWash'
+import { WASH, livedIn, washForHim, washTrip } from '@/shops/grill/rooms/dorm/washNow'
 import { VISIT_ASKED_S, VISIT_ASK_MS, visitDue, visitLen, visitSeen } from '@/game/staff/ownerVisit'
 import { safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStartS, safeTripS, safeTurnBack } from '@/game/staff/safeTrip'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -161,6 +163,9 @@ export function counterRoll(v: THREE.Vector3, hang: THREE.Vector3, a: number) {
 const UP_LEAVE_S = 3
 /** (item 1960) ... and from a visit up there, the longest he's waited for while it's looked at (s): what he had put by, across and down its stair */
 const VISIT_LEAVE_S = 24
+/** (item 2015) up there for the washing, the longest he's at it while it's looked at (s); and the shop opened, or the player at his fire, with it not all in yet: he takes the rest of it in first, no longer
+ * than this (s) */
+const WASH_MOST_S = 110, WASH_LATE_S = 13
 /** (item 1635) up there alone, how long after he's come up before he's lying under its quilt (s): walked from the stair's head (or the
  * bath's door) to its foot, turned, lain back, the quilt drawn up (DormRoom's OwnerAlone); lying awake is worked out from then */
 const UP_ABED_S = 8
@@ -4232,15 +4237,20 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       return true
     }
     // (item 1960: up to see those living in, by the same way)
-    const startVisit = (key: string, asked: boolean) => {
+    // (item 2015: or for the washing out on the balcony there, his own or theirs (`wash`: to be hung out, or taken in, in the rain: `wet`))
+    const startVisit = (key: string, asked: boolean, wash: 'air' | 'bringIn' | null = null, wet = false) => {
       const frame = BOSS_BED.frame, par = m.parent, w = frame && par && BOSS_BED.way ? BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3()))) : null
       if (!frame || !par || !w) return false
       const { pts, len, door: upDoor } = upTheStair(w.up.map((p) => par.worldToLocal(frame.localToWorld(p.clone()))))
       Object.assign(bd, { pts, len, d: 0, t: 0, lie: 0, door: upDoor, phase: 'visitUp', safeBack: false, home: false })
-      Object.assign(HOME_VISIT, { done: asked ? HOME_VISIT.done : key, asked: -1e9, at: performance.now(), last: ckNow.day * 1440 + ckNow.minute, len: asked ? VISIT_ASKED_S : visitLen(ckNow.day, ckNow.minute + walkMinutes(len), key) })
+      Object.assign(HOME_VISIT, { done: asked || wash ? HOME_VISIT.done : key, asked: -1e9, at: performance.now(), last: ckNow.day * 1440 + ckNow.minute, errand: wash, late: 0,
+        len: wash ? WASH_MOST_S : asked ? VISIT_ASKED_S : visitLen(ckNow.day, ckNow.minute + walkMinutes(len), key) })
       if (!asked) { HOME_VISIT.game = false; HOME_VISIT.talk = null }
       BOSS_BED.wayW = pts.map((p) => par.localToWorld(p.clone()))
-      setSay({ text: asked && HOME_VISIT.talk ? pick3('又吵起來了？我上去看看。', 'またけんかか？ちょっと見てくる。', "At it again? I'll go up and see.")
+      setSay({ text: wash === 'air' ? pick3('天氣不錯，上去把衣服晾一晾。', 'いい天気だ。上で洗濯物を干してくるか。', "Fine day. I'll go up and hang the washing out.")
+        : wash && wet ? pick3('下雨了！衣服還在外面！', '雨だ！洗濯物が出しっぱなしだ！', "Rain! The washing's still out!")
+        : wash ? pick3('衣服該乾了，上去收一收。', '洗濯物、もう乾いたな。取り込んでくるか。', "The washing must be dry. I'll go up and take it in.")
+        : asked && HOME_VISIT.talk ? pick3('又吵起來了？我上去看看。', 'またけんかか？ちょっと見てくる。', "At it again? I'll go up and see.")
         : asked ? pick3('好，上去陪他們玩一下。', 'よし、上でちょっと遊んでくるか。', "All right, up for a game with them.")
         : pick3('上去看看他們在做什麼。', '上の様子でも見てくるか。', "Let's see what they're up to upstairs."), key: Date.now() })
       return true
@@ -4446,11 +4456,13 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     }
     // ---- (item 1960) up to see those living in: some days before the getting ready, most evenings the shop's shut, or asked up by the player; free as for a cat, the money put by,
     // one of them awake up there to see
+    const wash = washForHim(open)
     HOME_VISIT.can = catFree && offIn && bd.phase === 'off' && !bagUp && !CAT_FEED.call && !catTrip.current && !tillTrip.current && !!BOSS_BED.way
     if (HOME_VISIT.can) {
       const asked = performance.now() - HOME_VISIT.asked < VISIT_ASK_MS, watched = performance.now() - HOME_VISIT.eyes < 600 ? (performance.now() - HOME_VISIT.since) / 1000 : 0
       const key = asked ? 'asked' : visitDue(ckNow.day, ckNow.minute, HOME_VISIT.done) ?? visitSeen(ckNow.day, ckNow.minute, watched, HOME_VISIT.last)
-      if (key && !safeClear(safeWatch(open)) && putBy()) startVisit(key, asked)
+      // (item 2015: the washing up there first, there to be hung out or taken in with nobody of theirs to; and nobody to go up and see with nobody living in)
+      if (wash) { if (putBy()) startVisit('wash', false, wash, WASH.wet) } else if (key && livedIn() && !safeClear(safeWatch(open)) && putBy()) startVisit(key, asked)
     }
     const bedOn = bd.phase !== 'off' && !edit
     const tr = tillTrip.current
@@ -5113,10 +5125,14 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // opening, the player at his fire), what he has put by, across and down the stair as the room shows it; not looked at, a moment later)
         const V = HOME_VISIT
         V.t += dt
-        if (V.t > V.len || BOSS_BED.wanted || BOSS_BED.callAt > V.at) V.leave = true
+        const called = BOSS_BED.wanted || BOSS_BED.callAt > V.at
+        // (item 2015: at the washing as long as it takes: looked at, the room says when he's done; the last of it in before he's down, called for in the middle of it)
+        if (V.errand && called) V.late += dt
+        if (V.t > V.len || (V.errand ? (called && (V.errand === 'air' || V.late > WASH_LATE_S)) || (performance.now() - V.seen > 400 && V.t > WASH_S[V.errand]) : called)) V.leave = true
         if (V.leave) V.left += dt
         if (V.gone || (V.leave && V.left > (performance.now() - V.seen < 400 ? VISIT_LEAVE_S : UP_LEAVE_S))) {
           V.on = false
+          if (V.errand) washTrip(V.errand, V.t - V.left)
           backDown()
           STAFF_DOOR_HOLD.until = performance.now() + 900
         }

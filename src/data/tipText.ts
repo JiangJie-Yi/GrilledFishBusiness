@@ -741,6 +741,12 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下請人收進來: ['クリックで取り込んでもらう', 'Click to have it taken in'],
   有人要去收了: ['誰かが取り込みに行く', "Someone's on their way"],
   現在沒有人在樓上: ['今は二階に誰もいない', 'Nobody is upstairs just now'],
+  老闆這就上來收: ['店長がすぐ取り込みに来る', 'The boss is coming up for it'],
+  老闆一有空就上來收: ['店長が手すきになったら来る', "The boss will be up when he's free"],
+  老闆這就上來曬: ['店長がすぐ干しに来る', 'The boss is coming up to hang it out'],
+  老闆一有空就上來曬: ['店長が手すきになったら干しに来る', "The boss will hang it out when he's free"],
+  老闆正在曬: ['店長が干している', 'The boss is hanging it out'],
+  老闆正在收: ['店長が取り込み中', 'The boss is at it now'],
   // (item 1244: someone in the bath upstairs, its door shut on them: knocked on, not slid open)
   點一下敲敲門: ['クリックでノック', 'Click to knock'],
   電視: ['テレビ', 'TV'],
