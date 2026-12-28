@@ -29,6 +29,9 @@ export function trialsPiece(key: string, id: string) {
   return true
 }
 
+/** the piece he's trying out, or it only just come out of the stock */
+export const ofTrial = (p: { key: string; id: string }) => TRIAL.now !== null && (TRIAL.key !== null ? p.key === TRIAL.key : TRIAL.taken && p.id === TRIAL.now.id)
+
 /** each frame he's off for it: out of the stock as it's in his hand (`take`: false, there's none left) */
 export function takeForTrial(take: (id: string) => boolean) {
   const x = TRIAL.now, T = CHEF_TRIP
@@ -55,8 +58,8 @@ export function trialTick(dt: number, open: boolean) {
   if (!R.now) {
     const hold = beginHold({ open, here })
     trialWaits(hold)
-    // (not in the middle of something else of his, nor with the last still over the fire)
-    if (hold || SELF_GRILL.on || CHEF_TRIP.phase !== 'idle' || TORCH.who === 'second' || PLATER_OUT.id === FETCHER.id || HELPER_OUT.id === FETCHER.id) return
+    // (not in the middle of something else of his (the counter being set out: said to be off for the cod all that while, he wasn't), nor with the last still over the fire)
+    if (hold || SELF_GRILL.on || CHEF_TRIP.phase !== 'idle' || (R.line[0]?.how === 'fire' && FETCHER.busy) || TORCH.who === 'second' || PLATER_OUT.id === FETCHER.id || HELPER_OUT.id === FETCHER.id) return
     const x = trialNext()
     if (x?.how === 'fire') {
       const T = CHEF_TRIP

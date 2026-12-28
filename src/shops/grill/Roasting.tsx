@@ -169,7 +169,7 @@ import { PIT_SCALE, PIT_TALL, SALT_BOOST, SALT_UP, PIT_GROUND, scorchEarth, Embe
 import { Bar } from './roasting/bar'
 import { BOARD_COOK_AT, COOK_TABLE, CHEF_AT, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
 import { CHEF_TRIP, CHEF_CARRY, toRingPlace, crewPlaces } from './roasting/crew'
-import { takeForTrial, trialFetching, trialsPiece, trialTick } from './roasting/trialKitchen'
+import { ofTrial, takeForTrial, trialFetching, trialsPiece, trialTick } from './roasting/trialKitchen'
 import { TRIAL, trialAt, trialOver } from './kitchen/trial'
 import { dabsInTurn, TRIAL_OFF_AT } from '@/game/kitchen/trialRun'
 import { hurry } from './roasting/rush'
@@ -5524,10 +5524,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     OWNER_GRILL.over = onTheFire
     OWNER_GRILL.onBoard = boardN
     PLACE_BUSY.fire = busyOf(onTheFire + boardN)
-    // (item 2000: the player at it, from whatever view: something in hand, or food of theirs over the fire and not burnt through, none of what the owner's grilling for himself)
+    // (item 2000: the player at it, from whatever view: something in hand, or food of theirs over the fire and not burnt through, none of what the owner's grilling for himself; item 2028: nor the second cook's, out of its
+    // store for him: counted as the player's as it came, he'd wait a quarter of a minute for the hearth by himself)
     let theirs = 0
     if (space !== 'open') for (const p of pieces.current) {
-      if (present(p) && !p.collected && !p.staged && !p.carried && p.key !== selfGrill.current.key && stageOf(p.progress / roast.times[p.id]).until < Infinity) theirs++
+      if (present(p) && !p.collected && !p.staged && !p.carried && p.key !== selfGrill.current.key && !ofTrial(p) && stageOf(p.progress / roast.times[p.id]).until < Infinity) theirs++
     }
     handsTick(space === 'open', !!(drag.current || held.current || scrap.current?.started || shift.current || TORCH.player.held), theirs, frameMs)
     // (the fire's sound: its crackle by how hot, its sizzle by what's over it; loud with the camera near the fire, faint across the room)

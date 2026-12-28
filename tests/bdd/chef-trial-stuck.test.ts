@@ -16,12 +16,14 @@ const { BOSS_TASTE } = await import('@/shops/grill/staff/Boss')
 const LOOK = 0.3
 type Go = { steps: string[]; s: number }
 /** looked at till it's all over, or `most` seconds of it: what the talk's line says on the way */
-function goes(each: (t: number) => void = () => {}, most = 400, open: (t: number) => boolean = () => false): Go {
+function goes(each: (t: number) => void = () => {}, most = 400, open: (t: number) => boolean = () => false, tied: (t: number) => boolean = () => false): Go {
   const steps: string[] = []
   let t = 0
   for (; t < most && (TRIAL.now || TRIAL.line.length); t += LOOK) {
     vi.advanceTimersByTime(LOOK * 1000)
     SEEN.ms = CHEF_TRIP.seenAt = performance.now()
+    // (as his own walk has it, each frame: busy on a trip of his, or `tied` to something else at his place)
+    FETCHER.busy = CHEF_TRIP.phase !== 'idle' || tied(t)
     each(t)
     K.trialTick(LOOK, open(t))
     const x = TRIAL.now ?? TRIAL.line[0], s = x ? `${x.step}${x.hold ? ' ' + x.hold : ''}` : 'over'
@@ -64,6 +66,10 @@ feature('二廚試做時任何一步卡住都有退路（第 2028 項）', () =>
     given('銀鱈，拿出來時庫存剛好沒了', () => { fresh(); ask('Gindara', 'fire') })
     then('說沒有料了，不會空手烤', () => { const go = trip(); goes((t) => { go(t); K.takeForTrial(() => false) }); expect(TRIAL.over.map((x) => x.end)).toEqual(['short']) })
     and('料拿了，砧板上卻沒有：收尾，不會一直等', () => { fresh(); ask('Gindara', 'fire'); const go = trip(); expect(goes((t) => { go(t); K.takeForTrial(() => true) }).s).toBeLessThan(30); expect(TRIAL.over).toHaveLength(1) })
+    and('他還在擺作業台：不會說去拿料，擺好才去', () => {
+      fresh(); ask('Gindara', 'fire')
+      expect(goes(undefined, 20, undefined, () => true).steps).toEqual(['wait']); expect(goes(undefined, 1).steps).toEqual(['fetch'])
+    })
     when('串好了，爐子有人用', () => {
       fresh(); ask('Gindara', 'fire')
       const go = trip()
