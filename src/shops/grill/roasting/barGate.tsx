@@ -214,7 +214,7 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     // owner serving) by the way they're on (GuestBar3D says); any other of the staff by where they are, coming on toward it: it had known only of the servers, those on their way out or in and the owner
     // walked by the keys, and the stocker went to and from the bins through it shut. It goes once a hand of theirs is on it, a hip or a belly: it swung open by itself half a body before them, and for
     // anyone only passing by it)
-    const S = (shove.current ??= { who: null, at: newShoving(), face: 1, hand: newHandOn(), node: null, up: 0, out: 0, nudge: 0, how: 'pick', pin: { side: 1, at: new THREE.Vector3(), k: 0, palm: null, now: handNow }, said: { id: 'pushDoor', t: 0, free: 0 }, seen: new WeakMap() })
+    const S = (shove.current ??= { who: null, at: newShoving(), face: 1, hand: newHandOn(), node: null, up: 0, out: 0, nudge: 0, how: 'pick', pin: { side: 1, at: new THREE.Vector3(), k: 0, palm: null, arm: true, now: handNow }, said: { id: 'pushDoor', t: 0, free: 0 }, seen: new WeakMap() })
     const now = performance.now(), came = GATE_SHOVE.comes[idx], dr = GATE_SHOVE.draws[idx], step = dt * GAME_SPEED.value
     let who: THREE.Object3D | null = null, to = Infinity, from = 0, inIt = false, inSide = 0
     if (par) BAR_INV.copy(par.matrixWorld).invert()

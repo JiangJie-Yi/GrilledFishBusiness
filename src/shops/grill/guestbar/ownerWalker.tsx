@@ -434,6 +434,8 @@ function OwnerWalkerImpl() {
         OWNER_HAND.set(0, Math.max(0, s) * 0.6, s)
         drawIn(gh, h.upper, OWNER_HAND)
         h.node.position.copy(h.at).add(OWNER_HAND)
+        // (item 2026: nor his arm out to anything: a door's pull, below)
+        reachArm(h.node, 0)
         // (item 1406: back from where a job of the floor's had them)
         if (atK > 0) h.node.position.lerp(atTo.current[h.upper ? 1 : 0], atK)
         h.node.quaternion.copy(h.q)

@@ -15,7 +15,7 @@ import { BAR_GATES } from '@/shops/grill/bar'
 import { DOOR_LIFT, DOOR_OUT, useWcDoor } from '@/shops/grill/dining/wc'
 import { OWNER_IN_STAFF, STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 import { LeafOf, PostOf } from '@/shops/grill/roasting/barGate'
-import { drawnCentre } from '@/shops/grill/staff/Boss'
+import { newOwnerHands, ownerAtDoor, ownerLetsGo } from '@/shops/grill/staff/ownerDoor'
 import { PLAY, REST, usePlayed } from './motionPlayer'
 import type { Rig } from './motionRigs'
 
@@ -29,6 +29,18 @@ function held(g: THREE.Object3D, pin: Pin | null) {
 }
 /** (and let go of as the stage's cleared of it) */
 const useLetGo = (figure: Group) => useEffect(() => { const g = figure.current; return () => { if (g) held(g, null) } }, [figure])
+/** the owner's own hand on it, once his model's had its frame: he's no walker here to have it so */
+function useHisHand(boss: boolean, figure: Group) {
+  const his = useMemo(() => newOwnerHands(), [])
+  useFrame((_, dt) => {
+    const g = figure.current
+    if (!boss || !g) return
+    let m = g.getObjectByName('BossHandL') ?? null
+    while (m && m.parent !== g) m = m.parent
+    if (m) ownerAtDoor(his, m, g.userData.pin as Pin | undefined, dt)
+  })
+  useEffect(() => () => ownerLetsGo(his), [his])
+}
 /** the stage turned for it: seen from behind them, on the side of the hand that does it; the camera this much further back, aimed this much higher and up over that */
 const TURNED = Math.PI - 0.82, BACK = 1.5, AIMED = 0.16, OVER = 0.75
 /** back to where it began for another go, this long before that (of the rest after it) */
@@ -75,7 +87,7 @@ function useTurned({ feet, turn, home }: Pick<OnStand, 'feet' | 'turn' | 'home'>
 const GATE = { G: BAR_GATES[1].leaf, open: 1.4, from: 0.16, step: 0.17 }, SWUNG = { ang: 0, vel: 0 }
 function TheGate({ boss, figure, feet, turn, home }: OnStand) {
   const root = useRef<THREE.Group>(null), leaf = useRef<THREE.Group>(null)
-  const pin = useMemo<Pin>(() => ({ side: -1, at: new THREE.Vector3(), k: 0, palm: null, into: new THREE.Vector3() }), [])
+  const pin = useMemo<Pin>(() => ({ side: -1, at: new THREE.Vector3(), k: 0, palm: null, into: new THREE.Vector3(), arm: true }), [])
   useTurned({ feet, turn, home })
   useLetGo(figure)
   useFrame(() => {
@@ -131,7 +143,7 @@ function TheDoor({ door: which, does, shove, boss, figure, feet, turn, home }: O
     })
   }, [frame, leaf, rail])
   const root = useRef<THREE.Group>(null), slid = useRef<THREE.Group>(null)
-  const pin = useMemo<Pin>(() => ({ side: -1, at: new THREE.Vector3(), k: 0, palm: null, into: new THREE.Vector3() }), [])
+  const pin = useMemo<Pin>(() => ({ side: -1, at: new THREE.Vector3(), k: 0, palm: null, into: new THREE.Vector3(), arm: true }), [])
   useTurned({ feet, turn, home })
   useLetGo(figure)
   useFrame(() => {
@@ -161,14 +173,13 @@ function TheDoor({ door: which, does, shove, boss, figure, feet, turn, home }: O
     r.updateWorldMatrix(true, false)
     pin.at.set(-HAND.out - (off?.[2] ?? 0), d.pull.up + (off?.[1] ?? 0), HAND.along + d.opens * (does === 'open' ? 1 : -1) * (off?.[0] ?? 0))
     r.localToWorld(pin.at)
-    const right = side > 0, hand = boss ? g.getObjectByName(right ? 'BossHandL' : 'BossHandR') : null
-    pin.side = right ? -1 : 1
+    pin.side = side > 0 ? -1 : 1
     pin.k = now.grip
-    pin.palm = hand ? drawnCentre(g, hand) : null
     pin.into!.set(1, 0, 0).transformDirection(r.matrixWorld)
     held(g, pin)
     // (the clock first, then this, then the figure: motionPlayer's MotionClock)
   }, -1)
+  useHisHand(boss, figure)
   // (its rail as it lies in the shop: made toward +z, the men's turned about its own line)
   const men = which === 'wcM'
   return (

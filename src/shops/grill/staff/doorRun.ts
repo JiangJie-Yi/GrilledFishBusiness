@@ -442,5 +442,5 @@ export function doorHands(o: THREE.Object3D, w: DoorWalk | null | undefined, pin
   return true
 }
 /** both of them done with their hands on something: a pin of one's own */
-export const newPin = (): Pin => ({ side: 1, at: new THREE.Vector3(), k: 0, palm: null })
+export const newPin = (): Pin => ({ side: 1, at: new THREE.Vector3(), k: 0, palm: null, arm: true })
 export type DoorMotion = Extract<CrewMotionId, 'slideOpen' | 'slideShut' | 'shoveDoor'>
