@@ -8,10 +8,12 @@ import { hhmm } from '@/game/world/clock'
 export const lineName = (d: TicketLine, lang: Lang) => (lang === 'ja' ? d.ja : lang === 'en' ? d.en : d.zh)
 /** whose it is: the place at the bar, or how it's to go */
 export const ticketTitle = (t: Ticket, lang: Lang) => t.kind === 'seat' ? tl(lang, `${t.seat} 號座`, `${t.seat}番席`, `Seat ${t.seat}`)
+  // (item 2023: on the house, for whichever place)
+  : t.kind === 'treat' ? tl(lang, `招待・${t.seat} 號座`, `サービス・${t.seat}番席`, `On the house · Seat ${t.seat}`)
   : t.kind === 'walk' ? tl(lang, '外帶', 'お持ち帰り', 'Takeaway') : t.kind === 'call' ? tl(lang, '電話外帶', '電話のお持ち帰り', 'Phone takeaway')
     : tl(lang, '外送', 'デリバリー', 'Delivery')
 /** the same, short, big at the top of its paper (a place's number alone) */
-export const ticketHead = (t: Ticket, lang: Lang) => t.kind === 'seat' ? `${t.seat}` : t.kind === 'walk' ? tl(lang, '外帶', '持帰', 'TO GO')
+export const ticketHead = (t: Ticket, lang: Lang) => t.kind === 'seat' ? `${t.seat}` : t.kind === 'treat' ? tl(lang, `招待 ${t.seat}`, `ｻｰﾋﾞｽ ${t.seat}`, `TREAT ${t.seat}`) : t.kind === 'walk' ? tl(lang, '外帶', '持帰', 'TO GO')
   : t.kind === 'call' ? tl(lang, '電話', '電話', 'PHONE') : tl(lang, '外送', '配達', 'DELIV')
 /** when it was ordered (the shop's clock) */
 export const ticketTime = (t: Ticket) => hhmm(t.minute)
