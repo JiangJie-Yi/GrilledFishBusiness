@@ -5,7 +5,7 @@ import { DISHES } from '@/data/menu'
 import { findItem, partName, recipeKey, type Entry, type Seasoning } from '@/data/recipes'
 import { entryCost, menuPrice, takeNeed, needOf } from '@/game/money/economy'
 import { NORI, seasonId } from '@/game/stock/supplies'
-import { calmSideOf, sideFit } from '@/game/guests/calmSide'
+import { calmSideOf, lessOwed, sideFit, treatSide } from '@/game/guests/calmSide'
 import { CASE_SIZE, hasUnitCost, unitCost } from '@/game/stock/drinkStock'
 import { DRINKS, KID_DRINKS } from '@/shops/grill/bar'
 
@@ -44,7 +44,7 @@ feature('送小菜照今晚菜單上的菜算（第 1582 項，店主：「送�
       w.stock = { Onigiri: 60, [NORI]: 10, [SOY]: 10 }
     })
     when('送小菜', (w) => { w.side = calmSideOf(w.menu, w.stock) })
-    then('白飯、海苔、醬油各少一份', (w) => { expect(w.side.take).toEqual({ Onigiri: -1, [NORI]: -1, [SOY]: -1 }) })
+    then('生米少 50 g（第 2021 項：照重量扣，0.6 份）、海苔與醬油各少一份', (w) => { expect(w.side.take).toEqual({ Onigiri: -0.6, [NORI]: -1, [SOY]: -1 }) })
     and('跟客人點一份醬油烤飯糰扣的一樣', (w) => {
       const after = takeNeed(w.stock, needOf(w.menu[0]))!
       for (const [k, q] of Object.entries(w.side.take as Record<string, number>)) expect((w.stock[k] ?? 0) + q).toBe(after[k])
@@ -107,5 +107,29 @@ feature('給小孩的飲料照冰箱裡那瓶的進貨價（第 1582 項）', ()
       expect(KID_DRINKS.every((id) => hasUnitCost(id))).toBe(true)
       expect([unitCost('ramune'), unitCost('yakult'), unitCost('cola')]).toEqual([yen(120), yen(40), yen(95)])
     })
+  })
+})
+
+feature('送的小菜是現做的（第 2023 項，店主：「如果送小菜會真的有人料理有人端去送。」）', () => {
+  const made = (menu: Entry[], stock: Record<string, number>, not: string[] = []) => treatSide(menu, not, (m) => calmSideOf(m, stock))?.entry.key ?? null
+  scenario('不送要上炭火的，也盡量不送他自己點過的', ({ given, then, and, but }) => {
+    given('今晚菜單有冷豆腐、毛豆、炸薯條、烤紅蘿蔔，每道都有庫存', (w) => {
+      w.menu = [dish('Hiyayakko'), dish('Edamame'), dish('Fries'), dish('Carrot')]
+      w.stock = { Hiyayakko: 5, Edamame: 5, Fries: 5, Potato: 9, Carrot: 5 }
+    })
+    then('送的是小菜', (w) => { expect(['Hiyayakko', 'Edamame']).toContain(made(w.menu, w.stock)) })
+    and('他自己點了那一道：換另一道小菜', (w) => {
+      const first = made(w.menu, w.stock)!, other = made(w.menu, w.stock, [first])
+      expect(other).not.toBe(first)
+      expect(['Hiyayakko', 'Edamame']).toContain(other)
+    })
+    and('只剩他點的那一道：還是送', (w) => { expect(made([w.menu[0]], w.stock, ['Hiyayakko'])).toBe('Hiyayakko') })
+    but('只剩烤的：不送（要排隊等炭火，端來時他早就吃到點的了）', (w) => { expect(made([w.menu[3]], w.stock)).toBeNull() })
+  })
+
+  scenario('答應了還沒動手的先算進去，不會答應兩個人同一份', ({ given, then, and }) => {
+    given('冷豆腐只剩一份，已經答應給 7 號', (w) => { w.menu = [dish('Hiyayakko'), dish('Edamame')]; w.stock = { Hiyayakko: 1, Edamame: 4 }; w.owed = ['Hiyayakko'] })
+    then('再答應 9 號的是毛豆', (w) => { expect(made(w.menu, lessOwed(w.stock, w.menu, w.owed))).toBe('Edamame') })
+    and('沒動到真的庫存', (w) => { expect(w.stock).toEqual({ Hiyayakko: 1, Edamame: 4 }) })
   })
 })

@@ -7,10 +7,13 @@ import { DISHES } from '@/data/menu'
 import { ingredientName } from '@/data/storage'
 import { deliverySays } from '@/data/deliveryText'
 import type { Lang } from '@/data/i18n'
-import { costOf, goodsOf } from '@/game/money/economy'
+import { costOf, goodsOf, type RiceBuy } from '@/game/money/economy'
+import { RICE_KINDS, riceKindName, type RiceId } from '@/data/rice'
+import { bagsHold, RICE_STOCK, riceGood, riceGoodIn, sackCost, sackHolds, tidy } from '@/game/kitchen/riceKinds'
 import {
-  carryIn, drinkGoods, drinkIn, goodsOfOrder, nextOf, noOrders, ordersText, overdue, place, readOrders, skippedTo, stageOf, withComing, type Goods, type Order, type Orders, type Stage, type Van,
+  boxesDown, carryIn, drinkGoods, drinkIn, goodsOfOrder, nextOf, noOrders, ordersText, overdue, place, readOrders, skippedTo, stageOf, toCome, withComing, type Goods, type Order, type Orders, type Signer, type Stage, type Van,
 } from '@/game/stock/deliveries'
+import { setDown, signFor, skippedToDay } from '@/game/stock/doorStack'
 import { CASE_SIZE, caseCost, unitCost } from '@/game/stock/drinkStock'
 import { GARNISH_GOODS, SEASON_GOODS, supplyName } from '@/game/stock/supplies'
 import { supplyRow } from '@/game/stock/supplyTable'
@@ -22,7 +25,8 @@ import { SHOP } from '@/game/world/shopState'
 import { replaces } from '@/scene/kit/hot'
 import { minutesNow, onClock } from '@/ui/kit/clockStore'
 import { keptText } from '@/ui/kit/saveStore'
-import { DRINK_BACK, DRINKS } from '@/shops/grill/bar'
+import { DRINK_BACK, DRINKS, SUPPLIES } from '@/shops/grill/bar'
+import { RICE_BIN, sacksIn, sacksSewn } from '@/shops/grill/kitchen/riceStore'
 import { withPicks } from '@/game/stock/marketStalls'
 import { bringing } from './specialNow'
 
@@ -30,10 +34,12 @@ import { bringing } from './specialNow'
 export const ORDERS_KEY = 'jgs-deliveries-1'
 export const ON_ORDER = keep(import.meta.hot, 'ON_ORDER', {
   orders: noOrders(), pace: {} as Pace, read: false, subs: new Set<() => void>(),
-  /** a box's goods into the shop's stock (the app's: app/domains/supply); an order all in, for the log */
-  stockIn: (goods: Goods) => { void goods }, came: (van: Van, goods: Goods) => { void van; void goods },
+  /** a box's goods into the shop's stock (the app's: app/domains/supply); how much of a good's in it now; an order all in, for the log */
+  stockIn: (goods: Goods) => { void goods }, have: ((): number => Infinity) as (id: string) => number, came: (van: Van, goods: Goods) => { void van; void goods },
+  /** (item 1999) an order put down by the front door and signed for, by whom (its log line: app/domains/supply) */
+  signed: (() => {}) as (van: Van, n: number, who: Signer) => void,
   /** the last order in, for whoever's in to say a word about (`n` counts them) */
-  last: { n: 0, van: 'food' as Van, goods: {} as Goods },
+  last: { n: 0, van: 'food' as Van, goods: {} as Goods, signed: undefined as Signer | undefined },
   /** the last frame the van's place was drawn (ms): while it is, it's the driver who carries the boxes in; whose van's stood at the door there (an order's id; null: none's) */
   seenAt: -Infinity, atDoor: null as number | null,
   /** what's been thrown out since the stock was last looked over: gone, but not used (app/domains/supply) */
@@ -65,8 +71,8 @@ export function useStages() {
   const at = useSyncExternalStore(subscribe, () => ON_ORDER.atDoor)
   return (o: Order, now: number): Seen => {
     const s = stageOf(o, now)
-    if (performance.now() - ON_ORDER.seenAt > SEEN_MS) return s
-    return o.id === at || o.boxes.some((b) => b.in) ? 'door' : s === 'door' ? 'soon' : s
+    if (s === 'sign' || s === 'carry' || performance.now() - ON_ORDER.seenAt > SEEN_MS) return s
+    return o.id === at || boxesDown(o) > 0 ? 'door' : s === 'door' ? 'soon' : s
   }
 }
 /** a stock with what's coming in it (item 2032: and what the owner's bringing from the market): what more to order goes by it, and what there's room for */
@@ -75,15 +81,27 @@ export function withOrders(stock: Goods): Record<string, number> {
   return his ? withPicks(s, his) : s
 }
 /** whether any food's on its way (the shop waits for it rather than shutting for want of it) */
-export const foodComing = () => ON_ORDER.orders.list.some((o) => o.van === 'food')
+export const foodComing = () => ON_ORDER.orders.list.some((o) => o.van === 'food' && toCome(o))
 /** the soonest any food is at the door (absolute minutes; null: none's coming) */
-export const foodDue = () => ON_ORDER.orders.list.find((o) => o.van === 'food')?.due ?? null
+export const foodDue = () => ON_ORDER.orders.list.find((o) => o.van === 'food' && toCome(o))?.due ?? null
+/** where what's ordered of it has got to: on the road, due when; its time come, and nothing of it down yet; or put down by the front door, to be carried in (null: none's ordered) */
+export function foodWhere(now = minutesNow()): { due: number } | 'soon' | 'door' | null {
+  const due = foodDue()
+  if (due === null) return null
+  if (ON_ORDER.orders.list.some((o) => o.van === 'food' && o.boxes.some((b) => !b.in && !b.had && b.door !== undefined))) return 'door'
+  return due <= now ? 'soon' : { due }
+}
+/** pressed to open with nothing in to sell, the food for it ordered: what's said of it (null: none's ordered) */
+export function foodWait(lang: Lang): string | null {
+  const at = foodWhere(), T = deliverySays(lang)
+  return at === null ? null : at === 'door' ? T.waitDoor : at === 'soon' ? T.waitSoon : T.wait(hhmm(at.due % 1440))
+}
 
 const PRICED = new Map([...DISHES.flatMap((d) => goodsOf(d)), ...SEASON_GOODS, ...GARNISH_GOODS].map((g) => [g.id, costOf(g)]))
 /** what one of a good's worth, for what each van's load came to */
 function worthOf(id: string) {
-  const d = drinkIn(id), r = d ? null : supplyRow(id)
-  return d ? unitCost(d) : r ? r.cost / r.n : PRICED.get(id) ?? 1
+  const d = drinkIn(id), rice = riceGoodIn(id), r = d || rice ? null : supplyRow(id)
+  return d ? unitCost(d) : rice ? sackCost(rice) : r ? r.cost / r.n : PRICED.get(id) ?? 1
 }
 /**
  * Ordered, and paid for (by whoever calls this, in the books): `buy` put down with its suppliers. `closing`: the shop's shutting up, so it's for tomorrow. The shop's
@@ -105,11 +123,27 @@ export const drinksComing = (orders: Orders = ON_ORDER.orders) => {
   return all
 }
 
-/** goods come in: the drinks into the back's crates, everything else the app's stock */
+/** (item 2021) how many bags of rice are on their way, of each or in all */
+export const bagsComing = (orders: Orders = ON_ORDER.orders, kind?: RiceId) => {
+  let n = 0
+  for (const o of orders.list) for (const b of o.boxes) if (!b.in && !b.had) for (const [id, k] of Object.entries(b.goods)) { const r = riceGoodIn(id); if (r && (!kind || r === kind)) n += k }
+  return n
+}
+/** (item 2021) how the rice is bought in just now, for the orders (economy's RiceBuy): the one that's bought as a rule, and how many bags are sewn up here or on their way */
+export const riceBuy = (): RiceBuy => ({ kind: RICE_BIN.usual, sewn: sacksSewn() + bagsComing() })
+
+/** goods come in: the drinks into the back's crates, everything else the app's stock; (item 2021) the bags of rice onto the pile, what they weigh in the same stock */
 function into(goods: Goods) {
-  const rest: Record<string, number> = {}, back = { ...DRINK_BACK.back }
+  const rest: Record<string, number> = {}, back = { ...DRINK_BACK.back }, bags: RiceId[] = []
   let drinks = false
-  for (const [id, n] of Object.entries(goods)) { const d = drinkIn(id); if (d) { back[d] = (back[d] ?? 0) + n; drinks = true } else rest[id] = n }
+  for (const [id, n] of Object.entries(goods)) {
+    const d = drinkIn(id), rice = riceGoodIn(id)
+    if (d) { back[d] = (back[d] ?? 0) + n; drinks = true } else if (rice) bags.push(...Array<RiceId>(Math.round(n)).fill(rice)); else rest[id] = n
+  }
+  if (bags.length) {
+    sacksIn(bags, SUPPLIES.has(RICE_STOCK))
+    rest[RICE_STOCK] = tidy((rest[RICE_STOCK] ?? 0) + bagsHold(goods))
+  }
   if (drinks) { DRINK_BACK.back = back; DRINK_BACK.ver++ }
   if (Object.keys(rest).length) ON_ORDER.stockIn(rest)
 }
@@ -122,10 +156,17 @@ export function boxIn(id: number, k: number) {
   if (o && !r.orders.list.some((x) => x.id === id)) allOf(o)
   tell()
 }
+/** (item 1999) an armful put down by the front door, at `at` there; and all of it signed for */
+const changedTo = (orders: Orders) => { if (orders === ON_ORDER.orders) return false; ON_ORDER.orders = orders; tell(); return true }
+export const downBy = (id: number, ks: readonly number[], at: number) => changedTo(setDown(ON_ORDER.orders, id, ks, at))
+export function signBy(id: number, who: Signer) {
+  const o = ON_ORDER.orders.list.find((x) => x.id === id)
+  if (changedTo(signFor(ON_ORDER.orders, id, who)) && o) ON_ORDER.signed(o.van, o.boxes.length, who)
+}
 /** an order all in: put down in the log, and for whoever's in to say so */
 function allOf(o: Order) {
   const goods = goodsOfOrder(o)
-  ON_ORDER.last = { n: ON_ORDER.last.n + 1, van: o.van, goods }
+  ON_ORDER.last = { n: ON_ORDER.last.n + 1, van: o.van, goods, signed: o.signed }
   ON_ORDER.came(o.van, goods)
 }
 function settled(r: { orders: Orders; goods: Record<string, number>; vans: Van[] }) {
@@ -136,20 +177,27 @@ function settled(r: { orders: Orders; goods: Record<string, number>; vans: Van[]
   for (const o of gone) allOf(o)
   tell()
 }
-/** a van that's been and gone with nobody there to see it, or stood far too long: its boxes in (once a second, the app's) */
-export const lookOver = () => settled(overdue(ON_ORDER.orders, minutesNow(), performance.now() - ON_ORDER.seenAt < SEEN_MS))
+/** a van that's been and gone with nobody there to see it, or stood far too long: its boxes in (once a second, the app's). (Item 1999) What's by the front door stays there while the shop's
+ * drawn anew: a page only just opened, its scene still loading, or the scene made again (a minute's grace) */
+export function lookOver() {
+  const now = performance.now(), gone = now - ON_ORDER.seenAt
+  settled(overdue(ON_ORDER.orders, minutesNow(), gone < SEEN_MS, ON_ORDER.seenAt < 0 ? now < LOAD_MS : gone < AGAIN_MS))
+}
 /** the van's place not drawn for so long: nobody's seeing to its boxes */
-const SEEN_MS = 4000
+const SEEN_MS = 4000, LOAD_MS = 180_000, AGAIN_MS = 60_000
 /** everything ordered brought in at once (dev and the tests) */
 export const allIn = () => settled(skippedTo(ON_ORDER.orders, Infinity))
 
-/** (the clock set on by more than this between two of its ticks: time skipped over, every van due in it been) */
+/** what the shop couldn't open its doors without, too little of it left for the first of the evening (a third of what a night takes, one at the least): in the stock at once, whatever's still to
+ * be seen of its box (skippedToDay). The food always is; a drink out for five minutes more is only that */
+const needed = (id: string) => !drinkIn(id) && ON_ORDER.have(id) < Math.max(1, (supplyRow(id)?.night ?? 3) / 3)
+/** (the clock set on by more than this between two of its ticks: time skipped over, every van due in it been, but the last of the afternoon's to be seen) */
 const SKIP = 20
 let was = minutesNow()
 const off = onClock(() => {
   const now = minutesNow(), by = now - was
   was = now
-  if (by > SKIP) settled(skippedTo(ON_ORDER.orders, now))
+  if (by > SKIP) settled(skippedToDay(ON_ORDER.orders, now, needed))
 })
 replaces(import.meta.hot, off)
 
@@ -161,19 +209,33 @@ export const goneBy = (used: Readonly<Record<string, number>>, hours: number) =>
 export function goodsName(id: string, lang: Lang) {
   const d = drinkIn(id)
   if (d) { const x = DRINKS.find((q) => q.id === d); return x ? (lang === 'ja' ? x.ja : lang === 'en' ? x.en : x.zh) : d }
+  // (item 2021: a rice, and how much a bag of it is)
+  const rice = riceGoodIn(id)
+  if (rice) return `${riceKindName(rice, lang)} ${RICE_KINDS[rice].kg} kg`
   const it = NAMED.get(id)
   return supplyName(id, lang) ?? (it ? ingredientName(it, lang) : id)
 }
 const NAMED = new Map(DISHES.flatMap((d) => [...d.bases, ...d.items]).map((it) => [it.id, it]))
+/** how many of one, as it's said: the drinks by the case, the rice by the bag */
+const manySaid = (id: string, n: number, lang: Lang) => {
+  const d = drinkIn(id)
+  return d ? `${Math.round(n / (CASE_SIZE[d] ?? 24))}${lang === 'en' ? ' cs' : lang === 'ja' ? 'ケース' : ' 箱'}` : riceGoodIn(id) ? bagsSaid(n, lang) : `${n}`
+}
+/** (item 2021) so many bags */
+export const bagsSaid = (n: number, lang: Lang) => (lang === 'en' ? `${n} bag${n === 1 ? '' : 's'}` : lang === 'ja' ? `${n}袋` : `${n} 袋`)
 /** what's in a load, its biggest first: the first `most` of them by name (and how many), and how many kinds more */
 export function goodsSaid(goods: Goods, lang: Lang, most = 3) {
-  const all = Object.entries(goods).sort((a, b) => b[1] - a[1])
-  const said = all.slice(0, most).map(([id, n]) => { const d = drinkIn(id); return `${goodsName(id, lang)} ${d ? `${Math.round(n / (CASE_SIZE[d] ?? 24))}${lang === 'en' ? ' cs' : lang === 'ja' ? 'ケース' : ' 箱'}` : n}` })
+  // (item 2021: the bags of rice by what they weigh, not last for being few)
+  const size = (id: string, n: number) => { const r = riceGoodIn(id); return r ? n * sackHolds(r) : n }
+  const all = Object.entries(goods).sort((a, b) => size(...b) - size(...a))
+  const said = all.slice(0, most).map(([id, n]) => `${goodsName(id, lang)} ${manySaid(id, n, lang)}`)
   return said.join(lang === 'en' ? ', ' : '、') + (all.length > most ? (lang === 'en' ? ` ${deliverySays(lang).more(all.length - most)}` : ` ${deliverySays(lang).more(all.length)}`) : '')
 }
 /** when an order's at the door, said: 「15:00 到」, tomorrow's said so */
 export const dueSaid = (due: number, lang: Lang, now = minutesNow()) => deliverySays(lang).at(hhmm(due % 1440), Math.floor(due / 1440) > Math.floor(now / 1440))
 /** `n` of a good on their way, and when the first of them comes: a card's tip */
-export const comingSaid = (orders: Orders, id: string, n: number, lang: Lang) => deliverySays(lang).comingTip(n, dueSaid(nextOf(orders, id) ?? minutesNow(), lang))
+export const comingSaid = (orders: Orders, id: string, n: number, lang: Lang) => deliverySays(lang).comingTip(manySaid(id, n, lang), dueSaid(nextOf(orders, id) ?? minutesNow(), lang))
+/** (item 2021) `n` bags of a rice, as an order puts them */
+export const bagsOf = (kind: RiceId, n: number): Goods => ({ [riceGood(kind)]: n })
 
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __supply: { ON_ORDER, orderIn, boxIn, allIn, lookOver } })

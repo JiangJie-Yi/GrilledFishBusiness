@@ -33,6 +33,8 @@ export const SIPS = 3
 export const SOUP_TASTE = 78
 /** how a dish from the stove, the fryer or the board pleases (items 461, 469), as the soup's */
 export const DISH_TASTE = 80
+/** (item 2021) how long into a bowl, an omurice or a hand roll whoever has it says a word on its rice (ms) */
+export const RICE_WORD_MS = 4200
 // the fan (団扇): waved over the fire, how much hotter it gets per unit the fan travels, and at most; the extra heat
 // dies back (per second) once the fanning stops, and while it lasts the coals burn away faster in proportion to it
 // (per second, at the most it can add: the plain burn is about 0.0002 a second, so fanning flat out burns some 65 times

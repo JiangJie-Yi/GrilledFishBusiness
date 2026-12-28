@@ -30,7 +30,7 @@ feature('一班中間輪流出去吃飯休息（第 1975 項）', () => {
     given('一個客人多的晚上，七個人在班', (w) => { expect(FULL.length).toBe(7); w.on = FULL })
     when('排各人的休息', (w) => { w.plan = planOf(w.on) })
     then('倉儲先去，接著二廚、早班外場、三廚，掌櫃等晚班外場接好位置再去：她不在時是外場在結帳', (w) => {
-      expect(reads(FULL, w.plan)).toEqual(['21:00 stock mid', '22:00 chef early', '22:45 server early', '23:30 sous late', '01:15 manager all'])
+      expect(reads(FULL, w.plan)).toEqual(['21:00 stock early', '22:00 chef early', '22:45 server early', '23:30 sous late', '01:15 manager all'])
     })
     and('誰跟誰都不重疊', (w) => {
       const all = [...w.plan.values()] as Span[]
@@ -48,7 +48,7 @@ feature('一班中間輪流出去吃飯休息（第 1975 項）', () => {
     })
   })
   scenario('人少的晚上，外場兩位、廚房兩位：也是廚房、外場、廚房輪著去', ({ then, and }) => {
-    then('頂班的人都早就回來了，前一位晚一點也不影響', () => { expect(reads(FEW, planOf(FEW))).toEqual(['21:00 stock mid', '22:00 chef early', '22:45 server early', '23:30 sous late']) })
+    then('頂班的人都早就回來了，前一位晚一點也不影響', () => { expect(reads(FEW, planOf(FEW))).toEqual(['21:00 stock early', '22:00 chef early', '22:45 server early', '23:30 sous late']) })
     and('晚班外場沒有空檔，做到底、照算薪水', () => { expect(FEW.filter((h) => !planOf(FEW).has(h.id)).map((h) => `${h.role} ${h.duty}`)).toEqual(['server late']) })
   })
   scenario('沒有人可以頂的時候不出去（在店裡吃幾口，那段照算薪水）', ({ then, and }) => {

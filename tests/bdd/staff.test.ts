@@ -143,8 +143,9 @@ feature('員工與徵人', () => {
 
   // (item 1975: a game kept from before the wages were gone over)
   scenario('舊存檔裡的員工與應徵者，時薪換成現在的行情，沒有人因此不高興', ({ given, when, then, and }) => {
+    // (no part-timers in it: their job came later, item 2029)
     given('一份舊存檔：掌櫃的時薪還跟收銀差不多，各人開的價高一點低一點', (w) => {
-      w.old = makeCandidates('grilledfish', seeded(19)).map((x, i) => ({ ...x, wage: Math.max(MIN_WAGE, Math.round(((x.role === 'manager' ? fair(x.role, statScore(x)) - 55 : fair(x.role, statScore(x))) * (0.97 + (i % 7) * 0.01)) / 5) * 5) }))
+      w.old = makeCandidates('grilledfish', seeded(19)).filter((x) => x.role !== 'part').map((x, i) => ({ ...x, wage: Math.max(MIN_WAGE, Math.round(((x.role === 'manager' ? fair(x.role, statScore(x)) - 55 : fair(x.role, statScore(x))) * (0.97 + (i % 7) * 0.01)) / 5) * 5) }))
     })
     when('再打開遊戲', (w) => { w.now = new Map((w.old as Worker[]).map((x) => [x.id, wageMended(x)])) })
     then('掌櫃漲到正職的行情，每小時多 40 元以上', (w) => { for (const x of w.old as Worker[]) if (x.role === 'manager') expect(w.now.get(x.id) - x.wage).toBeGreaterThanOrEqual(40) })

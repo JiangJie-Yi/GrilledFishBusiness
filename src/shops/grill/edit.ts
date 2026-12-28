@@ -695,6 +695,8 @@ const RELAIDS: [string, string[]][] = [
   [BINS_OUT, ['dumpster', 'recyclecart', 'fooddrum', 'crates', 'supplies', 'poster-nagisa', 'poster-kamome', 'poster-aozora']],
   // (item 1952, the owner's 「旁邊除了有米袋也有米桶」: the sacks laid out afresh round the rice bin: what was kept for the old ones dropped once)
   ['jgs-edit-relaid-1952', ['ricesacks', 'ricebin']],
+  // (item 2021, the owner's 「米袋要這樣放(圖1)」: the sacks laid out as in his picture, the bin a little nearer the kitchen for them: what was kept for either dropped once)
+  ['jgs-edit-relaid-2021', ['ricesacks', 'ricebin']],
   // (item 1965, the owner's 「座位看有沒有辦法騰出10個位置，座位要平均」: ten places where there were eight, each and the lamps between them somewhere else along the bar, the
   // side counter's numbered from 5 (from 4): what was kept for the pieces at the old places dropped once)
   ['jgs-edit-relaid-1965', ['stool', 'chopsticks', 'chopstickpair', 'soydish'].flatMap((k) => Array.from({ length: 10 }, (_, n) => `${k}${n}`))
@@ -702,6 +704,8 @@ const RELAIDS: [string, string[]][] = [
       ['barlamp', 'sidelamp'].flatMap((k) => [0, 1, 2, 3].map((j) => `${k}${j}`)))],
   // (item 1967, the owner's 「很少有用掛的」: the sauces off the hung shelves and up on their trays on the lip's rail: what was kept for the shelves dropped once)
   ['jgs-edit-relaid-1967', [0, 5].flatMap((s) => [0, 1, 2, 3].map((j) => `condiments${s}-${j}`))],
+  // (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」: those trays down before the two places, the soy dishes at their plates' ends, a short arm away: what was kept for each where it was dropped once)
+  ['jgs-edit-relaid-2012', [0, 5].flatMap((s) => [0, 1, 2, 3].map((j) => `condiments${s}-${j}`)).concat(Array.from({ length: 10 }, (_, n) => `soydish${n}`))],
   // (item 1964, the owner's 「元寶往左移，然後增加一疊menu，總共12份」: the ingot over by the money tree, the menus where it stood: what was kept for it there dropped once)
   ['jgs-edit-relaid-1964', ['till-ingot', 'till-menus']],
   // (item 2011, the owner's 「把側邊的紙箱與種菜區對調」: the cats' box out in the yard, the pots and the hose where it stood by the building's side: what was kept for each,

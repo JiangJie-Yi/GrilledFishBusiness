@@ -13,6 +13,7 @@ import { shadeSize } from '@/game/staff/doorSteps'
 import { BOSS_TURN, FIRST_GATE, turnPace } from '@/game/staff/firstGate'
 import { GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { setOffPace } from '@/game/staff/setOff'
+import { CARRYING, overEdge } from '@/game/staff/shortArm'
 import { keep } from '@/game/system/hotKeep'
 import { OWNER_AT, SHOP, STAFF_SAY } from '@/game/world/shopState'
 import { ALONG, BOSS_BED, CAT_FEED, GRILL_SCALE, LAY, OWNER_GRILL, OWNER_OUT, bossAway, ownerAway, ownerReady, ownerWaited, type Seat } from '@/shops/grill/bar'
@@ -47,6 +48,8 @@ const HIS_SEAT = 2
 const LIPS = new THREE.Vector3(0.01, 0.685, 0.285), OFF_ON = new THREE.Vector3(-0.1, 0.15, -0.11), OFF_UP = new THREE.Vector3(-0.14, -0.04, 0.09)
 /** his cup on the bar: on from him, to his left (the bar's metres) */
 const CUP_AT = { on: 0.35, side: 0.2 } as const
+/** (item 2012) how far his body goes after his hands, sat: the bar's top over his stool and its near edge before his middle, his own measure (a customer's: scene/people/FolkFigure) */
+const SAT_THERE = overEdge(0.28, 0.284)
 
 type Phase = 'toTable' | 'take' | 'toSeat' | StoolStep | 'set' | 'wait' | 'eat' | 'lift' | 'toPut' | 'put' | 'home'
 type Trip = {
@@ -68,7 +71,7 @@ let tried = 0, waits = false, clinked = -1
 function clear(o: THREE.Object3D) {
   const ud = o.userData
   ud.holdR = ud.holdL = ud.armR = ud.armL = undefined
-  ud.stoop = false; ud.armOut = false; ud.face = undefined; ud.sipHead = 0; ud.sipPuff = 0
+  ud.stoop = false; ud.armOut = false; ud.face = undefined; ud.sipHead = 0; ud.sipPuff = 0; ud.reachRoom = undefined
 }
 /** let go of wherever he is with it (his figure's gone, the player's taken hold of him): his own back at his place, the stool home, nothing left on the bar */
 export function dropOwnerMeal(o?: THREE.Object3D) {
@@ -240,6 +243,7 @@ export function ownerMeal(o: THREE.Object3D, par: THREE.Object3D, dt: number, no
       // ---- at his table's corner, turned to it: the platter up off it before him, or down on it again
       r.yaw = turnEase(r.yaw, r.tableYaw, dt, 7)
       o.rotation.set(0, r.yaw, 0)
+      ud.reachRoom = undefined
       before(o)
       REST.copy(r.rest)
       const taking = r.phase === 'take', s = taking ? TAKE_S : SET_S, u = r.t / s
@@ -257,6 +261,7 @@ export function ownerMeal(o: THREE.Object3D, par: THREE.Object3D, dt: number, no
     }
     case 'toSeat': case 'toPut': {
       const there = walk(r, o, par, dt, now, shade, 0.86)
+      ud.reachRoom = CARRYING
       before(o)
       MEAL.plate.at.copy(HELD)
       faced(r.yaw, par, MEAL.plate.q)
@@ -294,6 +299,7 @@ export function ownerMeal(o: THREE.Object3D, par: THREE.Object3D, dt: number, no
     case 'set': case 'lift': {
       // ---- sat: the platter down before him on the bar, or up off it again
       const down = r.phase === 'set' ? span(r.t / SET_S, 0, 0.75) : 1 - span(r.t / SET_S, 0.3, 1), reach = r.phase === 'set' ? 1 - span(r.t / SET_S, 0.8, 1) : span(r.t / SET_S, 0, 0.3)
+      ud.reachRoom = undefined
       before(o)
       between(onBar(o, REST), 1 - down)
       faced(r.yaw, par, MEAL.plate.q)
@@ -311,6 +317,7 @@ export function ownerMeal(o: THREE.Object3D, par: THREE.Object3D, dt: number, no
     }
     case 'wait': {
       ud.face = r.crew ? 'happy' : undefined
+      ud.reachRoom = SAT_THERE
       if (!live) { next('lift'); return true }
       // (the crew sat down first, and as long as he'll wait for the last of them)
       if (r.crew && MEAL.sat < MEAL.coming && r.t < WAITS) return true

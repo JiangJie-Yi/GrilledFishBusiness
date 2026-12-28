@@ -7,7 +7,7 @@ import type { Lang } from '@/data/i18n'
 import { stampDone, useStampUp } from '@/ui/kit/stampStore'
 import { BlessingCard } from './BlessingCard'
 import { CORNERS } from './cardCorners'
-import { stampWords } from './crowdWords'
+import { blessDoes, stampWords } from './crowdWords'
 import { StampHalo } from './StampHalo'
 import type { LuckLook } from '@/game/guests/buffStamps'
 
@@ -39,7 +39,7 @@ function StampCardsImpl({ lang }: { lang: Lang }) {
   if (!up) return null
   const w = stampWords(up, lang)
   // (item 1812: the sake's is Ebisu's own, not the red card)
-  if (up.kind === 'buff' && up.buff === 'blessed') return <BlessingCard key={up.key} nth={up.nth} big={w.big} small={w.small} onDone={() => stampDone(up.key)} />
+  if (up.kind === 'buff' && up.buff === 'blessed') return <BlessingCard key={up.key} nth={up.nth} big={w.big} small={w.small} does={blessDoes(lang)} onDone={() => stampDone(up.key)} />
   return <StampCard key={up.key} big={w.big} small={w.small} look={up.kind === 'luck' ? up.look : undefined} onDone={() => stampDone(up.key)} />
 }
 export const StampCards = memo(StampCardsImpl)

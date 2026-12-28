@@ -1,16 +1,17 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { DIP_S, HOP_MOST, hopAt, hopFor, LAND_S, newHop, upS } from '@/game/guests/fridgeHop'
-import { FRIDGE_T, fridgeBeat, fridgeStay, hopLate, hopTop } from '@/game/guests/fridgeHands'
+import { FRIDGE_T, fridgeBeat, fridgeStay, hopLate, hopTop, nearIn } from '@/game/guests/fridgeHands'
 
 // (item 1991, the owner's 「然後我有看到客人或老闆拿飲料那段，如果太高，跳起來拿就對了!」)
 // the drinks' heights and how far in they are (the fridge's measure), over a body's own size
-const at = (shelf: number, size: number): [number, number] => [(shelf + 0.09) / size, 0.6 / size]
+// (第 2012 項：手臂短短的，開了門往前站一步、側身伸手；小孩頭小，可以站更近)
+const at = (shelf: number, size: number): [number, number, boolean] => [(shelf + 0.09) / size, (nearIn('folk', size) + 0.215 - 0.03 * size) / size, size < 0.7]
 const SHELVES = [0.27, 0.636, 0.918, 1.192], GROWN = 0.82, CHILD = 0.6
 feature('太高的飲料跳起來拿（第 1991 項）', () => {
-  scenario('大人拿下面三層不用跳，最上面那層才跳', ({ then, and }) => {
-    then('下面三層站著或踮腳就拿得到', () => { for (const y of SHELVES.slice(0, 3)) expect(hopFor(...at(y, GROWN)), `shelf ${y}`).toBe(0) })
-    and('最上面那層要跳，跳不到自己的身高', () => { const h = hopFor(...at(SHELVES[3], GROWN)); expect(h).toBeGreaterThan(0.2); expect(h).toBeLessThan(0.8) })
+  scenario('大人拿下面兩層不用跳，上面兩層才跳', ({ then, and }) => {
+    then('下面兩層側身伸手、踮腳就拿得到', () => { for (const y of SHELVES.slice(0, 2)) expect(hopFor(...at(y, GROWN)), `shelf ${y}`).toBe(0) })
+    and('上面兩層要跳，越高跳越高，跳不到自己的身高', () => { const a = hopFor(...at(SHELVES[2], GROWN)), h = hopFor(...at(SHELVES[3], GROWN)); expect(a).toBeGreaterThan(0.2); expect(h).toBeGreaterThan(a); expect(h).toBeLessThan(0.8) })
   })
   scenario('小孩矮，第二層就要跳，再高也有限度', ({ then, and }) => {
     then('最下層不用跳', () => { expect(hopFor(...at(SHELVES[0], CHILD))).toBe(0) })

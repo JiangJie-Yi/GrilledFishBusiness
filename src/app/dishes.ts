@@ -56,6 +56,3 @@ export const orderedBase = (dish: DishInfo, order: Record<string, number>) => di
 
 /** The stage's centre and size in canvas pixels (the canvas fills the whole app). */
 export type Frame = { cx: number; cy: number; w: number; h: number }
-
-/** what offering the sake costs (NT$) */
-export const OFFERING_COST = 1000

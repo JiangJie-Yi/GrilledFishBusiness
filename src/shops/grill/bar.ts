@@ -1,4 +1,5 @@
 import type { Station } from '@/data/kitchenDishes'
+import type { Lang } from '@/data/i18n'
 import type { PlateKind, PlateSpot } from '@/game/service/plateSize'
 import * as THREE from 'three'
 import type { TakeoutOrder } from '@/game/guests/takeout'
@@ -10,6 +11,7 @@ import { stillSeen } from '@/game/kitchen/chefFlow'
 import { RUSH, goneHome } from '@/game/world/shopState'
 import { keep } from '@/game/system/hotKeep'
 import { emptyKama, type Kama } from '@/game/kitchen/rice'
+import type { RiceMix } from '@/game/kitchen/riceKinds'
 import type { PrepJob } from '@/game/staff/closedTalk'
 import { emptyPot, type Heat, type SoupPot } from '@/game/kitchen/soup'
 import { fullStand } from '@/game/kitchen/sakeStand'
@@ -422,7 +424,7 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * the washed ones back himself, the owner's: nothing flies), washing up at the sink, the third cook's rounds with none hired; out to the
  * stone lantern before the way in to light its candle (item 1365, guestbar/lanternRound); round to the crate to put charcoal on his fire (item
  * 1832); to the rice-ball counter, to put it away or set it out with no cook in to (item 1972, guestbar/ownerCare) */
-export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern' | 'coal' | 'fan' | 'care' | 'fish' | 'box' | 'meal'
+export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern' | 'coal' | 'fan' | 'care' | 'fish' | 'boxes' | 'box' | 'meal'
 /**
  * The owner off his place at the fire, and what for: GuestBar3D walks a figure of him for that job; Roasting's (Boss), at his place in the
  * kitchen, is hidden meanwhile. `by`: the one job that has him (item 216, the owner's 「老闆會引分身」: the three each set and cleared the one
@@ -447,12 +449,19 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * the staff's door its middle lies and how far along the wall toward the corner; his way there from his fire and where its foot and its head
  * lie (Roasting's BossBedWays, in the grill's frame: `frame` that frame's group); whether he's wanted (the shop open), when the player last
  * came to his fire; and how far through laying it down, getting in and folding it away it is (Boss writes it, BossFuton draws it). Where
- * it goes (item 561, the owner's box drawn on the floor, 「睡覺位置看要不要改在這」): its middle 0.42 into the room and 1.435 along the wall
+ * it goes (item 561, the owner's box drawn on the floor, 「睡覺位置看要不要改在這」): its middle 0.51 into the room and 1.2 along the wall
  * the other way from the corner (the open floor right of the door as one looks from the bar; it was 0.46 in and 0.1 toward the corner, by
  * the potted bamboo), searched round from there for the nearest place it lies clear (Roasting's floorMap). (item 1557) `quiltW` the quilt's
  * width laid out over him (blender/futon.py's KW): wider than the mattress, out past it either side in the air (the owner's shot: over the
- * kabuto's stand beside it), so the place is found clear as wide as that */
-export const FUTON = { W: 0.62, L: 1.25, top: 0.07, out: 0.42, along: -1.435, quiltW: 0.78 }
+ * kabuto's stand beside it), so the place is found clear as wide as that. (item 2030: 0.42 in and 1.435 along till then, its foot and the
+ * quilt's corner 25 cm into that stand all the same: midway between the door's strip and the stand now, and clear of the door's sill down the
+ * wall behind it and of its panel slid open there) */
+export const FUTON = { W: 0.62, L: 1.25, top: 0.07, out: 0.51, along: -1.2, quiltW: 0.78 }
+/** (item 2030) how far either way from its middle a place has to be clear for it (the bar's units; bossBed's futonFits): a hand past the
+ * mattress all round. Its quilt hangs out further at the sides, 9 cm over the floor: nearly to its hem, no hand's margin past that (the map's
+ * squares are 5 cm): the sill the staff's door runs in now (item 2018) is 22 cm out from the wall, the first stool's seat 1.81 m out where it's
+ * sat at, the quilt 1.56 m wide; with 6 cm past the hem as well, there was no room for it between them */
+export const FUTON_ROOM = { wide: Math.max(FUTON.W / 2 + 0.03, FUTON.quiltW / 2 - 0.02), long: FUTON.L / 2 + 0.03 }
 /** (item 1287) the owner's ways from his fire (Roasting's BossBedWays, in the grill's frame): `path` to where he stands at his futon's foot to
  * lay it out, `up` to the staff's door and through it (his bath, item 1244; the room upstairs, item 637), `down` from behind that door to where
  * he stands at his futon (down from his bath); where its foot and its head lie, the door (behind it, at the stair's foot) and the floor before
@@ -525,7 +534,7 @@ export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
    * (`obj`: BossFuton's group, the futon's own frame), not BossFuton where it lay. (Item 1475, the owner's 「不准穿模」) `head`: laid out
    * from its head end tonight (he stands off its head to spread it, and steps on there: game/staff/layFromHead), its mattress spread from
    * there along to its foot, the quilt's fold going with the spreading end (else from its foot, as it's folded of a morning) */
-  futon: { on: false, foot: new THREE.Vector3(), yaw: 0, unroll: 0, pillow: 0, cover: 0, fold: 0, held: 0, hug: 0, head: false, obj: null as THREE.Object3D | null },
+  futon: { on: false, foot: new THREE.Vector3(), yaw: 0, unroll: 0, pillow: 0, cover: 0, turned: 0, fold: 0, held: 0, hug: 0, head: false, obj: null as THREE.Object3D | null },
 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossBed?: typeof BOSS_BED }).__bossBed = BOSS_BED
 /**
@@ -626,7 +635,7 @@ export function ownerAway(by: OwnerJob, on: boolean) {
 export const ownerFree = (by: OwnerJob) => OWNER_OUT.by === null || OWNER_OUT.by === by
 /** the day put away (the shop shut): whatever job has him lets him go, its round dropped with it. (Item 1836) but not out at the stone lantern, nor
  * washing up, nor (item 1884) at the wall fan: those rounds go on by themselves and let him go as they end; let go of here as well there were two of him till he was back */
-export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash' && OWNER_OUT.by !== 'fan' && OWNER_OUT.by !== 'care' && OWNER_OUT.by !== 'meal') ownerAway(OWNER_OUT.by, false) }
+export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash' && OWNER_OUT.by !== 'fan' && OWNER_OUT.by !== 'care' && OWNER_OUT.by !== 'boxes' && OWNER_OUT.by !== 'meal') ownerAway(OWNER_OUT.by, false) }
 /** (item 1843) which of the floor's jobs wants him off his fire just now (game/staff/ownerDue): his hands empty first, his tongs put down on their rest (`clear`,
  * Boss's each frame). They stayed up in the air where he'd stood */
 export const OWNER_DUE = keep(import.meta.hot, 'OWNER_DUE', newDue<OwnerJob>())
@@ -639,7 +648,7 @@ export const ownerWaited = (by: OwnerJob) => stillDue(OWNER_DUE, by, SEEN.ms)
 export const atHisFire = () => seenLately(OWNER_GRILL.seenAt) && !OWNER_OUT.on
 /** (item 1843) his fire left for him to come back to: he's off on a job that asked for him first, back in a minute. (Not one serving or seeing to the plates by
  * himself: open, the shop has a server and a second cook of its own where none's hired (game/staff/handover's dutyList), so it's for the last of them not in yet) */
-export const fireLeft = () => OWNER_OUT.on && (OWNER_OUT.by === 'wash' || OWNER_OUT.by === 'coal' || OWNER_OUT.by === 'lantern' || OWNER_OUT.by === 'fan' || OWNER_OUT.by === 'care')
+export const fireLeft = () => OWNER_OUT.on && (OWNER_OUT.by === 'wash' || OWNER_OUT.by === 'coal' || OWNER_OUT.by === 'lantern' || OWNER_OUT.by === 'fan' || OWNER_OUT.by === 'care' || OWNER_OUT.by === 'boxes')
 /** (item 1836) asked every frame by a job with a round of its own (washing up; his rice of an afternoon, item 1580, on the plater's way): its round under way,
  * it has him if nobody else does; none under way, it hasn't. Its round gone with the bar it was begun in (put in the scene afresh by a hot update), he'd be put
  * away for good */
@@ -833,9 +842,10 @@ export const nameOver = (title: string, hint: string) => ({
   onPointerOver: (e: { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title, hint }) },
   onPointerOut: () => { if (HOVER.paused) return; setTip(null) },
 })
-/** `handOver` (or `over`: lensOver) that also names the thing and says what to do with it, in a tag by the pointer */
-export const tipOver = (title: string, hint: string, over: typeof handOver = handOver) => ({
-  onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => { over.onPointerOver(e); setTip({ title, hint }) },
+/** `handOver` (or `over`: lensOver) that also names the thing and says what to do with it, in a tag by the pointer (`hint` a function: as it stands
+ * when it's pointed at, how many are left) */
+export const tipOver = (title: string, hint: string | (() => string), over: typeof handOver = handOver) => ({
+  onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => { over.onPointerOver(e); setTip({ title, hint: typeof hint === 'string' ? hint : hint() }) },
   onPointerOut: (e: Parameters<typeof handOver.onPointerOut>[0]) => { over.onPointerOut(e); setTip(null) },
 })
 /** each toilet's door's width, and how far one's reckoned to slide open where the toilets are set along the wall (toiletsOf); how far their panels
@@ -1608,15 +1618,21 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * says where her hands go (the world's: `left`, `right`, as StaffFigure's handsAt) and how far she leans to it, `seen` when */
 export const TILL_PREP = keep(import.meta.hot, 'TILL_PREP', { on: false, t: 0, day: -1, at: -1, left: new THREE.Vector3(), right: new THREE.Vector3(), lean: 0, seen: -1 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __tillPrep?: typeof TILL_PREP }).__tillPrep = TILL_PREP
-/** the owner seeing to customers kept waiting (item 348, game/calm): asked from their label (GuestBar3D's CalmButton), done on the kitchen's
- * next beat (Roasting: their wait's start moved on, the owner's word and theirs); what each's been given */
+/** the shop seeing to customers kept waiting (item 348, game/calm): asked from their label, what each's been given (`used`) */
+// (item 2023, the owner's 「這邊給個回饋感不夠，如果送小菜會真的有人料理有人端去送。」: it was done on the kitchen's next beat, a line and their wait's start
+// moved on. How each's being seen to, a step at a time, is guestbar/calmRun's now, from the press on. `give`, Roasting's: so much of their patience
+// back there and then (their face with it), and their own word of it; the dish on the house in front of them (`dish`), theirs to eat)
 // (item 1293: `treats`, the children told to take a drink from the fridge on the house, not yet gone for it (Roasting puts them in, GuestBar3D
 // sends them off for it); `onTreat`, App's, as one's taken: its cost the shop's, the log told)
-// (item 1582: the small dish on the house one off tonight's menu (game/calmSide), App's both: `sideNow` the one that'd be given as the menu and
-// the stock stand (the button says which, what it's on the menu for and what it costs; none, greyed), `giveSide` given (a portion out of
-// stock, its cost the shop's, the log told; null: none to be had by now, nothing given). It was edamame at a flat NT$30, booked by `onDone`)
-export const CALM_ASK = keep(import.meta.hot, 'CALM_ASK', { q: [] as { id: number; kind: CalmKind }[], used: new Map<number, CalmKind[]>(),
-  sideNow: null as (() => CalmSide | null) | null, giveSide: null as ((guest: number) => CalmSide | null) | null,
+// (item 1582: the small dish on the house one off tonight's menu (game/calmSide), App's: `sideNow` the one that'd be given as the menu and
+// the stock stand (the button says which, what it's on the menu for and what it costs; none, greyed). It was edamame at a flat NT$30, booked by
+// `onDone`. Item 2023: `not` what they've ordered themselves, given only with nothing else to; `owed` those promised and not begun on yet. `takeSide`,
+// as the cook takes up its food: that one, or another with none of it left by now (`only`: that one or none), a portion out of stock and its cost the
+// shop's (null: none to be had); `onSide`, before them: on their bill, at nothing)
+export const CALM_ASK = keep(import.meta.hot, 'CALM_ASK', { used: new Map<number, CalmKind[]>(),
+  give: null as ((guest: number, share: number, kind: CalmKind, said?: Record<Lang, readonly string[]>, dish?: boolean) => number) | null,
+  sideNow: null as ((not?: readonly string[], owed?: readonly string[]) => CalmSide | null) | null,
+  takeSide: null as ((dish: string, not?: readonly string[], only?: boolean) => CalmSide | null) | null, onSide: null as ((guest: number, dish: string) => void) | null,
   treats: new Set<number>(), onTreat: null as ((guest: number, id: DrinkId) => void) | null })
 /** a customer's bill paid at the till, once: cash into the drawer, and the shop's books told (GuestBar3D: as the cash key's pressed, or
  * as they're by the till if a frame went past that moment; item 195: the register put it in the drawer only on the frame the key went
@@ -2144,7 +2160,8 @@ export const GUEST_DRANK = keep(import.meta.hot, 'GUEST_DRANK', new Map<number, 
  */
 // (empty when the day starts, the third cook to cook it (the owner's, 2026-11-11): it opened with a pot's worth cooked)
 /** (`batch`: how many portions the pot on the stove was set on with, what it's full of once cooked (item 199)) */
-export const RICE: { rice: number; kama: Kama; washing: boolean; batch: number
+/** (item 2021) `mix`: which rices it's of, and how much of each (none said: the plain one); a portion of it's 83⅓ g of raw rice (riceKinds) */
+export const RICE: { rice: number; kama: Kama; washing: boolean; batch: number; mix?: RiceMix
   /** how far its lid's lifted off by the one scooping a bowl of rice from it (0..1, item 206: GuestBar3D's scoop; Decor draws it) */
   lid: number } = keep(import.meta.hot, 'RICE', { rice: 0, kama: emptyKama(), washing: false, batch: 20, lid: 0 })
 /**
@@ -2186,13 +2203,15 @@ export const RICE_AGAIN = keep(import.meta.hot, 'RICE_AGAIN', new Set<number>())
 export const KITCHEN = keep(import.meta.hot, 'KITCHEN', {
   // (`at`: when it was asked for (performance.now()): one waited on long enough is made before the sake's poured (GuestBar3D's plater))
   // (item 1780: `takeout`, a takeaway's, its order's number for `guest`: packed in a pulp clamshell at the serving counter, not set out)
-  want: [] as { guest: number; id: string; at?: number; takeout?: boolean }[],
+  // (item 2023: `treat`, one on the house for a customer kept waiting (guestbar/calmRun): made and carried out as any other, ahead of them; none of
+  // what they've ordered (`asked`, `got`))
+  want: [] as { guest: number; id: string; at?: number; takeout?: boolean; treat?: boolean }[],
   asked: new Map<number, string[]>(),
   got: new Map<string, number>(),
   cooking: null as null | { id: string; station: Station; t: number; of: number },
   /** (item 1006) what's left at its station to cook by itself (the fryer's basket, the soup's pot: game/station's leftToCook), the third
    * cook back to it at its end: whose, how far along (`t` of `of`), and where it's to go on the serving counter */
-  left: [] as { guest: number; seat: number; id: string; station: Station; of: number; t: number; row: number; more: { guest: number; seat: number }[]; takeout?: boolean }[],
+  left: [] as { guest: number; seat: number; id: string; station: Station; of: number; t: number; row: number; more: { guest: number; seat: number; treat?: boolean }[]; takeout?: boolean; treat?: boolean }[],
   /** (item 1829) one of those he's on his way back to, no longer in `left`: cooking on till he's there (its basket came up out of the oil by itself as he
    * set off for it) */
   back: null as null | { id: string; station: Station; t: number; of: number },
@@ -2237,7 +2256,9 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 /** the finished rice balls in their case at the rice-ball counter's end (game/rice, item 129; under its glass since item 1972, on a bamboo tray till then): the third cook shapes them ahead
  * (GuestBar3D's plater), the head chef's fetcher takes an order's out of it first (Roasting; with none in it, he shapes them); kitchen/PrepCounter shows as
  * many. Empty as the shop's first set out (item 229: three stood on it with no rice in stock or cooked; they're shaped from the cooker's) */
-export const ONIGIRI_TRAY = keep(import.meta.hot, 'ONIGIRI_TRAY', { n: 0 })
+export const ONIGIRI_TRAY: { n: number
+  /** (item 2021) what the rice of those in it is */
+  mix?: RiceMix } = keep(import.meta.hot, 'ONIGIRI_TRAY', { n: 0 })
 /** where they stand in it, in the counter's own frame (blender/prepcare.py's case: its middle, ONI_Z): each one's middle, 9.9 over the leaf it's on, and its turn */
 export const PREP_TRAY = { x: 0.865, up: WORK_TOP + 0.017 + 0.099, z: [0.01, 0.16, 0.31], turn: [-0.07, 0.05, -0.03] }
 /** (item 392) the third cook grating daikon at the rice-ball counter's grater (GuestBar3D): whether now, and in the world, where the hand holds

@@ -405,18 +405,18 @@ export function charcoalLine(sticks: number, perSack: number): BossLine & { face
   return { zh: `備長炭還剩${zhCount(k)}袋${more ? '多' : ''}，記一下。`, ja: `備長炭はあと${k}袋${more ? 'ちょっと' : ''}、メモしとこう。`,
     en: `${more ? 'Just over ' : ''}${k} sack${k === 1 ? '' : 's'} of binchotan left. Noting that.`, face: 'focused' }
 }
-/** (item 1656) a store room this many sacks full of rice or more: 「好幾袋」 */
-export const RICE_PLENTY = 3
-/** (item 1656) the rice counted in his book, as the charcoal is: `portions` of it, `perSack` to a sack (a 5 kg one, game/money/economy's
- * PACK). Item 1516 had kept 「米還有好幾袋，這個月夠了。」 as one of his book's lines whatever there was: the owner's shot (item 1655) had the
- * rice cooker saying the sack was empty, and him saying that over it */
-export function riceLine(portions: number, perSack: number): BossLine & { face: BookFace } {
-  if (portions <= 0) return { zh: '米桶空了，今天得先叫米。', ja: '米びつが空だ、今日はまず米を頼まないと。', en: "The rice bin's empty. Rice first today.", face: 'half' }
-  if (portions < perSack) return { zh: '米剩不到一袋了，記得叫。', ja: '米はもう一袋もないな、頼んでおこう。', en: 'Less than a sack of rice left. Must order.', face: 'focused' }
-  const k = Math.floor(portions / perSack), more = portions % perSack > 0
-  if (k >= RICE_PLENTY) return { zh: '米還有好幾袋，這幾天夠了。', ja: '米はまだ何袋もある、しばらくは足りるな。', en: 'Plenty of sacks of rice. Enough for a while.', face: 'happy' }
-  return { zh: `米還剩${zhCount(k)}袋${more ? '多' : ''}，記一下。`, ja: `米はあと${k}袋${more ? 'ちょっと' : ''}、メモしとこう。`,
-    en: `${more ? 'Just over ' : ''}${k} sack${k === 1 ? '' : 's'} of rice left. Noting that.`, face: 'focused' }
+/** (item 1656) this much rice in the store room or more (kg), and it's enough for days; less than this, more's to be ordered */
+export const RICE_PLENTY = 15, RICE_SHORT = 5
+/** (item 1656) the rice counted in his book, as the charcoal is. Item 1516 had kept 「米還有好幾袋，這個月夠了。」 as one of his book's lines whatever there was: the owner's shot (item 1655) had the
+ * rice cooker saying the sack was empty, and him saying that over it. (Item 2021: by the kilo, `kg` of it: it was by the sack, and a sack's 2 kg, 5 or 10 now) */
+export function riceLine(kg: number): BossLine & { face: BookFace } {
+  if (kg <= 0) return { zh: '米桶空了，今天得先叫米。', ja: '米びつが空だ、今日はまず米を頼まないと。', en: "The rice bin's empty. Rice first today.", face: 'half' }
+  const k = Math.floor(kg + 1e-6), more = kg - k > 0.05
+  if (k < 1) return { zh: '米剩不到一公斤了，記得叫。', ja: '米はもう1キロもないな、頼んでおこう。', en: 'Less than a kilo of rice left. Must order.', face: 'focused' }
+  if (k < RICE_SHORT) return { zh: `米只剩${zhCount(k)}公斤${more ? '多' : ''}，記得叫。`, ja: `米はあと${k}キロ${more ? 'ちょっと' : ''}か、頼んでおこう。`, en: `Only ${more ? 'just over ' : ''}${k} kg of rice left. Must order.`, face: 'focused' }
+  if (k >= RICE_PLENTY) return { zh: `米還有${zhCount(k)}公斤，這幾天夠了。`, ja: `米はまだ${k}キロある、しばらくは足りるな。`, en: `${k} kg of rice. Enough for a while.`, face: 'happy' }
+  return { zh: `米還剩${zhCount(k)}公斤${more ? '多' : ''}，記一下。`, ja: `米はあと${k}キロ${more ? 'ちょっと' : ''}、メモしとこう。`,
+    en: `${more ? 'Just over ' : ''}${k} kg of rice left. Noting that.`, face: 'focused' }
 }
 export const lineIn = (l: Line, lang: Lang) => (lang === 'ja' ? l.ja : lang === 'en' ? l.en : l.zh)
 /** what the owner says, worn out, as he sets off to lay his futon down by the stair instead of going up it (item 444) */

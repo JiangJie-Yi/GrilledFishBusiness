@@ -24,11 +24,11 @@ export type OnFloor = { lead: Vector3[]; c: number; s: number; tray: boolean }
 export const FOLLOW_MOST = 8
 
 /** at a place along the bar for it, or on their way there: whoever else comes along the first counter's aisle meanwhile keeps behind them (closing's oneWay) */
-export const AT_BAR: ReadonlySet<string> = new Set(['go', 'set', 'bowlGo', 'bowlSet', 'sakeGo', 'sakeSet', 'toAgain', 'againUp', 'clearGo', 'clearTake', 'askGo', 'askAt',
+export const AT_BAR: ReadonlySet<string> = new Set(['go', 'set', 'bowlGo', 'bowlSet', 'sakeGo', 'sakeSet', 'toAgain', 'againUp', 'clearGo', 'clearTake', 'askGo', 'askAt', 'sorryGo', 'sorryAt',
   'chGo', 'chTake', 'stoolGo', 'stoolPush', 'closeGo', 'closeTake', 'tidyGo', 'tidy', 'mopTidyGo', 'mopTidy'])
 /** serving someone, or on the way back from it: free for the next one in a moment, not somewhere along the closing up (closing's mayWindUp keeps one free for that) */
 export const SERVING: ReadonlySet<string> = new Set(['idle', 'toWait', 'fetch', 'pickup', 'go', 'set', 'back', 'toBox', 'boxTake', 'toTill', 'hand', 'toStand', 'standPut', 'toSakePass', 'sakePour', 'sakeUp',
-  'sakeGo', 'sakeSet', 'toBowlPass', 'bowlUp', 'toRiceFill', 'bowlRice', 'toSoupFill', 'bowlSoup', 'bowlGo', 'bowlSet', 'toBowlWith', 'bowlWith', 'toAgain', 'againUp', 'againBack'])
+  'sakeGo', 'sakeSet', 'toBowlPass', 'bowlUp', 'toRiceFill', 'bowlRice', 'toSoupFill', 'bowlSoup', 'bowlGo', 'bowlSet', 'toBowlWith', 'bowlWith', 'toAgain', 'againUp', 'againBack', 'sorryGo', 'sorryAt'])
 /** at something of it yet that will take them as long as a drink of their own takes one of the others (item 1300, closing's sipsBeforeHome): the settings taken up, or being washed; the broom or
  * the mop fetched, or out along the aisle; their cloth in the sink */
 export const LONG_YET: ReadonlySet<string> = new Set(['chGo', 'chTake', 'chSinkGo', 'chTip', 'chWash', 'kitGo', 'kitWait', 'kitIn', 'kitTake', 'tidyGo', 'tidy', 'mopTo', 'mopTake', 'mopTidyGo', 'mopTidy', 'clothSinkGo', 'clothWash'])

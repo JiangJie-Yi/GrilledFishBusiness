@@ -81,8 +81,9 @@ type Props = {
   open: boolean
   /** (item 2032) the day's special, where there's one: first on the menu's list */
   special?: DaySpecial | null
-  /** what a part costs to make (the food and what goes on it) */
+  /** what a part costs to make (the food and what goes on it), and what it's put on the menu at */
   partCost: (p: Part) => number
+  putAt: (p: Part) => number
   /** the hired chef who can be asked (null: nobody to ask yet) */
   chef: string | null
   /** what's been said with him, and saying something to him (he answers, and cooks what he's asked) */
@@ -114,7 +115,7 @@ export function MenuProgress({ dish, lang, entries }: { dish: Dish; lang: Lang; 
  * aren't on it, to put on, and the second cook to ask what's worth trying (料理研製). The first two one list between them (panels/DishList; item 1900: the
  * recipe book was a tab of its own beside this one, item 1156, the same dishes over again)
  */
-export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, onReprice, open, special, partCost, chef, talk, onTalk }: Props) {
+export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, onReprice, open, special, partCost, putAt, chef, talk, onTalk }: Props) {
   const [prices, setPrices] = useState<Record<string, string>>({})
   const [picked, setPicked] = useState<string[]>([])
   const [setName, setSetName] = useState('')
@@ -175,7 +176,7 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
               {entries.length === 0 ? (
                 <p className="notebook-empty">{t(lang, '菜單還是空的：到「未上架」把做過的菜上架。上架兩樣以上，就能在這裡組套餐。', 'メニューはまだ空です。「未掲載」から作った料理を載せてください。二品以上でセットも組めます。', 'The menu’s empty: put on what you’ve made from “Off menu”. With two or more on, you can make up sets here.')}</p>
               ) : (
-                <DishList shelf="on" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} open={open} special={special} />
+                <DishList shelf="on" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} putAt={putAt} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} open={open} special={special} />
               )}
               {/* make up a set from what's on the menu */}
               {!open && singles.length >= 2 && (
@@ -213,7 +214,7 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
           )}
 
           {view === 'off' && (off
-            ? <DishList shelf="off" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} open={open} />
+            ? <DishList shelf="off" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} putAt={putAt} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} open={open} />
             : <p className="notebook-empty">{recipes.length
               ? t(lang, '會做的菜都在菜單上了。想要新菜，到「料理研製」請二廚試做。', '作れる料理は全部メニューに載っています。新しい料理は「料理研究」で。', 'Everything you can make is on the menu. For something new, ask in the test kitchen.')
               : t(lang, '還沒有做過的菜。關店時在右邊的牌子點菜試做、調味、吃一口，做過的就會列在這裡；也可以請二廚試做。', 'まだ作った料理がありません。閉店中に右の札から試作して味見すると、ここに載ります。', 'Nothing made yet. While closed, take a dish from the board on the right, season it and taste it: it’s listed here. Or ask the sous chef.')}</p>)}

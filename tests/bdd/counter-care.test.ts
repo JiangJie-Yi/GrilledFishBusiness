@@ -2,6 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { OPEN_AT } from '@/game/world/hours'
 import { needOf, takeNeed, type Entry, type Stock } from '@/game/money/economy'
+import { riceIn } from '@/game/kitchen/riceKinds'
 import { coldOil, coversIn, fryerOn, OIL_COVERS, OIL_READY, oilStep } from '@/game/kitchen/gas'
 import { soupDay, soupIn, soupOver, soupTipped } from '@/game/kitchen/soup'
 import { CARE_OWNER, CARE_WAITS, careByItself, careFirst, careWho, counterWants, endsFor, oilCovered, OWNER_SETS, potShut, tapWanted, type CareCook, type CounterSeen } from '@/game/service/counterCare'
@@ -93,7 +94,8 @@ feature('收店後飯糰台不留食材，開店前再擺出來（第 1972 項�
     then('帶走三顆，剛好少三份的料', () => {
       const one: Entry = { key: '', shop: 'grilledfish', name: '', ja: '', price: 0, parts: Array.from({ length: 3 }, () => ({ id: 'Onigiri', dabs: [], name: '', ja: '' })) } as Entry
       const need = needOf(one), had: Stock = Object.fromEntries(Object.entries(need).map(([k, q]) => [k, q + 7])), left = takeNeed(had, need)!
-      expect(need.Onigiri).toBe(3)
+      // (item 2021: by the weight of its rice, 50 g each: 0.6 of the stock's portions)
+      expect(need.Onigiri).toBeCloseTo(3 * riceIn('Onigiri'), 9)
       for (const k of Object.keys(need)) expect(left[k], k).toBe(7)
     })
   })

@@ -53,7 +53,7 @@ export function mealPose(out: HomePose, m: AtBar, tips: Tips): HomePose {
   tips.y = mix(ON_DISH[1] + 0.055 * (1 - (b?.dip ?? 0)), AT_LIPS[1], near)
   tips.z = mix(ON_DISH[2], AT_LIPS[2], near) + 0.035 * sin(near * PI)
   at(O.l, tips.x + mix(HAND_ON[0], HAND_UP[0], near), tips.y + mix(HAND_ON[1], HAND_UP[1], near), tips.z + mix(HAND_ON[2], HAND_UP[2], near), mix(-0.5, -0.9, near), 0.35)
-  at(O.r, 0.098, 0.35, 0.39, -0.35, 0.3, 1)
+  at(O.r, 0.105, 0.355, 0.352, -0.35, 0.3, 1)
   O.a.bend = 0.05 + 0.06 * (b?.dip ?? 0) + 0.05 * near; O.a.hn = 0.12 + 0.08 * (b?.dip ?? 0) - 0.06 * near
   if (b && b.chew > 0) {
     // (chewing it: the cheeks going, a nod to themselves; the first of it a surprise, how good it is)

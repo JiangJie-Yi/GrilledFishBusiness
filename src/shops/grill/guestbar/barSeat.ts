@@ -6,9 +6,9 @@ import { backOf, SEAT_MARKS, STOOL_OUT, STOOL_STAND } from './seats'
 
 /** how high they're sat (the bar's frame): their round bottoms let into its cushion, as the customers' */
 export const SIT_Y = 0.235
-/** where what's before one sat at it stands on the bar, on from their middle: the big platter (the customers' plates' line), their own little dish (nearer than the chopsticks' rest); a little
- * dish's flat middle over its foot (the bar's metres) */
-export const PLATTER_ON = 0.6175, DISH_ON = 0.345, DISH_FLOOR = 0.0085 * (0.145 / 0.26)
+/** where what's before one sat at it stands on the bar, on from their middle: the big platter (short of the customers' plates' line: with an arm as short as his (item 2012), he had to lie over the
+ * bar for every bite off it out there), their own little dish (nearer than the chopsticks' rest); a little dish's flat middle over its foot (the bar's metres) */
+export const PLATTER_ON = 0.5, DISH_ON = 0.345, DISH_FLOOR = 0.0085 * (0.145 / 0.26)
 export type StoolStep = 'pull' | 'step' | 'slide' | 'slideOut' | 'stepDown' | 'push'
 /** how long each takes (s) */
 const LASTS: Readonly<Record<StoolStep, number>> = { pull: 0.3, step: 0.38, slide: 0.42, slideOut: 0.42, stepDown: 0.38, push: 0.3 }

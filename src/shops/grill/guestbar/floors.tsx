@@ -8,6 +8,7 @@ import { FloorPiece } from '@/scene/props/FloorPiece'
 import { inkModel } from '@/scene/render/inkHull'
 import { WC_W, WC_ROOM, roomEnd, kitchenOf, kitchenGatesOf, FLOOR_FAR, FLOOR_NEAR, GENKAN, storeOf, STORE, toiletsOf, roomOf, RICE_MAT, WALL_OUT, BACK_TOP, farOf, doorAt, DOOR_LANE, type Counter } from '@/shops/grill/bar'
 import { WC_BACK_LINE, WC_CAP } from '@/shops/grill/dining/wc'
+import { RiceScreen } from '@/shops/grill/dining/riceScreen'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { setShell } from '@/shops/grill/edit'
 import type { CutGround } from '@/game/world/groundCut'
@@ -937,6 +938,8 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       </Movable>}
       {/* (the rush mat under the rice by the sake (item 717)) */}
       <Movable id="ricemat" label="草蓆" ground={0}><RiceMat slid={c.slid ?? 0} /></Movable>
+      {/* (item 2019: and the low screen along it, the back of a little store) */}
+      <Movable id="ricescreen" label="和式小隔板" ground={0}><Suspense fallback={null}><RiceScreen slid={c.slid ?? 0} /></Suspense></Movable>
       {/* (the recycling bins: item 853's cart, wheelie bins for it since item 1114 (ours since 1125); in the yard behind since item 1976) */}
       {cartAt && <Movable id="recyclecart" label="分類回收桶" ground={SLAB_Y} baseScale={RECYCLE_CART.scale}>
         <group position={cartAt} rotation-y={Math.PI}><RecycleCart /></group>

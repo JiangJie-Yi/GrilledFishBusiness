@@ -9,11 +9,14 @@
  * (Item 1673, the owner's 「菜單新增毛豆之類的小菜，給客人道歉時可用，就不用主菜了」: a small plate off the menu first (edamame, chilled
  * tofu, pickles: game/kitchen/sideDish), the cheapest of them to make; only with none of them on the menu in stock, one of its own dishes
  * as before.)
+ * (Item 2023, the owner's 「如果送小菜會真的有人料理有人端去送。」: it's made and carried out now, so only what's made off the fire can be given
+ * (madeSide), and rather one they've not ordered themselves; what's promised others and not begun on yet is counted out of the stock (lessOwed).)
  */
 import { DISHES } from '@/data/menu'
 import { findItem, partEn, type Entry } from '@/data/recipes'
-import { sectionOf } from '@/data/kitchenDishes'
+import { KITCHEN_IDS, sectionOf } from '@/data/kitchenDishes'
 import { canServe, entryCost, needOf, portionsLeft, takeNeed, type Stock } from '@/game/money/economy'
+import { RICE_STOCK, tidy, type RiceMix } from '@/game/kitchen/riceKinds'
 import { isSide } from '@/game/kitchen/sideDish'
 
 export type CalmSide = {
@@ -39,12 +42,12 @@ export function sideFit(e: Entry) {
   return sec !== 'soup' && sec !== 'drink'
 }
 
-/** the dish given to calm a grown-up kept waiting, off tonight's `menu` as `stock` stands; null: none of the menu's in stock to give */
-export function calmSideOf(menu: readonly Entry[], stock: Stock): CalmSide | null {
+/** the dish given to calm a grown-up kept waiting, off tonight's `menu` as `stock` stands; null: none of the menu's in stock to give. (Item 2021) `rice`: what's in the pot */
+export function calmSideOf(menu: readonly Entry[], stock: Stock, rice?: RiceMix): CalmSide | null {
   let best: Entry | null = null, bestCost = Infinity, bestLeft = 0, bestSide = false
   for (const e of menu) {
     if (!sideFit(e) || !canServe(e, stock)) continue
-    const cost = entryCost(e), left = portionsLeft(e, stock), side = isSide(e)
+    const cost = entryCost(e, {}, rice), left = portionsLeft(e, stock), side = isSide(e)
     // (item 1673: a small plate before any other dish, whatever it costs)
     if (bestSide && !side) continue
     if ((side && !bestSide) || cost < bestCost || (cost === bestCost && left > bestLeft)) { best = e; bestCost = cost; bestLeft = left; bestSide = side }
@@ -54,8 +57,29 @@ export function calmSideOf(menu: readonly Entry[], stock: Stock): CalmSide | nul
   const after = takeNeed(stock, needOf(e))
   if (!after) return null
   const take: Stock = {}
-  for (const [k, q] of Object.entries(after)) if (q !== (stock[k] ?? 0)) take[k] = q - (stock[k] ?? 0)
+  for (const [k, q] of Object.entries(after)) if (q !== (stock[k] ?? 0)) take[k] = k === RICE_STOCK ? tidy(q - (stock[k] ?? 0)) : q - (stock[k] ?? 0)
   const p = e.parts[0], d = DISHES.find((x) => x.id === e.shop)!
   const en = partEn(findItem(d, p.id)?.en, p.dabs, d.roast ? 'grill' : 'plain', p.id) ?? p.name
   return { entry: e, cost: bestCost, price: e.price, names: { zh: e.name, ja: e.ja, en }, take }
+}
+
+/** (item 2023) what's made for it on the spot and carried out to them: a dish of the board's, the stove's or the fryer's (a grilled one would wait its turn on the
+ * fire with what everybody's ordered) */
+export const madeSide = (e: Entry) => sideFit(e) && KITCHEN_IDS.has(e.parts[0].id)
+
+/** (item 2023) the one of `menu` made for them and carried out: `of`, which can be given of so much of a menu (calmSideOf, as the stock stands); one they've ordered themselves (`not`) only with
+ * nothing else to give */
+export function treatSide(menu: readonly Entry[], not: readonly string[], of: (menu: readonly Entry[]) => CalmSide | null): CalmSide | null {
+  const made = menu.filter(madeSide)
+  return (not.length ? of(made.filter((e) => !not.includes(e.parts[0].id))) : null) ?? of(made)
+}
+
+/** (item 2023) the stock less a portion of each dish promised already and not begun on yet: its food's taken only as the cook takes it up */
+export function lessOwed(stock: Stock, menu: readonly Entry[], owed: readonly string[]): Stock {
+  let left = stock
+  for (const id of owed) {
+    const e = menu.find((x) => x.parts.length === 1 && x.parts[0].id === id)
+    left = (e && takeNeed(left, needOf(e))) ?? left
+  }
+  return left
 }

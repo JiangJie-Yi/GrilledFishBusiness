@@ -148,18 +148,30 @@ function goRound(f: THREE.Object3D, tools: readonly RowTool[], held: RowTool | n
   const far = Math.hypot(HAND.x - HOME.x, HAND.z - HOME.z)
   G.dabLean = LEANS.least + (LEANS.most - LEANS.least) * soft((far - LEANS.from) / LEANS.by)
 }
-/** (Boss, his hand where it's drawn this frame) what he's seasoning with put in it: held at its handle's end, its head on the way to where it's to be. Its own length
- * away and no further: short of a piece out of his reach, it's pointed at it, and what's on it flies the rest */
+/** (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」) how much longer than it stands in its pot its handle's drawn out, held by its end, to what's past where his arm and his body get him: the fire's as
+ * deep as he's tall (as his tongs: bossTongs' tongsTo) */
+const LONGER = 2.8, OWN = new THREE.Vector3(), HANDLE = new THREE.Vector3(), AXES = ['x', 'y', 'z'] as const
+/** (Boss, his hand where it's drawn this frame) what he's seasoning with put in it: held at its handle's end, its head on the way to where it's to be. As far as it goes and no
+ * further: short of a piece out of his reach, it's pointed at it, and what's on it flies the rest */
 function holdDabTool() {
   const t = HELD.tool, f = HELD.frame
   if (!t || !f || HELD.mine <= 0) return
   const n = t.node, hand = f.worldToLocal(W.copy(OWNER_GRILL.fingers))
+  n.scale.copy(ONE)
   if (HELD.long) {
     Q.copy(HELD.head).sub(hand)
     if (Q.lengthSq() < 1e-6) Q.copy(HELD.way).negate()
+    // (its handle, in its own axes: drawn out along the one it goes along)
+    const far = Math.min(LONGER, Math.max(1, Q.length() / HELD.long))
+    OWN.copy(gripOf(t)).applyQuaternion(FREE.copy(t.homeQ).invert())
+    let ax: (typeof AXES)[number] = 'y'
+    for (const x of AXES) if (Math.abs(OWN[x]) > Math.abs(OWN[ax]) + 1e-6) ax = x
+    const along = OWN[ax] * OWN[ax], all = OWN.lengthSq(), k = Math.sqrt(Math.max(1, (far * far * all - all + along) / along))
+    OWN[ax] *= k; n.scale[ax] = 1 + (k - 1) * HELD.mine
+    HANDLE.copy(OWN).applyQuaternion(t.homeQ)
     Q.normalize()
-    P.copy(hand).addScaledVector(Q, HELD.long)
-    TURN.setFromUnitVectors(HELD.way, Q.negate())
+    P.copy(hand).addScaledVector(Q, HANDLE.length() * HOLD_AT)
+    TURN.setFromUnitVectors(HANDLE.normalize(), Q.negate())
     FREE.copy(TURN).multiply(t.homeQ)
   } else {
     // (the wedge in his fingers, under them; the pinch's mark kept in its pot)
@@ -169,7 +181,6 @@ function holdDabTool() {
   }
   n.position.lerpVectors(t.home, P, HELD.mine)
   n.quaternion.copy(t.homeQ).slerp(FREE, HELD.mine)
-  n.scale.copy(ONE)
   if (HELD.squeeze) n.scale.set(1 - 0.22 * HELD.squeeze, 1 + 0.12 * HELD.squeeze, 1 - 0.22 * HELD.squeeze)
 }
 OWNER_GRILL.holdTool = holdDabTool

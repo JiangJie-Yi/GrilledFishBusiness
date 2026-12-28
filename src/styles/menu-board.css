@@ -242,16 +242,24 @@
   border-radius: 10px;
   background: rgb(255 250 240 / 0.8);
 }
-.ofc-pick > b { display: block; margin-bottom: 4px; color: #6b4423; font-size: 12px; white-space: nowrap; }
-.ofc-pick ul { display: flex; flex-direction: column; gap: 4px; max-height: 260px; margin: 0; padding: 0; overflow: auto; list-style: none; }
-/* (the bars their own width, a long name drawn smaller and the marks on to a second line (item 1945: with three of them the bars ran under the wage)) */
-.ofc-pick li { display: grid; grid-template-columns: 30px minmax(0, 1fr) 206px auto auto; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px solid rgb(59 42 32 / 0.08); font-size: 13px; white-space: nowrap; }
+.ofc-pick > b { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 4px; color: #6b4423; font-size: 12px; white-space: nowrap; }
+/* (item 2029: at the far end of it, how many beds there are upstairs for those who'd like one) */
+.ofc-pick > b small { font-size: 11px; font-weight: 400; }
+/* (the bars their own width, a long name drawn smaller and the marks on to a second line (item 1945: with three of them the bars ran under the wage); item 2029: their pay over what's pressed, one
+   column, and the four columns the whole list's, so a row with two to press and one with one stand their bars under each other) */
+.ofc-pick ul { display: grid; grid-template-columns: 30px minmax(0, 1fr) 206px auto; gap: 4px 8px; max-height: 260px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.ofc-pick li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: 3px 0; border-bottom: 1px solid rgb(59 42 32 / 0.08); font-size: 13px; white-space: nowrap; }
 .ofc-pick .avatar { border-radius: 50%; }
 .ofc-pick-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.ofc-pick-who small { color: #8a7562; font-size: 11px; }
+/* (item 2029: that they'd like to live in, beside their age; under it where the two are too long for the column) */
+.ofc-pick-who small { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 5px; color: #8a7562; font-size: 11px; }
 .ofc-pick-traits { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
 .ofc-pick li button { padding: 3px 10px; border: 1px solid #a8352a; border-radius: 8px; background: #c4442f; color: #fff; font: inherit; font-size: 12px; cursor: pointer; }
 .ofc-pick li button:disabled { opacity: 0.4; cursor: default; }
+.ofc-pick-go { display: flex; flex-direction: column; gap: 3px; text-align: right; }
+/* (item 2029: taken on without the place upstairs they'd like: the quiet one of the two; and all of the beds taken, said) */
+.ofc-pick li button.is-plain { border-color: color-mix(in srgb, currentColor 34%, transparent); background: none; color: inherit; }
+.ofc-full { font-size: 11px; opacity: 0.75; white-space: nowrap; }
 .ofc-person[draggable='true'] { cursor: grab; }
 .ofc-roster-group {
   grid-column: span var(--seats, 1);
@@ -276,6 +284,7 @@
 .ofc-roster-group.is-cashier { --role: #7aa070; }
 .ofc-roster-group.is-stock { --role: #a08a5c; }
 .ofc-roster-group.is-manager { --role: #8a6aa0; }
+.ofc-roster-group.is-part { --role: #9cc63f; }
 .ofc-roster-seats {
   display: grid;
   grid-template-columns: repeat(var(--seats, 1), minmax(0, 1fr));
@@ -345,7 +354,8 @@
 
 .ofc-person {
   display: grid;
-  grid-template-columns: 44px 1fr auto;
+  /* (item 2029: what's pressed as wide a column on every card, one button in it or two, so the bars end under each other) */
+  grid-template-columns: 44px 1fr minmax(128px, auto);
   align-items: center;
   gap: 10px;
 }
@@ -401,7 +411,7 @@
   font-size: 10px;
 }
 
-.ofc-person .ofc-hire button:not(:disabled, .is-swap) {
+.ofc-person .ofc-hire button:not(:disabled, .is-swap, .is-plain) {
   background: #c4442f !important;
   color: #fff !important;
 }

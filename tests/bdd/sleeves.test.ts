@@ -22,6 +22,8 @@ function staff() {
   root.updateMatrixWorld(true)
   return { root, hands, waist, arms }
 }
+/** (`arm.t` -1, as before its first frame: the sleeve's there at once. Five seconds back, it was only with the test's own process under 5 s old, and a tenth of a second on its way with it older: it
+ * failed whenever the computer was busy) */
 /** where the right sleeve's cuff is in the world, and how far that is from its hand's wrist (the hand's rest wrist carried as it is) */
 function reach(f: ReturnType<typeof staff>) {
   f.root.updateMatrixWorld(true)
@@ -43,7 +45,7 @@ feature('員工與客人的短袖跟著手擺（第 1729 項）', () => {
   scenario('手往前伸，袖口跟著往前', ({ given, when, then }) => {
     let f: ReturnType<typeof staff>, was: number
     given('員工站著', () => { f = staff(); was = reach(f).cuff.z })
-    when('右手往前伸 20 公分、抬高 15 公分', () => { f.hands.R.position.set(REST.R[0] - 0.05, REST.R[1] + 0.15, REST.R[2] + 0.2); f.arms[1].arm!.t -= 5 })
+    when('右手往前伸 20 公分、抬高 15 公分', () => { f.hands.R.position.set(REST.R[0] - 0.05, REST.R[1] + 0.15, REST.R[2] + 0.2); f.arms[1].arm!.t = -1 })
     then('袖口往前超過 5 公分', () => { expect(reach(f).cuff.z - was).toBeGreaterThan(0.05) })
   })
   scenario('彎腰的時候，袖子的肩膀跟著腰一起往前', ({ given, when, then }) => {
@@ -52,12 +54,12 @@ feature('員工與客人的短袖跟著手擺（第 1729 項）', () => {
     when('腰往前彎 0.7 弧度，手也跟著往前到地上', () => {
       f.waist.rotation.x = 0.7
       f.hands.R.position.set(REST.R[0], 0.1, 0.35)
-      f.arms[1].arm!.t -= 5
+      f.arms[1].arm!.t = -1
     })
     then('肩膀往前超過 10 公分，袖口離手腕比站著時近', () => {
       const r = reach(f)
       expect(r.shoulder.z - was.z).toBeGreaterThan(0.1)
-      const straight = staff(); straight.hands.R.position.set(REST.R[0], 0.1, 0.35); straight.arms[1].arm!.t -= 5
+      const straight = staff(); straight.hands.R.position.set(REST.R[0], 0.1, 0.35); straight.arms[1].arm!.t = -1
       expect(r.gap).toBeLessThan(reach(straight).gap + 1e-6)
     })
   })
@@ -93,16 +95,17 @@ feature('袖子抽長到手腕的時候，明暗不變淡（第 1951 項）', ()
   scenario('手伸過櫃檯付錢，手肘是彎的，不是一根直直的管子（第 1953 項）', ({ given, when, then, and }) => {
     /** 袖子最寬的那一圈（手肘）與袖口（手腕），在人物身上的位置 */
     const RING = 0.05, at = (o: THREE.Object3D, d: number) => new THREE.Vector3(0, -d, 0).applyMatrix4(o.matrixWorld)
+    // (第 2012 項：手離肩膀不超過一條手臂長，其餘的是身體過去)
     given('客人的手伸到櫃檯上的零錢盤：比肩膀高、在前面', (w) => {
       const f = (w.f = staff())
-      f.hands.L.position.set(-0.05, 0.86, 0.42)
+      f.hands.L.position.set(-0.05, 0.6, 0.33)
       reachArm(f.hands.L, 1, undefined, 0.18, 0.55)
     })
     when('袖子跟著手伸出去', (w) => {
       const f = w.f as ReturnType<typeof staff>, arm = f.arms[0]
       f.root.updateMatrixWorld(true)
       w.shoulder = new THREE.Vector3().setFromMatrixPosition(arm.matrixWorld); w.elbow = at(arm, RING); w.cuff = at(arm.children[0], SLEEVE_ARM.len)
-      w.wrist = new THREE.Vector3(-0.05, 0.86 + 0.062, 0.42)
+      w.wrist = new THREE.Vector3(-0.05, 0.6 + 0.062, 0.33)
     })
     then('手肘在肩膀到手腕那條直線的外側偏上，離開大約兩成', (w) => {
       const s = w.shoulder as THREE.Vector3, e = w.elbow as THREE.Vector3, c = w.cuff as THREE.Vector3

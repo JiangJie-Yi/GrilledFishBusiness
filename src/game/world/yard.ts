@@ -23,7 +23,7 @@ export const SLAB_Y = -0.449, ROAD_Y = -0.458
  * stepping stone and the cats' line on it); its concrete gutter's width */
 export const ROAD_FROM = 0.454, ROAD_GUTTER = 0.1
 
-/** the back door, a sliding door (as item 1968's: its rail in the sill, nothing over it): the clear way through, its posts, its head and the top of
+/** the back door, a sliding door (item 2018: its foot and its top in the grooves of its sill and its head): the clear way through, its posts, its head and the top of
  * its frame; its middle's distance from the stock room's near end (past the water bottles' rack, before the drinks' cartons) */
 export const BACK_DOOR = { clear: 0.56, post: 0.03, head: 1.36, top: 1.41, along: 0.934 } as const
 /** its steps: the landing's depth at the floor's level, how many steps down off it and how deep each tread; their width; how far past the house's

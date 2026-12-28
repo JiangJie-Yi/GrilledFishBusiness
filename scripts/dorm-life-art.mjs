@@ -178,6 +178,9 @@ cell(192, 896, 128, 128, (w, h) => `${rect(0, 0, w, h, '#cfa26c')}${[0, 1, 2, 3,
 const PLAIN = ['#f4f4f1', '#25262b', '#6f7580', '#c9cdd0', RED, ORANGE, YEL, GREEN, TEAL, BLUE, INDIGO, PINK, PAPER, '#8a5a30', '#5f3a1f', '#d8a368',
   '#e8d9b8', '#3a2a22', '#f6dc8f', '#4a5058', '#58b6ff', '#58d48a', '#b9804a', '#a56d3a', '#f1efe8', '#cfc6b2', '#7d5a86', '#efe7d2', '#d8d9d6', '#141519', '#c8553d', '#a9ae5c']
 PLAIN.forEach((c, i) => { body += rect((i % 16) * 32, 832 + Math.floor(i / 16) * 32, 32, 32, c) })
+// (item 2031: the kettle's, the can's, the water out of them, a pudding's, the rubbish bag's: a third row, beside the first two)
+const MORE = ['#c39a4c', '#4f86a0', '#54301e', '#c4e6f0', '#7a3d18', '#f3d98a', '#e6ebee', '#c6d0d6', '#c9823a', '#8f5522']
+MORE.forEach((c, i) => { body += rect(512 + i * 32, 832, 32, 32, c) })
 
 await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${defs}</defs>${rect(0, 0, W, H, '#8a5a30')}${body}</svg>`)).png().toFile(join(OUT, 'sheet.png'))
 console.log(join(OUT, 'sheet.png'))

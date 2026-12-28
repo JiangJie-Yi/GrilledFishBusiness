@@ -4,13 +4,14 @@
 // guestbar/ricePour's; each of them by a name of its own ('stock', 'plater').
 import * as THREE from 'three'
 import type { Said } from '@/game/staff/crewActs'
-import { pourSays } from '@/game/staff/ricePour'
+import { POUR_WALKS, pourSays } from '@/game/staff/ricePour'
 import { aisleCornerOf, aisleOf, BAR_GATES, type Counter, gateOf, KITCHEN_ROUTE } from '@/shops/grill/bar'
 import { comesWithSack, leavesBin, RICE_BIN, takesBin } from '@/shops/grill/kitchen/riceStore'
 import { binPlace, pourBegins, pourEnds, pourGoes, pourHolds, sackAtHisBack, sackPutBy, type PourRun } from './ricePour'
 
 type Hands = { left: THREE.Vector3; right: THREE.Vector3 }
-type Round = { run: PourRun; hands: Hands; said: Said; ud: Record<string, unknown> | null }
+/** `t`: their walker's own time at it, as it was last (the run's own waits for a sack that's still being opened) */
+type Round = { run: PourRun; t: number; hands: Hands; said: Said; ud: Record<string, unknown> | null }
 const ROUNDS = new Map<string, Round>()
 /** one of them at it, or on their way home from it (null: neither) */
 export const pourOf = (who: string) => ROUNDS.get(who)?.run ?? null
@@ -31,18 +32,19 @@ export const PUT_BY_S = 0.8
 /** they're stood at the bin: the next sack to be poured in; false if there's none to, or somebody else is at it */
 export function pourStarts(who: string, frame: THREE.Object3D | null): boolean {
   const run = pourBegins(who, frame)
-  if (run) ROUNDS.set(who, { run, hands: { left: new THREE.Vector3(), right: new THREE.Vector3() }, said: { id: 'heave', t: 0 }, ud: null })
+  if (run) ROUNDS.set(who, { run, t: 0, hands: { left: new THREE.Vector3(), right: new THREE.Vector3() }, said: { id: 'heave', t: 0 }, ud: null })
   return !!run
 }
 /** `t` s into it (their own pace's): where they are and which way they're turned (the run's `pos` and `yaw`), their walker's to follow; null once it's done, the bin let go of */
 export function pourOn(who: string, t: number): PourRun | null {
-  const r = ROUNDS.get(who)
-  if (r && !pourGoes(r.run, Math.max(0, t - r.run.t))) { comesWithSack(); return r.run }
+  const r = ROUNDS.get(who), dt = r ? Math.max(0, t - r.t) : 0
+  if (r) r.t = t
+  if (r && !pourGoes(r.run, dt)) { comesWithSack(); return r.run }
   leavesBin(who)
   return null
 }
 /** whether they're going from one place to another at it just now (the sack back to the bin, round to it), or stood at one */
-export const pourWalks = (who: string) => { const n = ROUNDS.get(who)?.run.now; return !!n && (n.beat === 'to' || n.beat === 'back' || n.beat === 'round') }
+export const pourWalks = (who: string) => { const n = ROUNDS.get(who)?.run.now; return !!n && POUR_WALKS.includes(n.beat) }
 
 /** a frame of their figure (`o`: its walker, placed), after whatever else poses it: `at` it, on the way `home`, or putting the empty by there (`t` s into that) */
 export function pourPosed(who: string, o: THREE.Object3D, frame: THREE.Object3D, at: 'pour' | 'home' | 'put', t: number) {
@@ -54,7 +56,7 @@ export function pourPosed(who: string, o: THREE.Object3D, frame: THREE.Object3D,
     on = pourHolds(run, o, frame, hands)
     ud.lean = run.now.lean
     ud.act = pourSays(run.beats, run.t, r.said) ?? undefined
-    reach = Math.max(run.now.onLid, run.now.onSack)
+    reach = run.reach
     // (both his arms round it: nothing else held up before him)
     ud.carry = false
   } else if (ud.act === r.said) ud.act = undefined

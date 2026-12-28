@@ -44,7 +44,7 @@ import { holdsCameraOne, modeOf } from '@/game/kitchen/mode'
 import { Roasting } from '@/shops/grill/Roasting'
 import { BAR_AT, BAR_TOP } from '@/shops/grill/roasting/barPlaces'
 import { HOUSE_CHEF, type CrewAt, type CrewMember } from '@/shops/grill/roasting/kitchen'
-import { floorPlaces, kitchenNow } from '@/game/staff/handover'
+import { floorPlaces, kitchenNow, partPlaces } from '@/game/staff/handover'
 import { PIT_LIFT } from '@/shops/grill/roasting/hearth'
 import type { GuestView, Notes, Step } from '@/game/types'
 import { GuestBar3D } from '@/shops/grill/GuestBar3D'
@@ -1257,7 +1257,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
                 // the customers, in 3D (a phone has them in 2D on the guest board, and no 3D bar at all), at the bar behind (the grill's bar is drawn by Roasting, which serves onto it);
                 // the grill's room is there before it opens too, empty
                 <group position={dish.roast ? KITCHEN_AT.clone().negate() : undefined}><GuestBar3D open={ai} guests={ai ? guestsBy[dish.id] ?? [] : []} lang={lang} drawCounter={!dish.roast}
-                  servers={dish.roast && (ai || prep) ? floorPlaces(crewOf(dish.id)) : []}
+                  // (item 2029: the part-timers on the floor's list after its two servers)
+                  servers={dish.roast && (ai || prep) ? [...floorPlaces(crewOf(dish.id)), ...partPlaces(crewOf(dish.id))] : []}
                   plater={dish.roast && (ai || prep) ? (() => {
                     // (who plates at the pass, fetching its plates from the racks, and keeps the fire: the third cook; with none, the second (hired,
                     // or the shop's own), between his rounds of the orders: the owner's at the fire, taking things on and off it)

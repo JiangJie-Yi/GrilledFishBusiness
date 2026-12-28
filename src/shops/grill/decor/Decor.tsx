@@ -39,7 +39,9 @@ import { CARE, CUPBOARDS, potInHand, swungFor } from '@/shops/grill/kitchen/coun
 import { GAS } from '@/shops/grill/kitchen/gasState'
 import { POT_HELD_SAYS, potEnd } from '@/shops/grill/kitchen/potEnd'
 import { rawPile, useRawFood } from '@/shops/grill/kitchen/rawFood'
-import { COOK_S, RICE_FULL, riceGoes, setOn } from '@/game/kitchen/rice'
+import { COOK_S, RICE_FULL, riceGoes } from '@/game/kitchen/rice'
+import { mainRice, riceSaid } from '@/game/kitchen/riceKinds'
+import { RICE_KINDS } from '@/data/rice'
 import { HEAT_S, setSoup, soupGoes, SOUP_BOWLS, soupTipped, topUpGoes } from '@/game/kitchen/soup'
 import { bowlsSaid } from '@/game/kitchen/soupSelf'
 import { soupSurface } from '@/shops/grill/kitchen/soupSurface'
@@ -51,7 +53,7 @@ import { coolerDoorSound, lightSwitchSound } from '@/shops/grill/sounds/restroom
 import { pourSakeAt } from '@/shops/grill/sounds/shrineSound'
 import { getEdit } from '@/shops/grill/edit'
 import { useBinchotan } from '@/shops/grill/kitchen/binchotanModel'
-import { sacksElsewhere } from '@/shops/grill/kitchen/riceStore'
+import { kindElsewhere, potOn, sacksElsewhere } from '@/shops/grill/kitchen/riceStore'
 import { closedInkShape, inkBoxes, inkModel, inkTogether } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
@@ -1228,12 +1230,13 @@ function DenkiNabe() {
   // what's left of the pot's twenty; empty and shut, a click washes a pot's rice and sets it on)
   const open = useRef(false), openK = useRef(0)
   const say = () => (RICE.kama.state === 'cooking' ? `煮飯中⋯⋯還要 ${Math.ceil(RICE.kama.left)} 秒`
-    : RICE.kama.state === 'done' ? `保溫中，還有 ${RICE.rice}/${RICE_FULL} 份飯｜點一下${open.current ? '蓋上' : '掀開鍋蓋'}`
+    // (item 2021: which rice, and how much of it raw is in there yet; it was in portions of twenty)
+    : RICE.kama.state === 'done' ? `保溫中・${RICE_KINDS[mainRice(RICE.mix)].zh}飯剩 ${riceSaid(RICE.rice)}（生米重）｜點一下${open.current ? '蓋上' : '掀開鍋蓋'}`
       : open.current ? '空了｜點一下蓋上' : anyInStock(['Onigiri']) ? '空了｜點一下洗米煮飯' : '空了｜米桶沒米了，到庫存訂米')
   const click = () => {
     if (riceGoes(RICE.kama) && !open.current && !RICE.washing) {
       // (set on with washed rice only with rice in stock, as much as there is (item 199: a full pot from an empty sack); else it says so)
-      if (anyInStock(['Onigiri'])) { RICE.kama = setOn(); RICE.batch = batchOf('Onigiri', RICE_FULL); lightSwitchSound(false) }
+      if (anyInStock(['Onigiri'])) { RICE.kama = potOn(); lightSwitchSound(false) }
     } else open.current = !open.current
     setTip({ title: '電鍋', hint: say() })
   }
@@ -1350,7 +1353,8 @@ function paintPantry(g: CanvasRenderingContext2D, lang: string) {
   g.clearRect(0, 0, S * 3, S * 2)
   for (const k of PANTRY_KINDS) {
     const x0 = k.cell[0] * S, y0 = (1 - k.cell[1]) * S, LW = Math.round(S * 0.72)
-    const name = k.id === 'Onigiri' ? (ja ? 'コシヒカリ' : '越光米') : supplyName(k.id, L) ?? ''
+    // (item 2021: the bags of rice, whichever of the seven they are)
+    const rice = RICE_KINDS[PANTRY_RICE()], name = k.id === 'Onigiri' ? rice[L] : supplyName(k.id, L) ?? ''
     const fill = (c: string, x: number, y: number, w: number, h: number) => { g.fillStyle = c; g.fillRect(x0 + x, y0 + y, w, h) }
     const say = (t: string, x: number, y: number, px: number, c: string, w = 900) => {
       g.font = font(px, w); g.fillStyle = c; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x0 + x, y0 + y)
@@ -1377,16 +1381,17 @@ function paintPantry(g: CanvasRenderingContext2D, lang: string) {
       fill('#b8913f', LW + 10, 133, S - LW - 10, S - 133)
       fill('#c9a24f', LW + 10, 0, S - LW - 10, 123)
     } else if (k.id === 'Onigiri') {
-      // (a kraft rice bag, its top read from the doors: a red band, the rice's name, where it's from, 5 kg; its edges kraft, a red stripe)
-      fill('#c9a46e', 0, 0, S, S)
-      for (let y = 0; y < S; y += 3) fill(`rgba(110,80,40,${0.05 + 0.04 * ((y / 3) % 2)})`, 0, y, LW, 1)
-      fill('#b3261e', 0, 30, LW, 26)
-      say(name, LW / 2, 118, [...name].length > 3 ? 34 : 46, '#2a1a0c')
-      say(ja ? '新潟県産' : '日本新潟產', LW / 2, 166, 20, '#5a3a18', 700)
-      say('5kg', LW / 2, 206, 28, '#b3261e', 900)
-      fill('#b8925c', LW + 10, 133, S - LW - 10, S - 133)
-      fill('#b3261e', LW + 10, 180, S - LW - 10, 14)
-      fill('#a8844f', LW + 10, 0, S - LW - 10, 123)
+      // (a rice bag, its top read from the doors: its own band, the rice's name, where it's from, how much it holds; its edges its cloth, a stripe of the band's)
+      const { cloth, ink, band } = rice.bag
+      fill(cloth, 0, 0, S, S)
+      for (let y = 0; y < S; y += 3) fill(`rgba(60,45,25,${0.05 + 0.04 * ((y / 3) % 2)})`, 0, y, LW, 1)
+      fill(band, 0, 30, LW, 26)
+      say(name, LW / 2, 118, [...name].length > 5 ? 27 : [...name].length > 3 ? 34 : 46, ink)
+      say(rice.from[L], LW / 2, 166, 20, ink, 700)
+      say(`${rice.kg}kg`, LW / 2, 206, 28, band, 900)
+      fill('rgba(40,28,12,0.12)', LW + 10, 133, S - LW - 10, S - 133)
+      fill(band, LW + 10, 180, S - LW - 10, 14)
+      fill('rgba(40,28,12,0.2)', LW + 10, 0, S - LW - 10, 123)
     } else if (k.id === 'season:peanut') {
       // (a kraft pouch, a cream window with the name in brown, its weight)
       fill('#b98e5a', 0, 0, S, S)
@@ -1409,6 +1414,8 @@ function paintPantry(g: CanvasRenderingContext2D, lang: string) {
   }
 }
 let PANTRY_LANG = ''
+/** (a function, not a constant: read as it's painted, the store's own by then) */
+function PANTRY_RICE() { return kindElsewhere() }
 const PANTRY_TEX = signTexture(768, 512, (g) => paintPantry(g, PANTRY_LANG))
 // (laid on as the model's own pictures are: a glTF's v runs down from the picture's top)
 if (PANTRY_TEX) PANTRY_TEX.flipY = false
@@ -1635,9 +1642,10 @@ function Warmer() {
         const n = s.id === 'Onigiri' ? Math.min(s.all, sacksElsewhere()) : unitsShown(SUPPLIES.has(s.id), s.all, parOf(s.id))
         if (n !== s.shown) { s.shown = n; s.b.show(n) }
       }
-      const lang = document.documentElement.lang
-      if (lang !== P.lang && PANTRY_TEX && PANTRY_CANVAS) {
-        P.lang = PANTRY_LANG = lang
+      const lang = document.documentElement.lang, as = `${lang}:${kindElsewhere()}`
+      if (as !== P.lang && PANTRY_TEX && PANTRY_CANVAS) {
+        P.lang = as
+        PANTRY_LANG = lang
         paintPantry(PANTRY_CANVAS.getContext('2d')!, lang)
         PANTRY_TEX.needsUpdate = true
       }

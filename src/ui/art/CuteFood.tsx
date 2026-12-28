@@ -1664,24 +1664,6 @@ function CornArt({ c }: { c: Ctx }) {
     </g>
   )
 }
-/** a bag of Koshihikari (item 1305): a paper sack standing, its top folded over, a red seal with 米 on it, a few grains spilled at its foot */
-function RiceBagArt({ c }: { c: Ctx }) {
-  const bag = 'M42 41 C52 39.4 76 39.4 86 41 L90 84.6 C78 87 50 87 38 84.6 Z', fold = 'M42 41 C52 39.4 76 39.4 86 41 L86.6 47.6 C76 46 52 46 41.4 47.6 Z'
-  const grains = [[26, 84], [31, 86.4], [22, 87], [98, 85.6], [104, 86.8], [33, 82.6], [101, 83.4]]
-  return (
-    <g>
-      <Rim ds={[bag, fold]} />
-      <PForm c={c} d={bag} fill="#f5eedb" on={<>
-        <path d="M74 38 L80 38 L94 90 L80 90 Z" fill="#e4dbc4" />
-        <path d="M30 70 H98 V73.4 H30 Z" fill="#3e6f8e" />
-      </>} />
-      <PForm c={c} d={fold} fill="#e9dfc6" sw={FW} />
-      <circle cx="62" cy="59.4" r="8.4" fill="#c8412c" stroke={PI} strokeWidth={FW} />
-      <text x="62" y="63.8" textAnchor="middle" fontSize="12" fontWeight="700" fill={PAPER} fontFamily="serif">米</text>
-      {grains.map(([x, y], i) => <path key={i} d={ell(x, y, 1.5, 0.95)} fill="#fbf7ee" stroke={PI} strokeWidth={0.45} transform={`rotate(${(i * 37) % 90 - 40} ${x} ${y})`} />)}
-    </g>
-  )
-}
 /** rice balls (item 1305, for the menu's): two, white, a band of nori round the foot of each, the grains in them */
 function OnigiriArt({ c }: { c: Ctx }) {
   const ball = (x: number, y: number) => smooth([[x, y - 18], [x + 7, y - 12], [x + 14, y - 1], [x + 17, y + 9], [x + 11, y + 14.6], [x, y + 15.4], [x - 11, y + 14.6], [x - 17, y + 9], [x - 14, y - 1], [x - 7, y - 12]])
@@ -2027,7 +2009,7 @@ const PRINTS: Record<string, (p: { c: Ctx }) => ReactNode> = {
   GrilledShiitake: ShiitakeArt, Sausage: SausageArt, Yakitori: NegimaArt, PorkBelly: PorkBellyArt, BloodCake: BloodCakeArt, Shishito: ShishitoArt,
   KingOyster: KingOysterArt, Asparagus: AsparagusArt, Okra: OkraArt, Negi: NegiArt, Carrot: CarrotArt, Daikon: DaikonArt, NetMochi: MochiArt,
   MisoSoup: MisoArt, Tamagoyaki: DashiArt, Omurice: ChickenRiceArt, HandRoll: HandRollArt, EggDropSoup: StockPotArt, Egg: EggArt,
-  GrilledCorn: CornArt, RiceBag: RiceBagArt, Onigiri: OnigiriArt, Potato: PotatoArt, SweetPotato: SweetPotatoArt, Onion: OnionArt, Gobo: GoboArt,
+  GrilledCorn: CornArt, Onigiri: OnigiriArt, Potato: PotatoArt, SweetPotato: SweetPotatoArt, Onion: OnionArt, Gobo: GoboArt,
   Tomato: TomatoArt, Cucumber: CucumberArt, Eggplant: EggplantArt, Piman: PimanArt, Paprika: PaprikaArt, Sake: SakeArt, Nori: NoriArt,
   FryOil: FryOilArt, Shiso: ShisoArt, Batter: BatterArt, Edamame: EdamameArt, Hiyayakko: HiyayakkoArt, Tsukemono: TsukemonoArt,
   // (item 2032: the market's rare fish)
@@ -2052,7 +2034,7 @@ export const HABITAT: Record<string, 'deep' | 'fresh' | 'farmed' | 'board' | 'fi
   Salmon: 'farmed', Buri: 'farmed', Squid: 'deep', ShrimpSkewer: 'farmed', Scallop: 'farmed', Fries: 'board', Tempura: 'board',
   Shishito: 'field', Asparagus: 'field', Okra: 'field', Negi: 'field', GrilledCorn: 'field', Tomato: 'field', Cucumber: 'field', Eggplant: 'field',
   Piman: 'field', Paprika: 'field', Carrot: 'soil', Daikon: 'soil', Potato: 'soil', SweetPotato: 'soil', Onion: 'soil', Gobo: 'soil',
-  GrilledShiitake: 'forest', KingOyster: 'forest', RiceBag: 'paddy', Onigiri: 'paddy', Nori: 'farmed', Sausage: 'board', Yakitori: 'board',
+  GrilledShiitake: 'forest', KingOyster: 'forest', Onigiri: 'paddy', Nori: 'farmed', Sausage: 'board', Yakitori: 'board',
   PorkBelly: 'board', BloodCake: 'board', NetMochi: 'board', MisoSoup: 'board', Tamagoyaki: 'board', Omurice: 'board', HandRoll: 'board',
   EggDropSoup: 'board', Egg: 'board', Sake: 'board', FryOil: 'board', Shiso: 'field', Batter: 'board', Edamame: 'field', Hiyayakko: 'board',
   Tsukemono: 'board',
