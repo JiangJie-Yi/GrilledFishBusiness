@@ -15,6 +15,9 @@ import { CrowdChip } from '@/ui/hud/CrowdChip'
 import { AutoSaveTag } from '@/ui/hud/AutoSaveTag'
 import { PREP_AT } from '@/app/timing'
 import { foodWait } from '@/shops/grill/stock/onOrder'
+import { marketSays } from '@/data/marketText'
+import { atMarket, callBack } from '@/shops/grill/stock/marketNow'
+import { SPECIAL } from '@/shops/grill/stock/specialNow'
 import { NextVan } from '@/shops/grill/stock/OnTheWay'
 import { pauseTagShown } from '@/game/world/pause'
 import { TOOL_PAGE } from '@/scene/interact/toolPage'
@@ -79,6 +82,8 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
         if (leaving) return
         // (only in the shop's hours, 16:30 to 02:30 (the owner's))
         if (!ai && !inHours(getClock().minute)) { say(tl(lang, `營業時間 ${hoursText()}，還沒到開店的時候`, `営業時間は ${hoursText()}、まだ開けられません`, `Open ${hoursText()}: not yet`)); return }
+        // (item 2032: the owner still on the road from the market: he's called back, and it's opened as he's in)
+        if (!ai && atMarket()) { callBack(); SPECIAL.opens = true; say(marketSays(lang).opens); return }
         // (item 1187: opened with the customers' order table empty, the last day's counts not made again on the grill)
         if (!ai) { openFresh(); setAi(true) }
         else if (closing) setClosing(false)

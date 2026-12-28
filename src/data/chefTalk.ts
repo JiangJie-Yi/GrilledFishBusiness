@@ -296,3 +296,7 @@ export const CHEF_TALK = {
     together: (a: string, b: string) => `${a} and ${b}`,
   },
 } satisfies Record<Lang, unknown>
+
+/** the things often said to him, a press away: a menu made up always first, what the first day's guide points at (ui/screens/FirstDayGuide); `fresh`, any of the house's new dishes (item
+ * 2024) not tried yet, those next. (They stood first: the guide lit them for the menu, a new shop's never made and never opened) */
+export const chefChips = (T: { chips: readonly string[]; newChip: string }, fresh: boolean): readonly string[] => (fresh ? [T.chips[0], T.newChip, ...T.chips.slice(1)] : T.chips)

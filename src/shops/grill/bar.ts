@@ -33,7 +33,7 @@ import { payWithSpare, spareStart, type Spare } from '@/game/money/spareCash'
 import { newSafeBox, type SafeBox } from '@/game/money/safeBox'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
 import { drinkPick, soldTo } from '@/game/guests/drinkPick'
-import type { CalmSide } from '@/game/guests/calmSide'
+import type { CalmSide, NoSide } from '@/game/guests/calmSide'
 import type { Dryer, Drain } from '@/game/service/plates'
 import { LOW_SET, noPlates, plateStore, RACK_SET } from '@/game/service/plateKinds'
 import { SETTING } from '@/game/service/placeSetting'
@@ -259,7 +259,9 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 /** how fresh each food in the pantry is just now (0..100, game/freshness), kept by the App, read when a dish is tasted */
 export const PANTRY = keep(import.meta.hot, 'PANTRY', { fresh: {} as Record<string, number>,
   /** how fresh the portions last used of each food were (game/lots: the stalest lot first): what a dish made of it tastes of */
-  used: {} as Record<string, number> })
+  used: {} as Record<string, number>,
+  /** (item 2032) the goods just put into the stock out of the owner's crate from the market, and how many days fresher they are than the vans' (app/domains/stock takes it) */
+  fresher: {} as Record<string, number> })
 /** water (and the power heating it) used about the shop since App last metered it (game/utilities' uses: a plate washed, a flush, the
  * washlet, hands washed, the dipper...): App drains it every second into the month's meter */
 export const UTILITY: { uses: Partial<Record<Use, number>> } = keep(import.meta.hot, 'UTILITY', { uses: {} })
@@ -422,7 +424,7 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * the washed ones back himself, the owner's: nothing flies), washing up at the sink, the third cook's rounds with none hired; out to the
  * stone lantern before the way in to light its candle (item 1365, guestbar/lanternRound); round to the crate to put charcoal on his fire (item
  * 1832); to the rice-ball counter, to put it away or set it out with no cook in to (item 1972, guestbar/ownerCare) */
-export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern' | 'coal' | 'fan' | 'care' | 'fish' | 'boxes'
+export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern' | 'coal' | 'fan' | 'care' | 'fish' | 'boxes' | 'box' | 'meal' | 'market'
 /**
  * The owner off his place at the fire, and what for: GuestBar3D walks a figure of him for that job; Roasting's (Boss), at his place in the
  * kitchen, is hidden meanwhile. `by`: the one job that has him (item 216, the owner's 「老闆會引分身」: the three each set and cleared the one
@@ -633,7 +635,7 @@ export function ownerAway(by: OwnerJob, on: boolean) {
 export const ownerFree = (by: OwnerJob) => OWNER_OUT.by === null || OWNER_OUT.by === by
 /** the day put away (the shop shut): whatever job has him lets him go, its round dropped with it. (Item 1836) but not out at the stone lantern, nor
  * washing up, nor (item 1884) at the wall fan: those rounds go on by themselves and let him go as they end; let go of here as well there were two of him till he was back */
-export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash' && OWNER_OUT.by !== 'fan' && OWNER_OUT.by !== 'care' && OWNER_OUT.by !== 'boxes') ownerAway(OWNER_OUT.by, false) }
+export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash' && OWNER_OUT.by !== 'fan' && OWNER_OUT.by !== 'care' && OWNER_OUT.by !== 'boxes' && OWNER_OUT.by !== 'meal' && OWNER_OUT.by !== 'market') ownerAway(OWNER_OUT.by, false) }
 /** (item 1843) which of the floor's jobs wants him off his fire just now (game/staff/ownerDue): his hands empty first, his tongs put down on their rest (`clear`,
  * Boss's each frame). They stayed up in the air where he'd stood */
 export const OWNER_DUE = keep(import.meta.hot, 'OWNER_DUE', newDue<OwnerJob>())
@@ -646,7 +648,7 @@ export const ownerWaited = (by: OwnerJob) => stillDue(OWNER_DUE, by, SEEN.ms)
 export const atHisFire = () => seenLately(OWNER_GRILL.seenAt) && !OWNER_OUT.on
 /** (item 1843) his fire left for him to come back to: he's off on a job that asked for him first, back in a minute. (Not one serving or seeing to the plates by
  * himself: open, the shop has a server and a second cook of its own where none's hired (game/staff/handover's dutyList), so it's for the last of them not in yet) */
-export const fireLeft = () => OWNER_OUT.on && (OWNER_OUT.by === 'wash' || OWNER_OUT.by === 'coal' || OWNER_OUT.by === 'lantern' || OWNER_OUT.by === 'fan' || OWNER_OUT.by === 'care' || OWNER_OUT.by === 'boxes')
+export const fireLeft = () => OWNER_OUT.on && (OWNER_OUT.by === 'wash' || OWNER_OUT.by === 'coal' || OWNER_OUT.by === 'lantern' || OWNER_OUT.by === 'fan' || OWNER_OUT.by === 'care' || OWNER_OUT.by === 'market' || OWNER_OUT.by === 'boxes')
 /** (item 1836) asked every frame by a job with a round of its own (washing up; his rice of an afternoon, item 1580, on the plater's way): its round under way,
  * it has him if nobody else does; none under way, it hasn't. Its round gone with the bar it was begun in (put in the scene afresh by a hot update), he'd be put
  * away for good */
@@ -1588,9 +1590,12 @@ SAFE_TRIP.back ??= 0
  * downstairs meanwhile; rooms/dorm/OwnerVisit draws him up there), `t` how long since (s, the game's), `len` how long he means to stay; `leave`, his time's up or he's wanted, for
  * `left` s now; `gone`, down out of sight on its steps again (the room's, while it's looked at: `seen`); `done` the last of the day's visits he made; `asked`, the player's asked him
  * up there; `at`, when he set off (performance.now()), `last` the same by the clock (its minutes from day 0); the player looking in on them up there: `since` when, `eyes` last
- * (performance.now()); `talk`, two at odds up there he's asked up to sit down (the player's click on one of them: rooms/dorm/homeNow's sitDown) */
+ * (performance.now()); `talk`, two at odds up there he's asked up to sit down (the player's click on one of them: rooms/dorm/homeNow's sitDown); (item 2015) `errand`, the washing he's gone up for (null: to
+ * see them): to be hung out, or taken in (rooms/dorm/washNow), `late` how long he's been wanted down here with it not all in yet (s) */
 export const HOME_VISIT = keep(import.meta.hot, 'HOME_VISIT', { on: false, t: 0, len: 0, leave: false, left: 0, gone: false, seen: -1e9, done: '', asked: -1e9, at: -1e9, can: false, game: false, last: -1e9, eyes: -1e9, since: -1e9,
-  talk: null as readonly [string, string] | null })
+  talk: null as readonly [string, string] | null, errand: null as 'air' | 'bringIn' | null, late: 0 })
+// (a page kept over a hot reload from before `errand` was)
+HOME_VISIT.errand ??= null
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __homeVisit: HOME_VISIT })
 /** (item 1741) whether each of those living in could see the owner at the safe this frame, as the room upstairs draws them (rooms/DormRoom's
  * Resident, while it's drawn: `at`, performance.now()); rooms/safeWatch reckons it from the clock and the shop besides, the room or not */
@@ -1624,12 +1629,13 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 // sends them off for it); `onTreat`, App's, as one's taken: its cost the shop's, the log told)
 // (item 1582: the small dish on the house one off tonight's menu (game/calmSide), App's: `sideNow` the one that'd be given as the menu and
 // the stock stand (the button says which, what it's on the menu for and what it costs; none, greyed). It was edamame at a flat NT$30, booked by
-// `onDone`. Item 2023: `not` what they've ordered themselves, given only with nothing else to; `owed` those promised and not begun on yet. `takeSide`,
+// `onDone`. Item 2023: `not` what they've ordered themselves, given only with nothing else to; `owed` those promised and not begun on yet; `sideWhy`, with
+// none, why (game/calmSide's NoSide: the button says so). `takeSide`,
 // as the cook takes up its food: that one, or another with none of it left by now (`only`: that one or none), a portion out of stock and its cost the
 // shop's (null: none to be had); `onSide`, before them: on their bill, at nothing)
 export const CALM_ASK = keep(import.meta.hot, 'CALM_ASK', { used: new Map<number, CalmKind[]>(),
   give: null as ((guest: number, share: number, kind: CalmKind, said?: Record<Lang, readonly string[]>, dish?: boolean) => number) | null,
-  sideNow: null as ((not?: readonly string[], owed?: readonly string[]) => CalmSide | null) | null,
+  sideNow: null as ((not?: readonly string[], owed?: readonly string[]) => CalmSide | null) | null, sideWhy: null as ((not?: readonly string[]) => NoSide) | null,
   takeSide: null as ((dish: string, not?: readonly string[], only?: boolean) => CalmSide | null) | null, onSide: null as ((guest: number, dish: string) => void) | null,
   treats: new Set<number>(), onTreat: null as ((guest: number, id: DrinkId) => void) | null })
 /** a customer's bill paid at the till, once: cash into the drawer, and the shop's books told (GuestBar3D: as the cash key's pressed, or
@@ -2186,7 +2192,8 @@ export const PREP_JOB = keep(import.meta.hot, 'PREP_JOB', { id: null as string |
 // (`at` on each wanted: when it was asked for (performance.now()), item 835: the third cook's jobs taken whichever's waited longest)
 // (item 1604: `again`, a second bowl of rice asked for (おかわり): their own bowl taken up off their place by a server, filled again at the
 // cooker and brought back)
-export const BOWLS = keep(import.meta.hot, 'BOWLS', { want: [] as { guest: number; rice: boolean; soup: boolean; at?: number; min?: number; again?: boolean }[], asked: new Set<number>(), got: new Set<string>(),
+// (item 2023: `treat`, a bowl of soup on the house for a customer kept waiting (guestbar/calmRun), none of what they've ordered (`asked`, `got`): filled ahead of the rest)
+export const BOWLS = keep(import.meta.hot, 'BOWLS', { want: [] as { guest: number; rice: boolean; soup: boolean; at?: number; min?: number; again?: boolean; treat?: boolean }[], asked: new Set<number>(), got: new Set<string>(),
   setAt: new Map<string, number>(), ver: 0 })
 /** (item 1604) those at the bar who've had the question of another bowl of rice put this visit (おかわり: game/guests/okawari), asked for
  * or not: once a visit. Its own keep, not one of BOWLS': a page kept through a hot update keeps the BOWLS it had, without it */
@@ -2463,7 +2470,7 @@ export const TONGS_SIZE = { arm: 0.55, half: 0.006, off: 0.012, bite: 0.025 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __irons: IRONS, __coalRound: COAL_ROUND, __coalSticks: COAL_STICKS, __fireTongs: FIRE_TONGS })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __fireTend?: typeof FIRE_TEND }).__fireTend = FIRE_TEND
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __rice: RICE })
-export const WHOLE_FISH = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Hokke', 'Nodoguro', 'Kinki', 'OdoriAyu'])
+export const WHOLE_FISH = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Hokke', 'Nodoguro', 'Kinki', 'OdoriAyu', 'Threadfin', 'Tachiuo', 'Sakuradai', 'Amadai', 'Kue'])
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __plating: PLATING, __dryer: DRYER, __sinkBin: SINK_BIN })
 
 /**

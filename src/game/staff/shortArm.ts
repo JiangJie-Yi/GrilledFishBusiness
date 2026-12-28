@@ -59,8 +59,9 @@ const FLAT_BY = 0.3
 export const SAT: Room = { top: 0, lean: 0.6, tall: TALLER, squat: 0.1, toes: 0.05, hop: 0, turn: 0.6, own: AT_HEAD }
 /** sat at the bar (or stood at the till), its top `top` over what they're on and its edge `edge` before their middle: pulled up to it, up off their seat and over it */
 export const overEdge = (top: number, edge: number): Room => ({ top, edge, lean: LEAN.most, tall: TALLER, squat: 0, toes: 0.1, hop: 0, turn: 0.8, step: 0.18, back: 0.25, slow: 0.4, own: AT_HEAD })
-/** stood at the till, its top as high as a little one's chin: up at it on their toes, and a jump for what's far over it (`top` and `edge` as they're sat at the bar) */
-export const atTill = (top: number, edge: number): Room => ({ ...overEdge(top, edge), tall: TALLER, toes: 0.07, hop: 0.45, back: 0.35 })
+/** stood at the till, its top as high as a little one's chin: up at it on their toes, and a jump for what's far over it, as high as has a child's hand over its screen (at 0.45 it stayed 0.2 off what they paid with;
+ * `top` and `edge` as they're sat at the bar) */
+export const atTill = (top: number, edge: number): Room => ({ ...overEdge(top, edge), tall: TALLER, toes: 0.07, hop: 0.6, back: 0.35 })
 export const POSED: Room = { top: 0, lean: 0.06, tall: 0.05, squat: 0, toes: 0, hop: 0, turn: 0, own: AT_HEAD }
 /** someone of the shop's after something: on a counter for the most part, its edge this far off their middle and its top just under their hands; with both their hands at it (a board, a sink, a broom),
  * not off the floor; at home upstairs or on their phone (`AT_HOME`), it's as much at their own head; by the bar, in between two of its customers (the way in to it straight before them, as far as that: GuestBar3D's besideSeat); and on their way with something held out before them */
@@ -95,6 +96,13 @@ export const AT_THE_BINS: Room = { ...CARRYING, turn: 1.2, lean: 0.3, tall: TALL
 export const LIFTING: Room = { ...CARRYING, tall: TALLER, toes: 0.07, slow: 0.3 }
 /** drawing open or shutting a drinks fridge's door: after its handle as it comes round, a step with it */
 export const AT_THE_LEAF: Room = { ...REACHING, top: 0.01, lean: 0.4, hop: 0, step: 0.35 }
+/** the owner down on his haunches before his safe: its dial, its handle and round with its door as that comes, in with the bag: that shoulder to it and a shuffle along, no nearer its front than his head has
+ * room for */
+export const AT_THE_SAFE: Room = { ...AT_THE_DOOR, lean: 0.25, turn: 0.9, tall: 0.15, toes: 0, step: 0.28 }
+/** at home upstairs: stood; sat at the low table, its top and its edge (game/staff/poseKit's TOP, EDGE) as near them as the bar's are to a guest, hardly shuffling on their cushion; sat with nothing before
+ * them; lying, as they're posed (a comic past their head had them drawn out along the mat for it) */
+const AT_THE_TABLE: Room = { ...overEdge(0.298, 0.279), toes: 0.04, step: 0.05, back: 0.08, slow: 0 }
+export const homeRoom = (stance: 'stand' | 'sit' | 'belly' | 'back', atTable: boolean): Room => (stance === 'stand' ? AT_HOME : stance !== 'sit' ? POSED : atTable ? AT_THE_TABLE : SAT)
 /** a hand put further off than this is at something where they aren't (gone home from their board, their hands left at it): it hangs at their side */
 export const LOST = 1.9
 /** and one at something they've walked away from, or that's off past all they can lean and step: let go of (0 not at all .. 1 it hangs at their side), by how far off its shoulder it is along the

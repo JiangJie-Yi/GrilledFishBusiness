@@ -14,8 +14,8 @@ import { CANDIDATES } from '@/game/staff/hiring'
 import { dormDoing, lightsOut, type SitsUp } from '@/game/staff/dormLife'
 import type { GameId } from '@/data/dormGames'
 import { matchAt, newMatch, type Match } from '@/game/staff/dormGame'
-import { OWNER_AT_HOME, endGame, gameAlone, gamePair, newDay, newHome, setAct, sidling, stepHome, washBy, type Home, type HomeCtx, type HomePerson } from '@/game/staff/dormHome'
-import { WET, washDay, type WashPlan } from '@/game/staff/dormWash'
+import { OWNER_AT_HOME, endGame, gameAlone, gamePair, newDay, newHome, setAct, sidling, stepHome, washBy, washSeen, type Home, type HomeCtx, type HomePerson } from '@/game/staff/dormHome'
+import { SKIPPED, WET, sinceTen, washGoes } from '@/game/staff/dormWash'
 import { PAIR_ACTS, type HomeAct } from '@/game/staff/dormActs'
 import { PHONE_CALLS, type CallScript } from '@/data/phoneCalls'
 import { callFits, callLen } from '@/game/guests/guestCalls'
@@ -24,6 +24,7 @@ import { CREW_PHONE, dealFit, newPack } from '@/game/staff/idleActs'
 import { TOP, blendPose, copyPose, homePose, newPose, type HomeFace, type HomePose, type PoseIn } from '@/game/staff/dormPoses'
 import { WASH_ALL, facing, type Pt } from '@/game/staff/dormPlaces'
 import { rested } from '@/game/staff/dormRest'
+import { homeRoom, type Room } from '@/game/staff/shortArm'
 import { SPIN, deed, lean, passTime, roomDue, roomSeason, type Deed, type RoomWord } from '@/game/staff/dormThings'
 import { keep } from '@/game/system/hotKeep'
 import { REST_UP, TIES_NOW } from '@/game/world/dormNow'
@@ -32,9 +33,11 @@ import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { HOME_VISIT } from '@/shops/grill/bar'
 import { getClock } from '@/ui/kit/clockStore'
 import { ROOM } from './roomState'
+import { WASH, washHours } from './washNow'
 
 /** what a figure up here is told (its group's userData, StaffFigure's job): how they hold themselves, their face; and their body, told back, for what's in their hands */
-export type HomeJob = { home: HomePose | null; homeBody?: THREE.Object3D; face?: HomeFace }
+export type HomeJob = { home: HomePose | null; homeBody?: THREE.Object3D; face?: HomeFace
+  /** (item 2012) how far their body may go after their hands, as they're stood, sat or lying (game/staff/shortArm) */ homeRoom?: Room }
 /** a pose as it's drawn: eased from the one before (`from`) as what they're at changes (`key`) */
 type Drawn = { pose: HomePose; from: HomePose; to: HomePose; key: string; at: number }
 
@@ -56,8 +59,8 @@ export const AT_HOME = keep(import.meta.hot, 'AT_HOME_2031', {
   here: [] as boolean[], abed: [] as boolean[],
   /** those at their phone just now: the call it is, if it's one, and how far app/domains/dormTalk's got with what's said at it (the beat, the line) */
   phones: new Map<string, { call: CallScript | null; beat: number; line: number }>(), calls: newPack(),
-  /** (item 2015) somebody's off today, up here till the evening; the washing's hours for the day (game/staff/dormWash), and which day that is */
-  stays: false, lodged: true, wash: null as WashPlan | null, washOf: -1,
+  /** (item 2015) somebody's off today, up here till the evening */
+  stays: false,
   /** the light's out for the night; and how much of the lamp is lit just now (0..1, eased) */
   out: false, lamp: 1,
   /** told as a comic gets a laugh out of one of them, and as one at the game by themselves has won it or lost it (app/domains/dormTalk has it said) */
@@ -246,11 +249,12 @@ export function stepAtHome(dt: number, nowS: number, all: readonly SitsUp[], fol
   A.seen = now
   const h = A.h
   // (a day up here from ten to ten: the washing and the sweeping done again each)
-  // (item 2015: and by its weather the washing's hours out on the balcony)
-  const day = Math.floor((nowS - 600) / 1440)
-  if (A.washOf !== day) { A.washOf = day; A.wash = washDay(day, undefined, A.lodged) }
-  const another = h.day !== day
-  newDay(h, day, ck.minute, A.wash, A.stays)
+  // (item 2015: and by its weather the washing's hours out on the balcony; how it stands as it's been seen to with nobody looking (washNow), or over the hours skipped)
+  const day = Math.floor((nowS - 600) / 1440), plan = washHours(day), w = WASH.now, m10 = sinceTen(ck.minute)
+  const another = h.day !== day, found = fresh || w.day !== day || m10 - w.m > SKIPPED
+  if (found) washGoes(w, day, ck.minute, plan, false, A.stays)
+  newDay(h, day, ck.minute, plan, A.stays, w)
+  if (found) washSeen(h, w)
   // (item 2031: what somebody's put in the machine tonight, for the morning)
   if (another && ROOM.t.day === day && ROOM.t.packed) washBy(h, 'loaded')
   const c = HOME_CTX
@@ -267,6 +271,7 @@ export function stepAtHome(dt: number, nowS: number, all: readonly SitsUp[], fol
   if (A.tvOff && (gamePair(h)?.on || gameAlone(h))) endGame(h, true)
   const wet = c.rain >= WET && !h.line.done && h.line.out > 0, had = wet ? fetching(h) : null
   stepHome(h, dt, c)
+  w.day = day; w.m = m10; w.out = h.line.out; w.done = h.line.done; WASH.told = now
   if (wet && !had) { const id = fetching(h); if (id) A.rained?.(id) }
   phones(h, ck.minute)
   for (const s of h.shared) if (COUNTS.has(s.act)) { const k = pairKey(s.ids[0], s.ids[1]); A.did[k] = (A.did[k] ?? 0) + 1 }
@@ -279,7 +284,7 @@ export function stepAtHome(dt: number, nowS: number, all: readonly SitsUp[], fol
     const job = A.jobs.get(p.id)
     if (!job) continue
     const d = poseOf(h, p, dt, now)
-    job.home = d.pose
+    job.home = d.pose; job.homeRoom = homeRoom(p.stance, p.seat >= 0 && p.seat < 3 && A.table)
     if (d.pose.face === 'laugh' && job.face !== 'laugh' && p.act === 'manga') A.laughed?.(p.id)
     job.face = d.pose.face ?? undefined
   }

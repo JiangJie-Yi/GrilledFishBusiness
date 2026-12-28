@@ -1,4 +1,4 @@
-// Made by scripts/served-shapes.mjs from public/models/grilledFish.glb: not edited by hand (run it again when the models are made again).
+// Made by scripts/served-shapes.mjs from public/models/grilledFish.glb (and marketFish.glb): not edited by hand (run it again when the models are made again).
 
 /**
  * How big a grilled food is as it lies on its plate (items 1824 and 1831), in the bar's millimetres: `size` its length, its width across the
@@ -92,4 +92,28 @@ export const SERVED_SHAPES: Readonly<Record<string, ServedShape>> = {
   NetMochi: { size: [114, 82, 56], chunks: 1,
     back: [37, 38, 40, 41, 41, 40, 40, 38, 35, 37, 40, 40, 41, 41, 40, 38, 37],
     front: [36, 38, 40, 40, 41, 41, 40, 38, 32, 36, 37, 38, 38, 38, 38, 36, 33] },
+  Threadfin: { size: [324, 128, 61], chunks: 1,
+    back: [22, 32, 40, 52, 62, 62, 35, 38, 37, 35, 11, 6, 2, 23, 43, 61, 64],
+    front: [34, 42, 46, 49, 58, 60, 54, 64, 64, 63, 37, 28, 17, 22, 35, 45, 55] },
+  Tachiuo: { size: [378, 94, 23], chunks: 1,
+    back: [12, 34, 45, 47, 42, 31, 18, 7, 2, 7, 15, 24, 30, 33, 23, 21, 11],
+    front: [13, 13, 10, 12, 24, 35, 44, 47, 47, 42, 32, 18, 2, 0, 0, 0, 3] },
+  Karasumi: { size: [210, 127, 32], chunks: 1,
+    back: [15, 33, 45, 53, 57, 61, 62, 63, 63, 63, 62, 60, 57, 53, 47, 40, 34],
+    front: [15, 33, 45, 53, 57, 61, 62, 63, 63, 63, 62, 60, 57, 53, 47, 40, 34] },
+  Sakuradai: { size: [306, 144, 72], chunks: 1,
+    back: [23, 43, 53, 67, 70, 72, 68, 58, 48, 38, 29, 7, 0, 15, 37, 56, 60],
+    front: [49, 56, 59, 61, 64, 66, 66, 66, 72, 70, 64, 38, 24, 26, 40, 53, 65] },
+  Amadai: { size: [327, 116, 69], chunks: 1,
+    back: [43, 48, 49, 57, 58, 58, 53, 47, 40, 35, 31, 27, 24, 12, 31, 48, 56],
+    front: [41, 45, 46, 47, 57, 58, 52, 57, 58, 56, 50, 41, 32, 12, 21, 33, 43] },
+  TunaKama: { size: [196, 177, 68], chunks: 1,
+    back: [0, 4, 19, 30, 37, 47, 56, 64, 72, 78, 82, 87, 89, 88, 87, 85, 82],
+    front: [80, 78, 73, 66, 60, 55, 50, 47, 44, 44, 46, 50, 55, 62, 71, 81, 89] },
+  Unagi: { size: [326, 84, 38], chunks: 1,
+    back: [41, 42, 42, 41, 41, 39, 38, 36, 35, 33, 31, 29, 27, 25, 23, 20, 17],
+    front: [32, 33, 34, 35, 37, 38, 40, 41, 41, 42, 42, 42, 41, 40, 37, 34, 29] },
+  Kue: { size: [340, 130, 88], chunks: 1,
+    back: [22, 35, 44, 56, 62, 65, 64, 60, 55, 48, 41, 35, 31, 17, 21, 34, 37],
+    front: [45, 52, 56, 60, 63, 65, 65, 64, 62, 64, 64, 63, 45, 27, 28, 41, 44] },
 }

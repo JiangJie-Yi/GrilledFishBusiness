@@ -126,7 +126,7 @@ export function makeHeld(life: Life, mat: THREE.Material): Held {
           if (p.act === 'air' || p.act === 'bringIn') {
             const n = beat?.piece ?? 0, piece = there === 'air' || there === 'bringIn' ? pose.v : 0, arms = armful(AT_HOME.h) - (piece > 0 ? 1 : 0)
             if (arms > 0) show('HeldHeap', at, 0.5 + (0.5 * arms) / WASH_ALL)
-            if (piece > 0) { lieAt(pose.q, b, other); if (piece < 1) show('HeldHeap', other, 0.5); else show(dryShape(n), other, HUNG) }
+            if (piece > 0) { lieAt(pose.q, b, other); if (piece < 1) show('HeldHeap', other, 0.5); else show(dryShape(n, AT_HOME.h.line.plan?.own), other, HUNG) }
             break
           }
           const left = there === 'towels' ? pose.w : 1

@@ -57,7 +57,7 @@ import { dropTip, FIGURE_CURSOR, type Tip } from '@/scene/interact/hoverTip'
 import { TILL_MIND, counterSeat, overTill, seatTaken, tillMindOver, tillSeatFor, type TillSeat } from '@/game/money/ownerTill'
 import { chairBody, chairHop, chairOffYaw, newChairBody, sideOver, sideUp, STOOL_PULL_S, STOOL_TUCK, stoolPullK, type CounterSeat } from '@/game/staff/counterCrew'
 import { PEOPLE_SCALE } from '@/shops/grill/guestbar/fixedSizes'
-import { dormDoing } from '@/game/staff/dormLife'
+import { CLIMB_S, dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
 import { RICE_GO_AFTER_MS, riceErrandDue, riceSayNow } from '@/game/kitchen/rice'
 import { livingUpstairs, upFutonOf } from '@/game/staff/bossBedUp'
@@ -92,6 +92,8 @@ import { cashNow, coinsShape, dressCash, notesShape } from '@/shops/grill/till/c
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
 import { bagToSafe, intoBag, intoSafe } from '@/game/money/safeBox'
 import { safeWatch } from '@/shops/grill/rooms/safeWatch'
+import { WASH_S, fireFirst } from '@/game/staff/dormWash'
+import { WASH, livedIn, washForHim, washTrip } from '@/shops/grill/rooms/dorm/washNow'
 import { VISIT_ASKED_S, VISIT_ASK_MS, visitDue, visitLen, visitSeen } from '@/game/staff/ownerVisit'
 import { safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStartS, safeTripS, safeTurnBack } from '@/game/staff/safeTrip'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -165,6 +167,9 @@ export function counterRoll(v: THREE.Vector3, hang: THREE.Vector3, a: number) {
 const UP_LEAVE_S = 3
 /** (item 1960) ... and from a visit up there, the longest he's waited for while it's looked at (s): what he had put by, across and down its stair */
 const VISIT_LEAVE_S = 24
+/** (item 2015) up there for the washing, the longest he's at it while it's looked at (s); and the shop opened, or the player at his fire, with it not all in yet: he takes the rest of it in first, no longer
+ * than this (s) */
+const WASH_MOST_S = 110, WASH_LATE_S = 13
 /** (item 1635) up there alone, how long after he's come up before he's lying under its quilt (s): walked from the stair's head (or the
  * bath's door) to its foot, turned, lain back, the quilt drawn up (DormRoom's OwnerAlone); lying awake is worked out from then */
 const UP_ABED_S = 8
@@ -362,6 +367,7 @@ import { tapped } from '@/scene/interact/orbitGuard'
 import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
 import { capShare } from '@/game/staff/armReach'
 import { keep } from '@/game/system/hotKeep'
+import { KINDLED } from '@/shops/grill/kitchen/kindled'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { TONGS_AIM, TONGS_HAND, TONGS_OFF, TONGS_TIP, handFor, holdTongs, tongsTo, openOn, lieAt, restTongs, turnTongs } from './bossTongs'
 import { bossActs, bossLooks, newBossActing, type BossActing, type FireNow } from './bossActing'
@@ -2522,13 +2528,14 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, join
       if (tread) obj.rotation.z += rockOf(g)
     }
     // (item 1568: his tenugui off in his nightwear (upstairs after his bath, asleep up there), his hair over his crown then)
-    const hw = obj.userData.headWear as { band?: THREE.Object3D; hair?: THREE.Object3D } | undefined
-    if (hw?.band) hw.band.scale.setScalar(DRESS.yukata ? 0 : 1)
-    if (hw?.hair) hw.hair.scale.setScalar(DRESS.yukata ? 1 : 0)
+    // (and lying in a futon, whatever he's dressed in: beside her up there he had it on (item 1674's 「在二樓也得一樣」))
+    const hw = obj.userData.headWear as { band?: THREE.Object3D; hair?: THREE.Object3D } | undefined, night = DRESS.yukata || !!bedOf?.()
+    if (hw?.band) hw.band.scale.setScalar(night ? 0 : 1)
+    if (hw?.hair) hw.hair.scale.setScalar(night ? 1 : 0)
     // (item 1561: his fan at his waist as his own is (staff/bossFanPose), not in his nightwear)
     const fn = obj.userData.fanNode as THREE.Object3D | undefined
     if (fn) {
-      const on = (waistFan ?? FAN_WORN.on) && !DRESS.yukata
+      const on = (waistFan ?? FAN_WORN.on) && !night
       fn.visible = on
       fn.scale.setScalar(on ? 1 : 0)
       if (on) { fn.position.copy(WAIST_P); fn.quaternion.copy(WAIST_Q) }
@@ -4240,15 +4247,20 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       return true
     }
     // (item 1960: up to see those living in, by the same way)
-    const startVisit = (key: string, asked: boolean) => {
+    // (item 2015: or for the washing out on the balcony there, his own or theirs (`wash`: to be hung out, or taken in, in the rain: `wet`))
+    const startVisit = (key: string, asked: boolean, wash: 'air' | 'bringIn' | null = null, wet = false) => {
       const frame = BOSS_BED.frame, par = m.parent, w = frame && par && BOSS_BED.way ? BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3()))) : null
       if (!frame || !par || !w) return false
       const { pts, len, door: upDoor } = upTheStair(w.up.map((p) => par.worldToLocal(frame.localToWorld(p.clone()))))
       Object.assign(bd, { pts, len, d: 0, t: 0, lie: 0, door: upDoor, phase: 'visitUp', safeBack: false, home: false })
-      Object.assign(HOME_VISIT, { done: asked ? HOME_VISIT.done : key, asked: -1e9, at: performance.now(), last: ckNow.day * 1440 + ckNow.minute, len: asked ? VISIT_ASKED_S : visitLen(ckNow.day, ckNow.minute + walkMinutes(len), key) })
+      Object.assign(HOME_VISIT, { done: asked || wash ? HOME_VISIT.done : key, asked: -1e9, at: performance.now(), last: ckNow.day * 1440 + ckNow.minute, errand: wash, late: 0,
+        len: wash ? WASH_MOST_S : asked ? VISIT_ASKED_S : visitLen(ckNow.day, ckNow.minute + walkMinutes(len), key) })
       if (!asked) { HOME_VISIT.game = false; HOME_VISIT.talk = null }
       BOSS_BED.wayW = pts.map((p) => par.localToWorld(p.clone()))
-      setSay({ text: asked && HOME_VISIT.talk ? pick3('又吵起來了？我上去看看。', 'またけんかか？ちょっと見てくる。', "At it again? I'll go up and see.")
+      setSay({ text: wash === 'air' ? pick3('天氣不錯，上去把衣服晾一晾。', 'いい天気だ。上で洗濯物を干してくるか。', "Fine day. I'll go up and hang the washing out.")
+        : wash && wet ? pick3('下雨了！衣服還在外面！', '雨だ！洗濯物が出しっぱなしだ！', "Rain! The washing's still out!")
+        : wash ? pick3('衣服該乾了，上去收一收。', '洗濯物、もう乾いたな。取り込んでくるか。', "The washing must be dry. I'll go up and take it in.")
+        : asked && HOME_VISIT.talk ? pick3('又吵起來了？我上去看看。', 'またけんかか？ちょっと見てくる。', "At it again? I'll go up and see.")
         : asked ? pick3('好，上去陪他們玩一下。', 'よし、上でちょっと遊んでくるか。', "All right, up for a game with them.")
         : pick3('上去看看他們在做什麼。', '上の様子でも見てくるか。', "Let's see what they're up to upstairs."), key: Date.now() })
       return true
@@ -4454,11 +4466,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     }
     // ---- (item 1960) up to see those living in: some days before the getting ready, most evenings the shop's shut, or asked up by the player; free as for a cat, the money put by,
     // one of them awake up there to see
+    const wash = washForHim(open)
     HOME_VISIT.can = catFree && offIn && bd.phase === 'off' && !bagUp && !CAT_FEED.call && !catTrip.current && !tillTrip.current && !!BOSS_BED.way
+    // (item 2015: the evening's fire lit first, the torch out of his hands)
+    WASH.free = HOME_VISIT.can && !TORCH.light && TORCH.who !== 'owner' && !fireFirst({ minute: ckNow.minute, laid: KINDLED.laid, red: KINDLED.red, wet: WASH.wet })
     if (HOME_VISIT.can) {
       const asked = performance.now() - HOME_VISIT.asked < VISIT_ASK_MS, watched = performance.now() - HOME_VISIT.eyes < 600 ? (performance.now() - HOME_VISIT.since) / 1000 : 0
       const key = asked ? 'asked' : visitDue(ckNow.day, ckNow.minute, HOME_VISIT.done) ?? visitSeen(ckNow.day, ckNow.minute, watched, HOME_VISIT.last)
-      if (key && !safeClear(safeWatch(open)) && putBy()) startVisit(key, asked)
+      // (item 2015: the washing up there first, there to be hung out or taken in with nobody of theirs to; and nobody to go up and see with nobody living in)
+      if (wash) { if (WASH.free && putBy()) startVisit('wash', false, wash, WASH.wet) } else if (key && livedIn() && !safeClear(safeWatch(open)) && putBy()) startVisit(key, asked)
     }
     const bedOn = bd.phase !== 'off' && !edit
     const tr = tillTrip.current
@@ -5115,16 +5131,25 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           SAFE_TRIP.on = false
           backDown(); bd.safeBack = true
           STAFF_DOOR_HOLD.until = performance.now() + 900
+        } else if (wash && st.put && !BOSS_BED.wanted && st.t >= safeStartS('down', st.walk)) {
+          // (item 2015: the washing's hour come by the time he's back at the stair's head: on to it first, he's up there as it is (the clock put on to four with last night's money in his bag still))
+          SAFE_TRIP.on = false
+          bd.phase = 'visiting'; bd.t = 0; bd.safeBack = true
+          Object.assign(HOME_VISIT, { on: true, t: CLIMB_S, leave: false, left: 0, gone: false, errand: wash, late: 0, len: WASH_MOST_S, asked: -1e9, at: performance.now(), last: ckNow.day * 1440 + ckNow.minute, game: false, talk: null })
         }
       } else if (bd.phase === 'visiting') {
         // (item 1960: up with those living in, at something with them (rooms/dorm/OwnerVisit draws him: he's one of the room's people); his time up, or wanted down here (the shop
         // opening, the player at his fire), what he has put by, across and down the stair as the room shows it; not looked at, a moment later)
         const V = HOME_VISIT
         V.t += dt
-        if (V.t > V.len || BOSS_BED.wanted || BOSS_BED.callAt > V.at) V.leave = true
+        const called = BOSS_BED.wanted || BOSS_BED.callAt > V.at
+        // (item 2015: at the washing as long as it takes: looked at, the room says when he's done; the last of it in before he's down, called for in the middle of it)
+        if (V.errand && called) V.late += dt
+        if (V.t > V.len || (V.errand ? (called && (V.errand === 'air' || V.late > WASH_LATE_S)) || (performance.now() - V.seen > 400 && V.t > WASH_S[V.errand]) : called)) V.leave = true
         if (V.leave) V.left += dt
         if (V.gone || (V.leave && V.left > (performance.now() - V.seen < 400 ? VISIT_LEAVE_S : UP_LEAVE_S))) {
           V.on = false
+          if (V.errand) washTrip(V.errand, V.t - V.left)
           backDown()
           STAFF_DOOR_HOLD.until = performance.now() + 900
         }
@@ -6995,7 +7020,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (at the fire one hand's out over it, the other as he holds it before his chest: that's no reason to stay back)
     short.own[0] = grill && !moving && (tongsAim || act === 'dab' || act === 'tongs')
     HIS_NOTCH.x = s.x; HIS_NOTCH.z = s.z; HIS_NOTCH.yaw = s.yaw
-    applyReach(short, dt, bedOn && (trip?.gate?.hand ?? 0) > 0.02 ? AT_THE_DOOR : atCounter ? SAT : (OWN_POSES.has(act) && !tillHands) || Math.abs(b.rotation.x) > 0.9 ? POSED : moving ? CARRYING : grill && !bedOn ? (act === 'cord' || act === 'lids' ? OVER_THE_LEDGE : AT_THE_FIRE) : AT_WORK)
+    applyReach(short, dt, bedOn && (trip?.gate?.hand ?? 0) > 0.02 ? AT_THE_DOOR : atCounter ? SAT : (OWN_POSES.has(act) && !tillHands) || Math.abs(b.rotation.x) > 0.9 || onQuilt > 0 ? POSED : moving ? CARRYING : grill && !bedOn ? (act === 'cord' || act === 'lids' ? OVER_THE_LEDGE : AT_THE_FIRE) : AT_WORK)
     // (item 1213: his bag and the money in his hand at the till, where his palms now are; item 2012: as what he carries and seasons with is, his arm no longer than it is)
     tillHeld(tr, tillHands, s.yaw)
     if (grill && !fs.move) carriedAt()

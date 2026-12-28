@@ -3,9 +3,12 @@
 // shop: a shop only offers those of them it has).
 export type FoodKind = { words: string[]; zh: string; ja: string; en: string; ids: string[] }
 
-export const FISH = ['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Salmon', 'Hokke', 'Buri', 'Gindara', 'Nodoguro',
+import { SPECIAL_IDS } from './specialFish'
+
+// (item 2032: and the market's rare fish, on the wall for the one night)
+export const FISH: string[] = ['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Salmon', 'Hokke', 'Buri', 'Gindara', 'Nodoguro',
   // (item 2024)
-  'Kinki', 'OdoriAyu', 'ToroIwashi']
+  'Kinki', 'OdoriAyu', 'ToroIwashi', ...SPECIAL_IDS]
 
 /** (more particular kinds first: 菇 before 蔬菜, 海鮮 before 魚) */
 export const FOOD_KINDS: FoodKind[] = [

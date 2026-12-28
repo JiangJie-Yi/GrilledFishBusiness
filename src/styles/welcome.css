@@ -550,6 +550,7 @@
 .sheet-state i, .sheet-skills i { height: 6px; border-radius: 3px; background: rgb(90 61 40 / 0.16); overflow: hidden; }
 .sheet-state i b { display: block; height: 100%; background: var(--st); }
 .sheet-state em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.sheet-state em s { font-size: 0.8em; font-weight: 500; text-decoration: none; opacity: 0.75; }
 .sheet-state small { color: var(--st-ink); }
 .sheet-skills { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; padding: 0; list-style: none; }
 .sheet-skills li { --sk: #b08a4e; display: grid; justify-items: center; gap: 2px; padding: 4px 7px 7px; border-radius: 6px; background: rgb(90 61 40 / 0.08); }

@@ -41,6 +41,7 @@ export const FLESH: Record<string, string> = {
   IseEbi: '#fdeee2', Kinki: '#fbf3e6', OdoriAyu: '#f3ead9', ToroIwashi: '#dcc9b0', EbiMaki: '#fbdccb',
   Carrot: '#f29a4c', Gobo: '#e8d9ba', Daikon: '#f8f5ea', Tomato: '#ee6a4a', Cucumber: '#dce9b0', Okra: '#d5e2a0', Shishito: '#cfe093',
   Piman: '#c3dc8c', Paprika: '#f4a55c', Asparagus: '#dbe7a8', Potato: '#f6dd96', SweetPotato: '#f5cd6a',
+  Threadfin: '#f7f0e2', Tachiuo: '#f8f3e8', Karasumi: '#f0a13c', Sakuradai: '#f8efe4', Amadai: '#f8f1e3', TunaKama: '#dcb091', Unagi: '#f4e6cd', Kue: '#f8f3e8',
 }
 const PLAIN_FLESH = '#f1e2c8'
 /** (item 1947) and how it's put together there: 0 smooth (a sausage, a potato); 1 muscle, strands of it side by side (chicken, a mushroom's stem); 2 a fish's, flake
@@ -49,6 +50,7 @@ const INSIDE: Record<string, number> = {
   Yakitori: 1, ShrimpSkewer: 1, Scallop: 1, GrilledShiitake: 1, KingOyster: 1, Asparagus: 1, Gobo: 1, Squid: 1,
   Saury: 2, Mackerel: 2, Aji: 2, Iwashi: 2, ExtraFish: 2, Shishamo: 2, Nodoguro: 2, Hokke: 2, Salmon: 2, Buri: 2, Gindara: 2,
   Kinki: 2, OdoriAyu: 2, ToroIwashi: 2, IseEbi: 1, EbiMaki: 1,
+  Threadfin: 2, Tachiuo: 2, Karasumi: 3, Sakuradai: 2, Amadai: 2, TunaKama: 2, Unagi: 2, Kue: 2,
   Onigiri: 3, GrilledCorn: 3, Negi: 4, Onion: 4, PorkBelly: 4, Tomato: 5, Cucumber: 5, Okra: 5, Shishito: 5, Piman: 5, Paprika: 5, Eggplant: 5,
 }
 

@@ -52,7 +52,7 @@ export type GateLine = { x: number; z: number; lx: number; lz: number; ax: numbe
  * of; who's waiting for it, from which side, how long (the game's seconds), last heard of when */
 export type GateTurn = {
   dir: number
-  by: Map<string, { to: number; heard: number }>
+  by: Map<string, { to: number; heard: number; stood?: boolean }>
   waits: Map<string, { side: number; s: number; heard: number }>
 }
 export const gateTurn = (): GateTurn => ({ dir: 0, by: new Map(), waits: new Map() })
@@ -86,7 +86,7 @@ export function gateGo(t: GateTurn, id: string, to: number, side: number, now: n
     if (!at) {
       t.by.delete(id)
       if (!t.by.size) t.dir = 0
-    } else { mine.to = to; mine.heard = now }
+    } else { mine.to = to; mine.heard = now; mine.stood = false }
     return true
   }
   if (!at) { t.waits.delete(id); return true }
@@ -102,13 +102,28 @@ export function gateGo(t: GateTurn, id: string, to: number, side: number, now: n
   w.side = side
   w.s += dt
   w.heard = now
-  return w.s >= m.most
+  return w.s >= mostOf(t, m)
+}
+
+/** (item 2029) how long one waits at the most for somebody stood in it (gateStood): there's no walking round him, and he's off again as soon as whoever he's letting by is */
+const STOOD_MOST = 12
+const mostOf = (t: GateTurn, m: TurnMeasures) => { for (const b of t.by.values()) if (b.stood) return STOOD_MOST; return m.most }
+/**
+ * (Item 2029) `id` in the gate's mouth on the floor's side, `to` short of its line, his arms full, letting somebody by (guestbar/porter: by the counter's end, the one spot there out of the aisle's
+ * way): it's his for as long as he's there, whoever was waiting for it. Not known to it, he was walked through by a server on her way out, 0.13 m between their middles
+ */
+export function gateStood(t: GateTurn, id: string, to: number, now: number) {
+  t.waits.delete(id)
+  const b = t.by.get(id)
+  if (b) { b.to = to; b.heard = now; b.stood = true; return }
+  if (!t.by.size) t.dir = -1
+  t.by.set(id, { to, heard: now, stood: true })
 }
 
 /** whether one coming to the gate the way those in it are going may go on behind them: each of them a body's length ahead at least, and no
  * one waiting to come the other way */
 function sameWayOn(t: GateTurn, to: number, side: number, m: TurnMeasures) {
-  for (const b of t.by.values()) if (b.to > to - m.gap) return false
+  for (const b of t.by.values()) if (b.stood || b.to > to - m.gap) return false
   for (const w of t.waits.values()) if (w.side !== side && w.s < m.most) return false
   return true
 }
@@ -132,7 +147,7 @@ export function gatesLeft(turns: readonly GateTurn[], id: string, keep = -1) {
 /** whether `id` is waiting for the gate just now (held back, not yet let on) */
 export const waitingAt = (t: GateTurn, id: string, m: TurnMeasures = GATE_TURN) => {
   const w = t.waits.get(id)
-  return !!w && w.s < m.most && !t.by.has(id)
+  return !!w && w.s < mostOf(t, m) && !t.by.has(id)
 }
 
 /** where a way crosses a gate's line ahead of one on it (crossingAhead's): the gate's index, how far short of it they are (metres; less than

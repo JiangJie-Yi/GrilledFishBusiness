@@ -1,8 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
-  BOWL_ACROSS, CLEAR_MOST, DISH_ACROSS, FOOT_EDGE, OBON_EDGE, OBON_FIG, OBON_IN, OBON_OUT, OBON_RIM, OBON_SETS, PUT_CLEAR, bowlWithPlate, bowlsGoWith,
-  clearLay, clearLoad, footIn, roomFor, homeBowlSpot, homeRengeSpot, obonDown, pairSpot, pairSpots, plateLies, plateSpot, setSpot, withDish, type DishKind, type OnObon,
+  BOWL_ACROSS, CLEAR_MOST, DISH_ACROSS, FOOT_EDGE, OBON_EDGE, OBON_FIG, OBON_IN, OBON_OUT, OBON_RIM, OBON_SETS, bowlWithPlate, bowlsGoWith,
+  clearLay, clearLoad, footIn, roomFor, homeBowlSpot, homeRengeSpot, besideWhich, BOARD, boardAt, obonBeside, pairSpot, pairSpots, plateLies, plateSpot, setSpot, withDish, type DishKind, type OnObon,
 } from '@/game/service/obon'
 import { PLATE_DIMS, PLATE_FOOT, offPlate, plateReach, type PlateKind } from '@/game/service/plateSize'
 import { readFileSync } from 'node:fs'
@@ -250,33 +250,29 @@ feature('外場的托盤（お盆）', () => {
     })
   })
 
-  scenario('收盤時托盤放在吧台上：兩張墊紙中間，不蓋到墊紙，放得進空檔就整個在吧台上', ({ given, then, and }) => {
-    // (both counters as they're drawn (tests/e2e/_edge1420.mjs): their tops from 0.338 before a place's middle, the places SEAT_PITCH apart (item 1965); a counter laid out wider,
-    // 0.98, for where the tray goes whole in the gap; the papers 0.57 across, 1.25 cm off the place's middle, their near edge 0.107 before it)
-    const PAPER = [-0.2975, 0.2725] as const, NEAR = -0.107
-    const COUNTERS = [{ pitch: 0.9833, edge: -0.298 }, { pitch: SEAT_PITCH, edge: -0.338 }]
-    const downs: { c: (typeof COUNTERS)[number]; side: 1 | -1; at: ReturnType<typeof obonDown> }[] = []
-    given('兩條吧台，往左、往右兩邊', () => {
-      for (const c of COUNTERS) for (const side of [1, -1] as const) downs.push({ c, side, at: obonDown(side, c.pitch, c.edge, PAPER, NEAR) })
+  // (item 2012: the sauces and what's drunk have stood along the front of the counter since they were put a short arm from whoever's sat there: the tray went down in the middle of them)
+  scenario('收盤、鋪桌時托盤放在吧台邊拉出來的板子上，不壓到醬料和飲料', ({ given, then, and }) => {
+    const EDGE = -0.338, at = { side: 1, d: obonBeside(1, SEAT_PITCH, EDGE, SEAT_PITCH) }
+    given('座位和座位之間', () => { expect(obonBeside(-1, SEAT_PITCH, EDGE, SEAT_PITCH)).toEqual({ along: -at.d.along, lay: at.d.lay }) })
+    then('整個托盤和伸出來的大盤子都在吧台外面，檯面上的醬料盤、飲料、杯子、筷子一樣都碰不到', () => {
+      expect(at.d.lay + Math.max(OBON_OUT.w, ...KINDS.map((k) => plateLies(k)[0])) / 2).toBeLessThan(EDGE)
     })
-    then('托盤不蓋到這一位與隔壁的墊紙', () => {
-      for (const { c, side, at } of downs) {
-        const lo = at.along - OBON_OUT.w / 2, hi = at.along + OBON_OUT.w / 2, far = at.lay + OBON_OUT.d / 2
-        const mineEnd = side > 0 ? PAPER[1] : PAPER[0], theirs = side > 0 ? c.pitch + PAPER[0] : -c.pitch + PAPER[1]
-        const overPapers = side > 0 ? lo < mineEnd || hi > theirs : hi > mineEnd || lo < theirs
-        if (overPapers) expect(far, `side ${side} pitch ${c.pitch}`).toBeLessThanOrEqual(NEAR - PUT_CLEAR + 1e-9)
-      }
+    and('夾在收盤的人和隔壁客人中間，兩邊都碰不到', () => {
+      expect(at.d.along - OBON_OUT.d / 2).toBeGreaterThanOrEqual(0.22 - 1e-9)
+      expect(at.d.along + OBON_OUT.d / 2).toBeLessThanOrEqual(SEAT_PITCH - 0.2 + 1e-9)
     })
-    and('空檔夠寬就整個在吧台上；現在的十個座位放不下：伸出吧台邊不到它深度的五分之一', () => {
-      for (const { c, at } of downs) {
-        if (c.pitch > 0.9) expect(at.over).toBe(0)
-        expect(at.over).toBeLessThan(OBON_OUT.d / 5)
-        expect(at.lay - OBON_OUT.d / 2).toBeLessThan(c.edge + 0.06)
-      }
+    and('底下的板子托得到托盤的正中間，另一頭還插在檯面裡；收起來就整片在檯面裡', () => {
+      const out = boardAt(EDGE, 1), shut = boardAt(EDGE, 0)
+      expect(out - BOARD.d / 2).toBeLessThan(at.d.lay); expect(out + BOARD.d / 2).toBeGreaterThan(EDGE + 0.02)
+      expect(shut - BOARD.d / 2).toBeGreaterThan(EDGE); expect(BOARD.w).toBeLessThan(OBON_OUT.d)
     })
-    and('最後一位旁邊沒有隔壁：放在墊紙外面', () => {
-      const at = obonDown(1, null, -0.298, PAPER, NEAR)
-      expect(at.along - OBON_OUT.w / 2).toBeGreaterThanOrEqual(PAPER[1])
+    and('隔壁有人坐就放另一邊；最邊邊的座位放在兩個座位中間；另一位的托盤在那裡就換邊', () => {
+      const no = () => false
+      expect(besideWhich(1, no, no, no)).toBe(1)
+      expect(besideWhich(1, no, (s) => s === 1, no)).toBe(-1)
+      expect(besideWhich(1, no, () => true, no)).toBe(1)
+      expect(besideWhich(-1, (s) => s === -1, (s) => s === 1, no)).toBe(1)
+      expect(besideWhich(1, (s) => s === -1, no, (s) => s === 1)).toBe(-1)
     })
   })
   scenario('托盤的模型：外緣尺寸對、每一面都朝外、三角形跟原本的圓托盤一樣多', ({ given, then, and }) => {

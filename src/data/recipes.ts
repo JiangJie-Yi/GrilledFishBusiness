@@ -6,6 +6,7 @@ import type { Lang } from './i18n'
 import type { Dish, MenuItem } from './menu'
 import { KITCHEN_IDS } from './kitchenDishes'
 import { onYenGrid, yen } from './osaka'
+import { specialItem } from './specialFish'
 
 export type Seasoning = 'salt' | 'soy' | 'milk' | 'peanut' | 'miso' | 'wasabi' | 'shichimi' | 'yuzu' | 'lemon'
 /** at the grill: salt and soy, the Taiwanese condensed milk and peanut powder, and what a Japanese yakitori counter
@@ -200,7 +201,7 @@ export function entryEn(d: Dish, e: { parts: readonly Part[] }): { en: string; n
 
 /** the food or bowl a part is cooked from, wherever it's listed */
 export const findItem = (d: Dish, id: string): (MenuItem | Dish['bases'][number]) | undefined =>
-  d.items.find((x) => x.id === id) ?? d.bases.find((b) => b.id === id)
+  d.items.find((x) => x.id === id) ?? d.bases.find((b) => b.id === id) ?? (specialItem(id) as MenuItem | undefined)
 
 /** a good price for something that costs this much to make: about three times over, on the menu's ¥10 grid (item 1738; it was NT$5), ¥50
  * the least */

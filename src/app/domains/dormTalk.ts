@@ -204,6 +204,8 @@ export function useDormTalk(chatCore: ChatCore, hiredNow: { current: Record<stri
       const boss = AT_HOME.h.who.has(OWNER_AT_HOME), near = [...DORM_SAT.keys()].find((id) => id !== OWNER_AT_HOME)
       if (!boss) s.boss = s.bye = false
       else if (near && now > s.roomAt + 300) {
+        // (item 2015: up only for the washing: he's not there to see them)
+        if (HOME_VISIT.errand) s.boss = s.bye = true
         if (!s.boss) { s.boss = true; if (HOME_VISIT.t < 30) { withBoss('comes', near, null); return } }
         if (HOME_VISIT.leave && !s.bye) { s.bye = true; withBoss('goes', near, null); return }
       }
