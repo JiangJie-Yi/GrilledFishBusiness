@@ -145,11 +145,12 @@ export const STOCK_DAYS: ReadonlySet<number> = new Set([1, 3, 5, 6])
 export const stockNight = (day: number, guests: number, first = false) =>
   guests >= STOCK_AT && (first || guests >= MID_AT || STOCK_DAYS.has(dateAt({ day, minute: 0 }).getDay()))
 /**
- * (Item 2029, the owner's 「工讀生多半是打雜(打掃、洗碗、搬貨)」) how many customers a night's worth a part-timer for, in the middle shift, the busiest of it in his hours (on a night with no stock
- * keeper, the early one, in from a quarter to four: what the vans have put down by the front door that afternoon's his to carry in); and a second one, in the place of a third on the floor, who
- * asks for more
+ * (Item 2029, the owner's 「工讀生多半是打雜(打掃、洗碗、搬貨)」) how many customers a night's worth a part-timer for: as many as a third on the floor, in whose place he is, who asks for more; and the
+ * week's two fullest nights (those with someone at the till). In the middle shift, the busiest of it in his hours (on a night with no stock keeper, the early one, in from a quarter to four: what the vans
+ * have put down by the front door that afternoon's his to carry in). Not on an ordinary one: whole nights measured (docs/DETAILS.md), 29 to 39 customers, the kitchen's as many dishes as it can do
+ * with him or without, 82 of them, for his 2,200 NT$ and more. And how many for two of them (a guess: no night so full's been measured)
  */
-export const PART_AT = 30, PARTS_AT = MID_AT
+export const PART_AT = MID_AT, PARTS_AT = 56
 /**
  * The crew a night of so many customers is worth, the ones it can least do without first; `till`: one of the nights with someone at the till. (Item 1975) Two halves of eight hours:
  * the second cook and a server open it, the third cook and the second server close it, the four of them in together from 18:30 till 00:30 (item 2008's hours; 20:30 before them); the stock keeper with
@@ -162,9 +163,9 @@ export const PART_AT = 30, PARTS_AT = MID_AT
 export function crewFor(guests: number, till = false, stock = true, parts = 0): Need[] {
   const out: Need[] = [{ role: 'chef', duty: 'early' }, { role: 'server', duty: 'early' }, { role: 'sous', duty: 'late' }, { role: 'server', duty: 'late' }]
   if (stock && guests >= STOCK_AT) out.push({ role: 'stock', duty: 'early' })
-  const n = Math.min(parts, guests >= PARTS_AT ? 2 : guests >= PART_AT ? 1 : 0)
+  const n = Math.min(parts, guests >= PARTS_AT ? 2 : guests >= PART_AT || till ? 1 : 0)
   for (let i = 0; i < n; i++) out.push({ role: 'part', duty: i || stock ? 'mid' : 'early' })
-  if (guests >= MID_AT && n < 2) out.push({ role: 'server', duty: 'mid' })
+  if (guests >= MID_AT && !n) out.push({ role: 'server', duty: 'mid' })
   if (till) out.push({ role: 'manager', duty: 'all' })
   return out
 }
