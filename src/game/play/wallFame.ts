@@ -80,13 +80,14 @@ export const isUp = (wall: Wall, id: string) => !(id in FAME_BY) || !!wall[id as
 /** what an old shop's books tell of it: the last day it was open, its stars, whether it's been on a trip, and the day of its first full house (undefined: none
  * yet; null: not known when) */
 export type WallBooks = { day: number; stars: number | null; trip: boolean; house?: number | null }
-/** the wall of a shop that was open before any of this was counted: all that would have come by now, each on the day it might have */
+/** the wall of a shop that was open before any of this was counted: all that would have come by now, each on the day it might have. Whoever signs or writes at the shop has been, whatever its
+ * stars are now: their boards have hung there for weeks, and none's taken down for a poor week's reviews; only what's sent in (a magazine's page, a show's sticker) wants its stars */
 export function caughtUp(b: WallBooks): Wall {
   const wall: Wall = {}
   if (b.day < 1) return wall
   const night: Night = { day: b.day, stars: b.stars, quiet: true }
   for (const f of WALL_FAME) {
-    if (f.once === 'house') { if (b.house !== undefined) wall[f.id] = { day: b.house, up: true } } else if (f.once === 'trip') { if (b.trip) wall[f.id] = { day: 1, up: true } } else if (f.from <= b.day && starred(f, night)) wall[f.id] = { day: f.from, up: true }
+    if (f.once === 'house') { if (b.house !== undefined) wall[f.id] = { day: b.house, up: true } } else if (f.once === 'trip') { if (b.trip) wall[f.id] = { day: 1, up: true } } else if (f.from <= b.day && (f.whose !== 'post' || starred(f, night))) wall[f.id] = { day: f.from, up: true }
   }
   return wall
 }

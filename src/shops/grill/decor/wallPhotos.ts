@@ -97,7 +97,7 @@ export const WALL_PIECES: WallPiece[] = [
   // the two photographs off the ledge to beyond its far end, one over the other (the opening's 1.9 cm under the celebrity's), the polaroid
   // beside them, the black card and the wooden board in the column by the door changed round (the board over, 2 cm between); they were the
   // photographs over the shikishi and the round one at 1.66, the column the black card 1.645, the polaroid 1.435, the board 1.24)
-  { id: 'sign-photo0', label: '合照（名人來店）', tip: ['【合照】名人來店', '歌手唱完來吃宵夜，簽在照片上'], back: 1.584, up: 1.233, t: 0.012, tilt: 0, layer: 0, rect: WALL_SIGNS.photos[0], edge: WALL_SIGNS.wood, frame: [6, 5], hold: 'nail' },
+  { id: 'sign-photo0', label: '合照（名人來店）', tip: ['【合照】歌手 Shiro', '唱完來吃宵夜，簽在照片上'], back: 1.584, up: 1.233, t: 0.012, tilt: 0, layer: 0, rect: WALL_SIGNS.photos[0], edge: WALL_SIGNS.wood, frame: [6, 5], hold: 'nail' },
   { id: 'sign-photo1', label: '合照（開店紀念）', tip: ['【合照】開店紀念', '老闆開店那天，在店門口拍的'], back: 1.584, up: 1.402, t: 0.012, tilt: 0, layer: 0, rect: WALL_SIGNS.photos[1], edge: WALL_SIGNS.wood, frame: [6, 5], hold: 'nail' },
   { id: 'sign-card1', label: '簽名色紙（黒川）', tip: ['【色紙】黒川', '專寫烤魚的作家，吃完當場寫的'], back: 1.027, up: 0, t: 0.004, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[0], edge: WALL_SIGNS.gold, lean: true },
   { id: 'sign-card2', label: '圓色紙（さくら）', tip: ['【圓色紙】さくら', '美食家，這裡是她吃的第一百家'], back: 0.792, up: 0, t: 0.005, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[1], edge: WALL_SIGNS.gold, lean: true, round: true },
@@ -111,7 +111,7 @@ export const WALL_PIECES: WallPiece[] = [
   // those the owner placed left where he put them. Item 2036, his 「簽名牆那個整體要符合邏輯，且簽名要正式、好看!」: in one row over the boards and the photographs,
   // their tops in a line (1.73), 7 cm between any two (they hung in a loose one, each a degree or three off true), the mat over the column by the door)
   { id: 'sign-tegata', label: '手形色紙（鯖ノ海）', tip: ['【手形】鯖ノ海', '相撲力士的手，比菜單還大'], back: 1.585, up: 1.623, t: 0.004, tilt: 0, layer: 0, ...visitor('tegata', 'gold'), hold: 'nail' },
-  { id: 'sign-player', label: '簽名色紙（17 號）', tip: ['【色紙】17 號', '投手，贏球那晚來的'], back: 1.335, up: 1.635, t: 0.004, tilt: 0, layer: 0, ...visitor('player', 'gold'), hold: 'tape', tape: 2 },
+  { id: 'sign-player', label: '簽名色紙（17 號）', tip: ['【色紙】Riky（17 號）', '投手，贏球那晚來的'], back: 1.335, up: 1.635, t: 0.004, tilt: 0, layer: 0, ...visitor('player', 'gold'), hold: 'tape', tape: 2 },
   { id: 'sign-sticker', label: '節目貼紙（飢情大探索）', tip: ['【貼紙】飢情大探索', '電視節目播出後，寄來的推薦貼紙'], back: 1.136, up: 1.685, t: 0.0006, tilt: 0, layer: 0, ...visitor('sticker', 'film'), round: true, stuck: true },
   { id: 'sign-gyotaku', label: '魚拓（真鯛）', tip: ['【魚拓】真鯛', '老闆在明石釣的，一尺七寸'], back: 0.872, up: 1.665, t: 0.001, tilt: 0, layer: 0, ...visitor('gyotaku', 'white'), hold: 'pins', curl: 7 },
   { id: 'sign-page', label: '雜誌剪報（巷食）', tip: ['【雜誌】巷食', '雜誌社寄來的，有一頁介紹這間店'], back: 0.585, up: 1.642, t: 0.0012, tilt: 0, layer: 0, ...visitor('page', 'film'), hold: 'pins', gloss: true },
