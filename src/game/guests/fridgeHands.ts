@@ -89,24 +89,25 @@ export function pairBeat(t: number, out: PairBeat = newPairBeat()): PairBeat {
 export const PAIR_Z = { folk: { near: 0.43, far: 0.7 }, owner: { near: 0.49, far: 0.775 } } as const
 
 /** how wide a head is from its middle, its hair with it (a customer's or the staff's; the owner's), how far it's to the leaf's side of their feet as they're
- * at it, and how far on of them (the fridge's measure): the widest of them, more than half an opening's width */
-export const HEAD = { folk: { r: 0.25, side: 0.04 }, owner: { r: 0.31, side: 0.01 }, on: 0.06 } as const
+ * at it, and how far `on` of them (the fridge's measure): the widest of them, more than half an opening's width. (Item 2012: `in`, how much further on as a customer reaches in: a step nearer,
+ * upright, side-on, the way game/staff/shortArm's FETCHING has them do it) */
+export const HEAD = { folk: { r: 0.25, side: 0, in: 0.055 }, owner: { r: 0.31, side: 0.01, in: 0 }, on: 0.06 } as const
 export type Who = 'folk' | 'owner'
 /** where they stand to pull a leaf open: `x` from the front's middle, before the other one, their head out of the way of its swing; `z` out from it, their
  * back clear of whoever's sat at the bar behind them; and stepped over before the opening, between the leaf stood open and the shut one's edge (`in`). (The
  * first go was measured by the belly alone: the head went a hand's breadth through the open leaf as they reached in) */
 // (item 2012: and closer in with the step, `near`, their head just clear of the shut leaf's front: an arm as short as theirs is in there with their shoulder)
-export const STAND = { folk: { x: 0.3, z: 0.41, in: -0.05, near: 0.39 }, owner: { x: 0.28, z: 0.46, in: -0.04, near: 0.45 } } as const
+export const STAND = { folk: { x: 0.3, z: 0.41, in: -0.11, near: 0.41 }, owner: { x: 0.28, z: 0.46, in: -0.04, near: 0.45 } } as const
 /** how much nearer one `size` of a grown-up's in (their head's smaller, their arm shorter) */
 export const nearIn = (who: Who, size = 0.82) => STAND[who].near - Math.max(0, 0.82 - size) * 0.3
 export const standAt = (leaf: Leaf, step = 0, who: Who = 'folk', size = 0.82): [number, number] => {
   const P = STAND[who]
   return [(leaf === 0 ? 1 : -1) * (P.x + (P.in - P.x) * step), P.z + (nearIn(who, size) - P.z) * step]
 }
-/** and their head's middle there */
+/** and their head's middle there (reaching in once they've stepped over) */
 export const headAt = (leaf: Leaf, step = 0, who: Who = 'folk'): [number, number] => {
   const [x, z] = standAt(leaf, step, who)
-  return [x - (leaf === 0 ? 1 : -1) * HEAD[who].side, z - HEAD.on]
+  return [x - (leaf === 0 ? 1 : -1) * HEAD[who].side, z - HEAD.on - HEAD[who].in * Math.max(0, 20 * step - 19)]
 }
 
 /** a leaf as it's hung (blender/drinkfridge.py, fridge.tsx's pivots): its hinge from the middle and out from the front, how wide it is; and in its own frame,
