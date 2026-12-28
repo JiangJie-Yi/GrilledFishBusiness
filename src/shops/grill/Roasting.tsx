@@ -6632,7 +6632,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (item 1360: the shop shut, now and then the owner grills himself a fish to try)
     if (active) {
       selfClock.current += dt
-      if (selfClock.current > 0.3) { trialTick(selfClock.current, space === 'open'); selfClock.current = 0; hoursOn(); if (TRIAL.now ? !TORCH.light : !lightUp()) runSelfGrill(); tellCold() }
+      if (selfClock.current > 0.3) { trialTick(selfClock.current, space === 'open'); selfClock.current = 0; hoursOn()
+        // (item 2028: asked for each time round (lightUp), the torch: with a dish being tried out it wasn't looked at, so once he'd lit the evening's fire he was taken to be at it still, and the fish got ready before then was never put on)
+        if (!lightUp()) runSelfGrill()
+        tellCold()
+      }
     }
     if (ai && active) {
       // (item 1775, the owner's 「好比放說，供完神桌的酒後」: a buff the player brings on told the frame it changes, its card up at once, not at
