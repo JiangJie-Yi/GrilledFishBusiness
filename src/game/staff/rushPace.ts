@@ -19,6 +19,13 @@ const BY_HAND: ReadonlySet<string> = new Set(['pickup', 'set', 'setPut', 'clearT
   'take', 'put', 'takeLow', 'putLow', 'scoopRaw', 'load', 'takeSk', 'washSk', 'putSk', 'stir', 'shape', 'caseUp', 'caseShut', 'riceBowl', 'soupBowl', 'bowlPut', 'grate', 'dishPut', 'prepCut', 'pulpPack', 'pourSake'])
 /** how much quicker than the shop's pace (rushPace) one goes at what they're about */
 export const handsPace = (busy: number, at: string) => (BY_HAND.has(at) ? (1 + (RUSH_HANDS - 1) * clamp(busy)) / rushPace(busy) : 1)
+/** (item 2023) one with something on their hands that won't wait (a dish on the house for one cross with waiting): so much brisker than their pace just now, come to and gone from by degrees over
+ * HASTE_S (s); however much there is on, no more than HASTE_MOST of their own pace: they hurry, they don't run */
+export const HASTE_PACE = 1.25, HASTE_MOST = 1.75, HASTE_S = 0.6
+/** how far into it they are (0..1), `dt` on from `was` */
+export const hasteOf = (was: number, on: boolean, dt: number) => clamp(was + (on ? dt : -dt) / HASTE_S)
+/** their pace for being so far into it; one that's as quick as that already, or at a standstill, as they were */
+export const hastePace = (pace: number, haste: number) => Math.max(pace, Math.min(pace * (1 + (HASTE_PACE - 1) * haste), HASTE_MOST))
 /** (s) into it and out of it by degrees, no one quicker from one step to the next */
 export const BUSY_EASE_S = 1.5
 export const easeBusy = (now: number, to: number, dt: number) => now + (to - now) * (1 - Math.exp(-dt / BUSY_EASE_S))
