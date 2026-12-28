@@ -73,7 +73,7 @@ export const WALL_FAME: readonly Fame[] = [
     say: ['吃遍烤魚店，這裡是第一百家。', '焼き魚めぐり、ここが百軒目です。', 'A hundred grills, and this is the hundredth.'] },
   { id: 'sign-card1', on: 'sign', whose: 'famous', from: 29, stars: 4.2, who: ['uncle', 'grandpa'], wide: ['civilServant', 'salaryman', 'monk', 'taxiDriver'],
     what: ['作家黒川的色紙', '作家・黒川さんの色紙', 'the writer Kurokawa’s signed board'], spot: ['那位是不是作家黒川？專寫烤魚的那位……', 'あの方、作家の黒川さんでは？焼き魚の本の……', 'Isn’t that Kurokawa, who writes about grilled fish?'],
-    say: ['寫烤魚寫了三十年，今晚不用寫，吃就好。', '焼き魚を書いて三十年。今夜は書かずに、食べるだけでいい。', 'Thirty years of writing about fish. Tonight I just ate.'] },
+    say: ['寫烤魚寫了三十年，這張寫得最順。', '焼き魚を書いて三十年。この一枚は、筆がよく走った。', 'Thirty years of writing about fish, and this one came easiest.'] },
   { id: 'sign-photo0', on: 'sign', whose: 'famous', from: 31, how: 'photo', who: ['bandman'],
     what: ['歌手 Shiro 的簽名合照', '歌手・Shiro さんのサイン入り写真', 'a photo with the singer Shiro, signed'], spot: ['是歌手 Shiro！剛剛就在天滿開唱！', '歌手の Shiro だ！さっき天満で歌ってた！', 'He was just on stage in Tenma! He really came!'],
     say: ['唱完就餓了。合照？來，一起。', '歌うと腹が減るんだ。写真？いいよ、撮ろう。', 'Singing’s hungry work. A photo? Sure, everyone in.'] },
