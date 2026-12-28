@@ -75,8 +75,8 @@ feature('飲水機：老闆自己動手裝水', () => {
     and('冷的晚上熱水最好，熱的晚上冰水最好，不冷不熱喝溫的', () => {
       expect(bestTap(COLD_NIGHT)).toBe('hot'); expect(bestTap(HOT_NIGHT)).toBe('cold'); expect(bestTap(22)).toBe('warm')
     })
-    and('一月的台北晚上（高溫 19、低溫 14）是熱水，七月（34、26）是冰水', () => {
-      expect(bestTap(eveningTemp({ hi: 19, lo: 14 }))).toBe('hot'); expect(bestTap(eveningTemp({ hi: 34, lo: 26 }))).toBe('cold')
+    and('一月的大阪晚上（高溫 10、低溫 3）是熱水，八月（34、26）是冰水', () => {
+      expect(bestTap(eveningTemp({ hi: 10, lo: 3 }))).toBe('hot'); expect(bestTap(eveningTemp({ hi: 34, lo: 26 }))).toBe('cold')
     })
   })
 

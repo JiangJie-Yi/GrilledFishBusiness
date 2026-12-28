@@ -415,8 +415,8 @@ function paintPicture(g: G, pic: TvPicture, sky: ForecastSky) {
     grad('#e9a36a', '#7a8fb0', 80)
     g.fillStyle = '#5a5e66'; g.fillRect(0, 80, w, h - 80)
     g.fillStyle = '#e8e4d8'; for (let i = 0; i < 6; i++) g.fillRect(i * 40 + 6, 100, 22, 3)
-    box(g, 40, 40, 110, 46, 5, '#f2c230')
-    box(g, 150, 52, 42, 34, 5, '#f2c230')
+    box(g, 40, 40, 110, 46, 5, '#eef2f2')
+    box(g, 150, 52, 42, 34, 5, '#5fa8c8')
     g.fillStyle = '#3a4a5a'; g.fillRect(158, 58, 26, 12)
     g.fillStyle = '#2f5fa8'; g.fillRect(40, 64, 110, 5)
     for (const x of [62, 128, 172]) { dot(g, x, 88, 9, '#1c1e24'); dot(g, x, 88, 4, '#8a8e96') }
@@ -434,17 +434,25 @@ function paintPicture(g: G, pic: TvPicture, sky: ForecastSky) {
     g.fillStyle = '#8a8e96'; g.fillRect(0, 88, w, 8)
     for (const x of [30, 120, 200]) g.fillRect(x, 96, 10, 30)
     box(g, 10, 54, 204, 32, 8, '#f4f4f0')
-    g.fillStyle = '#2f6fb0'; g.fillRect(10, 76, 204, 5)
+    g.fillStyle = '#c8332c'; g.fillRect(10, 76, 204, 5)
     for (let i = 0; i < 9; i++) box(g, 20 + i * 21, 60, 14, 11, 2, '#3a4a5a')
   } else if (pic === 'temple') {
     grad('#9cc8e8', '#e8f0f4', 80)
-    g.fillStyle = '#c8402c'; g.fillRect(44, 60, 136, 50)
-    g.fillStyle = '#7a2a1e'; for (let i = 0; i < 4; i++) g.fillRect(56 + i * 34, 64, 8, 46)
-    g.fillStyle = '#2f7f5a'
-    g.beginPath(); g.moveTo(20, 62); g.quadraticCurveTo(40, 58, 52, 42); g.lineTo(172, 42); g.quadraticCurveTo(184, 58, 204, 62); g.lineTo(204, 66); g.lineTo(20, 66); g.closePath(); g.fill()
-    g.fillStyle = '#d9a326'; g.fillRect(52, 38, 120, 4)
-    for (const x of [70, 112, 154]) { oval(g, x, 78, 7, 9, '#d8262c'); g.fillStyle = '#d9a326'; g.fillRect(x - 4, 68, 8, 2) }
-    g.fillStyle = '#9a9488'; g.fillRect(0, 110, w, h - 110)
+    for (const [x, r] of [[16, 30], [52, 24], [176, 26], [210, 32]] as const) dot(g, x, 66, r, '#4f8a56')
+    // (the hall behind: its copper roof swept out at the eaves, the crossed finials on its ridge, white walls)
+    g.fillStyle = '#efe6d2'; g.fillRect(74, 66, 76, 40)
+    g.fillStyle = '#6a3a26'; for (const x of [74, 98, 122, 146]) g.fillRect(x, 66, 4, 40)
+    g.fillStyle = '#5f9484'
+    g.beginPath(); g.moveTo(56, 70); g.quadraticCurveTo(78, 62, 90, 42); g.lineTo(134, 42); g.quadraticCurveTo(146, 62, 168, 70); g.closePath(); g.fill()
+    limb(g, 88, 34, 96, 44, 3, '#d9a326'); limb(g, 96, 34, 88, 44, 3, '#d9a326'); limb(g, 128, 34, 136, 44, 3, '#d9a326'); limb(g, 136, 34, 128, 44, 3, '#d9a326')
+    g.fillStyle = '#b4ab98'; g.fillRect(0, 106, w, h - 106)
+    poly(g, [98, 106, 126, 106, 146, h, 78, h], '#d8d0be')
+    // (the gate, and the fair's lanterns either side)
+    poly(g, [52, 50, 58, 50, 56, h - 6, 48, h - 6], '#d8402c'); poly(g, [166, 50, 172, 50, 176, h - 6, 168, h - 6], '#d8402c')
+    g.fillStyle = '#d8402c'; g.fillRect(44, 58, 136, 7)
+    g.beginPath(); g.moveTo(30, 38); g.quadraticCurveTo(112, 50, 194, 38); g.lineTo(191, 49); g.quadraticCurveTo(112, 59, 33, 49); g.closePath(); g.fill()
+    g.strokeStyle = '#2a2430'; g.lineWidth = 3; g.beginPath(); g.moveTo(29, 38); g.quadraticCurveTo(112, 50, 195, 38); g.stroke()
+    for (const x of [12, 30, 194, 212]) { oval(g, x, 86, 7, 9, '#f4f0e6'); g.fillStyle = '#d8262c'; g.fillRect(x - 7, 84, 14, 4); g.fillStyle = '#2a2430'; g.fillRect(x - 4, 76, 8, 2); g.fillRect(x - 4, 94, 8, 2) }
   } else if (pic === 'bento') {
     grad('#d8c8a8', '#b8a888')
     box(g, 32, 12, 160, 102, 8, '#1c1c20')
@@ -507,25 +515,40 @@ function finalCard(g: G, day: number, lang: Lang) {
 }
 
 // ------------------------------------------------------------------------------------------------ the weather
-const TAIWAN: readonly [number, number][] = [
-  [121.53, 25.3], [121.75, 25.15], [121.92, 25.02], [121.85, 24.78], [121.83, 24.58], [121.68, 24.3], [121.6, 24.0], [121.48, 23.6],
-  [121.35, 23.1], [121.15, 22.75], [120.92, 22.35], [120.85, 21.92], [120.72, 21.95], [120.62, 22.3], [120.42, 22.48], [120.27, 22.65],
-  [120.1, 23.0], [120.12, 23.4], [120.2, 23.8], [120.4, 24.15], [120.62, 24.45], [120.85, 24.78], [121.05, 25.05], [121.3, 25.15],
+// (item 2038: the shop's part of the world, Osaka and what's round it (it was Taiwan's map): the coasts by longitude and latitude, the land going on past the map's edges)
+type Coast = readonly (readonly [number, number])[]
+/** from the north coast round by the bay of Ise, the Kii peninsula, Osaka's own bay and on west along the Inland Sea */
+const KINKI: Coast = [
+  [133.6, 35.52], [134.22, 35.54], [134.42, 35.63], [134.76, 35.66], [135.02, 35.69], [135.22, 35.78], [135.29, 35.67], [135.2, 35.55], [135.33, 35.49], [135.44, 35.56],
+  [135.62, 35.52], [135.74, 35.51], [135.9, 35.61], [136.06, 35.66], [135.97, 35.8], [136.0, 36.3], [137.6, 36.3], [137.6, 34.72], [136.98, 34.8], [136.85, 35.05],
+  [136.65, 34.95], [136.53, 34.72], [136.62, 34.59], [136.87, 34.47], [136.9, 34.27], [136.6, 34.24], [136.26, 34.06], [136.1, 33.88], [135.98, 33.7], [135.94, 33.57],
+  [135.76, 33.44], [135.5, 33.54], [135.34, 33.68], [135.36, 33.77], [135.08, 33.89], [135.17, 34.03], [135.13, 34.2], [135.06, 34.28], [135.14, 34.32], [135.32, 34.44],
+  [135.45, 34.58], [135.42, 34.68], [135.2, 34.68], [135.02, 34.64], [134.82, 34.72], [134.62, 34.77], [134.38, 34.73], [134.0, 34.6], [133.6, 34.5],
 ]
-const RIDGE: readonly [number, number][] = [[121.45, 24.85], [121.25, 24.3], [121.05, 23.6], [120.9, 23.0], [120.8, 22.4]]
-const mapX = (lon: number) => 56 + (lon - 119.95) * 58, mapY = (lat: number) => 54 + (25.35 - lat) * 58 * 1.1
-const TAIPEI = { x: mapX(121.52), y: mapY(25.04) }
+const AWAJI: Coast = [[135.02, 34.6], [134.95, 34.5], [134.91, 34.35], [134.95, 34.27], [134.82, 34.19], [134.66, 34.24], [134.74, 34.35], [134.84, 34.46], [134.94, 34.57]]
+const SHIKOKU: Coast = [[133.6, 34.24], [134.0, 34.36], [134.3, 34.3], [134.5, 34.23], [134.64, 34.23], [134.6, 34.07], [134.75, 33.83], [134.52, 33.7], [134.3, 33.53], [134.18, 33.26], [133.6, 33.5]]
+const BIWA: Coast = [[136.12, 35.5], [136.25, 35.39], [136.22, 35.28], [136.07, 35.18], [135.95, 35.08], [135.89, 35.0], [135.92, 35.13], [136.02, 35.26], [136.04, 35.39]]
+/** the hills: the Kii mountains', and those between the two seas */
+const RIDGES: readonly Coast[] = [[[136.05, 34.42], [135.92, 34.15], [135.72, 33.88]], [[134.0, 35.28], [134.6, 35.22], [135.15, 35.24], [135.55, 35.32]]]
+const mapX = (lon: number) => 12 + (lon - 134.2) * 68, mapY = (lat: number) => 46 + (35.9 - lat) * 83
+const OSAKA = { x: mapX(135.5), y: mapY(34.69) }
 function paintWeather(g: G) {
   const sky = g.createLinearGradient(0, 0, 0, H)
   sky.addColorStop(0, '#1c5aa0'); sky.addColorStop(1, '#0d2f5e')
   g.fillStyle = sky; g.fillRect(0, 0, W, H)
   g.fillStyle = '#0a2244'; g.fillRect(0, 0, W, 40)
   g.fillStyle = '#f2c230'; g.fillRect(0, 40, W, 2)
-  const outline = (dx: number, dy: number) => { g.beginPath(); TAIWAN.forEach(([lon, lat], i) => (i ? g.lineTo(mapX(lon) + dx, mapY(lat) + dy) : g.moveTo(mapX(lon) + dx, mapY(lat) + dy))); g.closePath() }
-  outline(3, 4); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fill()
-  outline(0, 0); g.fillStyle = '#d6ead0'; g.fill(); g.strokeStyle = '#ffffff'; g.lineWidth = 1.5; g.stroke()
-  g.strokeStyle = 'rgba(80,130,80,0.45)'; g.lineWidth = 7; g.lineCap = 'round'; g.lineJoin = 'round'
-  g.beginPath(); RIDGE.forEach(([lon, lat], i) => (i ? g.lineTo(mapX(lon), mapY(lat)) : g.moveTo(mapX(lon), mapY(lat)))); g.stroke()
+  const line = (of: Coast, dx = 0, dy = 0) => of.forEach(([lon, lat], i) => (i ? g.lineTo(mapX(lon) + dx, mapY(lat) + dy) : g.moveTo(mapX(lon) + dx, mapY(lat) + dy)))
+  const outline = (of: Coast, dx: number, dy: number) => { g.beginPath(); line(of, dx, dy); g.closePath() }
+  // (kept to its side of the picture, the words' panel by it)
+  g.save(); g.beginPath(); g.rect(0, 42, 200, H - 42); g.clip()
+  g.lineCap = 'round'; g.lineJoin = 'round'
+  for (const land of [KINKI, SHIKOKU, AWAJI]) { outline(land, 3, 4); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fill() }
+  for (const land of [KINKI, SHIKOKU, AWAJI]) { outline(land, 0, 0); g.fillStyle = '#d6ead0'; g.fill(); g.strokeStyle = '#ffffff'; g.lineWidth = 1.5; g.stroke() }
+  g.strokeStyle = 'rgba(80,130,80,0.45)'; g.lineWidth = 9
+  for (const hills of RIDGES) { g.beginPath(); line(hills); g.stroke() }
+  outline(BIWA, 0, 0); g.fillStyle = '#3f83bf'; g.fill(); g.strokeStyle = '#ffffff'; g.lineWidth = 1; g.stroke()
+  g.restore()
   g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(206, 52, 296, 224)
 }
 function sun(g: G, x: number, y: number, r: number, f: number) {
@@ -581,13 +604,13 @@ function drawWeather(g: G, day: number, minute: number, t: number, lang: Lang) {
   const fr = Math.floor(t * 4)
   g.drawImage(painted('weather', paintWeather), 0, 0, W, H)
   say(g, w.title, 18, 21, { lang, px: 19, max: 180 })
-  // (Taipei on the map: its dot, a ring going out from it; the day's sky over it)
+  // (Osaka on the map: its dot, a ring going out from it; the day's sky over the bay by it)
   const ring = 4 + (fr % 4) * 3
   g.strokeStyle = `rgba(255,255,255,${(0.8 - (fr % 4) * 0.2).toFixed(2)})`; g.lineWidth = 1.5
-  g.beginPath(); g.arc(TAIPEI.x, TAIPEI.y, ring, 0, Math.PI * 2); g.stroke()
-  dot(g, TAIPEI.x, TAIPEI.y, 3.5, '#e8473f')
-  skyIcon(g, f.sky, TAIPEI.x - 34, TAIPEI.y + 4, 16, fr)
-  say(g, w.city, TAIPEI.x + 10, TAIPEI.y - 4, { lang, px: 13, max: 48, edge: 'rgba(8,24,52,0.9)' })
+  g.beginPath(); g.arc(OSAKA.x, OSAKA.y, ring, 0, Math.PI * 2); g.stroke()
+  dot(g, OSAKA.x, OSAKA.y, 3.5, '#e8473f')
+  skyIcon(g, f.sky, OSAKA.x - 34, OSAKA.y + 12, 16, fr)
+  say(g, w.city, OSAKA.x + 10, OSAKA.y - 4, { lang, px: 13, max: 48, edge: 'rgba(8,24,52,0.9)' })
   // (the panel: the day, the city, the sky's picture big, the temperatures, the sky in words, the rain's chance, when a shower comes)
   say(g, `${w.when}  ${w.date}`, 218, 70, { lang, px: 24, max: 276 })
   say(g, w.city, 218, 102, { lang, px: 22, max: 120, color: '#ffe08a' })
