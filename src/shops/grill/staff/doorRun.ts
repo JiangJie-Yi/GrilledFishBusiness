@@ -13,7 +13,7 @@ import { DOORS, doorFor, edgeAlong, gripsOf, handFor, handOn, leafHeld, leafLet,
 import { hookStep } from '@/scene/kit/sceneHook'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { motionOf } from '@/scene/people/crewMotionStore'
-import { pinHand, type Pin } from '@/scene/people/pinnedHand'
+import { pinAgain, type Pin } from '@/scene/people/pinnedHand'
 import { heard } from '@/scene/interact/sfx'
 import { slideDoorSound } from '@/shops/grill/sounds/restroomSound'
 
@@ -453,7 +453,7 @@ export function doorHands(o: THREE.Object3D, w: DoorWalk | null | undefined, pin
     ud.pin = w.pin = pin
     const right = w.side > 0, hand = o.getObjectByName(right ? 'handL' : 'handR') ?? o.getObjectByName(right ? 'BossHandL' : 'BossHandR')
     pin.palm = middleOf && hand ? palmOf(o, hand, middleOf) : null
-    pinHand(hand, pin)
+    pinAgain(hand, pin)
   } else if (ud.pin === pin) ud.pin = undefined
   return true
 }

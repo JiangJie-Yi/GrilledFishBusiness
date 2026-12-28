@@ -1,3 +1,5 @@
+import { JUMPS } from '@/game/staff/shortArm'
+
 /**
  * (item 2034, the owner's 「門口名人簽名是漸進式獲得」) One of them hung by the owner once the shop's shut: stood before the wall he lifts it over his head in both hands, gets down for a jump, is off
  * the floor with it and has it on the wall at the top of that (his arms are short: item 2012's 「看要不要拉長身子or跳躍來拿」), lands, and has a look at it as it sways on its nail. How
@@ -11,8 +13,8 @@ const airOf = (hop: number) => (hop > 0 ? 0.3 + 0.34 * hop : 0.36)
 /** when it's on the wall (s in): the top of the jump, or, stood on his toes, as it gets there */
 export const hungAt = (hop: number) => HANG.raise + HANG.crouch + airOf(hop) / 2
 export const hangOver = (hop: number) => HANG.raise + HANG.crouch + airOf(hop) + HANG.look
-/** the highest any of them jumps for one, as high as anybody in the shop does for a thing (../staff/shortArm's REACHING); what's over that yet it's tossed up the last of the way, onto its nail */
-export const HOP_MOST = 0.6
+/** the highest any of them jumps for one, as high as anybody in the shop does for a thing (../staff/shortArm's REACHING); what's over that yet it's tossed up the last of the way, onto its nail (item 2040, the owner's 「跳躍的部份先取消」: all of it, for now) */
+export const HOP_MOST = 0.6 * JUMPS
 /** a jump as high as it takes for hands `reach` up him to be `to` up; next to nothing: he has it on his toes */
 export const hopFor = (to: number, reach: number) => (to - reach < 0.03 ? 0 : Math.min(HOP_MOST, to - reach))
 /** `up`: from before his chest to over his head (0..1); `on`: from there to the wall; `air`: how high he's off the floor; `down`: how far down on his heels (0..1); `look`: his

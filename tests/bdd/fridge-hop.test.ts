@@ -1,27 +1,20 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { DIP_S, HOP_MOST, hopAt, hopFor, LAND_S, newHop, upS } from '@/game/guests/fridgeHop'
+import { JUMPS } from '@/game/staff/shortArm'
 import { FRIDGE_T, fridgeBeat, fridgeStay, hopLate, hopTop, nearIn } from '@/game/guests/fridgeHands'
 
+// (第 2040 項，店主：「跳躍的部份先取消」：誰都不跳，上面兩層的瓶子從架上落進舉高的手裡；跳的規則還留著，JUMPS 打開就有)
 // (item 1991, the owner's 「然後我有看到客人或老闆拿飲料那段，如果太高，跳起來拿就對了!」)
 // the drinks' heights and how far in they are (the fridge's measure), over a body's own size
 // (第 2012 項：手臂短短的，開了門往前站一步、側身伸手；小孩頭小，可以站更近)
 const at = (shelf: number, size: number): [number, number, boolean] => [(shelf + 0.09) / size, (nearIn('folk', size) + 0.215 - 0.03 * size) / size, size < 0.7]
 const SHELVES = [0.27, 0.636, 0.918, 1.192], GROWN = 0.82, CHILD = 0.6
-feature('太高的飲料跳起來拿（第 1991 項）', () => {
-  scenario('大人拿下面兩層不用跳，上面兩層才跳', ({ then, and }) => {
-    then('下面兩層側身伸手、踮腳就拿得到', () => { for (const y of SHELVES.slice(0, 2)) expect(hopFor(...at(y, GROWN)), `shelf ${y}`).toBe(0) })
-    and('上面兩層要跳，越高跳越高，跳不到自己的身高', () => { const a = hopFor(...at(SHELVES[2], GROWN)), h = hopFor(...at(SHELVES[3], GROWN)); expect(a).toBeGreaterThan(0.2); expect(h).toBeGreaterThan(a); expect(h).toBeLessThan(0.8) })
+feature('太高的飲料：踮腳舉手，瓶子落進手裡，不跳（第 1991、2040 項）', () => {
+  scenario('不管哪一層，大人小孩都不跳（第 2040 項）', ({ then }) => {
+    then('四層都一樣', () => { expect(JUMPS).toBe(0); for (const size of [GROWN, CHILD]) for (const y of SHELVES) { expect(hopFor(...at(y, size)), `${size} ${y}`).toBe(0); expect(hopFor(...at(y, size))).toBeLessThanOrEqual(HOP_MOST) } })
   })
-  scenario('小孩矮，第二層就要跳，再高也有限度', ({ then, and }) => {
-    then('最下層不用跳', () => { expect(hopFor(...at(SHELVES[0], CHILD))).toBe(0) })
-    and('越高跳越高，但不會飛起來', () => {
-      const hs = SHELVES.map((y) => hopFor(...at(y, CHILD)))
-      expect(hs[1]).toBeGreaterThan(0)
-      for (let i = 1; i < hs.length; i++) { expect(hs[i]).toBeGreaterThanOrEqual(hs[i - 1]); expect(hs[i]).toBeLessThanOrEqual(HOP_MOST) }
-    })
-  })
-  scenario('先蹲、再跳、到最高點才拿到、落地再蹲一下', ({ given, when, then, and }) => {
+  scenario('（跳打開的時候）先蹲、再跳、到最高點才拿到、落地再蹲一下', ({ given, when, then, and }) => {
     let up = 0, seen: { t: number; y: number; dip: number; has: boolean }[] = []
     given('跳八十公分高', () => { up = upS(0.8); expect(up).toBeGreaterThan(0.25); expect(up).toBeLessThan(0.45) })
     when('從走到櫃子前看到放開門', () => {

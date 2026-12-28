@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { aimSleeve, capShare, elbowOf, newAim, newElbow, SLEEVE, type BodyRound } from '@/game/staff/armReach'
-import { SLEEVE_MOST } from '@/game/staff/shortArm'
+import { SHORT_ARM } from '@/game/staff/shortArm'
 import { SHORT_DEV } from './bodyReach'
 
 /*
@@ -32,7 +32,7 @@ type ArmState = { hand: THREE.Object3D | null; t: number; w: [number, number, nu
  * it (CUFF_IN over the wrist, short of it: the mitten's round fills it), and a little slimmer: the same few faces, longer
  * (item 1951: `inn` over CUFF_IN for one turned so its round doesn't: a hand round a phone, PHONE_CUFF, a hairline of daylight between the two)
  */
-const CUFF_IN = -0.045, SLIM = 0.75
+const CUFF_IN = -0.045
 export const PHONE_CUFF = -0.027
 export const CUFF_PART = (arm: string) => `${arm}Cuff`
 /** (item 1953: `elbow`, bent there: that much of its way off the straight line, out to its side (`out`) and up, armReach's elbowOf; left out, straight. The sleeve's own two
@@ -96,7 +96,7 @@ function solveArm(o: ArmBone) {
     // (item 1851: straight out to the wrist, its cuff on it)
     // (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」: as far as a short arm goes and no further, whatever it's out at: the hand's a mitten off its end then)
     const gone = Math.hypot(W_AT.x - tx, W_AT.y - ty, W_AT.z - tz), whole = gone + ((hand.userData.armIn as number | undefined) ?? CUFF_IN)
-    const to = import.meta.env?.DEV && SHORT_DEV.off ? whole : Math.min(whole, SLEEVE_ARM.len * SLEEVE_MOST)
+    const to = import.meta.env?.DEV && SHORT_DEV.off ? whole : Math.min(whole, SLEEVE_ARM.len * SHORT_ARM.sleeve)
     if (gone > 1e-4) {
       A.set((W_AT.x - tx) / gone, (W_AT.y - ty) / gone, (W_AT.z - tz) / gone)
       if (bend > 1e-3 && to > SLEEVE_ARM.len) {
@@ -119,7 +119,8 @@ function solveArm(o: ArmBone) {
   const left = o.quaternion.angleTo(Q)
   if (left < 1e-4) o.quaternion.copy(Q); else o.quaternion.slerp(Q, k)
   st.still = left < 1e-4
-  const slim = Math.max(SLIM, 1 - 0.35 * (long - 1))
+  // (item 2040, the owner's 「手臂還是會伸長」: it's hardly longer than it hangs now, and as plump: drawn out thin it was a plank across the counter)
+  const slim = 1 - 0.12 * (long - 1)
   o.scale.set(slim, long, slim)
   // (its cuff put at its end whole: none of its length drawn out)
   // (item 1953: bent, its end at the wrist the way the forearm goes, whichever way the upper arm's turned and however long)

@@ -24,3 +24,13 @@ export function pinHand(hand: THREE.Object3D | null | undefined, p: Pin) {
   // (whoever's figure it is has their arms back as they were first thing in each frame)
   if (p.arm) reachArm(hand, Math.max((hand.userData.armOut as number | undefined) ?? 0, p.k))
 }
+/** (item 2040) how far each hand's been brought back to its arm's length this frame, in its own parent's frame (./bodyReach). Kept here, not in its userData: a figure copied has that gone through
+ * JSON, and a vector in it came out as plain numbers */
+export const BROUGHT = new WeakMap<THREE.Object3D, THREE.Vector3>()
+/** (item 2040, the owner's 「手臂還是會伸長」) and by whoever moves the thing, after the figure's had it no further off than its arm goes (./bodyReach): as far short of it as that had it. Put right on a
+ * door's pull once more, as they went by it the mitten was up to 0.75 of them from the shoulder its sleeve ends short of */
+export function pinAgain(hand: THREE.Object3D | null | undefined, p: Pin) {
+  pinHand(hand, p)
+  const by = hand ? BROUGHT.get(hand) : undefined
+  if (hand?.parent && by && p.k > 0) hand.position.addScaledVector(by, Math.min(1, p.k))
+}

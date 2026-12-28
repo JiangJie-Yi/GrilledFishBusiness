@@ -255,7 +255,7 @@ feature('二樓的陽台與曬衣服（第 2015 項）', () => {
       })
     })
     then('最遠四十五公分（身高九十七），跟伸手到檯面差不多', (w) => { for (const r of w.rows) if (r.pose !== 'drop') expect(r.most, `${r.pose} ${r.piece}`).toBeLessThan(0.455) })
-    and('掛與收都離地，吹風時最多踮一下腳', (w) => { for (const r of w.rows) if (r.pose === 'air' || r.pose === 'bringIn') expect(r.up).toBeGreaterThan(0.2); else expect(r.up).toBeLessThan(0.05) })
+    and('沒有人跳起來，最多踮一下腳（第 2040 項）', (w) => { for (const r of w.rows) expect(r.up).toBeLessThan(0.056) })
     and('最高點那一刻，手上那件正好在竿子上', () => {
       const o = newPose()
       for (const piece of [0, 6]) { homePose({ ...IN, pose: 'air', piece, t: AIR.at - 1e-4 }, o); expect(o.q.y + o.a.up * 0.97).toBeCloseTo(POLE.y, 2); expect(o.q.z).toBeCloseTo(piece ? POLE.towel : POLE.hanger, 2) }

@@ -79,13 +79,13 @@ feature('貓的動作（翻肚、被摸、走路）', () => {
       const at = new THREE.Group(), hand = new THREE.Group()
       hand.name = 'handR'; at.add(hand)
       const [, arm] = addSleeves(at, [], { name: (s) => `arm${s}`, hand: (s) => `hand${s}` })
-      hand.position.set(-0.05, -0.05, 0.3)
+      hand.position.set(0, 0.05, 0.16)
       Object.assign(w, { at, hand, arm })
       const a = armOf(1)
       w.wrist = new THREE.Vector3().fromArray(a.W).add(hand.position)
       w.gap = () => { at.updateMatrixWorld(true); return arm.localToWorld(new THREE.Vector3(0, -SLEEVE_ARM.len, 0)).distanceTo(w.wrist) }
     })
-    when('平常：袖口離手一大截', (w) => { expect(w.gap()).toBeGreaterThan(0.25) })
+    when('平常：袖口離手一大截', (w) => { expect(w.gap()).toBeGreaterThan(0.14) })
     then('摸貓時：袖口就在手腕邊', (w) => { reachArm(w.hand, 1); expect(w.gap()).toBeLessThan(0.07) })
     and('伸長的是袖身，袖口那一圈照原樣放在末端，不會被拉成尖角', (w) => {
       reachArm(w.hand, 1); w.gap()

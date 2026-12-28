@@ -1,3 +1,4 @@
+import { offShelf } from '@/game/guests/fridgeHands'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BACK_Z, FACE_Z, FLING_S, fridgeBeat, FRIDGE_T, fridgeStay, gripAt, HANDLE, HEAD, headAt, HINGE_X, HINGE_Z, inLeafsWay, LEAF_BY_HAND, LEAF_LET, LEAF_S, LEAF_W, LEAF_WAIT_S, leafFlung, leafHold, leafOf, leafSwung, newLeafHold,
@@ -105,5 +106,14 @@ feature('自己從飲料櫃拿飲料：用手拉開門（第 1931 項）', () =>
       }
       const [x, z] = gripAt(1); expect(x).toBeLessThan(LEAF_W - 0.1); expect(BACK_Z - z).toBeCloseTo(0.03, 6)
     })
+  })
+  scenario('太高的飲料：瓶子先滑出架子，再掉進手裡，越掉越快；手邊的緊跟著手出來（第 2040 項）', ({ given, when, then, and, but }) => {
+    const w = { high: [] as { out: number; down: number }[], near: [] as { out: number; down: number }[] }
+    given('一瓶離手半個身高、一瓶只差一點點', () => {})
+    when('手從櫃子裡收回來', () => { for (let k = 0; k <= 50; k++) { w.high.push({ ...offShelf(0.5, 1 - k / 50, { out: 0, down: 0 }) }); w.near.push({ ...offShelf(0.1, 1 - k / 50, { out: 0, down: 0 }) }) } })
+    then('一開始都還在架上，最後都在手裡', () => { for (const l of [w.high, w.near]) { expect(l[0].out).toBeCloseTo(1); expect(l[0].down).toBeCloseTo(1); expect(l[50].out).toBeCloseTo(0); expect(l[50].down).toBeCloseTo(0) } })
+    and('高的那瓶出了架子才往下掉', () => { const k = w.high.findIndex((x) => x.out < 0.05); expect(w.high[k].down).toBeGreaterThan(0.8) })
+    and('越掉越快，沒有往上彈', () => { const v = w.high.slice(6, 36).map((x, i, a) => (i ? a[i - 1].down - x.down : 0)); for (let i = 2; i < v.length; i++) expect(v[i]).toBeGreaterThanOrEqual(v[i - 1] - 1e-9) })
+    but('手邊的那瓶，手才動兩成就在手裡了', () => { expect(w.near[10].out).toBeCloseTo(0); expect(w.near[10].down).toBeCloseTo(0) })
   })
 })

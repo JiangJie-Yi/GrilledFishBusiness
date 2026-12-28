@@ -19,8 +19,10 @@ export const newDabs = <T, K>(): Dabs<T, K> => ({ line: [], now: null, t: 0, s: 
 /** (s) how long he's at one, by how it's put on: with little on the fire, with all he can do on it (`busy` 0..1, fireActs' busyOf). (Item 2025, the owner's 「老闆的
  * 烤法與灑鹽、塗醬料方法。感覺變得很優雅」, after a robata's cook: with the time for it the salt's rubbed off slowly from high over it, falling like snow, and the
  * brush goes its whole length in one stroke, twice. It was 0.9 s of either: three flicks at it, four strokes to and fro. With a lot on he's quicker about it, never so quick
- * that it's a twitch again) */
-const DAB_S: Record<DabHow, readonly [number, number]> = { pinch: [2.3, 1.3], brush: [1.9, 1.2], spoon: [1.1, 0.8] }
+ * that it's a twitch again. Item 1965: and nearly as quick as he used to be with others waiting for his hand (paceBy): an ordinary night's orders had gone cold behind it, some 3,000 of the takings) */
+const DAB_S: Record<DabHow, readonly [number, number]> = { pinch: [2.3, 0.85], brush: [1.9, 0.8], spoon: [1.1, 0.6] }
+/** (item 1965) how pressed he goes at one: by what's on his fire (`busy`), or by how many more wait for his hand as he begins it (`waiting`): none, and he takes all the time he likes over it; two of them, as quick as he can */
+export const paceBy = (busy: number, waiting: number) => Math.max(busy, Math.min(1, Math.max(0, waiting) / 2))
 export const dabS = (busy: number, how: DabHow) => DAB_S[how][0] + (DAB_S[how][1] - DAB_S[how][0]) * busy
 
 /** (item 2025, the owner's 「老闆的烤法與灑鹽…感覺變得很優雅」, off the robata's cook in his video: one handful, thrown from high over a whole row of fish) what's waiting for salt as he takes a
@@ -36,7 +38,7 @@ export const saltHolds = (s: { pressed: number; here: number; coming: boolean; w
 export const ROUND = { reach: 0.4, dip: 0.55, over: 0.46, back: 0.38 } as const
 export type DabLeg = keyof typeof ROUND | 'on'
 export type DabRound = Record<keyof typeof ROUND, number>
-export const BRISK = 0.5, ROW = 3
+export const BRISK = 0.65, ROW = 3
 export function roundOf(busy: number, out: DabRound = { ...ROUND }): DabRound {
   for (const k in ROUND) out[k as keyof typeof ROUND] = ROUND[k as keyof typeof ROUND] * (1 - BRISK * busy)
   return out

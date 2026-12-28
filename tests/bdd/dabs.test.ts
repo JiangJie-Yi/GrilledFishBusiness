@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { askDab, dabOn, dabS, dabWaits, inAir, legOf, letUp, mostFirst, newDabs, ROUND, roundOf, ROW, saltHolds, stepDabs, THROW, type DabAt, type DabHow, type Dabs } from '@/game/staff/dabs'
+import { askDab, dabOn, dabS, dabWaits, inAir, legOf, letUp, mostFirst, newDabs, ROUND, paceBy, roundOf, ROW, saltHolds, stepDabs, THROW, type DabAt, type DabHow, type Dabs } from '@/game/staff/dabs'
 
 type Lot = { on: string; kinds: string; share: number; first: boolean; byHand: boolean; at: number }
 /** a night's seasoning, a frame at a time: `free` his hands, `at` where each thing is; what landed, when */
@@ -98,7 +98,8 @@ feature('用手把料放上去：撒鹽、刷醬、撒粉', () => {
     when('一次店裡很閒，一次火上站滿', () => { for (const how of ['pinch', 'brush'] as const) { w.calm[how] = all(0, how); w.rush[how] = all(1, how) } })
     then('閒的時候，鹽在手上搓兩秒以上，一筆醬從頭到尾超過半秒', () => { expect(dabS(0, 'pinch')).toBeGreaterThan(2); expect(dabS(0, 'brush') * 0.34).toBeGreaterThan(0.5) })
     and('沾醬會在罐口停一下，把多的刮掉', () => { expect(ROUND.dip).toBeGreaterThan(ROUND.reach) })
-    but('忙的時候整套兩秒多一點，不拖慢出菜；撒的那一下仍然超過一秒', () => { expect(w.rush.pinch).toBeLessThan(2.4); expect(w.rush.brush).toBeLessThan(2.4); expect(dabS(1, 'pinch')).toBeGreaterThan(1); expect(dabS(1, 'brush')).toBeGreaterThan(1) })
+    but('忙的時候整套一秒半，不拖慢出菜；撒的那一下仍然超過大半秒，看得出來', () => { expect(w.rush.pinch).toBeLessThan(1.6); expect(w.rush.brush).toBeLessThan(1.6); expect(dabS(1, 'pinch')).toBeGreaterThan(0.75); expect(dabS(1, 'brush')).toBeGreaterThan(0.75) })
+    and('後面還有兩串在等他的手，就用忙的速度；沒人等，火上又不多，就慢慢來', () => { expect(paceBy(0.1, 0)).toBe(0.1); expect(paceBy(0, 1)).toBe(0.5); expect(paceBy(0, 2)).toBe(1); expect(paceBy(0.7, 1)).toBe(0.7); expect(paceBy(0, -1)).toBe(0) })
   })
   scenario('好幾條都在等鹽：抓一把，從高處一次撒過一整排（第 2025 項）', ({ given, when, then, and, but }) => {
     const d: Dabs<string, string> = newDabs(), lots: { on: string; share: number }[] = [], w = { gone: '', free: true, s: 0 }

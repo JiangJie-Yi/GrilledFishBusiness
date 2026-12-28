@@ -1,4 +1,4 @@
-import { CHILD_FETCHING, FETCHING, newReach, reachFor, UPRIGHT } from '@/game/staff/shortArm'
+import { CHILD_FETCHING, FETCHING, JUMPS, newReach, reachFor, UPRIGHT } from '@/game/staff/shortArm'
 
 // (item 1991, the owner's 「如果太高，跳起來拿就對了!」) A drink on a shelf over one's reach: jumped for, down into the knees first, up, the hand on it at the
 // top of the jump, down with it and a squash as they land. A customer after a can of beer off the top shelf had stood there with an arm drawn out to twice its length;
@@ -12,6 +12,8 @@ export const HOP_MOST = 1.4
 /** how high to jump for a drink `y` up and `z` out before their middle (0: had from the floor, sideways in to it and drawn out tall on their toes). (Item 2012: on an arm as short as
  * everybody's (game/staff/shortArm): it had been 0.78 of their height long up there; as high as it takes for the body that goes after the hand to have it) */
 export function hopFor(y: number, z: number, child = false): number {
+  // (item 2040, the owner's 「跳躍的部份先取消」)
+  if (!JUMPS) return 0
   const room = child ? CHILD_FETCHING : FETCHING
   DRINK[0].z = z
   const left = (up: number) => { DRINK[0].y = y - up; return reachFor(SHOULDER, DRINK, UPRIGHT, 1, room, AT) }

@@ -47,6 +47,7 @@ import { VAN_WAY } from './vanWay'
 import { SPEED } from './walking'
 import { YARD_PLACE } from './yardPlace'
 import { atStacks } from './doorBoxes'
+import { TALLER } from '@/game/staff/shortArm'
 
 /** open, not till the first moments are over; how often he looks whether he can set out (ms) */
 const OPEN_SETTLE_MS = 9000, TRY_MS = 500
@@ -59,16 +60,16 @@ const KEY_FAR = 0.68, KEY_SHORT = 0.08, LADEN = 0.95
 /** from under his arm round to before him as he comes away from the scooter with it (s) */
 const ROUND_S = 0.55
 /** how far his body goes after his hands of itself as he's at his scooter (guestbar/ownerWalker's, his arms no longer than they are): rideMoves has him jump and stretch for things already */
-const AT_SCOOTER = { top: 0, lean: 0.1, tall: 0.12, squat: 0.03, toes: 0.05, hop: 0, turn: 0.12, step: 0.1, own: 0.1 } as const
+const AT_SCOOTER = { top: 0, lean: 0.1, tall: TALLER, squat: 0.03, toes: 0.05, hop: 0, turn: 0.12, step: 0.1, own: 0.1 } as const
 /** and up at the key's ring over the till, its marble as high as his chest, stood along it: on his toes, that shoulder first, drawn out no longer than anyone is (item 2012's); and what that's short of
  * he springs up for (off the floor from .. to, so high; with the fish in his arms: down first, his hand at the ring at the top of it). With the fish in his arms, brought round before him, tipped in, put
  * down: hardly at all, it's his arms that go with it */
-const AT_RING = { top: 0, lean: 0.24, tall: 0.15, squat: 0, toes: 0.08, hop: 0, turn: 0.6, step: 0.12 } as const
+const AT_RING = { top: 0, lean: 0.24, tall: TALLER, squat: 0, toes: 0.08, hop: 0, turn: 0.6, step: 0.12 } as const
 const SPRING = { from: 0.34, to: 0.62, high: 0.08, laden: 0.065 } as const
 /** the key's reached for so far past it and over it (an arm at full stretch is brought back to its own length: his mitt's on it then); the way his hand goes there: up before him, clear of his cheek, and down over
  * the marble's edge (so far short of that, on before him, and over it) */
 const KEY_PAST = 0.03, KEY_OVER = 0.03, KEY_BY = { short: 0.28, on: 0.18, up: 0.28 } as const
-const WITH_BOX = { top: 0, lean: 0.08, tall: 0.05, squat: 0.05, toes: 0.02, hop: 0, turn: 0.2, step: 0.03, own: 0.1 } as const
+const WITH_BOX = { top: 0, lean: 0.08, tall: TALLER, squat: 0.05, toes: 0.02, hop: 0, turn: 0.2, step: 0.03, own: 0.1 } as const
 /** the door's steps, where they have him (lanternRound's) */
 const STEPS = { from: -1.08, over: 0.18 }
 /** the engine heard from down the road as he comes, and after he's gone (s; the floor's units a second) */

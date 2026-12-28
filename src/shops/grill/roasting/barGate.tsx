@@ -13,7 +13,7 @@ import { ARM, DRAW, HANDS_ON, NEARING, OFF_IT, SHOVE, comesUp, drawsOpen, goesOp
 import { openFor } from '@/game/staff/firstGate'
 import type { Said } from '@/game/staff/crewActs'
 import { motionOf } from '@/scene/people/crewMotionStore'
-import { pinHand, type Pin } from '@/scene/people/pinnedHand'
+import { pinAgain, type Pin } from '@/scene/people/pinnedHand'
 import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 import { drawnCentre } from '@/shops/grill/staff/Boss'
 import { BAR_TOP } from './barPlaces'
@@ -314,7 +314,7 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
         S.pin.k = reach
         u.pin = S.pin
         // (the leaf's gone on since their own figure had it there, if that came before this in the frame)
-        pinHand(S.node, S.pin)
+        pinAgain(S.node, S.pin)
       } else { S.pin.k = 0; if (u.pin === S.pin) u.pin = undefined }
       const t = draws ? dr.t / DRAW.off : toward ? 1 : S.at.t
       if (t > 0 && t < 1) {

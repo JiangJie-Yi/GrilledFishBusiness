@@ -355,29 +355,27 @@ function towels(t: number) {
   O.face = rub > 0.4 ? 'happy' : null
 }
 /** (item 2015, the owner's 「且要曬衣服，二樓得有個陽台吧!」; item 2012, his 「手臂短短的是本遊戲的風格取向，如果遇到東西太高或太遠，看要不要拉長身子or跳躍來拿」) the balcony's pole before one stood under it
- * (blender/dorm.py's LINE_Y, dormPlaces' lineAt): higher than a hand goes, so it's a little hop up to it, not an arm drawn out; how high that is (their own height's 0.97), how far off the pole is
+ * (blender/dorm.py's LINE_Y, dormPlaces' lineAt): higher than a hand goes (`over`), so what's hung on it is tossed up the last of the way and comes down off it into their hands (item 2040, the owner's 「跳躍的部份先取消」: it had been a little hop up to it); how high that is (their own height's 0.97), how far off the pole is
  * with a thing on a hanger (its shoulders across the pole, one of them toward them) and with a towel pegged along it */
-export const POLE = { y: 0.905, hanger: 0.474, towel: 0.377, hop: 0.27 } as const
+export const POLE = { y: 0.905, hanger: 0.474, towel: 0.377, over: 0.27, toes: 0.05 } as const
 const TALL = 0.97
 /** the two snaps a piece is given to shake it out, `t` into hanging it (heard: rooms/dorm/Airing) */
 export const SNAPS = [0.72, 1] as const
-/** how far up it they are (0..1) `t` into it */
-const hopAt = (t: number, h: readonly [number, number]) => { const f = clamp((t - h[0]) / (h[1] - h[0])); return 4 * f * (1 - f) }
+/** how far up on their toes they are (0..1) `t` into it */
+const toesAt = (t: number, h: readonly [number, number]) => { const f = clamp((t - h[0]) / (h[1] - h[0])); return 4 * f * (1 - f) }
 /** what's left of the washing over their left arm */
 const overArm = () => { put(O.p, 0.235, 0.35, 0.215) }
-/** up off their feet by `up` of the hop: down on their knees before it, drawn out as they leave the floor, down on them again as they land */
-export function hop(t: number, h: readonly [number, number]) {
-  const up = hopAt(t, h)
-  O.a.up = (POLE.hop / TALL) * up
-  O.a.squash = 0.1 * bump(t, h[0] - 0.32, h[0] - 0.08, h[0] - 0.05, h[0] + 0.03) - 0.06 * bump(t, h[0], h[0] + 0.07, h[0] + 0.1, h[0] + 0.2) + 0.09 * bump(t, h[1] - 0.02, h[1] + 0.07, h[1] + 0.1, h[1] + 0.32)
-  return up
+/** up on their toes to the pole; how much further up than their hands a thing's to go then, to be on it */
+function toPole(t: number, h: readonly [number, number]) {
+  O.a.up = (POLE.toes / TALL) * toesAt(t, h)
+  return POLE.over - O.a.up * TALL
 }
 /** the washing hung out: a piece off the armful, shaken out, up to the pole with it and over; down again, and a tug at it straight */
 function hangOut(t: number, n: number) {
-  const towel = n >= CLOTHES, far = towel ? POLE.towel : POLE.hanger, high = POLE.y - POLE.hop
+  const towel = n >= CLOTHES, far = towel ? POLE.towel : POLE.hanger, high = POLE.y - POLE.over
   const take = bump(t, 0.02, AIR.taken - 0.02, AIR.taken + 0.04, AIR.out), snap = bump(t, SNAPS[0] - 0.1, SNAPS[0], SNAPS[0] + 0.04, SNAPS[0] + 0.18) + bump(t, SNAPS[1] - 0.1, SNAPS[1], SNAPS[1] + 0.04, SNAPS[1] + 0.18), rise = seg(t, AIR.hop[0] - 0.2, AIR.at - 0.03), let_ = seg(t, AIR.at, AIR.at + 0.2), tug = bump(t, 2.28, 2.42, 2.62, 2.85)
   overArm()
-  hop(t, AIR.hop)
+  const on = toPole(t, AIR.hop)
   // (held up before them by its two top corners; turned edge on as it goes up onto its hanger's hook, a towel left square to them)
   const x = towel ? 0.105 : mix(0.13, 0.05, rise), y = mix(0.545 + 0.05 * snap, high - (towel ? 0.01 : 0.055), rise), z = mix(0.36, far - (towel ? 0.03 : 0.1), rise)
   both(x, y, z, -0.8)
@@ -390,6 +388,7 @@ function hangOut(t: number, n: number) {
   if (t < AIR.at) {
     const out = seg(t, AIR.taken, AIR.out)
     put(O.q, mix(0.05, 0, out), mix(0.42, mix(0.55, high, rise) + 0.05 * snap, out), mix(0.31, mix(0.375, far, rise), out), 0.12 * snap, 0, towel ? 0 : -(PI / 2) * rise)
+    O.q.y += on * seg(t, AIR.at - 0.17, AIR.at)
     O.v = t < AIR.taken ? 0 : t < AIR.out ? 0.5 : 1
   }
   O.a.nod = -0.04 * snap; O.a.hn = 0.08 - 0.2 * bump(t, 1.35, 1.7, 2, 2.3); O.a.ht = 0.12 * take
@@ -398,10 +397,10 @@ function hangOut(t: number, n: number) {
 }
 /** taken in: up to it, off the pole, in against them with the rest */
 function takeIn(t: number, n: number) {
-  const towel = n >= CLOTHES, far = towel ? POLE.towel : POLE.hanger, high = POLE.y - POLE.hop
+  const towel = n >= CLOTHES, far = towel ? POLE.towel : POLE.hanger, high = POLE.y - POLE.over
   const rise = seg(t, 0.05, BRING.at - 0.05), down = seg(t, BRING.at + 0.03, BRING.in), in_ = seg(t, BRING.in - 0.12, 1.2)
   overArm()
-  hop(t, BRING.hop)
+  const on = toPole(t, BRING.hop)
   O.a.bend = (towel ? 0.13 : 0.24) * rise * (1 - down); O.a.twist = 0.1 * in_
   both(0.13, 0.4, 0.32, -0.7)
   for (const h of [O.l, O.r]) {
@@ -411,6 +410,7 @@ function takeIn(t: number, n: number) {
   }
   if (t >= BRING.at && t < 1.24) {
     put(O.q, mix(0, 0.08, in_), mix(mix(high, 0.5, down), 0.41, in_), mix(mix(far, 0.38, down), 0.3, in_), 0, 0, towel ? 0 : -(PI / 2) * (1 - down))
+    O.q.y += on * (1 - seg(t, BRING.at, BRING.at + 0.17))
     O.v = t < BRING.in ? 1 : 0.5
   }
   O.a.hn = 0.05 - 0.18 * bump(t, 0.1, 0.45, 0.7, 1)

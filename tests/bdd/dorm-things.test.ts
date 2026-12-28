@@ -101,18 +101,18 @@ feature('二樓的東西：點了有變化、有人來用', () => {
     })
   })
 
-  scenario('手短短的：太遠的彎身、側身去拿，太高的跳起來拿', ({ given, then, and }) => {
+  scenario('手短短的：太遠的彎身、側身去拿，太高的踮腳去拿，沒有人跳（第 2040 項）', ({ given, then, and }) => {
     const P = newPose(), far: Record<string, number> = {}, hops: Record<string, number> = {}
     given('每一件請人做的事，手伸出去的每一刻', () => {
       for (const act of ROOM_ACTS) for (const b of roomBeats(act, { r: 0.2, k: 1, hot: false, stove: true })) {
         if (!b.to || b.stance !== 'stand') continue
         const p = spotAt(b.at as SpotId), c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = b.to[0] - p.x, dz = b.to[2] - p.z, hand = { x: (dx * c - dz * s) / 0.823, y: (b.to[1] - 0.055) / 0.823, z: (dx * s + dz * c) / 0.823 }, key = `${act} ${b.pose}`
         for (let t = 0; t <= b.s; t += 0.04) { homePose({ pose: b.pose, t, s: b.s, hold: b.hold ?? null, seed: 0.3, r: 0.2, seat: 0, pt: -1, side: 0, places: null, way: null, says: false, hears: false, steer: 0, tense: 0, end: 0, ended: 0, hand } as PoseIn, P); far[key] = Math.max(far[key] ?? 0, armsOff(P, -1), armsOff(P, 1)) }
-        if (hand.y > 0.98) { homePose({ pose: b.pose, t: b.doesAt ?? 0, s: b.s, hold: b.hold ?? null, seed: 0.3, r: 0.2, seat: 0, pt: -1, side: 0, places: null, way: null, says: false, hears: false, steer: 0, tense: 0, end: 0, ended: 0, hand } as PoseIn, P); hops[key] = P.a.up * 1.07 }
+        if (hand.y > 0.75 && (b.pose === 'pull' || b.pose === 'fetch')) { homePose({ pose: b.pose, t: b.doesAt ?? 0, s: b.s, hold: b.hold ?? null, seed: 0.3, r: 0.2, seat: 0, pt: -1, side: 0, places: null, way: null, says: false, hears: false, steer: 0, tense: 0, end: 0, ended: 0, hand } as PoseIn, P); hops[key] = P.a.up * 1.07 }
       }
     })
     then('手離肩膀都不到兩條手臂長，身體跟著過去', () => { for (const [k, d] of Object.entries(far)) expect(d, k).toBeLessThan(0.57) })
-    and('頭頂上的燈繩、架上的泡麵，是跳起來那一下拿到的', () => { expect(Object.keys(hops).length).toBeGreaterThanOrEqual(3); for (const [k, up] of Object.entries(hops)) expect(up, k).toBeGreaterThan(0.2) })
+    and('頭頂上的燈繩、架上的泡麵，是踮起腳拿到的', () => { expect(Object.keys(hops).length).toBeGreaterThanOrEqual(3); for (const [k, up] of Object.entries(hops)) { expect(up, k).toBeGreaterThan(0.03); expect(up, k).toBeLessThan(0.08) } })
   })
 
   scenario('下雨開著窗會潑進來，有人來關、來擦', ({ given, when, then, and }) => {

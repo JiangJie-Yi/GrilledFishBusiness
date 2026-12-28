@@ -38,6 +38,8 @@ const FANS = ['DormFan', 'MvFanHead', 'MvFanBlades'], CURTAINS = ['MvCurtainL', 
 const DRAWN = { room: null as Room | null, curtain: 0, spin: 0, blades: 0, fanT: 0, whose: [] as string[], set: [] as string[], paper: 0, sash: 0, closet: 0, fridge: 0, tap: 0, hatch: 0, drum: 0, droop: 0, dial: 0, wet: 0, bin: 0, draught: 0, readAt: 0 }
 type Eased = 'curtain' | 'spin' | 'paper' | 'sash' | 'closet' | 'fridge' | 'tap' | 'hatch' | 'droop' | 'dial' | 'wet' | 'bin' | 'draught'
 
+/** the lamp's cord, how many times as long as it's made (blender/dorm.py's PLL: from 1.62 up down to 0.85): its end where a hand has it from the floor, 0.66 (item 2040, the owner's 「跳躍的部份先取消」: they had hopped up to it) */
+const CORD = 1.247
 export function drawThings(room: Room, dt: number, away: Readonly<Cuts>, now: RoomNow) {
   const D = DRAWN, M = room.moving, G = room.glows, c = getClock(), P = (n: string) => M.get(n), t = ROOM.t, a = ROOM.a, up = a.up > 0, pf = performance.now()
   const show = (n: string, on: boolean) => { const p = P(n); if (p) p.on = on }
@@ -127,7 +129,7 @@ export function drawThings(room: Room, dt: number, away: Readonly<Cuts>, now: Ro
   // ---- the lamp's cord, let go: it swings to and fro and comes to rest
   const cord = P('MvLampPull'), since = (pf - ROOM.tugged) / 1000
   if (cord) {
-    if (since < 6) { const k = Math.exp(-since * 0.95), tug = since < 0.16 ? Math.sin((since / 0.16) * Math.PI) : 0; cord.turn.set(0.1 * k * Math.sin(since * 5.2), 0, 0.17 * k * Math.sin(since * 6.1 + 0.4)); cord.size.y = 1 + 0.07 * tug } else { cord.turn.set(0, 0, 0); cord.size.y = 1 }
+    if (since < 6) { const k = Math.exp(-since * 0.95), tug = since < 0.16 ? Math.sin((since / 0.16) * Math.PI) : 0; cord.turn.set(0.1 * k * Math.sin(since * 5.2), 0, 0.17 * k * Math.sin(since * 6.1 + 0.4)); cord.size.y = CORD * (1 + 0.07 * tug) } else { cord.turn.set(0, 0, 0); cord.size.y = CORD }
   }
 
   // ---- the bath: its water as deep as it's run, whatever's been put in it; the tap's fall down to it
