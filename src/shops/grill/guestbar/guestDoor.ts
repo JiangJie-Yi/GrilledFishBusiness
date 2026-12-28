@@ -5,7 +5,7 @@ import { pathLength } from '@/shops/grill/bar'
 import type { GearAt } from '@/scene/people/rainGear3D'
 import { folkSpec } from '@/scene/people/FolkFigure'
 import { guestSheet } from '@/scene/people/guestMotionStore'
-import { pinHand, type Pin } from '@/scene/people/pinnedHand'
+import { pinAgain, type Pin } from '@/scene/people/pinnedHand'
 import { DOOR_FROM, doorPlace, doorYaw, goThrough, leaveDoor, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 import { SHOP_ME, type Hands } from '@/game/world/doorHands'
 import type { Shown } from './seats'
@@ -71,5 +71,5 @@ export function folkAtDoor(ga: GearAt, g: THREE.Object3D, w: DoorWalk | null | u
   d.act = on && w.act ? { id: w.does.does === 'open' ? 'slideOpen' : 'slideShut', t: w.act.t } : null
   if (!on) return
   d.at.copy(w.at); d.left = w.side < 0; d.into = w.into
-  if (w.grip >= 0.999) { PIN.at.copy(w.at); g.updateWorldMatrix(true, false); pinHand(g.getObjectByName(d.left ? 'handR' : 'handL'), PIN) }
+  if (w.grip >= 0.999) { PIN.at.copy(w.at); g.updateWorldMatrix(true, false); pinAgain(g.getObjectByName(d.left ? 'handR' : 'handL'), PIN) }
 }
