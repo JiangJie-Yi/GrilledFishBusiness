@@ -15,8 +15,10 @@ import { doorBusy, doorKept, doorOpen, slideDoor, useDoorRun } from '@/shops/gri
 import { Airing } from './Airing'
 import { BALCONY_DOOR } from './balconyHand'
 import { AT_HOME, HOME_CTX } from './homeNow'
+import { HOME_VISIT } from '@/shops/grill/bar'
 import type { Life } from './life'
 import type { LitId } from './lit'
+import { WASH } from './washNow'
 
 /** the glass door: how high its two leaves are, and how far back the fixed one goes */
 const DOOR = { high: 1.8, from: -1.33 }
@@ -70,7 +72,7 @@ export function Balcony({ life, mat, door, glass, view, thing }: { life: Life; m
         knockSound(near(root) * 0.6)
         setTip({ title: '陽台', hint: askOut(AT_HOME.h, HOME_CTX) ? '有人要出來吹風了' : '現在沒有人有空出來' })
       }, undefined, 'rail'),
-      washing: thing(washTip, () => { clothFlap(DOOR_W.copy(DOOR_AT).applyMatrix4(root.current!.matrixWorld), 0.4); setTip({ title: '曬著的衣服', hint: askIn(AT_HOME.h) ? '有人要去收了' : '現在沒有人在樓上' }) }),
+      washing: thing(washTip, () => { clothFlap(DOOR_W.copy(DOOR_AT).applyMatrix4(root.current!.matrixWorld), 0.4); setTip({ title: '曬著的衣服', hint: askIn(AT_HOME.h) ? '有人要去收了' : HOME_VISIT.on && HOME_VISIT.errand ? '老闆正在收' : WASH.free ? '老闆這就上來收' : '老闆一有空就上來收' }) }),
     }
   }, [thing])
   // (there to point at while the wall it's in is: three's ray goes through what's hidden)

@@ -7,7 +7,7 @@ import type { Look, Role } from '@/data/staff'
 import { commuteOf, unit } from '@/game/staff/commute'
 import { CLIMB_S, SLEEP_TO, WAKE_SPREAD, WALK_MPS, dormDoing, upstairs, type SitsUp } from '@/game/staff/dormLife'
 import { BACK, BELLY, homePose, newPose, type PoseIn } from '@/game/staff/dormPoses'
-import { OWNER_AT_HOME, UP_S, callAway, canTalk, enterHome, leaveHome, onErrand, onlyThose, wakeHome, wantsTv, wayOut, type HomePerson } from '@/game/staff/dormHome'
+import { OWNER_AT_HOME, UP_S, backSoon, callAway, canTalk, enterHome, leaveHome, onErrand, onlyThose, wakeHome, wantsTv, wayOut, type HomePerson } from '@/game/staff/dormHome'
 import { FACES, wallsAway } from '@/game/staff/dormView'
 import { SLEEP, STAIR_TOP, footOver, lengthOfWay, onStair, stepAlong, wayBetween, type Pt } from '@/game/staff/dormPlaces'
 import { UP_FUTONS } from '@/game/staff/bossBedUp'
@@ -42,6 +42,7 @@ import { LOOK_S, SAFE_DROP, crouchOf, dialOf, doorOf, leverOf, lookAt, reachOf, 
 import { safeHolds } from '@/game/money/safeBox'
 import { AWAKE_BREATH, AWAKE_SAY, BankBag, BossModel, HAND_HANG_L, HAND_HANG_R, HAND_LIE, bossSpecs, counterRoll, drawnCentre, handsOut, holdW, inNightwear, langNow, lapOf, newTache, nodHead, palmOnQuilt, pressTache, setBossYukata } from '@/shops/grill/staff/Boss'
 import { drawFuton, useKeptFuton, type FutonParts, type QuiltPrint } from '@/shops/grill/roasting/bossBed'
+import { newOwnerHands, ownerAtDoor } from '@/shops/grill/staff/ownerDoor'
 import { putSpecs, specsAway, specsState, stepSpecs, type Specs } from '@/shops/grill/staff/specsAside'
 import { SPECS_S, type SpecsSay } from '@/game/staff/specsAside'
 import { lieTiltOf } from '@/game/staff/layFromHead'
@@ -57,6 +58,7 @@ import { BOSS_RESTLESS, RESTLESS_TOSS, SIGH, WORRY, elbowsPose, restlessFace, si
 import { typeTimes } from '@/game/world/speechPace'
 import { coolerDoorSound, knockSound, latchSound, plipSound, safeDialSound, slideDoorSound, tvChannelSound, tvMurmur, tvSwitchSound, washSplash } from '@/shops/grill/sounds/restroomSound'
 import { gameSound, heardOf } from '@/shops/grill/sounds/gameSound'
+import { besideBed, onMattress, stepBedSpecs, useBedSpecs } from './dorm/bedSpecs'
 import { consoleGo, consoleNext, consoleTip } from './dorm/gameConsole'
 import { GAME_FPS, GAME_GLOWS, drawGame } from './dorm/gamePics'
 import { TV_FPS, TV_GLOWS, drawTv, tvBusy, type TvPicture } from './dormTvShows'
@@ -72,7 +74,7 @@ import { LIFE_URL, type Life } from './dorm/life'
 import { makeHeld } from './dorm/held'
 import { AT_HOME, HOME_CTX, stepAtHome, walkerAt, type Folk, type HomeJob } from './dorm/homeNow'
 import type { Acting } from '@/game/staff/acting'
-import { bathActing, bathHand, bathLeaf, newBathHand, pinOwner } from './dorm/bathHand'
+import { bathActing, bathHand, bathLeaf, newBathHand } from './dorm/bathHand'
 import { atBalcony, newAtBalcony } from './dorm/balconyHand'
 import { Balcony } from './dorm/Balcony'
 import { LITS, type LitId } from './dorm/lit'
@@ -495,7 +497,6 @@ const HomeDriver = memo(function HomeDriver({ living, open, offs, going }: { liv
     }
     // (item 2015: anybody up here for the day, their washing out till the evening)
     AT_HOME.stays = offs.includes('1')
-    AT_HOME.lodged = AT_HOME.stays || offs.includes('0')
     folk.ownerUp = OWNER_UP.walking || SAFE_TRIP.on; folk.ownerAbed = DORM_FUTONS.on && !OWNER_UP.walking
     stepAtHome(dt, nowS, all, folk, NIGHT_WITH.id ? 0 : undefined)
   })
@@ -552,7 +553,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
   /** (item 1960) which of it they're in, for how long (s); the way they're on, its length; as they were when they set off (down on a cushion or the mat, how far); which way they're turned;
    * and how long they've been waited for, the light to go out */
   const st = useRef({ mode: null as ResMode | null, t: 0, way: [] as Pt[], len: 0, path: [] as THREE.Vector3[], stance: 'stand' as HomePerson['stance'], low: 0, yaw: 0, wait: 0, laidAt: -1, most: Infinity })
-  const bathWay = useRef<BathWay>({ from: 'seat', walk: 1 }), offTurn = useRef({ from: 0, to: 0 })
+  const bathWay = useRef<BathWay>({ from: 'seat', walk: 1 }), offTurn = useRef({ from: 0, to: 0 }), specs = useBedSpecs(lifeMat)
   useFrame((_, dt) => {
     // (item 1769: none unless this frame finds them lying asleep (below): not while they're in the bath, getting up, not up here)
     zzNow.current = false
@@ -638,6 +639,8 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
     }
     /** up off wherever they were first; how long that took of `t`, and whether they're still at it */
     const upFirst = () => { const len = s.stance === 'stand' ? 0 : UP_S[s.stance] * s.low; if (s.t < len) placeAs(o, s.way[0].x, s.way[0].z, s.yaw, s.stance, s.low * (1 - s.t / len), marks.beds, floor); return len }
+    // (item 1675 for them too: their glasses off their face, lying in their futon)
+    let bare = false
     let moving = false, asleep = false, playing = false, soak = false, shown = true, doing: DormDoing | null = null, person: HomePerson | null = null
     // (how long till their turn in the bath, till they're wanted down at work (the clock's minutes); item 2031: till when they're to have a lie-down, the player having asked them to)
     const bathIn = turn ? turn.from - nowS : Infinity, workIn = off ? Infinity : workAt(m.id) - nowS, soon = (bathIn > 0 && bathIn < CALL_MIN) || (workIn > -3 && workIn < CALL_MIN)
@@ -710,7 +713,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
         } else {
           placeAs(o, p.x, p.z, p.yaw, p.stance, p.low, marks.beds, floor)
           // (item 2026: no further than the balcony's glass door till their hand has it out of the way)
-          p.most = atBalcony(glass, o, inner.current!, p.way, p.s, p.len, p.hold !== null, p.yaw, dt)
+          p.most = atBalcony(glass, o, inner.current!, p.way, p.s, p.len, p.hold !== null, p.yaw, dt, backSoon(p))
           s.yaw = p.yaw
           moving = p.moving
         }
@@ -743,7 +746,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
         lieBack(THREE.MathUtils.smoothstep(u, 0, TO_BED.lie))
         const cv = THREE.MathUtils.smoothstep(u, TO_BED.lie * 0.75, TO_BED.lie + TO_BED.cover)
         layAt(cv)
-        if (u > TO_BED.lie) job.face = 'half'
+        if (u > TO_BED.lie) { job.face = 'half'; bare = true }
         if (cv >= 1) go('bed')
         break
       }
@@ -756,7 +759,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
         layAt(1, 1, 0, 1, two)
         // (item 2030: lying still beside him, not rolling to and fro as they do alone (her cheek came out of it), and with no room to let it out on her side, that arm in along her)
         if (two > 0) job.home = armIn(inBed, TWO.sd > 0 ? -1 : 1, two * TWO.armHer)
-        asleep = true
+        asleep = bare = true
         zzNow.current = true
         // (up in the morning each in their own time; item 2031: up again from a lie-down in the day once it's been long enough, or as they're called)
         if (nap !== undefined) { if (nowS >= nap || soon) { if (nap && nowS > nap - NAP / 2) REST_UP.set(m.id, rested(REST_UP.get(m.id), 'nap', nowS, ROOM.t.curtain ? BEHIND_CURTAIN : 1)); ROOM.naps.delete(m.id); go('rise') } }
@@ -768,6 +771,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
         const foot = { x: spot.x, z: spot.z + TWO_STAND }
         doing = 'woke'
         job.face = u < 0.5 ? 'blink' : 'tired'
+        bare = u < RISE.eyes
         if (u < RISE.eyes) { lieBack(1); layAt(1, 1, 0, 1); break }
         u -= RISE.eyes
         if (u < RISE.quilt) { lieBack(1); layAt(1 - THREE.MathUtils.smoothstep(u, 0, RISE.quilt), 1, 0, 1); break }
@@ -784,6 +788,11 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
       }
     }
     if (fb && fb.visible !== laid) fb.visible = laid
+    stepBedSpecs(specs, o, 'glasses', bare && shown, !shown || s.t > 90, () => {
+      if (NIGHT_WITH.id !== m.id) return fb && onMattress(FIG_SCALE, fb)
+      fitTwo(marks, k, ROOM_NOW.living.length)
+      return floorBy(marks, k, TWO.sd > 0 ? -1 : 1, FIG_SCALE)
+    })
     BEDS_LAID[k] = laid
     LAIN[k] = s.mode === 'bed'
     A.here[k] = shown
@@ -815,6 +824,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
           <primitive object={held.root} />
         </group>
       </group>
+      <primitive object={specs.mesh} />
       <group ref={bedG} name={`resident-futon-${k}`} visible={false}><Suspense fallback={null}><FutonSet into={RES_BED[k]} id={`resident${k}`} print={print} over={OVER_STAFF} /></Suspense></group>
       {/* (item 1769: asleep, their Zz rising over their head as the owner's do) */}
       <group ref={zzG} name={`resident-zz-${k}`}>
@@ -885,10 +895,18 @@ const ROOM_GLOW = new THREE.Color('#2a1f14'), ROOM_GLOW_TWO = new THREE.Color('#
 const SHADE = new THREE.Color('#ffe6b8'), SHADE_TWO = new THREE.Color('#ffc9a0')
 /** (item 1960) the shade with no light in it, by the part of the day */
 const SHADE_OFF: Record<string, THREE.Color> = { dawn: new THREE.Color('#a9998a'), day: new THREE.Color('#e9dcc0'), dusk: new THREE.Color('#9c8468'), night: new THREE.Color('#4b4238') }
-const OwnerBeside = memo(function OwnerBeside({ living, marks, mats }: { living: readonly Living[]; marks: Marks; mats: THREE.Material[] }) {
-  const g = useRef<THREE.Group>(null), hearts = useRef<THREE.Group>(null)
+/** where on her futon the two of them lie, the night he's up here (TWO); `n`: the others' futons counted as laid already, of so many living in (they're off to bed at the same time) */
+const fitTwo = (marks: Marks, k: number, n = 0) => Object.assign(TWO, bedFit(marks.beds[k].x, KAKE_W * UP_FUTON.scale / 2, SLEEP.x0, SLEEP.x1,
+  marks.beds.flatMap((b, j) => (j === k ? [] : [{ x: b.x, laid: BEDS_LAID[j] || j < n }])), { most: TWO_EXTRA, her: TWO_EXTRA_HER, side: TWO_SIDE }))
+/** (items 1674, 1675) where the glasses of one of two on the `k`th futon are put, on the floor by the pillow on the room's `sd` side of it (rooms/dorm/bedSpecs), clear of the walls, the next
+ * futon's mattress and the little screens; `size` their figure's */
+const SHIKI_W = 0.31, SCREENS_X = [-1.3135, -0.5065], PILLOW_Z = -0.033
+const floorBy = (marks: Marks, k: number, sd: 1 | -1, size: number) => besideBed(size, marks.beds[k].x + sd * SHIKI_W, sd, marks.top.y, marks.beds[k].z + PILLOW_Z,
+  [SLEEP.x0, SLEEP.x1, ...marks.beds.flatMap((b, j) => (j !== k && (BEDS_LAID[j] || j < ROOM_NOW.living.length) ? [b.x - sd * SHIKI_W] : [])), ...SCREENS_X.flatMap((x, j) => (BEDS_NOW.screens[j] ? [x - sd * 0.008] : []))])
+const OwnerBeside = memo(function OwnerBeside({ living, marks, mats, lifeMat }: { living: readonly Living[]; marks: Marks; mats: THREE.Material[]; lifeMat: THREE.Material }) {
+  const g = useRef<THREE.Group>(null), hearts = useRef<THREE.Group>(null), specs = useBedSpecs(lifeMat)
   // (item 2030: his moustache pressed down under the quilt, as in his own bed)
-  const st = useRef({ k: 0, shown: false, warm: -1, tache: undefined as THREE.Object3D | undefined, tacheY: 0, tacheZ: 0, tacheAt: newTache(), hands: [] as (THREE.Object3D | undefined)[] })
+  const st = useRef({ k: 0, shown: false, warm: -1, tache: undefined as THREE.Object3D | undefined, tacheY: 0, tacheZ: 0, tacheAt: newTache(), hands: [] as (THREE.Object3D | undefined)[], lain: false })
   useFrame(({ camera }, dt) => {
     const o = g.current, hs = hearts.current
     if (!o || !hs) return
@@ -909,18 +927,20 @@ const OwnerBeside = memo(function OwnerBeside({ living, marks, mats }: { living:
         if ((t as THREE.MeshToonMaterial).emissive) (t as THREE.MeshToonMaterial).emissive.copy(ROOM_GLOW).lerp(ROOM_GLOW_TWO, TWO.k)
       }
     }
-    if (!shown || k < 0) return
+    if (!shown || k < 0) { s.lain = false; stepBedSpecs(specs, o, 'BossGlasses', false, true, () => null); return }
     // (which side of her he's on, and how much the quilt can be let out that way: the room either side of her futon, short of the closet's
     // doors, the bathroom's wall, and the next futon if it's laid)
     const spot = marks.beds[k]
-    Object.assign(TWO, bedFit(spot.x, KAKE_W * UP_FUTON.scale / 2, SLEEP.x0, SLEEP.x1, marks.beds.filter((_, j) => j !== k).map((b, j) => ({ x: b.x, laid: BEDS_LAID[j >= k ? j + 1 : j] })),
-      { most: TWO_EXTRA, her: TWO_EXTRA_HER, side: TWO_SIDE }))
+    fitTwo(marks, k)
     // (on her futon's other half, lying as she does, turned a little to her; as he comes in under the quilt, a little low, rising to it)
     const len = 0.95 * BOSS_FIG / 0.823 - TWO_ALONG
     // (item 1244: come across the room from his bath (OwnerBath), stood at its foot turned from it: back he lies onto it, sliding up it
     // under the quilt as it's lifted over the two of them, his head to the pillow (no way round to its pillow's end: the chest and the
     // television's stand are 11 and 15 cm from it); the night he came straight up (item 637), there already)
     const lie = BOSS_BATH.up && BOSS_BATH.then === 'her' ? THREE.MathUtils.smoothstep(s.k, 0, 0.6) : 1
+    // (items 1568, 1675: his tenugui and his glasses off as he's lain back, as downstairs: these on the floor by his side of the pillow, on again as he goes)
+    s.lain = lie > 0.6
+    stepBedSpecs(specs, o, 'BossGlasses', on && s.lain, false, () => floorBy(marks, k, TWO.sd > 0 ? 1 : -1, BOSS_FIG))
     // (stood on its quilt to begin with, as he came onto it: down onto the mattress under it as he lies back)
     // (item 2030: as high as she lies, his face as far out of it as hers: it was 4 cm lower, his nose under the quilt's edge)
     o.position.set(spot.x + TWO.sd * (TWO.side + TWO.over), spot.y + 0.04 + 0.04 * lie - 0.04 * (1 - TWO.k) + lieRise(lie), spot.z + len + (TWO_STAND - len) * (1 - lie))
@@ -948,8 +968,9 @@ const OwnerBeside = memo(function OwnerBeside({ living, marks, mats }: { living:
   return (
     <>
       <group ref={g} name="owner-upstairs" visible={false}>
-        <group scale={BOSS_FIG}><BossModel face="blink" /></group>
+        <group scale={BOSS_FIG}><BossModel face="blink" bedOf={() => st.current.lain} /></group>
       </group>
+      <primitive object={specs.mesh} />
       <group ref={hearts} visible={false}>
         {HEART_MATS.map((m, i) => <mesh key={i} geometry={HEART_GEO} material={m} raycast={() => {}} renderOrder={4} />)}
       </group>
@@ -983,7 +1004,7 @@ const OwnerBath = memo(function OwnerBath({ living, marks }: { living: readonly 
   const [soak, setSoak] = useState(false)
   const st = useRef({ ph: 0, key: '', way: [] as THREE.Vector3[], len: 0, endYaw: Math.PI })
   const after = useRef<AfterNow>({ phase: 'walk', k: 0 })
-  const hand = useMemo(() => newBathHand(), []), does = useRef<Acting | null>(null), acting = useCallback(() => does.current, [])
+  const hand = useMemo(() => newBathHand(), []), slides = useMemo(() => newOwnerHands(), []), does = useRef<Acting | null>(null), acting = useCallback(() => does.current, [])
   // (his ways up here: from the stair's head to the bathroom's door (and back from it, to bed downstairs); up the stair and down it)
   const ways = useMemo(() => {
     const there = [marks.top, BATH_AT.front], len = lengthOf(there)
@@ -1055,7 +1076,7 @@ const OwnerBath = memo(function OwnerBath({ living, marks }: { living: readonly 
     b.rotation.set(moving ? 0.09 : 0, 0, moving ? Math.sin(ph * Math.PI) * 0.09 : 0)
     // (item 2026: at its door, his body with it and his hand on its pull)
     does.current = atIt ? bathActing(hand, does.current) : null
-    if (atIt) pinOwner(hand, b, drawnCentre)
+    if (b.children[0]) ownerAtDoor(slides, b.children[0], atIt ? hand.pin : null, dt)
     if (soaking !== soak) setSoak(soaking)
   })
   return (
@@ -1937,7 +1958,7 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
       {/* (the owner's turn in the bath up here, and across to her after it (item 1244): before OwnerBeside, which takes him from there) */}
       <OwnerBath living={living} marks={marks} />
       {/* (the night the owner's up here with one of them (item 637)) */}
-      <OwnerBeside living={living} marks={marks} mats={warmed} />
+      <OwnerBeside living={living} marks={marks} mats={warmed} lifeMat={lifeMat} />
       {/* (item 1557: the owner up here alone, on the free futon) */}
       <OwnerAlone living={living} marks={marks} />
       {/* (item 1639: the owner up here with the night's money, putting it in the safe) */}

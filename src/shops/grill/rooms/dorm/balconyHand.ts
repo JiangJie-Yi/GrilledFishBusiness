@@ -20,13 +20,15 @@ export const newAtBalcony = (): AtBalcony => ({ w: null, pin: newPin(), way: nul
 const P = new THREE.Vector3()
 /**
  * A frame of one of them on their way (`way`, `len` long, `s` along it; none: not on any), `o` stood where that has them and turned `yaw`: moved to where they're to be for the door and turned to it, `fig`
- * (their figure's own group) with its hand on it. How far along their way they may go yet (Infinity: as far as they like). `full`: something in their arms
+ * (their figure's own group) with its hand on it. How far along their way they may go yet (Infinity: as far as they like). `full`: something in their arms; `back`: they're out only for a moment, and
+ * leave it open for that; `middleOf`: doorHands' (the owner's own hands)
  */
-export function atBalcony(b: AtBalcony, o: THREE.Object3D, fig: THREE.Object3D, way: readonly Pt[] | null, s: number, len: number, full: boolean, yaw: number, dt: number): number {
+export function atBalcony(b: AtBalcony, o: THREE.Object3D, fig: THREE.Object3D, way: readonly Pt[] | null, s: number, len: number, full: boolean, yaw: number, dt: number, back = false,
+  middleOf?: (o: THREE.Object3D, hand: THREE.Object3D) => THREE.Vector3): number {
   if (b.way !== way) { b.way = way; b.path = way && throughDoor(way) ? way.map((p) => new THREE.Vector3(p.x, 0, p.z)) : [] }
   const par = o.parent
   if (!par || !b.path.length) { leaveDoor(b.w); b.w = null } else {
-    HOW.hands = full ? 'full' : 'free'; HOW.left = (len - s) / BALCONY_DOOR.scale
+    HOW.hands = full ? 'full' : 'free'; HOW.left = (len - s) / BALCONY_DOOR.scale; HOW.back = back
     b.w = doorOnWay(b.w, DOOR, o, b.path, s, dt, HOW)
   }
   if (b.w && par) { P.copy(o.position); doorPlace(b.w, par, o.position); b.off.copy(o.position).sub(P) } else if (b.off.lengthSq() > 0) {
@@ -41,6 +43,6 @@ export function atBalcony(b: AtBalcony, o: THREE.Object3D, fig: THREE.Object3D, 
     b.turns = !!b.w || Math.abs(turned(yaw - b.yaw)) > 0.02
     o.rotation.y = b.yaw
   } else b.yaw = yaw
-  doorHands(fig, b.w, b.pin)
+  doorHands(fig, b.w, b.pin, middleOf)
   return b.w ? s + b.w.hold / b.w.per : Infinity
 }

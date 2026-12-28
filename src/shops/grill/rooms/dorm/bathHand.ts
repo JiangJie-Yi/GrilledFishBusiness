@@ -6,7 +6,7 @@ import type { Said } from '@/game/staff/crewActs'
 import { atBathDoor, bathDoor, type BathNow } from '@/game/staff/dormBath'
 import { DOORS, gripAt } from '@/game/world/doorHands'
 import { motionOf } from '@/scene/people/crewMotionStore'
-import { pinHand, type Pin } from '@/scene/people/pinnedHand'
+import type { Pin } from '@/scene/people/pinnedHand'
 
 /** its pull with it shut (the room's metres, blender/dorm.py's): on its leading stile, at the height of a hand of theirs up here, how far their palm's off the door's middle; how far the leaf slides */
 const PULL = { x: 1.7, y: 0.6, z: -1.4, palm: 0.058, slide: 0.7 }
@@ -15,7 +15,7 @@ export const bathLeaf = (b: BathNow) => bathDoor(b, motionOf('slideOpen'), motio
 
 /** one of them at it: what their body does, their hand on its pull */
 export type BathHand = { said: Said; pin: Pin; phase: string }
-export const newBathHand = (): BathHand => ({ said: { id: 'slideOpen', t: 0 }, pin: { side: 1, at: new THREE.Vector3(), k: 0, palm: null }, phase: '' })
+export const newBathHand = (): BathHand => ({ said: { id: 'slideOpen', t: 0 }, pin: { side: 1, at: new THREE.Vector3(), k: 0, palm: null, into: new THREE.Vector3(), arm: true }, phase: '' })
 const G = { grip: 0, drawn: 0 }
 /** at this beat, `o` stood at `at` in the room and turned `yaw`: whether they're at the door (`h` then as it is with them) */
 export function bathHand(h: BathHand, b: BathNow, o: THREE.Object3D, yaw: number): boolean {
@@ -31,14 +31,9 @@ export function bathHand(h: BathHand, b: BathNow, o: THREE.Object3D, yaw: number
   h.pin.k = gripAt(m, now.t, G).grip
   h.pin.at.set(PULL.x - bathLeaf(b) * PULL.slide, PULL.y, PULL.z + Math.sign(at.z - PULL.z) * PULL.palm)
   if (m.touch) { h.pin.at.x += m.touch[0] * (open ? -1 : 1) * 0.82; h.pin.at.y += m.touch[1] * 0.82; h.pin.at.z += Math.sign(at.z - PULL.z) * m.touch[2] * 0.82 }
-  o.parent?.localToWorld(h.pin.at)
+  h.pin.into!.set(0, 0, Math.sign(PULL.z - at.z))
+  if (o.parent) { o.parent.localToWorld(h.pin.at); h.pin.into!.transformDirection(o.parent.matrixWorld) }
   return true
 }
-/** (the owner's model up here is told all of him as one, and his hand's put there after it) */
-export const bathActing = (h: BathHand, out: Acting | null): Acting => actAt(motionOf(h.said.id), h.said.t, out ?? stillActing(), h.said.amp, 0, 0, h.said.side)
-export function pinOwner(h: BathHand, o: THREE.Object3D, middleOf: (o: THREE.Object3D, hand: THREE.Object3D) => THREE.Vector3) {
-  const hand = o.getObjectByName(h.pin.side > 0 ? 'BossHandR' : 'BossHandL')
-  if (!hand || h.pin.k <= 0) return
-  h.pin.palm = middleOf(o, hand)
-  pinHand(hand, h.pin)
-}
+/** (the owner's model up here is told all of him as one, and his hand's put there after it: staff/ownerDoor) */
+export const bathActing = (h: { said: Said }, out: Acting | null): Acting => actAt(motionOf(h.said.id), h.said.t, out ?? stillActing(), h.said.amp, 0, 0, h.said.side)

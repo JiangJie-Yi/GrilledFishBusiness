@@ -5,7 +5,8 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CLIMB_S, WALK_MPS } from '@/game/staff/dormLife'
-import { OWNER_AT_HOME, UP_S, askScene, askToGame, callAway, canTalk, enterHome, leaveHome, wayOut, type HomePerson } from '@/game/staff/dormHome'
+import type { Acting } from '@/game/staff/acting'
+import { OWNER_AT_HOME, UP_S, askScene, askToGame, backSoon, callAway, canTalk, enterHome, leaveHome, wayOut, type HomePerson } from '@/game/staff/dormHome'
 import { STAIR_TOP, footOver, lengthOfWay, onStair as stairAt, stepAlong, type Pt } from '@/game/staff/dormPlaces'
 import type { HandLie } from '@/game/staff/dormPoses'
 import { visitSeat } from '@/game/staff/ownerVisit'
@@ -15,8 +16,11 @@ import { FigureHit } from '@/scene/people/FigureHit'
 import { HOME_HINT } from '@/scene/people/StaffFigure'
 import { makeEmote, type Emote } from '@/scene/people/crewEmote'
 import { toDorm } from '@/scene/props/floors'
-import { BossModel, HAND_HANG_L, HAND_HANG_R, langNow } from '@/shops/grill/staff/Boss'
+import { BossModel, HAND_HANG_L, HAND_HANG_R, drawnCentre, langNow } from '@/shops/grill/staff/Boss'
 import { HOME_VISIT } from '@/shops/grill/bar'
+import { newOwnerHands, ownerAtDoor } from '@/shops/grill/staff/ownerDoor'
+import { atBalcony, newAtBalcony } from './balconyHand'
+import { bathActing } from './bathHand'
 import { makeHeld } from './held'
 import { AT_HOME, HOME_CTX, type HomeJob } from './homeNow'
 import type { Life } from './life'
@@ -28,6 +32,8 @@ const HEAD_TOP = 1.09
 const PUT_BY_S = 11, STEPS_S = 0.8 / 0.28, BOB = 0.035, ROCK = 0.09
 const UNDO = new THREE.Matrix4(), P = new THREE.Vector3(), P2 = new THREE.Vector3(), HANG = new THREE.Vector3()
 const STEP: Pt & { yaw: number } = { x: 0, z: 0, yaw: 0 }
+/** (item 2015) called for downstairs with the washing not all in yet: so many times everybody's pace at the rest of it */
+const CALLED_PACE = 2
 const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 /** a hand of his where the pose has it, in his own frame, some of it (`on`) kept to where he sits as he leans (`undo`); his hands' parts rest at nothing, the mittens where they
  * hang (`hang`): turned about the mitten */
@@ -49,8 +55,10 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
   top: THREE.Vector3; living: number; fig: number; life: Life; lifeMat: THREE.Material }) {
   const g = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null)
   const job = useMemo<HomeJob>(() => ({ home: null }), []), held = useMemo(() => makeHeld(life, lifeMat), [life, lifeMat])
-  const acting = useMemo(() => () => job.home?.a ?? null, [job]), faceOf = useMemo(() => () => job.face as CrewFace | undefined, [job])
-  const st = useRef({ mode: 'gone' as 'gone' | 'climb' | 'home' | 'down', t: 0, clock: 0, wait: 0, ph: 0, yaw: 0, way: [] as Pt[], len: 0, stance: 'stand' as HomePerson['stance'], low: 0,
+  /** (item 2026) the balcony's glass door, slid open and shut by his own hand as it is by theirs: him at it, what his body does with it, and after his hand */
+  const glass = useMemo(() => newAtBalcony(), []), slides = useRef<Acting | null>(null), hands = useMemo(() => newOwnerHands(), [])
+  const acting = useMemo(() => () => (glass.w?.act ? (slides.current = bathActing(glass.w, slides.current)) : job.home?.a ?? null), [job, glass]), faceOf = useMemo(() => () => job.face as CrewFace | undefined, [job])
+  const st = useRef({ mode: 'gone' as 'gone' | 'climb' | 'home' | 'down', t: 0, clock: 0, wait: 0, ph: 0, yaw: 0, way: [] as Pt[], len: 0, most: Infinity, stance: 'stand' as HomePerson['stance'], low: 0,
     hands: null as { r?: THREE.Object3D; l?: THREE.Object3D } | null, mark: null as Emote | null })
   useEffect(() => {
     AT_HOME.jobs.set(ID, job)
@@ -60,7 +68,7 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
     const o = g.current, m = body.current?.children[0], s = st.current, V = HOME_VISIT, H = AT_HOME.h, floor = top.y
     if (!o || !m) return
     if (!V.on || V.gone) {
-      if (s.mode !== 'gone') { s.mode = 'gone'; leaveHome(H, ID); DORM_SAT.delete(ID) }
+      if (s.mode !== 'gone') { s.mode = 'gone'; leaveHome(H, ID); DORM_SAT.delete(ID); H.forHim = null }
       if (o.visible) o.visible = false
       return
     }
@@ -70,8 +78,11 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
     // (the room only now looked at: coming up the stair still, or at something with them already)
     if (s.mode === 'gone') {
       s.t = V.t; s.wait = 0
+      // (item 2015: up for the washing: straight to it)
+      H.forHim = V.leave ? null : V.errand
       if (V.t < CLIMB_S) s.mode = 'climb'
-      else { enterHome(H, ID, visitSeat(living), null, HOME_CTX); s.mode = 'home' }
+      // (just at the stair's head: come from the safe, on to the washing (staff/Boss))
+      else { enterHome(H, ID, visitSeat(living), V.t < CLIMB_S + 0.2 ? STAIR_TOP : null, HOME_CTX); s.mode = 'home' }
     }
     /** stood, or sat (`low` of the way down onto it), at (x, z) */
     const place = (x: number, z: number, low: number) => { const k = low * low * (3 - 2 * low); o.position.set(x, floor + (AT_HOME.table ? footOver(x, z) : 0) - 0.03 * k, z) }
@@ -91,25 +102,35 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
       if (V.game && !V.leave && H.who.size > 1) { V.game = false; askToGame(H) }
       // (asked up to two at odds: the three of them sat down to it, if they're both about still)
       if (V.talk && !V.leave && AT_HOME.table) { if (V.talk.every((id) => H.who.has(id))) askScene(H, 'mediate', [...V.talk, ID]); V.talk = null }
+      // (item 2015: that seen to, off down again)
+      if (V.errand && !H.forHim && !p.act && !p.hold) V.leave = true
+      if (V.errand && V.late && p.pace) p.pace = CALLED_PACE
       callAway(H, ID, V.leave)
       if (V.leave) s.wait += dt
       place(p.x, p.z, p.stance === 'sit' ? p.low : 0)
-      s.yaw = p.yaw
+      // (item 2026: no further than the balcony's door till his hand has it out of the way; left open as he goes out only to take in what's hung there)
+      p.most = atBalcony(glass, o, m, p.way, p.s, p.len, p.hold !== null, p.yaw, dt, backSoon(p), drawnCentre)
+      s.yaw = glass.yaw
       moving = p.moving
       if (V.leave && ((!p.act && !p.way && !p.hold) || s.wait > PUT_BY_S)) {
         s.way = wayOut(H, ID) ?? [{ x: p.x, z: p.z }, STAIR_TOP]
         s.len = lengthOfWay(s.way); s.stance = p.stance; s.low = p.low
         leaveHome(H, ID)
-        s.mode = 'down'; s.t = 0; person = null
+        s.mode = 'down'; s.t = 0; s.most = Infinity; person = null
       }
     } else if (s.mode === 'down') {
       const up = s.stance === 'stand' ? 0 : UP_S[s.stance] * s.low, walk = s.len / WALK_MPS
       if (s.t < up) place(s.way[0].x, s.way[0].z, s.low * (1 - s.t / up))
       else if (s.t < up + walk) {
-        stepAlong(s.way, s.len, (s.t - up) * WALK_MPS, STEP)
+        // (item 2026: called in from out there, stood at its door till it's open)
+        let d = (s.t - up) * WALK_MPS
+        moving = d <= s.most
+        if (!moving) { s.t -= (d - s.most) / WALK_MPS; d = s.most }
+        stepAlong(s.way, s.len, d, STEP)
         s.yaw += wrapPi(STEP.yaw - s.yaw) * Math.min(1, dt * 9)
         place(STEP.x, STEP.z, 0)
-        moving = true
+        s.most = atBalcony(glass, o, m, s.way, d, s.len, false, s.yaw, dt, false, drawnCentre)
+        s.yaw = glass.yaw
       } else {
         const c = 1 - (s.t - up - walk) / CLIMB_S
         if (c <= 0) { V.gone = true; shown = false } else onStair(c, true)
@@ -119,7 +140,7 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
     o.rotation.y = s.yaw
     if (s.mode !== 'home') { job.home = null; job.face = undefined }
     // (his figure put back as it stands and what he's at laid on it, its own frame just before this: his step over that, then his hands)
-    s.ph = moving ? s.ph + dt * STEPS_S : 0
+    s.ph = moving ? s.ph + dt * STEPS_S * (person?.pace ?? 1) : 0
     const step = Math.sin(s.ph * Math.PI)
     if (moving) { m.position.y += Math.abs(step) * BOB; m.rotation.x += 0.09; m.rotation.z += step * ROCK }
     const hs = s.hands ??= { r: m.getObjectByName('BossHandR'), l: m.getObjectByName('BossHandL') }, pose = job.home
@@ -130,6 +151,8 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
       handTo(hs.r, pose.r, HAND_HANG_R, UNDO)
       handTo(hs.l, pose.l, HAND_HANG_L, UNDO)
     }
+    // (item 2026: last of all that hand on the door's pull, his arm out to it and his body after it)
+    ownerAtDoor(hands, m, glass.w?.pin, dt)
     // (what's over his head, as theirs: game/staff/heartPoses)
     if (pose && pose.mark !== 'none' && !s.mark) { s.mark = makeEmote(HEAD_TOP, HEAD_TOP * 0.36); m.add(s.mark.g); toDorm(s.mark.g) }
     s.mark?.update((s.clock += dt), pose?.mark ?? 'none', pose?.level ?? 0)

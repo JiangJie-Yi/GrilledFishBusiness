@@ -5,8 +5,8 @@ import { DOORS, SHOP_ME, type DoorId } from '@/game/world/doorHands'
 import { MOTIONS } from '@/data/motions'
 import { addMotion, clearMix, newMix } from '@/game/guests/motion'
 import { actAt, type Acting } from '@/game/staff/acting'
-import { enterHome, newDay, newHome, setAct, stepHome, type HomeCtx } from '@/game/staff/dormHome'
-import { DOORWAY, WASH_ALL } from '@/game/staff/dormPlaces'
+import { backSoon, enterHome, newDay, newHome, setAct, stepHome, type Home, type HomeCtx } from '@/game/staff/dormHome'
+import { DOORWAY, STAIR_TOP, WASH_ALL } from '@/game/staff/dormPlaces'
 import { washDay } from '@/game/staff/dormWash'
 import { AT_THE_DOOR, armsLength, facing, movedBy, newReach, reachFor, TALLER, type Room } from '@/game/staff/shortArm'
 import { layHeadActing, layTrunkActing, motionOf } from '@/scene/people/crewMotionStore'
@@ -112,6 +112,35 @@ const log = () => DOOR_LOG.rows.map((r) => r.what)
 /** (the same throws of it every time) */
 const rnd = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 const IDS: DoorId[] = ['stair', 'wcM', 'wcF', 'front', 'balcony']
+
+const upThere = (minute: number): HomeCtx => ({ minute, of: () => ({ nature: 'gentle', worn: false }), bond: () => 60, tvOff: false, table: true, asleep: false, rain: 0 })
+/** (rooms/DormRoom's and rooms/dorm/OwnerVisit's own frame) one of them up there gone on with for `secs`, through the balcony's glass door by their own hand as they come to it; how it went, into `w` */
+function atTheGlass(w: Record<string, unknown> & { quick: number; shutThrough: number; off: number; full: number; stood: number; turn: number }, h: Home, ctx: HomeCtx, id: string, secs: number, each: () => boolean | void = () => {}) {
+  const v = world('balcony'), l = LIVE.balcony
+  v.root.position.set(BALCONY_DOOR.x, BALCONY_DOOR.floor, BALCONY_DOOR.z); v.root.rotation.y = 0; v.root.scale.setScalar(BALCONY_DOOR.scale)
+  const o = new THREE.Group(), fig = new THREE.Group(); fig.scale.setScalar(BALCONY_DOOR.scale); o.add(fig); v.room.add(o)
+  for (const [name, x] of [['handL', -HANDS.side], ['handR', HANDS.side]] as const) { const g = new THREE.Group(); g.name = name; fig.add(g); g.position.set(x, HANDS.up, 0.05) }
+  v.room.updateMatrixWorld(true)
+  const at = newAtBalcony(), was = new THREE.Vector3(NaN, 0, 0), dt = 1 / 60
+  Object.assign(w, { quick: 0, shutThrough: 0, off: 0, full: 0, stood: 0, turn: 0, h, l })
+  let yaw = NaN
+  for (let t = 0; t < secs; t += dt) {
+    ctx.minute += dt; stepHome(h, dt, ctx)
+    const p = h.who.get(id)!
+    for (const [name, x] of [['handL', -HANDS.side], ['handR', HANDS.side]] as const) fig.getObjectByName(name)!.position.set(x, HANDS.up, 0.05)
+    o.position.set(p.x, BALCONY_DOOR.floor, p.z); o.rotation.y = p.yaw
+    p.most = atBalcony(at, o, fig, p.way, p.s, p.len, p.hold !== null, p.yaw, dt, backSoon(p))
+    o.updateMatrixWorld(true); runDoor(l, dt)
+    if (!Number.isNaN(was.x)) w.quick = Math.max(w.quick, o.position.distanceTo(was) / dt)
+    if (!Number.isNaN(yaw)) w.turn = Math.max(w.turn, Math.abs(Math.atan2(Math.sin(o.rotation.y - yaw), Math.cos(o.rotation.y - yaw))) / dt)
+    was.copy(o.position); yaw = o.rotation.y
+    // (in the doorway: the leaf's edge past them)
+    if (o.position.x > DOORWAY.x0 && o.position.x < DOORWAY.x1 && DOORWAY.z1 - l.leaf.k * BALCONY_DOOR.slide > o.position.z - BODY * BALCONY_DOOR.scale) w.shutThrough++
+    if (at.w && at.w.grip > 0.99) { w.off = Math.max(w.off, fig.getObjectByName(at.w.side > 0 ? 'handL' : 'handR')!.getWorldPosition(Q).distanceTo(at.w.at)); w.stood++ }
+    if (at.w?.act?.id === 'shoveDoor') w.full++
+    if (each()) return
+  }
+}
 
 feature('店裡的門真的照手走', () => {
   beforeEach(() => { for (const id of IDS) { LIVE[id].at.length = 0; LIVE[id].root = null } })
@@ -220,35 +249,28 @@ feature('店裡的門真的照手走', () => {
   })
   scenario('二樓的人抱著衣服出去陽台曬、曬完進來：都在玻璃門前停下，自己拉開，過去以後自己拉上', ({ given, when, then, and }) => {
     given('早上有一籃洗好的衣服，一個人去曬', (w) => {
-      const ctx: HomeCtx = { minute: 11 * 60, of: () => ({ nature: 'gentle', worn: false }), bond: () => 60, tvOff: false, table: true, asleep: false, rain: 0 }, h = newHome(8), dry = () => 0
+      const ctx = upThere(11 * 60), h = newHome(8), dry = () => 0
       newDay(h, 3, ctx.minute, washDay(3, dry), ctx.stays); enterHome(h, 'a', 0, null, ctx); setAct(h, 'a', 'air', null, ctx, false)
-      const v = world('balcony'), l = LIVE.balcony
-      v.root.position.set(BALCONY_DOOR.x, BALCONY_DOOR.floor, BALCONY_DOOR.z); v.root.rotation.y = 0; v.root.scale.setScalar(BALCONY_DOOR.scale)
-      const o = new THREE.Group(), fig = new THREE.Group(); fig.scale.setScalar(BALCONY_DOOR.scale); o.add(fig); v.room.add(o)
-      for (const [name, x] of [['handL', -HANDS.side], ['handR', HANDS.side]] as const) { const g = new THREE.Group(); g.name = name; fig.add(g); g.position.set(x, HANDS.up, 0.05) }
-      v.room.updateMatrixWorld(true)
-      const at = newAtBalcony(), was = new THREE.Vector3(NaN, 0, 0), dt = 1 / 60
-      Object.assign(w, { quick: 0, shutThrough: 0, off: 0, full: 0, stood: 0, turn: 0, h, l })
-      let yaw = NaN
-      for (let t = 0; t < 110; t += dt) {
-        ctx.minute += dt; stepHome(h, dt, ctx)
-        const p = h.who.get('a')!
-        for (const [name, x] of [['handL', -HANDS.side], ['handR', HANDS.side]] as const) fig.getObjectByName(name)!.position.set(x, HANDS.up, 0.05)
-        o.position.set(p.x, BALCONY_DOOR.floor, p.z); o.rotation.y = p.yaw
-        p.most = atBalcony(at, o, fig, p.way, p.s, p.len, p.hold !== null, p.yaw, dt)
-        o.updateMatrixWorld(true); runDoor(l, dt)
-        if (!Number.isNaN(was.x)) w.quick = Math.max(w.quick, o.position.distanceTo(was) / dt)
-        if (!Number.isNaN(yaw)) w.turn = Math.max(w.turn, Math.abs(Math.atan2(Math.sin(o.rotation.y - yaw), Math.cos(o.rotation.y - yaw))) / dt)
-        was.copy(o.position); yaw = o.rotation.y
-        // (in the doorway: the leaf's edge past them)
-        if (o.position.x > DOORWAY.x0 && o.position.x < DOORWAY.x1 && DOORWAY.z1 - l.leaf.k * BALCONY_DOOR.slide > o.position.z - BODY * BALCONY_DOOR.scale) w.shutThrough++
-        if (at.w && at.w.grip > 0.99) { w.off = Math.max(w.off, fig.getObjectByName(at.w.side > 0 ? 'handL' : 'handR')!.getWorldPosition(Q).distanceTo(at.w.at)); w.stood++ }
-        if (at.w?.act?.id === 'shoveDoor') w.full++
-      }
+      atTheGlass(w as never, h, ctx, 'a', 110)
     })
     when('全部曬好、回到房裡', (w) => { expect(w.h.line.out).toBe(WASH_ALL); expect(w.h.who.get('a')!.x).toBeLessThan(DOORWAY.x0) })
     then('門開了兩次、關了兩次，都是他自己做的', () => { expect(log()).toEqual([1, 2].flatMap(() => ['open in hand', 'open let go', 'shut in hand', 'shut let go'])) })
     and('抱著衣服出去是用肩膀頂，空手進來是手拉，手沒有離開門把', (w) => { expect(w.full).toBeGreaterThan(20); expect(w.stood).toBeGreaterThan(20); expect(w.off).toBeLessThan(0.02) })
     and('門板讓開了才過，也沒有一格瞬移、一格轉過頭', (w) => { expect(w.shutThrough).toBe(0); expect(w.quick).toBeLessThan(1.8); expect(w.turn).toBeLessThan(30); expect(w.l.leaf.k).toBe(0) })
+  })
+  scenario('大家都上班了，老闆四點多上來收衣服：陽台的門也是他自己拉開；抱著衣服馬上要回來，門留著，進來以後他關', ({ given, when, then, and }) => {
+    given('九件衣服在竿子上，老闆趕著開店，走得比平常快', (w) => {
+      w.runs = [3, 8, 21].map((seed) => {
+        const ctx = upThere(16 * 60 + 4), h = newHome(seed), dry = () => 0, r = { up: ctx.minute, gone: 0 } as Record<string, unknown> & { up: number; gone: number }
+        newDay(h, 3, ctx.minute, washDay(3, dry), ctx.stays, { day: 3, m: 364, out: WASH_ALL, done: false })
+        h.forHim = 'bringIn'; enterHome(h, 'owner', 2, STAIR_TOP, ctx)
+        atTheGlass(r as never, h, ctx, 'owner', 60, () => { const p = h.who.get('owner')!; if (!h.forHim && !p.act && !p.hold && !LIVE.balcony.at.length) { r.gone = ctx.minute; return true } })
+        return { ...r, rows: log(), out: h.line.out, k: LIVE.balcony.leaf.k, x: h.who.get('owner')!.x }
+      })
+    })
+    when('收完、把籃子放好', (w) => { for (const r of w.runs) { expect(r.out).toBe(0); expect(r.x).toBeLessThan(DOORWAY.x0); expect(r.gone).toBeGreaterThan(0) } })
+    then('門只開一次、關一次，都在他手裡；沒有一次是自己開、自己關的', (w) => { for (const r of w.runs) { expect(r.rows).toEqual(['open in hand', 'open let go', 'shut in hand', 'shut let go']); expect(r.k).toBe(0) } })
+    and('手沒有離開門把，門板讓開了才過，沒有一格瞬移、一格轉過頭', (w) => { for (const r of w.runs) { expect(r.stood).toBeGreaterThan(20); expect(r.off).toBeLessThan(0.02); expect(r.shutThrough).toBe(0); expect(r.quick).toBeLessThan(2.6); expect(r.turn).toBeLessThan(30) } })
+    and('連開門、關門一起算，還是在開店（四點半）以前收好', (w) => { for (const r of w.runs) expect(r.gone).toBeLessThan(16 * 60 + 30) })
   })
 })

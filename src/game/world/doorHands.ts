@@ -47,7 +47,7 @@ export const DOORS: Record<DoorId, DoorSpec> = {
     stop: { out: 0.42, in: 0.36 }, past: { out: 0.42, in: 0.36 }, room: { out: 0.15, in: 0.12 }, aside: 0.55, weight: 0.9, by: ['owner', 'crew'] },
   // (item 2015's glass one: its outside's the landing here, its leaf the one on that side of the two, its iron by the post it shuts to; the stair's well close by on their right as they stop before it)
   balcony: { zh: '陽台的玻璃門', ja: 'ベランダのガラス戸', en: 'Balcony door', way: 0.732, leaf: 0.783, opens: -1, run: 0.732, pull: { up: 0.61, in: 0.052, out: 0.022 }, back: -0.016,
-    stop: { out: 0.38, in: 0.385 }, past: { out: 0.4, in: 0.385 }, room: { out: 0.12, in: 0.18 }, aside: 0.55, weight: 0.95, by: ['crew'] },
+    stop: { out: 0.38, in: 0.385 }, past: { out: 0.4, in: 0.385 }, room: { out: 0.12, in: 0.18 }, aside: 0.55, weight: 0.95, by: ['crew', 'owner'] },
 }
 /** (a child, their figure so much of a grown-up's: its pull's over their head) */
 const LITTLE = 0.85, HALF_WIDE = 0.2, SIZED = new Map<DoorId, { size: number; d: DoorSpec }>()
