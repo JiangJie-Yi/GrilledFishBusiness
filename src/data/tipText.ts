@@ -30,7 +30,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '整理爐子的工具': ['炉の手入れ道具', 'Tools for making the hearth ready'],
   '老闆正在整理爐子': ['店主が炉を整えているところ', 'The owner is making the hearth ready'],
   '今天的鹽床整理好了': ['今日の塩床はもう整っている', 'Today\'s salt bed is ready'],
-  '老闆下午一點用它們整理爐子': ['午後一時、店主がこれで炉を整える', 'The owner makes the hearth ready with them at one in the afternoon'],
+  '老闆中午十二點半用它們整理爐子': ['昼の十二時半、店主がこれで炉を整える', 'The owner makes the hearth ready with them at half past twelve'],
   '2F 員工休息室／倉庫': ['2F 休憩室／倉庫', '2F staff room / store'],
   '【下駄箱】': ['【下駄箱】', '[Shoe cupboard]'],
   // (item 1952: the rice bin and the sacks by it)

@@ -8,7 +8,7 @@ import { FLIP_S, flipAt, flipFree, liftAt, roundAt, TURN_FIRST, turnS, turnsItse
 import { OWNER_GRILL } from '@/shops/grill/bar'
 import { CHEF_CARRY } from './crew'
 import type { Piece } from './piece'
-import { fireRush } from './rush'
+import { ownRush } from './rush'
 import { acts, aimAt, alongOf, gripTo, holdOf, inTeeth, justOff, letGo, lineOf, lookAt, onIt, outTo, setOff, standTo, TEETH } from './tongsCarry'
 
 const soft = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
@@ -96,7 +96,7 @@ export function turning(f: THREE.Object3D, all: readonly Piece[], at: (key: stri
     const k = outTo(f, p, h, p.node.position, p.node.quaternion, T.t)
     lookAt(f, alongOf(p, 0.45, G))
     acts('turn', flipAt('reach', k * FLIP_S.reach), flipFree('reach', k), -T.side * (T.look ? LOOK.off : ROUND) * soft(k / 0.8))
-    if (onIt(T.t - T.s, WAIT_S)) { T.phase = 'twist'; T.t = 0; T.long = turnS(fireRush()); if (!T.look) turned(p) }
+    if (onIt(T.t - T.s, WAIT_S)) { T.phase = 'twist'; T.t = 0; T.long = turnS(ownRush()); if (!T.look) turned(p) }
     return true
   }
   // (their teeth stay on its rod where it stands, it turns between them; what's to be carried has him cut a look short: back from as far as it's come)

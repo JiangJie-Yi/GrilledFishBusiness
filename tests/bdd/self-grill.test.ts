@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { GRILL_AGAIN, GRILL_DAYS, GRILL_FROM, GRILL_LAST, GRILL_MOST, GRILL_SLIP, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt,
   type GrillPlan } from '@/game/kitchen/selfGrill'
-import { PREP_FROM } from '@/game/kitchen/hearthPrep'
+import { FULL_LAST } from '@/game/kitchen/hearthPrep'
 import { shutAct, type ShutNow } from '@/game/staff/bossChores'
 import { GRILL_LINES, grillLineText } from '@/data/bossLines'
 
@@ -20,9 +20,9 @@ feature('閉店時老闆偶爾自己烤一條魚試吃（第 1360 項）', () =>
       expect(grillDue(plan, plan.next - 1)).toBe(false)
       expect(grillDue(plan, plan.next)).toBe(true)
     })
-    and('過了最後開始的時間（12:00）就不烤了：烤一條連吃完約一小時，一點要開始整理爐子（第 2025 項）', () => {
+    and('過了最後開始的時間（12:00）就不烤了：烤一條連吃完約一小時，整理爐子的九步還做得完（第 2025 項）', () => {
       expect(GRILL_FROM[1]).toBeLessThanOrEqual(GRILL_LAST)
-      expect(GRILL_LAST + 60).toBeLessThanOrEqual(PREP_FROM)
+      expect(GRILL_LAST + 60).toBeLessThanOrEqual(FULL_LAST)
       expect(grillDue(plan, at(3, 0) + GRILL_LAST)).toBe(true)
       expect(grillDue(plan, at(3, 0) + GRILL_LAST + 1)).toBe(false)
       expect(grillDue(plan, at(3, 20))).toBe(false)

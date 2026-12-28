@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { beatsIn, BOUT, busyOf, CARRY_S, carryAt, carryFree, DAB_BEATS, flankLead, FLIP_S, flipAt, flipFree, handPace, LIFTED, liftAt, OFF_FIRST, offFirst, paced, roundAt, searS, sprung, strokeSize, TURN_FIRST, TURN_LATE, turnS, turnsItself, type CarryPhase, type FlipPhase } from '@/game/staff/fireActs'
+import { beatsIn, BOUT, busyOf, CARRY_S, carryAt, carryFree, DAB_BEATS, flankLead, FLIP_S, flipAt, flipFree, handPace, handsFull, LIFTED, liftAt, OFF_FIRST, offFirst, paced, roundAt, SALT_FALL, saltFor, saltUp, searS, sprung, strokeSize, TURN_FIRST, TURN_LATE, turnS, turnsItself, type CarryPhase, type FlipPhase } from '@/game/staff/fireActs'
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import { trackAt } from '@/game/staff/acting'
 import { newGo } from '@/game/staff/player'
@@ -81,12 +81,28 @@ feature('爐台前的動作怎麼疊在工作上', () => {
     and('剛好翻半圈，只往一個方向', () => { expect(w.round[0]).toBe(0); expect(w.round[100]).toBe(1); for (let i = 1; i <= 100; i++) expect(w.round[i]).toBeGreaterThanOrEqual(w.round[i - 1]) })
     but('單子多的時候跟以前一樣快', () => { expect(turnS(1)).toBeCloseTo(FLIP_S.twist) })
   })
+  // (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」)
+  scenario('撒鹽：手舉在自己臉旁邊，鹽往上拋一道弧，再像雪一樣落下（第 2025 項）', ({ given, then, and }) => {
+    const HAND = 0.72, ALL = [0.2, 0.35, 0.5, 0.65]
+    const at = (to: number, t: number) => HAND + saltUp(HAND, to) * t - (SALT_FALL * t * t) / 2, top = (to: number) => HAND + saltUp(HAND, to) ** 2 / (2 * SALT_FALL)
+    given('短短的手舉在臉旁邊，料插在爐子裡，有高有低', () => undefined)
+    then('不管多高，都剛好落在料上', () => { for (const to of ALL) expect(at(to, saltFor(HAND, to))).toBeCloseTo(to, 6) })
+    and('先往上飛過料的上方，再落下來', () => { for (const to of ALL) { expect(top(to)).toBeGreaterThan(HAND); expect(top(to) - to).toBeGreaterThan(0.55) } })
+    and('看得清楚（在空中快一秒），也不會撒進排煙管裡（最高不到 1.37）', () => { for (const to of ALL) { expect(saltFor(HAND, to)).toBeGreaterThan(0.6); expect(saltFor(HAND, to)).toBeLessThan(1.3); expect(top(to)).toBeLessThan(1.37) } })
+  })
+  scenario('慢慢做還是快手做，看的是他自己手上有沒有事等著，不是店裡有多少人在等（第 2025 項）', ({ given, when, then, but }) => {
+    given('一個平常的晚上：外面排著十幾張單，二廚還在取料穿串', () => {})
+    when('火上四五串，頂多兩樣事在等他的手', () => {})
+    then('他沒有事要趕：慢慢撒、慢慢刷', () => { expect(handsFull(3, 0)).toBe(0); expect(handsFull(5, 2)).toBe(0) })
+    but('等著的事越積越多，或火上站滿了，就快起來', () => { expect(handsFull(3, 3)).toBeGreaterThan(0.2); expect(handsFull(3, 4)).toBeGreaterThan(0.6); expect(handsFull(3, 5)).toBe(1); expect(handsFull(8, 0)).toBe(1) })
+  })
   scenario('上桌前在塔頂的火上燎一下，皮才脆：有空、火夠高才做（第 2025 項）', ({ given, when, then, but, and }) => {
     given('一條魚烤好了，要離開爐子', () => {})
     when('看店裡忙不忙、火有多高', () => {})
     then('有空、火從塔頂冒出來：燎一秒左右', () => { expect(searS(0, 0.7)).toBeGreaterThan(1); expect(searS(0, 0.7)).toBeLessThan(1.5) })
     and('越忙燎得越短', () => { expect(searS(0.5, 0.7)).toBeLessThan(searS(0.2, 0.7)); expect(searS(0.5, 0.7)).toBeGreaterThan(0.5) })
-    but('火上站滿的時候直接上盤；火小、塔矮的時候也不燎', () => { expect(searS(0.9, 0.7)).toBe(0); expect(searS(0, 0.2)).toBe(0) })
+    and('忙的時候每三串燎一串，短短一下', () => { expect(searS(0.9, 0.7, 0)).toBe(0); expect(searS(0.9, 0.7, 1)).toBe(0); expect(searS(0.9, 0.7, 2)).toBeGreaterThan(0.5); expect(searS(0.9, 0.7, 2)).toBeLessThan(1) })
+    but('火小、塔矮的時候不燎', () => { expect(searS(0, 0.2)).toBe(0); expect(searS(1, 0.2, 9)).toBe(0) })
   })
   scenario('單子多的時候老闆手腳變快，清閒的時候照平常（第 1858 項）', ({ given, when, then, and }) => {
     const w = { calm: 0, rush: 0, all: [] as number[] }

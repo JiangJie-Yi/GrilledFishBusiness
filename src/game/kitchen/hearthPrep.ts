@@ -65,8 +65,9 @@ export type HearthPlan = { parts: HearthPart[]; s: number; bags: number; wanted:
   lies: readonly Lying[]; pile?: number }
 const nothing = (wanted: number): HearthPlan => ({ parts: [], s: 0, bags: 0, wanted, kind: 'none', lies: [] })
 
-/** the hearth's the owner's to make ready from one in the afternoon: three hours and a half before the doors open */
-export const PREP_FROM = OPEN_AT - 210
+/** the hearth's the owner's to make ready from half past twelve: four hours before the doors open. (From one it was: on to the next day with him abed, he was half an hour getting up, folding
+ * his futon away and coming to it, and past FULL_LAST: the rings combed over and no more, whoever watched for it) */
+export const PREP_FROM = OPEN_AT - 240
 /** the bed's to be laid by the time the charcoal goes on it */
 export const BED_BY = LIGHT_AT
 /** building the charcoal up, lighting it and seeing it catch, and the last handful: what's still to come before the doors open */

@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { askDab, dabOn, dabS, dabWaits, inAir, legOf, letUp, mostFirst, newDabs, ROUND, roundOf, ROW, stepDabs, type DabAt, type DabHow, type Dabs } from '@/game/staff/dabs'
+import { askDab, dabOn, dabS, dabWaits, inAir, legOf, letUp, mostFirst, newDabs, ROUND, roundOf, ROW, saltHolds, stepDabs, THROW, type DabAt, type DabHow, type Dabs } from '@/game/staff/dabs'
 
 type Lot = { on: string; kinds: string; share: number; first: boolean; byHand: boolean; at: number }
 /** a night's seasoning, a frame at a time: `free` his hands, `at` where each thing is; what landed, when */
@@ -91,14 +91,32 @@ feature('用手把料放上去：撒鹽、刷醬、撒粉', () => {
     and('手空了再刷，剛好一份', () => { g.w.free = true; g.run(3); expect(g.all('鮭魚')).toBeCloseTo(1); expect(g.w.lots[0].byHand).toBe(true) })
   })
   // (item 2025, the owner's 「老闆的烤法與灑鹽、塗醬料方法。感覺變得很優雅」)
-  scenario('有空的時候慢慢撒、一筆一筆刷；單子多的時候照原本的快手腳（第 2025 項）', ({ given, when, then, and, but }) => {
+  scenario('有空的時候慢慢撒、一筆一筆刷；單子多的時候快一點，還是看得出來（第 2025 項）', ({ given, when, then, and, but }) => {
     const all = (busy: number, how: DabHow) => { const r = roundOf(busy); return r.reach + r.dip + r.over + r.back + dabS(busy, how) }
     const w = { calm: {} as Record<string, number>, rush: {} as Record<string, number> }
     given('老闆要撒一條魚的鹽、刷一串的醬', () => {})
     when('一次店裡很閒，一次火上站滿', () => { for (const how of ['pinch', 'brush'] as const) { w.calm[how] = all(0, how); w.rush[how] = all(1, how) } })
     then('閒的時候，鹽在手上搓兩秒以上，一筆醬從頭到尾超過半秒', () => { expect(dabS(0, 'pinch')).toBeGreaterThan(2); expect(dabS(0, 'brush') * 0.34).toBeGreaterThan(0.5) })
     and('沾醬會在罐口停一下，把多的刮掉', () => { expect(ROUND.dip).toBeGreaterThan(ROUND.reach) })
-    but('忙的時候整套不超過一秒半，跟以前一樣，不拖慢出菜', () => { expect(w.rush.pinch).toBeLessThan(1.5); expect(w.rush.brush).toBeLessThan(1.5) })
+    but('忙的時候整套兩秒多一點，不拖慢出菜；撒的那一下仍然超過一秒', () => { expect(w.rush.pinch).toBeLessThan(2.4); expect(w.rush.brush).toBeLessThan(2.4); expect(dabS(1, 'pinch')).toBeGreaterThan(1); expect(dabS(1, 'brush')).toBeGreaterThan(1) })
+  })
+  scenario('好幾條都在等鹽：抓一把，從高處一次撒過一整排（第 2025 項）', ({ given, when, then, and, but }) => {
+    const d: Dabs<string, string> = newDabs(), lots: { on: string; share: number }[] = [], w = { gone: '', free: true, s: 0 }
+    const run = (s: number) => { for (let k = 0; k < s; k += 1 / 60) stepDabs(d, 1 / 60, w.free, (how) => dabS(1, how), (on) => (on === w.gone ? 'gone' : 'here'), (one, share) => { lots.push({ on: one.on, share }) }, undefined, roundOf(1), { holds: () => false }) }
+    const all = (on: string) => lots.filter((l) => l.on === on).reduce((n, l) => n + l.share, 0)
+    given('五條魚都剛上爐，另外一串要刷醬', () => { for (const on of ['甲', '乙', '丙', '丁', '戊']) askDab(d, on, 'salt', 'pinch', 1, 18); askDab(d, '己', 'soy', 'brush', 1, 18) })
+    when('他抓起第一把', () => { run(0.02); w.s = d.pre + d.s + d.post })
+    then('這一把同時給四條，每一條都算有人在照顧', () => { expect(d.now?.also?.length).toBe(THROW.most - 1); expect(dabWaits(d, '丁')).toBe(true); expect(d.line.map((x) => x.on)).toEqual(['戊', '己']) })
+    and('比一條一條撒省時間：四條一把，不到四把的一半', () => { const r = roundOf(1), alone = r.reach + r.dip + r.over + r.back + dabS(1, 'pinch'); expect(w.s).toBeLessThan((4 * alone) / 2) })
+    and('撒到一半有一條被拿走，其他的照樣撒完，一份不多不少', () => { w.gone = '甲'; run(8); for (const on of ['乙', '丙', '丁', '戊']) expect(all(on)).toBeCloseTo(1); expect(all('己')).toBeCloseTo(1) })
+    but('才伸手去抓鹽就被叫走：四條都回去等，一條都不會漏', () => { w.gone = ''; lots.length = 0; for (const on of ['子', '丑', '寅']) askDab(d, on, 'salt', 'pinch', 1, 18); run(0.1); w.free = false; run(0.05); expect(d.line.length).toBe(3); w.free = true; run(8); for (const on of ['子', '丑', '寅']) expect(all(on)).toBeCloseTo(1) })
+  })
+  scenario('忙的時候只有一條等鹽：等下一條上了爐一起撒，最多等七秒（第 2025 項）', ({ given, when, then, and, but }) => {
+    given('砧板上還有幾串等著上爐', () => {})
+    when('火上只有一條在等鹽', () => {})
+    then('先等一下，把下一串放上去', () => { expect(saltHolds({ pressed: 1, here: 1, coming: true, waited: 2 })).toBe(true) })
+    and('湊到兩條就撒', () => { expect(saltHolds({ pressed: 1, here: 2, coming: true, waited: 2 })).toBe(false) })
+    but('等了七秒、後面沒有了、或他有空的時候，一條也馬上撒', () => { expect(saltHolds({ pressed: 1, here: 1, coming: true, waited: 7 })).toBe(false); expect(saltHolds({ pressed: 1, here: 1, coming: false, waited: 0 })).toBe(false); expect(saltHolds({ pressed: 0, here: 1, coming: true, waited: 0 })).toBe(false) })
   })
   scenario('一格的長短不影響落了多少（二倍速、掉幀）', ({ given, when, then }) => {
     const w = { sums: [] as number[] }

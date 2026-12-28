@@ -161,6 +161,16 @@ feature('三廚顧火', () => {
     and('一天只生一次火，之後燒掉一點也不再補', () => expect(lightTo({ ...s, fire: LIT - 0.1, done: true })).toBe(0))
     and('還沒請人的新店，火留給玩家自己生', () => expect(lightTo({ ...s, crew: false })).toBe(0))
   })
+  // (item 2025: his bed was done by a quarter to three, and nothing on it till twenty past)
+  scenario('鹽床一整理好就接著疊炭塔，不空等；點火還是等到生火的時間', ({ given, then, and, but }) => {
+    const s = { minute: LIGHT_AT - 35, crew: true, made: true, bed: true, to: LIT, laid: 0, red: 0, more: true }
+    given('下午兩點四十五分，老闆剛整理好鹽床', () => undefined)
+    then('馬上開始疊', () => { expect(lightTo({ minute: s.minute, crew: true, fire: 0, done: false, made: true })).toBe(LIT); expect(lightStep(s)).toBe('lay') })
+    and('疊好了、時間還沒到：黑黑的立在那裡，先不點', () => expect(lightStep({ ...s, laid: KINDLING })).toBe('none'))
+    and('時間一到就點', () => expect(lightStep({ ...s, minute: LIGHT_AT, laid: KINDLING })).toBe('torch'))
+    but('玩家自己生了火在試烤：不去加炭', () => expect(lightStep({ ...s, laid: 8, red: 5 })).toBe('none'))
+    and('還沒整理：照樣等到生火的時間', () => { expect(lightTo({ minute: s.minute, crew: true, fire: 0, done: false })).toBe(0); expect(lightStep({ ...s, made: false })).toBe('none') })
+  })
   // (item 1943, the owner's 「木炭放下去，連噴燈都沒用就燃了?」)
   scenario(`開店前生火照真的來：先鋪 ${KINDLING} 根黑炭，拿噴燈點，紅了再往上加`, ({ given, then, and, but }) => {
     const s = { minute: LIGHT_AT, crew: true, to: LIT, laid: 0, red: 0, more: true }

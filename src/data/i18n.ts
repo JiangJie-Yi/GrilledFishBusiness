@@ -92,6 +92,8 @@ export const UI = {
     heapFull: '炭堆已滿，等底下的炭燒成灰再加',
     // (item 1943: charcoal laid on a cold hearth lies black till it's lit)
     coldCoal: '炭還沒點著：拿桌上的噴燈，對著炭照一下',
+    // (item 2025: his, not the player's, while he makes it ready of an afternoon)
+    hearthHis: '老闆正在整理爐子，等他鋪好鹽床再烤',
     needSkewer: '還沒穿串：從砧板左下的燒烤串筒拖一支燒烤串到它上面',
     binBurnt: '這還能吃！廚餘桶只放烤焦的',
     basketFull: (n: number) => `竹簍最多放 ${n} 顆馬鈴薯和地瓜，吃掉幾顆再點吧`,
@@ -181,6 +183,7 @@ export const UI = {
     charcoalFull: '火力は 100% です。これ以上炭は足せません',
     heapFull: '炭がいっぱいです。下の炭が灰になってから足してください',
     coldCoal: '炭にまだ火が付いていません。卓上のガストーチであぶってください',
+    hearthHis: '店主が炉を整えています。塩床ができてから焼けます',
     needSkewer: 'まだ串を打っていません：まな板の左下の焼き串立てから一本ドラッグしてください',
     binBurnt: 'まだ食べられる！生ごみ入れは焦げたものだけ',
     basketFull: (n: number) => `ざるに入るのは芋 ${n} 個までです。食べてから注文してください`,
@@ -269,6 +272,7 @@ export const UI = {
     charcoalFull: 'The fire is at 100%: no more charcoal',
     heapFull: 'The charcoal heap is full: wait for the bottom to burn to ash',
     coldCoal: 'The charcoal isn’t lit yet: hold the gas torch on the table to it',
+    hearthHis: 'The owner is making the hearth ready: grill once the salt bed is done',
     needSkewer: 'Not skewered yet: drag a skewer onto it from the holder below the board, on the left',
     binBurnt: 'That can still be eaten! The scraps bin is for burnt food only',
     basketFull: (n: number) => `The basket holds at most ${n} potatoes and sweet potatoes: eat a few first`,

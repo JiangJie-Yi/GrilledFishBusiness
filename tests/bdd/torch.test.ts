@@ -129,6 +129,21 @@ feature('噴燈：人多、炭火起得太慢時，老闆或二廚拿噴燈加�
     })
   })
 
+  // (item 2025: the charcoal's a tower now, and the flame at the top of it, as high as his hands, went by over it: nothing ever caught)
+  scenario('炭疊成塔的時候，火焰噴在塔腳，火從底下往上爬', ({ given, then, and }) => {
+    const at = { x: 0, y: 0, z: 0 }, hands = { x: 0.7, z: 0.95 }
+    given('一座九層的井字炭塔，全是黑的', (w) => {
+      w.bed = Array.from({ length: 18 }, (_, i) => { const k = Math.floor(i / 2), side = i % 2 ? 0.1 : -0.1; return { x: k % 2 ? side : 0, y: 0.226 + k * STICK_R * 2, z: k % 2 ? 0 : side, heat: 0, along: [0, 0, 0], settled: true } })
+    })
+    then('對準最底下的一根，靠老闆這一側的', (w) => { expect(coldSpot(w.bed, hands, 1.3, at)).toBe(true); expect(at.y).toBeLessThan(0.226 + STICK_R * 5); expect(Math.hypot(at.x - hands.x, at.z - hands.z)).toBeLessThan(Math.hypot(hands.x, hands.z)) })
+    and('那根著了，先繞著塔腳點，不往塔頂噴', (w) => {
+      const low: number[] = []
+      for (let n = 0; n < 4; n++) { expect(nextSpot(w.bed, at, hands, 1.3, at)).toBe(true); low.push(at.y); for (const s of w.bed) if (s.x === at.x && s.z === at.z && Math.abs(s.y + STICK_R - at.y) < 1e-9) s.along = [0.9, 0.9, 0.9] }
+      expect(Math.max(...low)).toBeLessThan(0.226 + STICK_R * 6)
+    })
+    and('底下都紅了，才輪到上面還黑的', (w) => { for (const s of w.bed) if (s.y < 0.6) { s.heat = 1; s.along = [1, 1, 1] } expect(coldSpot(w.bed, hands, 1.3, at)).toBe(true); expect(at.y).toBeGreaterThan(0.6) })
+  })
+
   scenario('動作：伸手、拿起、舉到炭上方對準、按點火（喀）、噴幾秒、關火、放下、放回原位', ({ then, and }) => {
     then('一次的步驟照順序', () => {
       expect(TORCH_BEATS.map((b) => b.phase)).toEqual(['reach', 'lift', 'aim', 'click', 'spray', 'off', 'lower', 'set'])

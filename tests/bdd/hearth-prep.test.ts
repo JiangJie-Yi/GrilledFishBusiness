@@ -16,15 +16,16 @@ const after = (p: HearthPlan, id: HearthStep, from: Bed) => bedAt(p, p.parts.fin
 
 feature('開店前整理爐子：老闆每天下午的九個步驟（第 2025 項）', () => {
   scenario('九個步驟照順序，一步接一步', ({ given, then, and }) => {
-    given('平常的一天，下午一點開始', (w) => { w.p = planHearth(PREP_FROM, 1) })
+    given('平常的一天，中午十二點半開始', (w) => { w.p = planHearth(PREP_FROM, 1) })
     then('夾炭頭、鏟鹽床、清風管、過篩、倒新鹽、壓平、梳圈、擦擋板', (w) => { expect(ids(w.p)).toEqual(['stubs', 'dig', 'tube', 'sieve', 'pour', 'press', 'comb', 'guard']) })
     and(`編號 1 到 ${STEPS}：第八步是擦擋板加疊炭塔，第九步是點火加撒鹽`, () => { expect(STEPS).toBe(9); expect(new Set(Object.values(STEP_NO)).size).toBe(9); expect([STEP_NO.guard, STEP_NO.tower, STEP_NO.light, STEP_NO.last]).toEqual([8, 8, 9, 9]) })
     and('中間沒有空檔，也不重疊', (w) => { let at = 0; for (const x of w.p.parts) { expect(x.from).toBeCloseTo(at, 6); expect(x.to).toBeGreaterThan(x.from); at = x.to } expect(at).toBeCloseTo(w.p.s, 6) })
     and('每一步有三種語言的名稱', () => { for (const id of Object.keys(HEARTH_SAYS) as HearthStep[]) for (const l of ['zh', 'ja', 'en'] as const) expect(hearthSays(id, l), `${id} ${l}`).toBeTruthy() })
   })
   scenario('平常的一天，趕得上疊炭塔、點火、撒鹽，四點半開店', ({ given, then, and }) => {
-    given('一點開始，倒 1 袋鹽', (w) => { w.p = planHearth(PREP_FROM, 1); w.end = PREP_FROM + w.p.s })
-    then('一點整開始', () => { expect(PREP_FROM).toBe(13 * 60) })
+    given('十二點半開始，倒 1 袋鹽', (w) => { w.p = planHearth(PREP_FROM, 1); w.end = PREP_FROM + w.p.s })
+    then('十二點半整開始', () => { expect(PREP_FROM).toBe(12 * 60 + 30) })
+    and('收店後快轉到這一天，他還在被窩裡：起床、收被子、走過來要半個多小時（遊戲裡），九步還是做得完', () => { const p = planHearth(PREP_FROM + 36, 2); expect(p.kind).toBe('full'); expect(ids(p).filter((x, i, a) => x !== a[i - 1])).toHaveLength(8) })
     and('鹽床在疊炭塔的時間以前就好了', (w) => { expect(w.end).toBeLessThan(BED_BY); expect(BED_BY).toBe(LIGHT_AT) })
     and('疊好炭塔、點火、撒完鹽，離開店還有十分鐘以上', () => { expect(LIGHT_AT + KINDLING * STICK_EACH_S + 16 + LAST_S).toBeLessThan(OPEN_AT - 10) })
     and('每一下都慢條斯理（一秒以上），一步九到三十秒', (w) => { for (const x of w.p.parts) { expect(x.to - x.from, x.id).toBeGreaterThan(9); expect(x.to - x.from, x.id).toBeLessThan(30); expect((x.to - x.from - x.take - x.put) / x.strokes, x.id).toBeGreaterThan(0.99) } })
@@ -42,10 +43,10 @@ feature('開店前整理爐子：老闆每天下午的九個步驟（第 2025 �
       expect(bagsBy(w.two, b.from + b.take + cut + 0.1)).toBe(2)
       expect(bagsBy(w.two, 999)).toBe(2)
     })
-    and('還是趕得上：別的步驟少做幾下', (w) => { expect(PREP_FROM + w.two.s).toBeLessThanOrEqual(BED_BY) })
+    and('還是趕得上', (w) => { expect(PREP_FROM + w.two.s).toBeLessThanOrEqual(BED_BY) })
   })
   scenario('晚開始就少做幾下，每一下還是一樣慢條斯理', ({ given, then, and }) => {
-    given('一點十五才有空', (w) => { w.full = planHearth(PREP_FROM, 1); w.late = planHearth(PREP_FROM + 15, 1) })
+    given('一點十五才有空', (w) => { w.full = planHearth(PREP_FROM, 1); w.late = planHearth(13 * 60 + 15, 1) })
     then('步驟一樣都沒少', (w) => { expect(ids(w.late)).toEqual(ids(w.full)) })
     and('每一下的時間不變，只是下數變少', (w) => {
       expect(w.late.s).toBeLessThan(w.full.s)
@@ -113,8 +114,8 @@ feature('鹽床的樣子跟著步驟變（第 2025 項）', () => {
 
 feature('什麼時候整理爐子（第 2025 項）', () => {
   const s = { minute: PREP_FROM, done: false, open: false, free: true, cooking: false }
-  scenario('每天下午一點，一天一次', ({ then, and, but }) => {
-    then('到了一點、老闆有空：開始', () => { expect(hearthDue(s)).toBe('go'); expect(hearthDue({ ...s, minute: PREP_FROM - 1 })).toBe('no') })
+  scenario('每天中午十二點半，一天一次', ({ then, and, but }) => {
+    then('到了十二點半、老闆有空：開始', () => { expect(hearthDue(s)).toBe('go'); expect(hearthDue({ ...s, minute: PREP_FROM - 1 })).toBe('no') })
     and('今天做過了就不再做', () => expect(hearthDue({ ...s, done: true })).toBe('no'))
     and('手上有別的事（自己的魚還在火上、去看門口的貓、還在睡）：等忙完', () => expect(hearthDue({ ...s, free: false })).toBe('wait'))
     and('玩家正在灶台試烤：讓給玩家，等他用完', () => expect(hearthDue({ ...s, cooking: true })).toBe('wait'))
@@ -122,9 +123,9 @@ feature('什麼時候整理爐子（第 2025 項）', () => {
   })
   scenario('時間被跳過：照該做到的地方接著做', ({ given, then, and }) => {
     given('平常的一天', (w) => { w.p = planHearth(PREP_FROM, 1) })
-    then('跳到兩點：做到一半（過篩或倒鹽）', (w) => { const n = hearthAt(w.p, hearthBy(14 * 60)); expect(['sieve', 'pour']).toContain(n.id) })
+    then('跳到一點半：做到一半（過篩或倒鹽）', (w) => { const n = hearthAt(w.p, hearthBy(13 * 60 + 30)); expect(['sieve', 'pour']).toContain(n.id) })
     and('跳到四點：鹽床已經好了，鹽也用掉了', (w) => { const t = hearthBy(16 * 60); expect(t).toBeGreaterThan(w.p.s); expect(bagsBy(w.p, t)).toBe(1); expect(hearthAt(w.p, t).id).toBeNull() })
-    and('還沒一點：一步都沒做', () => { expect(hearthBy(10 * 60)).toBe(0) })
+    and('還沒十二點半：一步都沒做', () => { expect(hearthBy(10 * 60)).toBe(0) })
   })
   scenario('鹽床還沒好，不會有人往上面放炭', ({ given, then, but }) => {
     given('三點二十，該疊炭了', (w) => { w.s = { minute: LIGHT_AT, crew: true, to: LIT, laid: 0, red: 0, more: true } })

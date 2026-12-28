@@ -357,6 +357,7 @@ import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
 import { capShare } from '@/game/staff/armReach'
 import { keep } from '@/game/system/hotKeep'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
+import { HEARTH } from '@/shops/grill/kitchen/hearthStore'
 import { TONGS_AIM, TONGS_HAND, TONGS_OFF, TONGS_TIP, handFor, holdTongs, openOn, lieAt, restTongs, turnTongs } from './bossTongs'
 import { bossActs, bossLooks, newBossActing, type BossActing, type FireNow } from './bossActing'
 import { money } from '@/data/currency'
@@ -3884,7 +3885,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // and to switch the hood off, the night over and the fire out
     const asideNow = !!aside && !edit && !open && !shutting && !hourEnded && bd.phase === 'off' && !away.current && !carry.current && !sit.current && !hourDue
       && !upDue && !TILL_DUE.on && !TO_BED.now && !OWNER_OUT.on && OWNER_OUT.by === null && !BOSS_TASTE.at && !BOSS_DRINK.at && VIEW_NOW.id === 'grill'
-      && noKeys(keys.current) && !SELF_GRILL.on && !TORCH.light && !catTrip.current && !tillTrip.current && !hoodWaits && !cordPull.current && (asideWas.current || putBy())
+      && noKeys(keys.current) && !SELF_GRILL.on && !TORCH.light && !HEARTH.last && !catTrip.current && !tillTrip.current && !hoodWaits && !cordPull.current && (asideWas.current || putBy())
     // ---- (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats squaring up on the street outside, yowling (guestbar/catFight): he hears it
     // and says so, once a fight (on his phone too: it has him look up from it), unless he's saying something else (to the shop, to a cat), out
     // to a cat, in bed, tasting or drinking (and not long after: not saved up for when he's next free)
@@ -5481,7 +5482,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (at his fire through business: there to take things on and off it (Roasting's, while he's seen to be))
     // (item 1360: or shut, grilling himself a fish to try (Roasting's runSelfGrill): his hands take it on and off and salt it as through business)
     // (item 1943: or shut, the evening's charcoal to be lit with the torch (kitchen/torch))
-    const onDuty = (open || SELF_GRILL.on || TORCH.light) && !edit && !ask && !OWNER_OUT.on
+    // (item 2025: or the last handful of salt to be thrown on it (kitchen/hearthStore's `last`))
+    const onDuty = (open || SELF_GRILL.on || TORCH.light || HEARTH.last) && !edit && !ask && !OWNER_OUT.on
     // (but not while he's carried, put down away from it or on his way back from there (item 659a's second follow-up, the Tester window's:
     // let go in the room with something to come off the fire, Roasting had him at it still, and its carry pulled him straight over to it, 2.3
     // to 3.1 m/s for the second and a half before he set off home, past the customers sat at the bar 0.08 to 0.29 m from them); away from it,

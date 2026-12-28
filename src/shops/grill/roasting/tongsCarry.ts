@@ -12,7 +12,7 @@ import { TONGS_AIM, TONGS_TIP } from '@/shops/grill/staff/bossTongs'
 import { CARRY_LEAN, CARRY_STEP, CHEF_CARRY } from './crew'
 import { CHEF_AT, NOTCH_STEP } from './kitchen'
 import type { Piece } from './piece'
-import { fireRush, hurry } from './rush'
+import { hurry, ownRush } from './rush'
 import { FATTY } from './tuning'
 
 const soft = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
@@ -285,7 +285,8 @@ const TONG_EASE = 0.12
  * there, over them or gone on; how long he holds it there; where its middle's to be, and where it's to be for that. Its `roll` to and fro there (radians), and how
  * far down toward them and up again (metres); how high over the tower's top, no lower and no higher than so
  */
-export const SEARING = { on: 'no' as 'no' | 'to' | 'over' | 'done', s: 0, key: null as string | null }
+export const SEARING = { on: 'no' as 'no' | 'to' | 'over' | 'done', s: 0, key: null as string | null, since: 0 }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __searing: SEARING })
 const SEAR_AT = new THREE.Vector3(), SEAR_TO = new THREE.Vector3(), SEAR = { roll: 0.8, dip: 0.06, over: 0.2, least: 0.66, most: 1.02 }
 function searTo(p: Piece, destQ: THREE.Quaternion) {
   const n = p.node
@@ -416,7 +417,9 @@ export function carryInTongs(p: Piece, dest: THREE.Vector3, destQ: THREE.Quatern
     beat('reach', k, NOW.round0 * soft(k / 0.8))
     if (onIt(over, TONG_WAIT_S)) {
       caughtLog('reach', over, C.from)
-      SEARING.s = C.kind === 'toPlate' && !p.tonged && h.u && p.container !== 'cat' && FATTY.test(p.id) ? searS(fireRush(), OWNER_GRILL.lit ? TOWER.top : 0) : 0
+      const skin = C.kind === 'toPlate' && !p.tonged && !!h.u && p.container !== 'cat' && FATTY.test(p.id)
+      SEARING.s = skin ? searS(ownRush(), OWNER_GRILL.lit ? TOWER.top : 0, SEARING.since) : 0
+      if (skin) SEARING.since = SEARING.s ? 0 : SEARING.since + 1
       SEARING.on = SEARING.s ? 'to' : 'no'; SEARING.key = p.key
       setOver(p, h, SEARING.s ? searTo(p, destQ) : dest, destQ, all, at)
       C.phase = 'carry'; C.t = over < 0.1 ? over : 0

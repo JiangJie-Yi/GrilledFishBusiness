@@ -5,8 +5,8 @@ import type * as THREE from 'three'
 import { keep } from '@/game/system/hotKeep'
 import { keepsInSave } from '@/game/system/savePoint'
 import type { HearthStep } from '@/data/hearthText'
-import { LIGHT_AT } from '@/game/kitchen/fireTend'
-import { bagsBy, bedAt, hearthBy, hearthDue, LIT_BY, planHearth, PREP_FROM, STUBS, usedBed, type Bed, type HearthPlan, type Lying } from '@/game/kitchen/hearthPrep'
+import { KINDLING, LIGHT_AT } from '@/game/kitchen/fireTend'
+import { bagsBy, bedAt, hearthBy, hearthDue, lastDue, LIT_BY, planHearth, PREP_FROM, STUBS, usedBed, type Bed, type HearthPlan, type Lying } from '@/game/kitchen/hearthPrep'
 import { bedBy, HEARTH_KEY, hearthText, newHearth, oldHearth, readHearth, type HearthKept } from '@/game/kitchen/hearthKept'
 import { workBed } from '@/game/kitchen/hearthWork'
 import { layBed, newSalt, SALT_H, type SaltField } from '@/game/kitchen/saltField'
@@ -44,6 +44,8 @@ export const HEARTH = keep(import.meta.hot, 'HEARTH_2025', {
   shows: new Set<() => void>(),
   /** he's at the bed with it (for whoever'd want him, or it, meanwhile) */
   on: false,
+  /** the evening's fire caught, a last handful of salt over it is his to throw: he's to come to his place at it (staff/Boss) */
+  last: false,
   /** how many sacks lie on the tools' stand (-1: not looked yet), and how many empty ones folded there; whether last night's charcoal and the lumps are in the ash pail (0, 1) */
   deck: -1, folded: 0, pail: 0,
   /** how many bags he means to pour of a day (the app's: game/stock/bedSalt's bagsWanted, by the customers of the night before); told of each as it's cut open (its stock, the books), and once
@@ -59,7 +61,7 @@ const kept = (): HearthKept => {
   try { text = keptText(HEARTH_KEY) } catch { /* (storage blocked: a new one's) */ }
   const c = getClock()
   // (none kept: a new shop's of a first morning, else a game from before this)
-  return (HEARTH.kept = readHearth(text) ?? (c.day <= 1 && c.minute < 13 * 60 ? newHearth() : oldHearth()))
+  return (HEARTH.kept = readHearth(text) ?? (c.day <= 1 && c.minute < PREP_FROM ? newHearth() : oldHearth()))
 }
 keepsInSave(HEARTH_KEY, () => (HEARTH.kept ? hearthText(HEARTH.kept) : null))
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __hearth: HEARTH })
@@ -75,12 +77,21 @@ export const onHearthStep = (f: () => void) => { STEP.told.add(f); return () => 
 export const hearthStepNow = () => STEP.now
 /** the bed his; then the charcoal built up on it (none of it red yet), and that lit, till it's caught (Roasting's lightUp has him at those) */
 function stepIs(c: { day: number; minute: number }) {
-  const lit = !SHOP.open && kept().done === c.day && c.minute >= LIGHT_AT && KINDLED.laid > 0
-  const now = HEARTH.on ? HEARTH.pose.step : !lit ? null : KINDLED.red === 0 ? 'tower' : KINDLED.red < KINDLED.laid * LIT_BY ? 'light' : null
+  // (built up before it's time to light it, it's left standing till then: nothing said of it meanwhile)
+  const time = c.minute >= LIGHT_AT, his = !SHOP.open && kept().done === c.day && KINDLED.laid > 0 && (time || (KINDLED.red === 0 && KINDLED.laid < KINDLING))
+  const now = HEARTH.on ? HEARTH.pose.step : !his ? null : KINDLED.red === 0 ? 'tower' : HEARTH.last ? 'last' : KINDLED.red < KINDLED.laid * LIT_BY ? 'light' : null
   if (now === STEP.now) return
   STEP.now = now
   for (const f of STEP.told) f()
 }
+
+/** (Roasting's lastHandful) whether the last handful's to be thrown now: the evening's fire caught, nothing cooking on it (`food`), the doors shut, once a day; thrown, there's no more of it today */
+export function handfulDue(food: boolean) {
+  const c = getClock()
+  // (asked for once, it's still to come though a few more sticks go on it black meanwhile)
+  return c.minute >= LIGHT_AT && !HEARTH.on && lastDue({ laid: KINDLED.laid, red: HEARTH.last && KINDLED.red ? KINDLED.laid : KINDLED.red, open: SHOP.open, done: kept().salted === c.day, food })
+}
+export function handfulThrown() { kept().salted = getClock().day }
 
 /** the bed as it stands */
 export const bedNow = (): Bed => (HEARTH.bed ??= bedBy(kept()))

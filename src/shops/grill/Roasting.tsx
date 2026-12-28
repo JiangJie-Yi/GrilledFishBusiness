@@ -129,7 +129,7 @@ import { fireSound } from '@/game/kitchen/fireSound'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
 import { BOSS_TASTE } from '@/shops/grill/staff/Boss'
 import { MODEL_LEN, MODEL_R, useBinchotan } from '@/shops/grill/kitchen/binchotanModel'
-import { coalLayer, lieOf, lieTo, rollOf, slipOff, slipOn, stickLook, type Slip, type StickLook } from '@/shops/grill/kitchen/coalLayer'
+import { coalLayer, lieOf, lieTo, rollOf, slipOff, slipOn, stickLook, TOWER, type Slip, type StickLook } from '@/shops/grill/kitchen/coalLayer'
 import { offsetOf, positionOf, settleOffset, useEditSel } from './edit'
 import { figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { EditBlock } from '@/shops/grill/editor/Movable'
@@ -153,7 +153,7 @@ import { TRAY_ROWS, TRAY_CAP, LOOSE_CAP, TRAY_COL, RAW_DISH_CAP, RAW_DISH_R, TRA
 import { PIT_SCALE, PIT_TALL, EmberBed, UP_AXIS, COAL_LAST_S, COAL_HOLD_S, PIT_LIFT, BED_TURN, OLD_HEARTH, PIT_PARTS, SIDE_SAY_MS, RING_CLEAR, clearOfHearth, overSousBay } from './roasting/hearth'
 import { HearthBed } from './roasting/hearthBed'
 import { HearthTools } from './roasting/hearthTools'
-import { bedReady, cookedOne, HEARTH, hearthHours } from './kitchen/hearthStore'
+import { bedReady, bedSeenTo, cookedOne, handfulDue, handfulThrown, HEARTH, hearthHis, hearthHours } from './kitchen/hearthStore'
 import type { Lying } from '@/game/kitchen/hearthPrep'
 import type { Q4, V3 } from '@/game/staff/keyed'
 import { SALT } from '@/game/kitchen/hearthBox'
@@ -164,9 +164,10 @@ import { hurry } from './roasting/rush'
 import { alongOf, carryInTongs, dropIt, homeward, leaveOff, SEARING, takeUp, teethNow } from './roasting/tongsCarry'
 import { CHEF_TURN, glance, leaveTurn, lookIn, nextTurn, noneDue, turnDue, turning, turnLate, turnsFirst, turnWay } from './roasting/turnOver'
 import { SALT_SNOW, SaltSnow } from './roasting/saltSnow'
-import { DABBING, dabFrom, dabTop, handDabs, inHisHand, putOn, type Spice } from './roasting/handDabs'
-import { dabOn, dabWaits, inAir, letUp, type DabLot } from '@/game/staff/dabs'
-import { BOUT, busyOf, flankLead, offFirst, roundAt } from '@/game/staff/fireActs'
+import { DABBING, dabFrom, dabTop, handDabs, inHisHand, OVER_FIRE, putOn, type Spice } from './roasting/handDabs'
+import { hearthSound } from './sounds/hearthSound'
+import { askDab, dabOn, dabWaits, inAir, letUp, type DabLot } from '@/game/staff/dabs'
+import { BOUT, busyOf, flankLead, offFirst, roundAt, saltFor } from '@/game/staff/fireActs'
 import { comesOff, dueLong, isDue, leftPace, outOfHeat, takenFrom } from '@/game/staff/ownerDue'
 import { CrewWalk } from './roasting/crewWalk'
 import { TOP_AT } from './roasting/hearthGuard'
@@ -2629,11 +2630,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     TORCH.light = TORCH.who === 'owner' && TORCH.kindling
     if (space === 'open' || ai || !fire || HEARTH.on) return false
     if (TORCH.light) return true
-    const mins = minutesNow(), day = Math.floor(mins / 1440), minute = mins % 1440, crewed = crew.length > 0
-    const to = lightTo({ minute, crew: crewed, fire: fire.current, done: litDay.current === day }), step = lightStep({ minute, crew: crewed, to, laid: KINDLED.laid, red: KINDLED.red,
-      more: roomForCoal() && SUPPLIES.coal() + CRATE.left > 0, bed: bedReady() })
+    const mins = minutesNow(), day = Math.floor(mins / 1440), minute = mins % 1440, crewed = crew.length > 0, made = bedSeenTo()
+    const to = lightTo({ minute, crew: crewed, fire: fire.current, done: litDay.current === day, made }), step = lightStep({ minute, crew: crewed, to, laid: KINDLED.laid, red: KINDLED.red,
+      more: roomForCoal() && SUPPLIES.coal() + CRATE.left > 0, bed: bedReady(), made })
     if (step === 'none') {
-      if (fire.current >= LIT && KINDLED.red > 0 && litDay.current !== day) { litDay.current = day; if (COAL_ROUND.by === null) COAL_ROUND.ask = 0 }
+      // (item 2025: of an evening's, not the night's before, still burning high as the doors shut at half past two: that counted for the day it had become, and nothing was laid on it that afternoon)
+      if (minute >= LIGHT_AT && fire.current >= LIT && KINDLED.red > 0 && litDay.current !== day) { litDay.current = day; if (COAL_ROUND.by === null) COAL_ROUND.ask = 0 }
       return false
     }
     // (not among what the player's trying out on it, nor his own fish)
@@ -2650,6 +2652,20 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     tellCoal()
     COAL_ROUND.pace = 'busy'
     return COAL_ROUND.by !== null || askOwnerCoal()
+  }
+  /** the last handful's throws on their way into the fire (s) */
+  const saltIn = useRef<{ in: number; first: boolean }[]>([])
+  /** (item 2025) the last of making the hearth ready, as the cook in the owner's video ends it: the evening's fire caught, a handful of salt thrown over it from up high (roasting/handDabs'
+   * OVER_FIRE), the fire crackling and jumping at it. He's called to his place for it; the doors opened first, it's let be. Whether he's at that */
+  const lastHandful = () => {
+    const due = !ai && !!fire && !SELF_GRILL.on && TORCH.who === null && handfulDue(pieces.current.some((p) => present(p) && !p.eaten && p.trash < 0 && !p.collected))
+    if (!due) return (HEARTH.last &&= dabOn(DABBING) && DABBING.now!.on === OVER_FIRE)
+    if (!HEARTH.last) {
+      if (!SUPPLIES.dab('salt')) { handfulThrown(); return false }
+      HEARTH.last = true
+      if (!dabWaits(DABBING, OVER_FIRE)) askDab(DABBING, OVER_FIRE, 'salt', 'pinch', 0, 1e9)
+    }
+    return true
   }
   /** (item 1943) charcoal the player's laid on a cold hearth, lying there black and nobody at it with the torch: told once that it's to be lit */
   const tellCold = () => {
@@ -4422,11 +4438,21 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
    * it), more of it showing; with the first of it its own sound, heard as by hand, over the coals the fire's sizzle, and what it did to its 美味 */
   const lotOn: DabLot<Piece, Spice> = (one, share, first, byHand) => {
     const p = one.on, fr = fireFrame.current
+    // (item 2025: the last handful, over the fire itself (lastHandful))
+    if (p === OVER_FIRE) {
+      if (!fr || !byHand) return
+      SALT_SNOW.fling?.(dabFrom(fr, LOT_AT), null, share)
+      // (into it as it's flown there)
+      saltIn.current.push({ in: saltFor(LOT_AT.y, TOWER.top), first })
+      if (first) { handfulThrown(); seasonSound('salt') }
+      return
+    }
     if (byHand && fr) dabFrom(fr, LOT_AT); else { dabTop(p, LOT_AT); LOT_AT.y += 0.16 }
     for (const k of one.kinds) {
       coat(p, k, DAB * share)
       // (item 2025: from up high, by the handful, falling by itself (roasting/saltSnow))
-      if (byHand && k === 'salt') SALT_SNOW.fling?.(LOT_AT, p, share)
+      // (one handful over them all: each its part of it)
+      if (byHand && k === 'salt') SALT_SNOW.fling?.(LOT_AT, p, share / (1 + (DABBING.now?.also?.length ?? 0)) ** 0.7)
       else emit(k, LOT_AT, Math.round((byHand && (one.how === 'spoon' || k === 'salt') ? 54 : 30) * share), p)
       if (first) seasonSound(k)
     }
@@ -4441,7 +4467,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     pop(p.node.position.clone().add(new THREE.Vector3(0, 0.3, 0)), one.taste)
   }
   /** (item 1866) how far through its grilling a piece is; off the fire, before any on it: its plate waits */
-  const farOn = (p: Piece) => (p.collected ? 9 : p.progress / roast.times[p.id])
+  const farOn = (p: Piece) => (p === OVER_FIRE ? 0 : p.collected ? 9 : p.progress / roast.times[p.id])
   /** (item 1829) one turned over about its own rod: by him, or by itself (roasting/turnOver) */
   const turnNow = (p: Piece) => {
     p.turned = true; p.turnT = 0.0001; p.turnWay = turnWay(p)
@@ -5090,6 +5116,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
     }
     const onUp = (e: PointerEvent) => {
+      // (item 2025: the food clicked as the owner's making the hearth ready: told whose it is meanwhile, not left without an answer)
+      if (!lockedRef.current && !byHandRef.current && space !== 'open' && hearthHis() && e.button === 0 && down && Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 5) {
+        aim(e)
+        if (pickFood()) onNotice?.('hearthHis')
+        return
+      }
       if (lockedRef.current || !byHandRef.current) return
       if (drag.current || shift.current || scrap.current?.started) return
       if (e.button !== 0 || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return
@@ -5166,6 +5198,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (game/kitchen/kindle); all of them going dark as the fire's put out for the night)
       const down = downNow.current, lit = TORCH.heating && TORCH.hits
       down.length = 0
+      // (item 2025: the last handful's salt down into it: up it jumps, crackling)
+      for (let i = saltIn.current.length - 1; i >= 0; i--) {
+        const s = saltIn.current[i]
+        if ((s.in -= delta) > 0) continue
+        saltIn.current.splice(i, 1)
+        FIRE_FLARE.fat = 1.2; FIRE_FLARE.catch = Math.max(FIRE_FLARE.catch, 0.7)
+        if (s.first && fireFrame.current) hearthSound(fireFrame.current.localToWorld(LOT_AT.set(0, 0.4, 0)), 'crackle', 1.9)
+      }
       for (const c of on) if (c.bounced) down.push(c)
       if (lit) { FLAME_AT.x = TORCH.hitL.x; FLAME_AT.z = TORCH.hitL.z; FLAME_AT.k = TORCH.flame }
       const airNow = performance.now(), blown = airNow < OWNER_GRILL.fanUntil || airNow - fanned.current.last < 600
@@ -5361,13 +5401,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // waiting its turn or being got ready there (OWNER_GRILL.onBoard: he wipes it down only bare))
     // (item 1843: whether what's done on it is left on for him to come back to)
     const fireWaits = fireLeft()
-    let over = 0, onTheFire = 0, boardN = 0
+    let over = 0, onTheFire = 0, boardN = 0, ready = 0
     const frameMs = performance.now()
     for (let i = 0; i < pieces.current.length; i++) {
       const p = pieces.current[i]
       // (nor one just ordered, before it's put out on the board, below, this same frame: counted as on the fire, the owner reached for his tongs a frame)
       if (!present(p) || !p.wasPresent || p.collected || p.carried) continue
-      if (p.staged) { boardN++; continue }
+      if (p.staged) { boardN++; if (!p.fetching && !((p.prepUntil ?? 0) > frameMs)) ready++; continue }
       over++
       if (p.fetching) continue
       if ((p.prepUntil ?? 0) > frameMs) boardN++
@@ -5375,6 +5415,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     OWNER_GRILL.over = onTheFire
     OWNER_GRILL.onBoard = boardN
+    OWNER_GRILL.raw = ready
+    OWNER_GRILL.waits = ready + DABBING.line.length + (OWNER_GRILL.done ? 1 : 0)
     PLACE_BUSY.fire = busyOf(onTheFire + boardN)
     // (item 2000: the player at it, from whatever view: something in hand, or food of theirs over the fire and not burnt through, none of what the owner's grilling for himself)
     let theirs = 0
@@ -6459,7 +6501,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (item 1360: the shop shut, now and then the owner grills himself a fish to try)
     if (active) {
       selfClock.current += dt
-      if (selfClock.current > 0.3) { selfClock.current = 0; hoursOn(); if (!lightUp()) runSelfGrill(); tellCold() }
+      if (selfClock.current > 0.3) { selfClock.current = 0; hoursOn(); const salts = lastHandful(); if (!lightUp() && !salts) runSelfGrill(); tellCold() }
     }
     if (ai && active) {
       // (item 1775, the owner's 「好比放說，供完神桌的酒後」: a buff the player brings on told the frame it changes, its card up at once, not at

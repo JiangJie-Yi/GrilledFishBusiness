@@ -286,7 +286,9 @@ struct ToonMaterial {
   float gloss;
 };
 void RE_Direct_Toon(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in ToonMaterial material, inout ReflectedLight reflectedLight) {
-  vec3 irradiance = getGradientIrradiance(geometryNormal, directLight.direction) * directLight.color;
+  // (item 2025: held over the tower, a hand's breadth off the fire's lamp, it was one blank pale block: past what one stood round the fire has of it, a lamp's light on it grows little)
+  float lamp = max(directLight.color.r, max(directLight.color.g, directLight.color.b));
+  vec3 irradiance = getGradientIrradiance(geometryNormal, directLight.direction) * directLight.color * (lamp > 7.0 ? (7.0 + 0.05 * (lamp - 7.0)) / lamp : 1.0);
   reflectedLight.directDiffuse += irradiance * BRDF_Lambert(material.diffuseColor);
   float s = pow(max(dot(geometryNormal, normalize(directLight.direction + geometryViewDir)), 0.0), material.tight) * material.gloss;
   reflectedLight.directSpecular += (directLight.color * 0.5 + 0.5 * luminance(directLight.color)) * (RECIPROCAL_PI * 1.25 * s);

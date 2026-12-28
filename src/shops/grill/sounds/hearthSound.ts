@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { gate, heard, sharedAudio } from '@/scene/interact/sfx'
 import { noiseBuffer } from './noiseBank'
 
-export type HearthSound = 'spade' | 'coal' | 'lump' | 'knock' | 'cloth' | 'sieve' | 'snip' | 'sack' | 'pour' | 'block' | 'rake' | 'wipe' | 'wood' | 'pipe'
+export type HearthSound = 'spade' | 'coal' | 'lump' | 'knock' | 'cloth' | 'sieve' | 'snip' | 'sack' | 'pour' | 'block' | 'rake' | 'wipe' | 'wood' | 'pipe' | 'crackle'
 let ac: AudioContext | null = null
 function ctx() {
   if (ac) return ac.state === 'running' ? ac : null
@@ -85,6 +85,8 @@ export function hearthSound(at: THREE.Vector3, kind: HearthSound, s = 0.6) {
     case 'rake': burst('comb', s, (x) => Math.min(1, x * 9) * Math.min(1, (1 - x) * 9) * (0.72 + 0.28 * Math.random()), 0.03, 'bandpass', 3300, 0.8, 0.07); break
     case 'wipe': { const b = burst('glass', s, swell, 0.4, 'bandpass', 1500, 1.1, 0.05); b.frequency.linearRampToValueAtTime(1900, t + s); break }
     case 'wood': thud(230, 0.035); burst('tap', 0.05, struck, 0.3, 'bandpass', 1200, 1.2, 0.04); break
+    // (salt on a fire: it snaps, thick at first, a last few after)
+    case 'crackle': for (let i = 0; i < 26; i++) burst('snap', 0.05, struck, 0.05, 'bandpass', 1500 + 2600 * Math.random(), 1.6, 0.05 + 0.08 * Math.random(), s * Math.random() ** 1.7); break
     case 'pipe': iron(610, 0.012, 0.35); salt(0.35, 1300, 0.05); break
   }
 }
