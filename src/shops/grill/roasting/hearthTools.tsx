@@ -269,7 +269,7 @@ function saltFall() {
 }
 
 /** what's said of the stand, pointed at */
-const says = () => ({ title: '整理爐子的工具', hint: `${HEARTH.run ? '老闆正在整理爐子' : bedSeenTo() ? '今天的鹽床整理好了' : '老闆中午十二點半用它們整理爐子'}｜鋪鹽床的鹽還有 ${Math.max(0, SUPPLIES.has(BED_SALT))} 袋` })
+const says = () => ({ title: '整理爐子的工具', hint: `${HEARTH.run ? '老闆正在整理爐子' : bedSeenTo() ? '今天的鹽床整理好了' : '老闆中午十二點用它們整理爐子'}｜鋪鹽床的鹽還有 ${Math.max(0, SUPPLIES.has(BED_SALT))} 袋` })
 const POINTED = {
   onPointerOver: (e: Parameters<typeof aimTip>[0] & { stopPropagation: () => void }) => { if (getEdit().on) return; e.stopPropagation(); aimTip(e); setTip(says()) },
   onPointerOut: () => setTip(null),

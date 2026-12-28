@@ -17,8 +17,8 @@ export const boxed = (fish: Catch, day: number): IceBox => ({ fish, day, use: nu
 /** the time he wants for it before opening (minutes): himself, or the crew round him (off the ice, the coals lit and caught, over the fire, round to the bar with it, had, and back: measured) */
 export const NEEDS: Readonly<Record<'self' | 'treat', number>> = { self: 130, treat: 140 }
 /** the shop as it bears on what may be done: `open` its customers in (or being seen out), `minute` the clock's, `opensAt` when it opens, `crew` how many of the staff are in,
- * `treated` they've been treated today already */
-export type ShopThen = { open: boolean; minute: number; opensAt: number; crew: number; treated: boolean }
+ * `treated` they've been treated today already; `hearthBy` (item 2025) the hearth not made ready yet today, the latest he can begin on it and do the whole of it (nought: he's at it) */
+export type ShopThen = { open: boolean; minute: number; opensAt: number; crew: number; treated: boolean; hearthBy?: number }
 export type NoUse = 'gone' | 'open' | 'treated' | 'chosen'
 /** why it can't be used so (null: it can) */
 export function whyNot(box: IceBox, use: Use, shop: ShopThen): NoUse | null {
@@ -30,7 +30,8 @@ export function whyNot(box: IceBox, use: Use, shop: ShopThen): NoUse | null {
 /** when he'd do it: now, or after closing (himself or the crew; a special's up at once) */
 export function whenOf(use: Use, shop: ShopThen): 'now' | 'after' {
   if (use === 'special') return 'now'
-  if (shop.open || shop.minute + NEEDS[use] > shop.opensAt) return 'after'
+  // (item 2025: nor so long over it that the hearth's not made ready: asked for as he came in from the market, he was at it past three, and the bed wasn't touched that day)
+  if (shop.open || shop.minute + NEEDS[use] > Math.min(shop.opensAt, shop.hearthBy ?? shop.opensAt)) return 'after'
   // (nobody in yet to be treated: once they've worked the night)
   return use === 'treat' && shop.crew < 1 ? 'after' : 'now'
 }

@@ -4,7 +4,7 @@ import { feature, scenario } from './bdd'
 import { DISHES } from '@/data/menu'
 import { findItem } from '@/data/recipes'
 import { SPECIAL_FISH, SPECIAL_IDS } from '@/data/specialFish'
-import { PREP_FROM } from '@/game/kitchen/hearthPrep'
+import { FULL_LAST, PREP_FROM } from '@/game/kitchen/hearthPrep'
 import { costOf } from '@/game/money/economy'
 import { dayPrice } from '@/game/money/market'
 import {
@@ -59,9 +59,9 @@ feature('老闆去市集：什麼時候去、攤上有什麼、買什麼回來�
       expect(whyNoTrip({ ...w.p, away: true })).toBe('away')
     })
     and(`最晚出門那一趟，也在開店前 ${HOME_BEFORE} 分鐘到家`, () => { expect(LATEST + TRIP).toBeLessThanOrEqual(OPEN_AT - HOME_BEFORE); expect(LATEST).toBeGreaterThan(goesAt(3)) })
+    and('（第 2025 項）被貓或拜神耽擱，最晚出門那一趟，回來也趕得及把爐子整套整理好', () => { expect(OWN_LATEST + TRIP).toBeLessThanOrEqual(FULL_LAST); expect(OWN_LATEST).toBeGreaterThan(goesAt(3) + 60) })
     and('（第 2025 項）自己去的那一趟在早上，整理爐子以前就回到家', () => {
       for (const day of DAYS) { expect(goesAt(day)).toBeGreaterThanOrEqual(MARKET_OPEN); expect(goesAt(day) + TRIP).toBeLessThanOrEqual(PREP_FROM) }
-      expect(OWN_LATEST + TRIP).toBeLessThanOrEqual(PREP_FROM)
     })
   })
 

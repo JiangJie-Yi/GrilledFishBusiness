@@ -83,7 +83,7 @@ feature('有市集的一天：什麼時候說要去、同一尾魚只用一次�
     then('還是不說', (w) => { expect(atMarket()).toBe(false); expect(said(w.s.log, '騎車去市集')).toBe(0) })
     when('放下來，回到爐子前', () => { BOSS_AWAY.on = false; run(2) })
     then('這才說要去，騎車出門', (w) => { expect(atMarket()).toBe(true); expect(said(w.s.log, '騎車去市集')).toBe(1) })
-    when('另一天，他到十一點半才下樓：再去，整理爐子前就回不來', (w) => { w.s = shop(20, 10); HOME_VISIT.on = true; run(90); HOME_VISIT.on = false; run(80) })
+    when('另一天，他到十二點四十分才下樓：再去，回來就來不及好好整理爐子', (w) => { w.s = shop(20, 10); HOME_VISIT.on = true; run(160); HOME_VISIT.on = false; run(80) })
     then('那天就不去了，整個下午都在店裡', (w) => { expect(atMarket()).toBe(false); expect(MARKET.trip.day).toBe(-1); expect(said(w.s.log, '騎車去市集')).toBe(0) })
   })
 
@@ -143,13 +143,13 @@ feature('有市集的一天：什麼時候說要去、同一尾魚只用一次�
     given('四點三十一分，他還在回來的路上，按了開店', (w) => { w.s = shop(20, 16, 31); out([16, 32]); SPECIAL.opens = true })
     when('他進門，放好東西；帶回特殊的魚，店再等一下讓人決定', () => run(50))
     then('店就開了', (w) => { expect(w.s.opened).toHaveLength(1); expect(w.s.opened[0]).toBeGreaterThanOrEqual(OPEN_AT) })
-    given('按了開店以後，直接跳到下一個營業日的十二點半', (w) => { w.s = shop(20, 16, 31); out([16, 50]); SPECIAL.opens = true; at(21, 12, 30) })
-    when('他騎車回來，過了四點半', () => run(285))
+    given('按了開店以後，直接跳到下一個營業日的十二點', (w) => { w.s = shop(20, 16, 31); out([16, 50]); SPECIAL.opens = true; at(21, 12) })
+    when('他騎車回來，過了四點半', () => run(315))
     then('沒有自己開店：昨天說的不算數', (w) => { expect(SPECIAL.opens).toBe(false); expect(w.s.opened).toEqual([]) })
   })
 
   scenario('掛了當日限定，那晚沒開店：隔天他自己吃掉，日誌說一聲，不會憑空不見', ({ given, when, then }) => {
-    for (const [how, on] of [['跳到下一個營業日', () => at(21, 12, 30)], ['時間慢慢過到隔天早上', () => run(16 * 60)]] as const) {
+    for (const [how, on] of [['跳到下一個營業日', () => at(21, 12)], ['時間慢慢過到隔天早上', () => run(16 * 60)]] as const) {
       given('下午三點半掛了五份烏魚子，那晚沒開店', (w) => { w.s = shop(20, 15, 30); brings(KARASUMI); use('special'); expect(w.s.has('Karasumi')).toBe(5) })
       when(how, on)
       then('撤下了，庫存沒有剩；他吃掉了，精神上限加三，日誌有一行', (w) => {
@@ -161,7 +161,7 @@ feature('有市集的一天：什麼時候說要去、同一尾魚只用一次�
 
   scenario('他還在外面就跳到下一天：昨天那尾他自己吃掉，不會被今天的蓋掉', ({ given, when, then, and }) => {
     given('四點多他正帶著烏魚子騎回來', (w) => { w.s = shop(20, 16, 5); MARKET.trip = { phase: 'coming', day: 20, since: 20 * 1440 + 963, due: 20 * 1440 + 963, crate: { goods: { Aji: 3 }, special: KARASUMI, paid: 5000 } } })
-    when('直接跳到下一個營業日的十二點半', () => at(21, 12, 30))
+    when('直接跳到下一個營業日的十二點', () => at(21, 12))
     then('竹筴魚進了庫存；烏魚子算昨天的，他吃掉了，魚拓也寫昨天', (w) => {
       expect(w.s.has('Aji')).toBe(3)
       expect(SPECIAL.kept.vigor).toBe(3); expect(SPECIAL.kept.book.Karasumi).toMatchObject({ day: 20, how: 'self' }); expect(said(w.s.log, '老闆吃了烏魚子')).toBe(1)

@@ -6973,7 +6973,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (HEARTH.on) dropHearth()
       if (!o || !f || !given || !HEARTH.frame) return
       const now = performance.now()
-      const free = !SHOP.leaving && !bossWash.current && !bossCoal.current && !bossFish.current && OWNER_OUT.by === null && !bossAway() && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600
+      const free = !SHOP.leaving && !bossWash.current && !bossCoal.current && !bossFish.current && !rareDue() && OWNER_OUT.by === null && !bossAway() && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600
         && CHEF_CARRY.key === null && CHEF_TURN.key === null && now >= Math.max(OWNER_GRILL.dabUntil, OWNER_GRILL.fanUntil, OWNER_GRILL.pierceUntil) && !HOOD_DUTY.wait && !SELF_GRILL.on
       if (hearthCalls(free) !== 'go' || !ownerReady('hearth')) return
       const at = hearthStart(beginHearth().plan), spot = new THREE.Vector3(), face = hearthPlace(f, at.x, at.z, at.yaw, spot)

@@ -270,7 +270,9 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       const c = getClock(), at = minutesNow(), trip = MARKET.trip, ask = SPECIAL.ask
       if (SHOP.open) mealHurried(); else if (!SPECIAL.meal) tidies()
       mealTick()
-      if (trip.phase === 'home' && c.minute >= goesAt(c.day) && c.minute <= OWN_LATEST && !SHOP.open && !SPECIAL.opens && MARKET.trip.day < c.day && goesToday(c.day) && !why()) goes()
+      const due = trip.phase === 'home' && c.minute >= goesAt(c.day) && c.minute <= OWN_LATEST && !SHOP.open && !SPECIAL.opens && MARKET.trip.day < c.day && goesToday(c.day), no = due ? why() : null
+      MARKET.due = due && (!no || no === 'busy')
+      if (due && !no) goes()
       // (kept from setting off, his hands full or the player at his fire: he still has his time out there)
       if (ask?.ride && trip.phase === 'leaving') stays(Math.min(at + ask.ride + 2, homeBy(c.day)))
       if (ask && trip.phase === 'away' && at >= Math.max(ask.at, trip.since + ask.ride)) {

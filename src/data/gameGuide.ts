@@ -50,7 +50,7 @@ export const GAME_GUIDE: GuidePage[] = [
       { icon: 'calendar', head: t('深夜與收店', '深夜と閉店', 'Late and closing'),
         text: t('過了午夜是深夜。01:30 起不收內用、02:00 起外帶外送也收單，客人走光、員工下班後，結算這一天。', '零時を過ぎたら深夜。01:30 で店内終了、02:00 で持ち帰りと配達も終了。客が帰りスタッフが上がると一日の締め。', 'Past midnight it\'s late night. No more seating from 01:30, no takeaway or delivery from 02:00; once everyone\'s gone home, the day is totted up.') },
       { icon: 'fast', head: t('加速', '早送り', 'Faster'),
-        text: t('右上的快轉鍵是兩倍速；閉店時按「前往下一個營業日」，會到中午十二點半看老闆整理爐子，再按一次直接到開店前。', '右上の早送りで2倍速。閉店中に「次の営業日へ」を押すと、店主が炉の支度を始める12時半へ。もう一度押すと開店前まで進む。', 'Fast-forward top right doubles the speed; while shut, "Next business day" goes to half past twelve, as the hearth is made ready; press again for opening time.') },
+        text: t('右上的快轉鍵是兩倍速；閉店時按「前往下一個營業日」，會到中午十二點看老闆整理爐子，再按一次直接到開店前。', '右上の早送りで2倍速。閉店中に「次の営業日へ」を押すと、店主が炉の支度を始める正午へ。もう一度押すと開店前まで進む。', 'Fast-forward top right doubles the speed; while shut, "Next business day" goes to noon, as the hearth is made ready; press again for opening time.') },
     ],
   },
   {

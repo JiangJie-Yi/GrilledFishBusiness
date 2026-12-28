@@ -16,6 +16,8 @@ export const MARKET = keep(import.meta.hot, 'MARKET', {
   trip: noTrip(), read: false, subs: new Set<() => void>(),
   /** what he comes home with, asked once as he turns for home; and the crate as it's put down in the shop (both app/domains/market's) */
   buy: (): Crate => ({ goods: {}, special: null, paid: 0 }), into: (crate: Crate) => { void crate },
+  /** (item 2025) he's to go this morning, of his own accord, as soon as he's free: no fish of his own grilled before it (Roasting's runSelfGrill) */
+  due: false,
   /** the last frame the scooter's place was drawn (ms): while it is, it's the scooter's 3D that moves him on */
   seenAt: -Infinity,
 })

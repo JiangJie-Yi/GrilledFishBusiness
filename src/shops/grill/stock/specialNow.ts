@@ -22,6 +22,7 @@ import { ON_DUTY, SHOP } from '@/game/world/shopState'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { keptText } from '@/ui/kit/saveStore'
+import { hearthYet } from '@/shops/grill/kitchen/hearthStore'
 import { callBack, MARKET } from './marketNow'
 
 /** where it's kept (a key of its own; a game from before it: no fish, an empty book) */
@@ -144,7 +145,7 @@ export const crewIn = () => [...ON_DUTY.in.keys()].filter((id) => !ON_DUTY.out.h
 export function shopThen(): ShopThen {
   const c = getClock()
   // (past midnight, after closing: tonight's opening is hours off still, but not for eating it by)
-  return { open: SHOP.open, minute: fishMinute(c.minute), opensAt: OPEN_AT, crew: crewIn().length, treated: SPECIAL.kept.fedOn === today() }
+  return { open: SHOP.open, minute: fishMinute(c.minute), opensAt: OPEN_AT, crew: crewIn().length, treated: SPECIAL.kept.fedOn === today(), hearthBy: hearthYet() }
 }
 /** (a meal of it on: it's that; up on the wall and the shop open: it's being sold) */
 export const canUse = (use: Use): NoUse | 'selling' | null => (SPECIAL.meal ? 'gone' : SPECIAL.kept.up && SHOP.open && use !== 'special' ? 'selling' : whyNot(SPECIAL.kept.box, use, shopThen()))

@@ -80,6 +80,7 @@ import { boardColumn, boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { fetchSays, ordersForCook } from '@/game/kitchen/kitchenCrew'
 import { isSpecialEntry, specialNames, specialPull } from '@/game/kitchen/daySpecial'
 import { SPECIAL_FISH, type SpecialId } from '@/data/specialFish'
+import { MARKET } from './stock/marketNow'
 import { mealOn, SPECIAL } from './stock/specialNow'
 import { MEAL } from './kitchen/mealNow'
 import { entryPull, mainPull, pickOrders, takesAt, tooDear } from '@/game/kitchen/orderPick'
@@ -2878,8 +2879,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       return
     }
     if (!S.on) {
-      // (item 2025: nor on a hearth he's making ready)
-      if (HEARTH.on) return
+      // (item 2025: nor on a hearth he's making ready; nor of a morning he's off to the market, before he's been)
+      if (HEARTH.on || MARKET.due) return
       G.plan = grillPlanAt(G.plan, mins, Math.random(), Math.random())
       if (!grillDue(G.plan, mins)) return
       // (he's free at his place (staff/Boss's CAT_FEED.free: not abed, at the till, at a drink, out to a cat, the player not at the grill's

@@ -14,7 +14,7 @@ import { costOf } from '@/game/money/economy'
 import { dayFactor, FARM_GOODS, SEA_GOODS } from '@/game/money/market'
 import { portPrices, SAURY_MONTHS } from '@/game/staff/bossPhone'
 import { unit2 } from '@/game/staff/commute'
-import { PREP_FROM } from '@/game/kitchen/hearthPrep'
+import { FULL_LAST } from '@/game/kitchen/hearthPrep'
 import { OPEN_AT } from '@/game/world/hours'
 import { dryAhead, type Weather } from '@/game/world/weather'
 import { MOST, STAY, type Crate } from './marketTrip'
@@ -25,9 +25,9 @@ import { PACE_NEW } from './usePace'
 export const MARKET_OPEN = 10 * 60, MARKET_SHUT = 15 * 60 + 40
 /** a whole trip, door to door, with nothing in his way (minutes); how long before opening he's to be home */
 export const TRIP = MOST.leaving + STAY + MOST.coming + MOST.unloading, HOME_BEFORE = 15
-/** left to himself: about when he goes (from this minute, within so many), and the latest he'd set off of his own accord: of a morning, home again before the hearth's to be made ready (item 2025:
- * game/kitchen/hearthPrep's PREP_FROM. It was five past two, in the middle of that); and, asked to by the player, the latest he'd still go */
-export const GOES_AT = 10 * 60 + 5, GOES_WITHIN = 15, OWN_LATEST = PREP_FROM - TRIP, LATEST = OPEN_AT - HOME_BEFORE - TRIP
+/** left to himself: about when he goes (from this minute, within so many): of a morning, home again before the hearth's to be made ready (item 2025: game/kitchen/hearthPrep's PREP_FROM. It was five
+ * past two, in the middle of that); kept by the cat or the shrine, the latest he'd still set off of his own accord, home in time to do the whole of the hearth; and, asked to by the player, the latest he'd go */
+export const GOES_AT = 10 * 60 + 5, GOES_WITHIN = 15, OWN_LATEST = FULL_LAST - TRIP, LATEST = OPEN_AT - HOME_BEFORE - TRIP
 /** the shop's first day has none (its owner's to teach the player the fire); every so many days, and the next one too when it's worth his while; how tired he may be */
 export const FIRST_TRIP = 2, EVERY = 2, TOO_TIRED = 70
 export const goesAt = (day: number) => GOES_AT + Math.floor(unit2(day, 2032) * GOES_WITHIN)

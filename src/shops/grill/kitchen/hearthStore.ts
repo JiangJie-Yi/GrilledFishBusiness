@@ -6,7 +6,7 @@ import { keep } from '@/game/system/hotKeep'
 import { keepsInSave } from '@/game/system/savePoint'
 import type { HearthStep } from '@/data/hearthText'
 import { KINDLING, LIGHT_AT } from '@/game/kitchen/fireTend'
-import { bagsBy, bedAt, hearthBy, hearthDue, lastDue, LIT_BY, planHearth, playersFire, PREP_FROM, STUBS, usedBed, type Bed, type HearthPlan, type Lying } from '@/game/kitchen/hearthPrep'
+import { bagsBy, bedAt, FULL_LAST, hearthBy, hearthDue, lastDue, LIT_BY, planHearth, playersFire, PREP_FROM, QUICK_LAST, STUBS, usedBed, type Bed, type HearthPlan, type Lying } from '@/game/kitchen/hearthPrep'
 import { bedBy, HEARTH_KEY, hearthText, newHearth, oldHearth, readHearth, type HearthKept } from '@/game/kitchen/hearthKept'
 import { workBed } from '@/game/kitchen/hearthWork'
 import { layBed, newSalt, SALT_H, type SaltField } from '@/game/kitchen/saltField'
@@ -117,6 +117,9 @@ export function hearthCalls(free: boolean): 'no' | 'wait' | 'go' {
 }
 /** (Roasting's lightStep) whether the charcoal may be laid on it: it's been seen to today, or won't be any more */
 export const bedReady = () => HEARTH.run === null && hearthCalls(true) === 'no'
+/** the latest he can begin on it today and do the whole of it (nought: he's at it); none, it's been seen to, or it's too late for any of it. (A rare fish isn't grilled by day for so long that it goes
+ * without: stock/specialNow) */
+export const hearthYet = () => (HEARTH.on ? 0 : kept().done === getClock().day || getClock().minute > QUICK_LAST ? undefined : FULL_LAST)
 /** what he'd do, begun now */
 function planNow(minute: number, lies: Lying[]): HearthPlan {
   const h = kept(), c = getClock(), had = h.pouredOn === c.day ? h.poured : 0, wanted = Math.max(0, (HEARTH.bagsOn?.(c.day) ?? 1) - had)

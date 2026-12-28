@@ -65,13 +65,15 @@ export type HearthPlan = { parts: HearthPart[]; s: number; bags: number; wanted:
   lies: readonly Lying[]; pile?: number }
 const nothing = (wanted: number): HearthPlan => ({ parts: [], s: 0, bags: 0, wanted, kind: 'none', lies: [] })
 
-/** the hearth's the owner's to make ready from half past twelve: four hours before the doors open. (From one it was: on to the next day with him abed, he was half an hour getting up, folding
- * his futon away and coming to it, and past FULL_LAST: the rings combed over and no more, whoever watched for it) */
-export const PREP_FROM = OPEN_AT - 240
+/** the hearth's the owner's to make ready from noon: four hours and a half before the doors open. (From one it was: on to the next day with him abed, he was half an hour getting up, folding
+ * his futon away and coming to it, and past FULL_LAST: the rings combed over and no more, whoever watched for it. And from half past twelve: just in from the market as the day began (item 2032),
+ * it was past one before he was at it, and the doors opened on a tower not lit yet) */
+export const PREP_FROM = OPEN_AT - 270
 /** the bed's to be laid by the time the charcoal goes on it */
 export const BED_BY = LIGHT_AT
-/** building the charcoal up, lighting it and seeing it catch, and the last handful: what's still to come before the doors open */
-const AFTER_S = KINDLING * STICK_EACH_S + 16
+/** building the charcoal up, lighting it and seeing it catch, and the last handful: what's still to come before the doors open; and, as he's seen to take, his way home from the bed and round to
+ * the crate, and one thing or another he's called to */
+const AFTER_S = KINDLING * STICK_EACH_S + 16 + 27
 type Id = keyof typeof WORK
 const FULL: readonly Id[] = ['stubs', 'dig', 'tube', 'sieve', 'press', 'comb', 'guard']
 const QUICK: readonly Id[] = ['stubs', 'comb'], DUST: readonly Id[] = ['comb', 'guard']
