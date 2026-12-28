@@ -4,7 +4,7 @@ import type { DayRecord } from '@/game/money/daySummary'
 import { breakEven, crewFor, crewOn, hoursPay, expectGuests, FIRST, gapsIn, leavesEach, lateBy, MID_AT, NIGHTS_MOST, nightCopied, nightOf, planWeek, seatHours, STOCK_AT, tillNights, weekPlanned, type Hand } from '@/game/staff/rotaPlan'
 import { PEAK } from '@/game/staff/rotaView'
 import { DUTY_HOURS, dutyOf, hoursFor, ownDuty, WEEK_DAYS, weekSlot, type Duty, type Rota, type Span } from '@/game/staff/shifts'
-import { PREP_PAID } from '@/game/world/hours'
+import { PREP_PLAN } from '@/game/world/hours'
 import { dateAt } from '@/game/world/clock'
 import type { Sky } from '@/game/world/weather'
 
@@ -36,7 +36,7 @@ feature('班表怎麼算：來客、薪水、打平要幾位', () => {
   })
   scenario('薪水照時段算：夜間與超過八小時的加成都算進去', ({ when, then, and }) => {
     let early = 0, late = 0, all = 0
-    const meal: Span = [22 * 60, 22 * 60 + 45], prep = PREP_PAID / 60
+    const meal: Span = [22 * 60, 22 * 60 + 45], prep = PREP_PLAN / 60
     when('時薪 300，早班、晚班、整晚各排一次，準時收店，中間沒休息', () => { early = dutyPay(300, 'early', 0); late = dutyPay(300, 'late', 0); all = dutyPay(300, 'all', 0) })
     then('休假不用付', () => expect(dutyPay(300, 'off', 90)).toBe(0))
     and('早班是 45 分備料加八小時，其中兩個半小時是夜間、最後 45 分是加班', () => expect(early).toBeCloseTo(300 * (prep + 8 + 2.5 * 0.25 + prep * 0.25), 0))
