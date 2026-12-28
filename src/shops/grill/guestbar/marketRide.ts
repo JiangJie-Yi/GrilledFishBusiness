@@ -298,13 +298,16 @@ function crateSpot(par: THREE.Object3D, own: ScooterOwn, scene: THREE.Object3D) 
 /** whether he may set out now, and does; or he's out on it already, and is taken up on it where he'd be */
 function setOut(o: THREE.Object3D, par: THREE.Object3D, dt: number, now: number, scene: THREE.Object3D): boolean {
   const { phase } = MARKET.trip, own = SCOOTER.own
+  // (item 2025: his already, as the time's skipped over (app/domains/market); home again with nobody having seen it, he's let go)
+  const his = OWNER_OUT.by === 'market' && phase !== 'leaving'
+  if (his && phase === 'home') ownerAway('market', false)
   if (phase === 'home' || !own) { waited = up = 0; return false }
   // (looked for at his fire: on his way as soon as his hands are free, for so long)
   if (phase === 'leaving') { if (bossAway() && up < UP_MOST) up += dt; else waited += dt; if (waited < PATIENCE) MARKET.seenAt = now }
   if (now - tried < TRY_MS) { if (waits) ownerWaited('market'); return false }
   tried = now
   waits = false
-  if (OWNER_OUT.by !== null || bossAway() || BOSS_TASTE.at || BOSS_DRINK.at || HOOD_DUTY.wait || CAT_FEED.coming) return false
+  if ((OWNER_OUT.by !== null && !his) || bossAway() || BOSS_TASTE.at || BOSS_DRINK.at || HOOD_DUTY.wait || CAT_FEED.coming) return false
   const boss = scene.getObjectByName('BossFollow'), fr = BOSS_BED.frame, ways = own.ways()
   if (!boss || !ways) return false
   par.updateWorldMatrix(true, false)

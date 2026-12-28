@@ -3,9 +3,10 @@
 // stair and down it again, the room (rooms/dorm/OwnerVisit) has him at something with them meanwhile, one of its people (game/staff/dormHome).
 import { roll } from './romance'
 
-/** the times of day he might: from when to when he'd set off (the clock's minutes of the day), when he's back down by, how often; from when (`early`) with the player looking in on them */
+/** the times of day he might: from when to when he'd set off (the clock's minutes of the day), when he's back down by, how often; from when (`early`) with the player looking in on them.
+ * (item 2025: the first was from ten past twelve to twenty to two, back by three. He's at the hearth from noon now, and the days he was up there it went undone: as they get up, and down again for that) */
 export const VISIT_TIMES = {
-  noon: { early: 11 * 60 + 30, from: 12 * 60 + 10, to: 13 * 60 + 40, until: 15 * 60, odds: 0.62 },
+  noon: { early: 11 * 60 + 5, from: 11 * 60 + 10, to: 11 * 60 + 40, until: 12 * 60 + 45, odds: 0.62 },
   night: { early: 18 * 60, from: 19 * 60, to: 21 * 60, until: 22 * 60 + 40, odds: 0.7 },
 } as const
 export type VisitTime = keyof typeof VISIT_TIMES

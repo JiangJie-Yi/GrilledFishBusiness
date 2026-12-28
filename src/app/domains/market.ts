@@ -29,7 +29,7 @@ import { inHours, OPEN_AT } from '@/game/world/hours'
 import { SHOP } from '@/game/world/shopState'
 import { businessDay, weatherOf } from '@/game/world/weather'
 import { GAME_SPEED, paused } from '@/scene/kit/speed'
-import { bossAway, CAT_FEED, HOME_VISIT, OWNER_OUT, PANTRY, SELF_GRILL } from '@/shops/grill/bar'
+import { bossAway, CAT_FEED, HOME_VISIT, OWNER_OUT, ownerRound, PANTRY, SELF_GRILL } from '@/shops/grill/bar'
 import { SCOOTER } from '@/shops/grill/guestbar/scooterNow'
 import { atMarket, MARKET, sendOff, gone, stays } from '@/shops/grill/stock/marketNow'
 import { goodsSaid, ON_ORDER, withOrders } from '@/shops/grill/stock/onOrder'
@@ -316,6 +316,9 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       // (item 2025: off before noon and home after it, so the morning's sky and the afternoon's: the sky's day turns over then)
       if (!goesToday(c.day) || !rideable(weatherOf(businessDay(c.day, left)), left, NOON - left) || !rideable(weatherOf(businessDay(c.day, c.minute)), NOON, c.minute + LANDED_MOST + 20 - NOON)) return
       goes(true)
+      // (item 2025: his from this moment, not from when his ride's first drawn: whichever job looked in between had him in the shop as well as on the road. Abed as it's skipped, he
+      // gets up first, seen to)
+      if (atMarket() && !bossAway()) ownerRound('market', true)
     })
     return () => { window.clearInterval(tick); off(); SPECIAL.app = null; Object.assign(SCOOTER, { click: null, tip: null }) }
   }, [book, cashNow, hiredNow, pairsNow, sayStaff, setHired, setPairs, shiftStockRef, stockRef])
