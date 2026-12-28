@@ -94,13 +94,6 @@ export const AT_THE_BINS: Room = { ...CARRYING, turn: 1.2, lean: 0.3, tall: TALL
 export const LIFTING: Room = { ...CARRYING, tall: TALLER, toes: 0.07, slow: 0.3 }
 /** drawing open or shutting a drinks fridge's door: after its handle as it comes round, a step with it */
 export const AT_THE_LEAF: Room = { ...REACHING, top: 0.01, lean: 0.4, hop: 0, step: 0.35 }
-/** the owner down on his haunches before his safe: its dial, its handle and round with its door as that comes, in with the bag: that shoulder to it and a shuffle along, no nearer its front than his head has
- * room for */
-export const AT_THE_SAFE: Room = { ...AT_THE_DOOR, lean: 0.25, turn: 0.9, tall: 0.15, toes: 0, step: 0.28 }
-/** at home upstairs: stood; sat at the low table, its top and its edge (game/staff/poseKit's TOP, EDGE) as near them as the bar's are to a guest, hardly shuffling on their cushion; sat with nothing before
- * them; lying, as they're posed (a comic past their head had them drawn out along the mat for it) */
-const AT_THE_TABLE: Room = { ...overEdge(0.298, 0.279), toes: 0.04, step: 0.05, back: 0.08, slow: 0 }
-export const homeRoom = (stance: 'stand' | 'sit' | 'belly' | 'back', atTable: boolean): Room => (stance === 'stand' ? AT_HOME : stance !== 'sit' ? POSED : atTable ? AT_THE_TABLE : SAT)
 /** a hand put further off than this is at something where they aren't (gone home from their board, their hands left at it): it hangs at their side */
 export const LOST = 1.9
 /** and one at something they've walked away from, or that's off past all they can lean and step: let go of (0 not at all .. 1 it hangs at their side), by how far off its shoulder it is along the

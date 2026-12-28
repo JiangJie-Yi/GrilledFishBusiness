@@ -21,7 +21,6 @@ import { COMPANION, LATE_IN, SHOP, PREP_CREW, SPEAKERS } from '@/game/world/shop
 import { DORM_SAT, REST_UP } from '@/game/world/dormNow'
 import { BEHIND_CURTAIN, rested } from '@/game/staff/dormRest'
 import { lampK } from '@/game/staff/dormThings'
-import { AT_THE_SAFE, POSED } from '@/game/staff/shortArm'
 import { ERRAND_DOWN } from '@/game/staff/dormChores'
 import { BATH_BEAT, OWNER_BATH, afterBath, bathBeat, bathDoor as doorBeat, bathOf, behindDoor, changePuff, inYukata, newBathNow, offBath,
   type AfterNow, type BathNow, type BathWay } from '@/game/staff/dormBath'
@@ -48,8 +47,6 @@ import { SPECS_S, type SpecsSay } from '@/game/staff/specsAside'
 import { lieTiltOf } from '@/game/staff/layFromHead'
 import { HANDS, LAP, OVER_STAFF, PASSES, coverSat, crestOf, edgeShort, newQuilt, quiltAs, type QuiltOver, type QuiltUnder } from '@/game/staff/sleepQuilt'
 import { reachArm } from '@/scene/people/sleeves'
-import { applyReach, undoReach, type FigureReach } from '@/scene/people/bodyReach'
-import { shortArms } from '@/shops/grill/staff/bossArms'
 import { Html } from '@/scene/interact/Html'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import type { CrewFace } from '@/scene/people/faceSheet'
@@ -624,7 +621,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
       o.position.set(spot.x - TWO.sd * (TWO.side - TWO.over) * two, spot.y + 0.04 + 0.04 * e + lieRise(e), spot.z + len + (TWO_STAND - len) * (1 - e))
       o.rotation.set(-Math.PI / 2 * e, TWO.sd * TWO_ROLL * two, 0, 'XYZ')
     }
-    const ownPose = (which: 'lay' | 'roll', t: number, len: number) => { OWN_IN.pose = which; OWN_IN.t = t; OWN_IN.s = len; job.home = homePose(OWN_IN, own); job.homeRoom = undefined }
+    const ownPose = (which: 'lay' | 'roll', t: number, len: number) => { OWN_IN.pose = which; OWN_IN.t = t; OWN_IN.s = len; job.home = homePose(OWN_IN, own) }
     /** along the way they're on, `d` metres in; whether there's any left */
     const walkOn = (d: number) => {
       stepAlong(s.way, s.len, Math.min(d, s.len), STEP_AT)
@@ -745,7 +742,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
         const two = NIGHT_WITH.id === m.id && TWO.k > 0 ? TWO.k : 0
         layAt(1, 1, 0, 1, two)
         // (item 2030: lying still beside him, not rolling to and fro as they do alone (her cheek came out of it), and with no room to let it out on her side, that arm in along her)
-        if (two > 0) { job.home = armIn(inBed, TWO.sd > 0 ? -1 : 1, two * TWO.armHer); job.homeRoom = POSED }
+        if (two > 0) job.home = armIn(inBed, TWO.sd > 0 ? -1 : 1, two * TWO.armHer)
         asleep = true
         zzNow.current = true
         // (up in the morning each in their own time; item 2031: up again from a lie-down in the day once it's been long enough, or as they're called)
@@ -1084,7 +1081,7 @@ type SafeParts = { hr?: THREE.Object3D; hl?: THREE.Object3D; hips?: THREE.Object
 const SAFE_LOOK = { t: 0 }, SAFE_SHUT = lookAt(0)
 const OwnerSafe = memo(function OwnerSafe({ marks, safe: { door, dial, lever, cash } }: { marks: Marks; safe: SafeNodes }) {
   const g = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), bag = useRef<THREE.Group>(null)
-  const st = useRef({ ph: 0, parts: null as SafeParts | null, was: '' as string, short: null as FigureReach | null })
+  const st = useRef({ ph: 0, parts: null as SafeParts | null, was: '' as string })
   const way = useMemo(() => {
     const at = SAFE_AT.stand, w = wayOn(marks.top, at.x, at.z), n = w.length
     return { w, back: w.slice().reverse(), len: lengthOf(w), walkYaw: Math.atan2(w[n - 1].x - w[n - 2].x, w[n - 1].z - w[n - 2].z), faceYaw: Math.atan2(SAFE_AT.face.x - at.x, SAFE_AT.face.z - at.z) }
@@ -1094,7 +1091,6 @@ const OwnerSafe = memo(function OwnerSafe({ marks, safe: { door, dial, lever, ca
   useFrame((_, dt) => {
     const o = g.current, b = body.current, bg = bag.current, s = st.current, room = o?.parent
     if (!o || !b || !bg || !room) return
-    if (s.short) undoReach(s.short)
     const on = SAFE_TRIP.on && performance.now() - SAFE_TRIP.at < 2000
     // (how far his way is, for Boss's beats)
     if (on) SAFE_TRIP.walk = way.len
@@ -1209,8 +1205,6 @@ const OwnerSafe = memo(function OwnerSafe({ marks, safe: { door, dial, lever, ca
       case 'shut': toward(pr.hl, e(k / 0.25), handle); break
       case 'lock': toward(pr.hl, k < 0.25 ? 1 : 1 - e((k - 0.85) / 0.15), (v) => { const a = handle(SAFE_V); return dialW(v).lerp(a, 1 - e(k / 0.25)) }); break
     }
-    // (item 2012: his arms no longer than they are: round to it and along with its door for it, down on his haunches)
-    applyReach((s.short ??= shortArms(b)), dt, moving ? POSED : AT_THE_SAFE)
     // (the bag in his hand till it's let go inside)
     const has = !SAFE_TRIP.put && (bt.phase !== 'put' || k < SAFE_DROP)
     if (bg.visible !== has) bg.visible = has
@@ -1311,7 +1305,6 @@ function specsLetGo(sg: THREE.Object3D | undefined, so: Specs) {
 
 const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonly Living[]; marks: Marks }) {
   const g = useRef<THREE.Group>(null), bed = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), over = useRef<THREE.Group>(null)
-  const short = useRef<FigureReach | null>(null)
   const st = useRef({ key: '', way: [] as THREE.Vector3[], back: [] as THREE.Vector3[], len: 0, endYaw: 0, t: 0, ph: 0, bath: false, first: false,
     toss: null as TossNow | null, wakeRoll: 0, face: 'idle' as CrewFace, sayUntil: 0, breathK: 0, inBed: false, laidAt: -1, specs: specsState(),
     // (item 1773: what's said of his glasses each frame he's drawn (bossSpecs))
@@ -1335,7 +1328,6 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
   useFrame((_, dt) => {
     const o = g.current, b = body.current, q = bed.current
     if (!o || !b) return
-    if (short.current) undoReach(short.current)
     const on = DORM_FUTONS.on && DORM_FUTONS.k >= living.length && DORM_FUTONS.k < UP_FUTONS ? DORM_FUTONS.k : -1
     // (the free futons up here: none of them laid but the one he's on or coming onto)
     for (let j = living.length; j < UP_FUTONS; j++) if (j !== on) BEDS_LAID[j] = false
@@ -1581,8 +1573,6 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
     } else { reachArm(pr.hr, 0); reachArm(pr.hl, 0) }
     pr.hr?.position.copy(pr.hr0).add(R)
     pr.hl?.position.copy(pr.hl0).add(L)
-    // (item 2012: a stretch, the quilt's edge: his hands no further off than his arms go, as downstairs)
-    applyReach((short.current ??= shortArms(b)), dt, POSED)
     // (item 1674: his own futon, laid at its mark as the room's was: spread out from its head as he comes to it, its pillow put down, its quilt
     // drawn up over him and turned back off him (f, turned), its middle up and down with his breath, as downstairs (bossBed's drawFuton))
     const fp = UP_BED.parts
