@@ -1,0 +1,219 @@
+/* The second cook's cards in the talk with him (ui/panels/ChefCard; item 2028). A dish he's made: a slip of the shop's paper, a fine line ruled round it inside its edge as the menus have, the dish as
+   it's served at the left, its score a red seal; what it's sold at and the one press that puts it on the menu under a rule. Gone up, it's a plain wooden tag, as the ones on the shop's wall, that swings
+   to rest as it's hung. The paper and the wood the same by day and by night, so their ink is too (the office's night rules, office.css, leave them be). */
+.nb-chat li.has-card {
+  width: min(100%, 460px);
+  max-width: 100%;
+}
+.chef-card {
+  --cc-ink: #33231a;
+  --cc-soft: #6b5341;
+  --cc-red: #a8351f;
+  --cc-rule: rgb(90 61 40 / 0.3);
+  position: relative;
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 4px 14px;
+  margin: 8px 0 4px;
+  padding: 14px 16px 12px;
+  border-radius: 6px;
+  background: #f6ead2;
+  box-shadow: inset 0 0 0 5px #f6ead2, inset 0 0 0 6px var(--cc-rule), 0 2px 5px rgb(0 0 0 / 0.28);
+  color: var(--cc-ink);
+  line-height: 1.35;
+}
+.chef-card .cc-pic {
+  display: block;
+  align-self: center;
+}
+.cc-text {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding-right: 54px;
+}
+.chef-card .cc-name {
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.chef-card .cc-why {
+  min-width: 0;
+  color: var(--cc-soft);
+  font-size: 14px;
+}
+/* (how it came out, a seal pressed at the corner, a little askew) */
+.cc-seal {
+  position: absolute;
+  right: 15px;
+  top: 15px;
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--cc-red);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px #f6ead2, inset 0 0 0 3px var(--cc-red);
+  color: var(--cc-red);
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 40px;
+  text-align: center;
+  transform: rotate(-7deg);
+}
+/* what it's sold at, and the press that puts it on */
+.cc-price {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+}
+.cc-price strong {
+  flex: 1;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.cc-price strong.is-loss { color: var(--cc-red); }
+.chef-card button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--cc-rule);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cc-ink);
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 80ms ease, box-shadow 80ms ease;
+}
+.chef-card button:hover:not(:disabled) { background: rgb(90 61 40 / 0.1); }
+.chef-card button:active:not(:disabled) { transform: translateY(2px) scale(0.97); }
+.chef-card button:focus-visible {
+  outline: 2px solid var(--cc-red);
+  outline-offset: 2px;
+}
+.chef-card button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.cc-price button {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+.chef-card .cc-put {
+  min-width: 0;
+  height: 42px;
+  margin-top: 6px;
+  padding: 0 14px;
+  border-color: #8f2a18;
+  background: #b73a24;
+  box-shadow: 0 3px 0 #7d2313;
+  color: #fff;
+  font-size: 16px;
+}
+.chef-card .cc-put > .fit-line { min-width: 0; }
+.chef-card .cc-put:hover:not(:disabled) { background: #c4442f; }
+.chef-card .cc-put:active:not(:disabled) { box-shadow: 0 1px 0 #7d2313; }
+.chef-card .cc-put:disabled {
+  border-color: transparent;
+  background: rgb(90 61 40 / 0.62);
+  box-shadow: none;
+  opacity: 1;
+}
+.cc-more {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.cc-more button {
+  flex: 1;
+  height: 32px;
+  font-size: 13.5px;
+}
+/* on the menu (or off it, or at another price): a wooden tag, its cord's hole at the left */
+.chef-card.is-tag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px 5px 24px;
+  border-radius: 3px;
+  background: #dcbd8c;
+  box-shadow: inset 0 -2px 0 rgb(90 61 40 / 0.28), 0 2px 4px rgb(0 0 0 / 0.3);
+  transform-origin: 14px 50%;
+  animation: cc-hang 0.5s ease-out;
+}
+.chef-card.is-tag::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4a3423;
+}
+@keyframes cc-hang {
+  0% { opacity: 0; transform: rotate(-5deg); }
+  45% { opacity: 1; transform: rotate(2deg); }
+  72% { transform: rotate(-0.8deg); }
+  100% { transform: none; }
+}
+.is-tag .cc-pic {
+  flex: none;
+  width: 48px;
+}
+.chef-card.is-tag .cc-name {
+  flex: 1;
+  font-size: 15px;
+}
+.is-tag .cc-say {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #56402f;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.is-tag .cc-say strong { color: var(--cc-ink); font-size: 14px; }
+.is-tag.is-off .cc-pic { filter: grayscale(0.8); opacity: 0.7; }
+.chef-card.is-tag button {
+  height: 28px;
+  padding: 0 9px;
+  border-color: rgb(74 52 35 / 0.5);
+  font-size: 12.5px;
+}
+.chef-card.is-tag .cc-put {
+  margin: 0;
+  border-color: #8f2a18;
+}
+/* a few things to say to him with a press */
+.nb-say {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 3px;
+}
+.nb-say button {
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.nb-say button:active:not(:disabled) { transform: scale(0.96); }
+.nb-say button:disabled { opacity: 0.45; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .chef-card.is-tag { animation: none; }
+  .chef-card button, .nb-say button { transition: none; }
+}

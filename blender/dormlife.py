@@ -935,8 +935,11 @@ made.append(q.make())
 # ---------------------------------------------------------------- (item 2015, the owner's 「且要曬衣服，二樓得有個陽台吧!」) the washing hung out: a shirt on its hanger, a towel pegged over the
 # pole; the pole's middle at the origin, their front to +z
 def garment(sh, cell, sleeves):
-    back, edge = {"tee": "linen", "stripe": "stripe", "apron": "slate", "dots": "dots"}[cell], {"tee": "linen", "stripe": "pale", "apron": "slate", "dots": "yellow"}[cell]
+    back, edge = {"tee": "linen", "stripe": "stripe", "apron": "slate", "dots": "dots", "indigo": "indigo"}[cell], {"tee": "linen", "stripe": "pale", "apron": "slate", "dots": "yellow", "indigo": "ink"}[cell]
     N_, S_, A_, T_, B_ = (0.04, -0.06), (0.106, -0.078) if sleeves else (0.074, -0.068), (0.1, -0.148) if sleeves else (0.098, -0.14), (0.174, -0.15), (0.143, -0.194)
+    # (the happi's sleeves are cut square, wide at the cuff)
+    if cell == "indigo":
+        A_, T_, B_ = (0.1, -0.19), (0.176, -0.1), (0.172, -0.205)
     CF, CB, HEM, HX_ = -0.09, -0.068, -0.385, 0.112
     # (how far out from its middle: full at the chest, drawn in at the hem's sides and the cuffs, a fold or two along the hem)
     D = {N_: 0.012, S_: 0.012, A_: 0.019, T_: 0.009, B_: 0.011}
@@ -979,6 +982,37 @@ for i, cell in enumerate(("tee", "stripe", "apron", "dots")):
     q = Shape(f"DryShirt{i}")
     garment(q, cell, cell != "apron")
     made.append(q.make())
+# (the owner's own, nobody living in: his happi: indigo, its white collar down the front of it, a white band over the hem, a ring on its back)
+q = Shape("DryShirt4")
+garment(q, "indigo", True)
+
+
+def on(x, y, sd, out=0.004):
+    """a place on the happi's front or back (garment's own: straight from its hem's folds up to the chest, in from there to the neck), a little proud of it"""
+    m, a, fold = (1 if x >= 0 else -1), abs(x), lambda v: 0.012 * math.sin(v * 46 + 0.8)
+    lo, hi, e = (0, 0.052, a / 0.052) if a < 0.052 else (0.052, 0.112, (a - 0.052) / 0.06)
+    up = min(1.0, max(0.0, (y + 0.385) / 0.195))
+    d = 0.02 - 0.008 * max(0.0, (y + 0.19) / 0.13)
+    return (x, y, sd * (d + out) + (1 - up) * (fold(m * lo) * (1 - e) + fold(m * hi) * e))
+
+
+for m in (1, -1):
+    # (the collar: from the neck's side down the open front to the hem, turned in a little at the chest)
+    rail = [(0.04, 0.062, -0.0625), (0.005, 0.03, -0.19), (0.005, 0.03, -0.356)]
+    for (a0, a1, ya), (b0, b1, yb) in zip(rail, rail[1:]):
+        pts = [on(b0 * m, yb, 1), on(b1 * m, yb, 1), on(a1 * m, ya, 1), on(a0 * m, ya, 1)]
+        q.face(pts if m > 0 else pts[::-1], "white", False)
+    # (the band over its hem, front and back)
+    for sd in (1, -1):
+        xs = [0.0 if sd < 0 else 0.004, 0.052, 0.109]
+        for x0, x1 in zip(xs, xs[1:]):
+            pts = [on(x0 * m, -0.376, sd), on(x1 * m, -0.376, sd), on(x1 * m * 0.995, -0.356, sd), on(x0 * m, -0.356, sd)]
+            q.face(pts if (m > 0) == (sd > 0) else pts[::-1], "white", False)
+# (the ring on its back, twelve round)
+RING = [(math.cos(k / 12 * math.tau), math.sin(k / 12 * math.tau)) for k in range(12)]
+for (c0, s0), (c1, s1) in zip(RING, RING[1:] + RING[:1]):
+    q.face([on(0.05 * c1, -0.215 + 0.05 * s1, -1), on(0.05 * c0, -0.215 + 0.05 * s0, -1), on(0.037 * c0, -0.215 + 0.037 * s0, -1), on(0.037 * c1, -0.215 + 0.037 * s1, -1)][::-1], "white", False)
+made.append(q.make())
 for i, peg in enumerate(("red", "yellow", "teal", "blue")):
     q = Shape(f"DryTowel{i}")
     drape(q, 0.235, 0.3, 0.25, f"towel{i}", wave=0.011, thick=0.022, top=0.0205)

@@ -31,6 +31,8 @@ const HEAD_TOP = 1.09
 const PUT_BY_S = 11, STEPS_S = 0.8 / 0.28, BOB = 0.035, ROCK = 0.09
 const UNDO = new THREE.Matrix4(), P = new THREE.Vector3(), P2 = new THREE.Vector3(), HANG = new THREE.Vector3()
 const STEP: Pt & { yaw: number } = { x: 0, z: 0, yaw: 0 }
+/** (item 2015) called for downstairs with the washing not all in yet: so many times everybody's pace at the rest of it */
+const CALLED_PACE = 2
 const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 /** a hand of his where the pose has it, in his own frame, some of it (`on`) kept to where he sits as he leans (`undo`); his hands' parts rest at nothing, the mittens where they
  * hang (`hang`): turned about the mitten */
@@ -66,7 +68,7 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
     // (his figure's own frame, just before this, has put his hands afresh)
     if (s.short) undoReach(s.short, false)
     if (!V.on || V.gone) {
-      if (s.mode !== 'gone') { s.mode = 'gone'; leaveHome(H, ID); DORM_SAT.delete(ID) }
+      if (s.mode !== 'gone') { s.mode = 'gone'; leaveHome(H, ID); DORM_SAT.delete(ID); H.forHim = null }
       if (o.visible) o.visible = false
       return
     }
@@ -76,8 +78,11 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
     // (the room only now looked at: coming up the stair still, or at something with them already)
     if (s.mode === 'gone') {
       s.t = V.t; s.wait = 0
+      // (item 2015: up for the washing: straight to it)
+      H.forHim = V.leave ? null : V.errand
       if (V.t < CLIMB_S) s.mode = 'climb'
-      else { enterHome(H, ID, visitSeat(living), null, HOME_CTX); s.mode = 'home' }
+      // (just at the stair's head: come from the safe, on to the washing (staff/Boss))
+      else { enterHome(H, ID, visitSeat(living), V.t < CLIMB_S + 0.2 ? STAIR_TOP : null, HOME_CTX); s.mode = 'home' }
     }
     /** stood, or sat (`low` of the way down onto it), at (x, z) */
     const place = (x: number, z: number, low: number) => { const k = low * low * (3 - 2 * low); o.position.set(x, floor + (AT_HOME.table ? footOver(x, z) : 0) - 0.03 * k, z) }
@@ -97,6 +102,9 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
       if (V.game && !V.leave && H.who.size > 1) { V.game = false; askToGame(H) }
       // (asked up to two at odds: the three of them sat down to it, if they're both about still)
       if (V.talk && !V.leave && AT_HOME.table) { if (V.talk.every((id) => H.who.has(id))) askScene(H, 'mediate', [...V.talk, ID]); V.talk = null }
+      // (item 2015: that seen to, off down again)
+      if (V.errand && !H.forHim && !p.act && !p.hold) V.leave = true
+      if (V.errand && V.late && p.pace) p.pace = CALLED_PACE
       callAway(H, ID, V.leave)
       if (V.leave) s.wait += dt
       place(p.x, p.z, p.stance === 'sit' ? p.low : 0)
@@ -125,7 +133,7 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
     o.rotation.y = s.yaw
     if (s.mode !== 'home') { job.home = null; job.face = undefined }
     // (his figure put back as it stands and what he's at laid on it, its own frame just before this: his step over that, then his hands)
-    s.ph = moving ? s.ph + dt * STEPS_S : 0
+    s.ph = moving ? s.ph + dt * STEPS_S * (person?.pace ?? 1) : 0
     const step = Math.sin(s.ph * Math.PI)
     if (moving) { m.position.y += Math.abs(step) * BOB; m.rotation.x += 0.09; m.rotation.z += step * ROCK }
     const hs = s.hands ??= { r: m.getObjectByName('BossHandR'), l: m.getObjectByName('BossHandL') }, pose = job.home
