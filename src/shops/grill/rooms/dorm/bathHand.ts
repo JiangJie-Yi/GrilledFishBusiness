@@ -2,6 +2,7 @@
 // it: when's game/staff/dormBath's beats, how the table of motions' own (slideOpen, slideShut, as they've been set in the motion editor), and its leaf's where their hand has it.
 import * as THREE from 'three'
 import { actAt, stillActing, type Acting } from '@/game/staff/acting'
+import { unbent } from '@/shops/grill/staff/doorRun'
 import type { Said } from '@/game/staff/crewActs'
 import { atBathDoor, bathDoor, type BathNow } from '@/game/staff/dormBath'
 import { DOORS, gripAt } from '@/game/world/doorHands'
@@ -36,4 +37,4 @@ export function bathHand(h: BathHand, b: BathNow, o: THREE.Object3D, yaw: number
   return true
 }
 /** (the owner's model up here is told all of him as one, and his hand's put there after it: staff/ownerDoor) */
-export const bathActing = (h: { said: Said }, out: Acting | null): Acting => actAt(motionOf(h.said.id), h.said.t, out ?? stillActing(), h.said.amp, 0, 0, h.said.side)
+export const bathActing = (h: { said: Said }, out: Acting | null): Acting => unbent(h.said.id, actAt(motionOf(h.said.id), h.said.t, out ?? stillActing(), h.said.amp, 0, 0, h.said.side))

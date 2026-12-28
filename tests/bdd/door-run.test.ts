@@ -13,11 +13,11 @@ import { layHeadActing, layTrunkActing, motionOf } from '@/scene/people/crewMoti
 import { guestSheet } from '@/scene/people/guestMotionStore'
 import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 import { BALCONY_DOOR, atBalcony, newAtBalcony } from '@/shops/grill/rooms/dorm/balconyHand'
-import { DOOR_LOG, LIVE, doorHands, doorOnWay, doorPlace, doorYaw, newPin, runDoor, runFront, slideDoor, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
+import { DOOR_LOG, LIVE, doorHands, doorOnWay, doorPlace, doorYaw, newPin, runDoor, runFront, slideDoor, unbent, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 
 // (item 2026: the doors as the shop runs them (staff/doorRun), figures walked along their own way through each, whatever way the door's turned in the room; what's measured is what's drawn)
 const WALK = 1.05, BODY = 0.2, HANDS = { side: 0.31, up: 0.26 }
-type Man = { o: THREE.Group; path: THREE.Vector3[]; len: number; d: number; w: DoorWalk | null; pin: ReturnType<typeof newPin>; yaw: number; from: number; how?: How; gone: boolean; was: THREE.Vector3; quick: number }
+type Man = { o: THREE.Group; path: THREE.Vector3[]; len: number; d: number; w: DoorWalk | null; pin: ReturnType<typeof newPin>; yaw: number; from: number; how?: How; gone: boolean; was: THREE.Vector3; quick: number; him?: boolean }
 type World = { id: DoorId; room: THREE.Group; root: THREE.Group; men: Man[]; t: number; off: number; startOff: number; startGrip: number; squeezed: number; near: number; k: number; most: number; short: number; tall: number; head: number }
 const V = new THREE.Vector3(), P = new THREE.Vector3(), Q = new THREE.Vector3()
 function world(id: DoorId): World {
@@ -62,7 +62,7 @@ function headOf(w: World, m: Man, out: THREE.Vector3) {
   if (a && guest) {
     clearMix(MIX); addMotion(MIX, MOTIONS[at.does.does === 'open' ? 'slideOpen' : 'slideShut'], a.t, 1, at.side < 0)
     TRUNK.rotation.set(MIX.lean, MIX.turn, 0); TRUNK.position.y = MIX.rise; HEAD.quaternion.setFromEuler(E.set(-MIX.pitch, MIX.yaw, 0, 'YXZ'))
-  } else if (a) { actAt(motionOf(a.id), a.t, ACTED, a.amp ?? 1, 1, 0, a.side ?? 1); layTrunkActing(ACTED, TRUNK); TRUNK.position.z -= 0.55 * Math.sin(Math.max(0, ACTED.nod)); layHeadActing(ACTED, HEAD, null, 0.64) }
+  } else if (a) { actAt(motionOf(a.id), a.t, ACTED, a.amp ?? 1, 1, 0, a.side ?? 1); if (m.him) unbent(a.id, ACTED); layTrunkActing(ACTED, TRUNK); TRUNK.position.z -= 0.55 * Math.sin(Math.max(0, ACTED.nod)); layHeadActing(ACTED, HEAD, null, 0.64) }
   TRUNK.updateMatrixWorld(true)
   const b = TRUNK.matrix.elements
   let q = NONE
@@ -173,6 +173,12 @@ feature('店裡的門真的照手走', () => {
     given('個子只有大人八成的小學生，自己開每一扇客人會走的門', () => { for (const id of ['wcM', 'wcF', 'front'] as DoorId[]) for (const inward of [true, false]) { const w = world(id), m = comes(w, inward, 0, { hands: 'free', size: 0.78, open: guestSheet('slideOpen'), shut: guestSheet('slideShut') }); run(w, 10); all.push({ name: `${DOORS[id].zh} ${inward ? '進' : '出'}`, w, m, rows: log() }) } })
     then('以他自己的身材來說，手臂跟大人一樣短，頭也在門板外面', () => { for (const { name, w } of all) { expect(w.short, name).toBeLessThan(0.01); expect(w.tall, name).toBeLessThan(TALLER + 1e-6); expect(w.head, name).toBeGreaterThan(0.286); expect(w.head, name).toBeLessThan(0.6) } })
     and('手一直在門板上，門是他開的、也是他關的，過得去', () => { for (const { name, w, m, rows } of all) { expect(w.off, name).toBeLessThan(0.02); expect(w.startGrip, name).toBeGreaterThan(0.99); expect(w.squeezed, name).toBe(0); expect(rows, name).toEqual(['open in hand', 'open let go', 'shut in hand', 'shut let go']); expect(m.d, name).toBe(m.len) } })
+  })
+  scenario('老闆的頭比大家大一點：在門前不低頭、不彎向門板，額頭不碰到，手還是搆得到門把', ({ given, then, and }) => {
+    const all: { name: string; w: World }[] = []
+    given('老闆會過的每一扇，進去、出來各一次', () => { for (const id of IDS) if (DOORS[id].by.includes('owner')) for (const inward of [true, false]) { const w = world(id); comes(w, inward).him = true; run(w, 14); all.push({ name: `${DOORS[id].zh} ${inward ? '進' : '出'}`, w }) } })
+    then('頭心離門板比大家（0.286）再遠一點', () => { for (const { name, w } of all) expect(w.head, name).toBeGreaterThan(0.302) })
+    and('手臂還是短短的，手在門把上', () => { for (const { name, w } of all) { expect(w.short, name).toBeLessThan(0.01); expect(w.tall, name).toBeLessThan(TALLER + 1e-6); expect(w.off, name).toBeLessThan(0.02) } })
   })
   scenario('兩三個人一起到門口：一個一個過，站開的不會疊在一起，最後一個人關', ({ given, when, then, and }) => {
     const all: { name: string; w: World; rows: string[] }[] = []

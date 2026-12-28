@@ -4,7 +4,7 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
-import type { Motion } from '@/game/staff/acting'
+import type { Acting, Motion } from '@/game/staff/acting'
 import type { CrewMotionId } from '@/game/staff/crewMotions'
 import type { Said } from '@/game/staff/crewActs'
 import { keep } from '@/game/system/hotKeep'
@@ -443,4 +443,9 @@ export function doorHands(o: THREE.Object3D, w: DoorWalk | null | undefined, pin
 }
 /** both of them done with their hands on something: a pin of one's own */
 export const newPin = (): Pin => ({ side: 1, at: new THREE.Vector3(), k: 0, palm: null, arm: true })
+/** what the owner does at a door (`id`), its numbers changed in place: never bent to it. His head's bigger than theirs: his brow was in the leaf as he had hold of its pull */
+export function unbent(id: CrewMotionId | undefined, a: Acting): Acting {
+  if (id === 'slideOpen' || id === 'slideShut') { a.nod = Math.min(0, a.nod); a.hn = Math.min(0, a.hn) }
+  return a
+}
 export type DoorMotion = Extract<CrewMotionId, 'slideOpen' | 'slideShut' | 'shoveDoor'>

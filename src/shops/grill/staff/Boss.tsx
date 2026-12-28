@@ -374,7 +374,7 @@ import { KINDLED } from '@/shops/grill/kitchen/kindled'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { TONGS_AIM, TONGS_HAND, TONGS_OFF, TONGS_TIP, handFor, holdTongs, tongsTo, openOn, lieAt, restTongs, turnTongs } from './bossTongs'
 import { bossActs, bossLooks, newBossActing, type BossActing, type FireNow } from './bossActing'
-import { DOOR_FROM, doneAtDoor, doorPlace, doorYaw, goThrough, leaveDoor, type DoorWalk, type How } from './doorRun'
+import { DOOR_FROM, doneAtDoor, doorPlace, doorYaw, goThrough, leaveDoor, unbent, type DoorWalk, type How } from './doorRun'
 import { SHOP_ME } from '@/game/world/doorHands'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 import { money } from '@/data/currency'
@@ -6519,6 +6519,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       : act === 'cord' && cordPull.current && !cordPull.current.cut ? pullActs(cordPull.current.t)
         : act === 'phone' && cell.k > 0.5 && !cell.laid ? (cell.does.ear > 0.5 ? CALLS : SWIPES) : null
     const a = bossActs(acts, act, ACTS_NOW, edit ? 0 : dt), rest = acts.rest.id, acted = !atEase(acts.player)
+    if (bedOn) unbent(ACTS_NOW.said?.id, a)
     if (acted && !ownEyes()) {
       layBodyActing(a, b, null)
       actLeant.current += a.nod + a.bend * 0.6

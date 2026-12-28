@@ -16,6 +16,7 @@ import { HELD_DIP, newRoom, type Room } from '@/scene/people/moodPose'
 import { TO_SIGHT } from '@/data/moodActs'
 import { actAt, stillActing, type Acting } from '@/game/staff/acting'
 import type { CrewMotionId } from '@/game/staff/crewMotions'
+import { unbent } from '@/shops/grill/staff/doorRun'
 import { atGates, doorLane, drawIn, firstGateLane } from '@/shops/grill/staff/ownerHands'
 import { alongWay, doorIn, firstGateIn, keptOn, suckStep } from '@/game/staff/firstGate'
 import { OWNER_OUT } from '@/shops/grill/bar'
@@ -546,7 +547,7 @@ function OwnerWalkerImpl() {
     }
     // (item 1832: the acting over it all, as on the crew's figures (StaffFigure): made afresh each frame, so it never adds up)
     const acted = acts && body.current?.children[0]
-    if (acted) layOwnerActing(acted, actAt(motionOf(acts.id), acts.t, (actS.current ??= stillActing()), acts.amp, acts.free))
+    if (acted) layOwnerActing(acted, unbent(acts.id, actAt(motionOf(acts.id), acts.t, (actS.current ??= stillActing()), acts.amp, acts.free)))
     // (item 1829: his hands where the job has them for all that, the body bent and turned under them: they went with it, up to 17 cm off what they were at)
     if (acted && atK > 0 && hands.current) {
       o.updateMatrixWorld(true)

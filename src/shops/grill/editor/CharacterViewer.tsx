@@ -42,7 +42,7 @@ import { exportFigure, setExportStand } from './exportModel'
 import { DoorOnStand, gearOnStand } from './doorOnStand'
 import { MotionEditor } from './MotionEditor'
 import { MotionList } from './MotionList'
-import { MotionClock, playedActing, playedMix, PoseHolds } from './motionPlayer'
+import { MotionClock, playedActing, playedByHim, playedMix, PoseHolds } from './motionPlayer'
 import { CREW_RIG, GUEST_RIG, type Rig } from './motionRigs'
 import { StageTools } from './motionStage'
 
@@ -919,7 +919,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
                     stood on the stand one inside another) */}
                 <Fitted key={`figure:${fit}`} onStats={setStats} spin={spin && !editing} walk={e.beast ? nowAct[0] === 'walk' : walk} pace={paceOf(e)} still={editing} look={look} normals={normals} home={home} holds={editing ? rig : null} boss={e.group === 'boss'} beast={!!e.beast}>
                   {(stepping) => <>
-                    {e.group === 'boss' && <BossModel face={face} waistFan acting={playedActing} />}
+                    {e.group === 'boss' && <BossModel face={face} waistFan acting={playedByHim} />}
                     {e.group === 'staff' && <StaffFigure id={`viewer-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={stepping} face={face} acting={editing ? playedActing : undefined} />}
                     {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={stepping} mood={feltAtAll(mood)} ground acting={editing ? playedMix : undefined} gear={editing ? gearOnStand : undefined} />}
                     {e.beast && <CreatureOnStand of={e.beast} act={stepping ? 'walk' : nowAct[0] === 'walk' ? 'stand' : nowAct[0]} place="stage" />}

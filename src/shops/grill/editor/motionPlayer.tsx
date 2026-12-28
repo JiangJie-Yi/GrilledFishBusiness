@@ -9,7 +9,9 @@ import { addClip, addMotion, clearMix, CLIPS, weightAt, type Mix } from '@/game/
 import { PLAIN, strengthOf } from '@/data/moodActs'
 import { actAt, isTouch, sized, stillActing, tidyTrack, trackAt, type Channel, type Motion, type TrackId } from '@/game/staff/acting'
 import { TO_SELF } from '@/game/staff/player'
+import type { CrewMotionId } from '@/game/staff/crewMotions'
 import { drawnCentre } from '@/shops/grill/staff/Boss'
+import { unbent } from '@/shops/grill/staff/doorRun'
 import { CREW_RIG, type Hold, type Rig } from './motionRigs'
 import { CLIP_HANDS, handsOnStage } from './motionStage'
 
@@ -46,6 +48,8 @@ if (import.meta.env.DEV) (globalThis as { __motion?: unknown }).__motion = { PLA
 export const REST = 0.35
 /** for one of the staff on the stage: the acting to lay over them, null with the editor shut (or on the customers') */
 export const playedActing = () => (PLAY.on && PLAY.rig.key === 'crew' ? PLAY.acting : null)
+/** (the owner's as he does it: not bent to a door) */
+export const playedByHim = () => { const a = playedActing(); return a && unbent(PLAY.id as CrewMotionId, a) }
 /** for a customer on it: what they're doing taken over by the action in the editor, at the moment it's at */
 export const playedMix = (mix: Mix) => {
   if (!PLAY.on || PLAY.rig.key !== 'guest') return
