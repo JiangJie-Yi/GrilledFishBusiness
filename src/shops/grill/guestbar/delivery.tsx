@@ -48,6 +48,7 @@ import { STOCKER_FIG } from './stocker'
 import { STOOLS_HELD } from './stoolsHeld'
 import { BOX, CLOTH, layRoad, paintOf, shownAt, VAN_URL, vanModel } from './vanModel'
 import { courierId, DOOR_ASK, SIGNING, SIGNS, VAN_NOW } from './vanNow'
+import { alongScooter } from './scooterNow'
 import { LANE_TAKEN, ownerInLane, wayOf } from './walking'
 import { BACK_LEAF, backDoorAlong, barToFloor, floorToBar, floorYaw, YARD_PLACE } from './yardPlace'
 
@@ -139,6 +140,10 @@ function onRoad(_role: unknown, o: THREE.Object3D) {
   // (before the steps, or on them: only one on their way out to the street)
   const w = wayOf(o), end = w && (w.back ? w.path[0] : w.path[w.path.length - 1])
   if (end && ROAD_FOLK.c && barToFloor(ROAD_FOLK.c, end)[1] > ROAD_FOLK.z) ROAD_FOLK.cross = true
+}
+/** (item 2032: and the owner's scooter as he has it out there: its front wheel's down on the road already with him still at the curb) */
+function scooterOn(x: number, z: number) {
+  if (Math.abs(z - ROAD_FOLK.z) < TRUCK.half + 0.22 && x > ROAD_FOLK.nose - 0.2) ROAD_FOLK.near = Math.min(ROAD_FOLK.near, x)
 }
 
 export const Delivery = memo(function Delivery({ counters }: { counters: Counter[] }) {
@@ -413,6 +418,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     const look = () => {
       ROAD_FOLK.nose = d.x + TRUCK.nose; ROAD_FOLK.near = Infinity; ROAD_FOLK.cross = false; ROAD_FOLK.road = v.road; ROAD_FOLK.z = v.z; ROAD_FOLK.c = c0
       FIGURES.forEach(onRoad)
+      alongScooter(scooterOn)
       if (d.v < 0.06) v.held += dt
       return v.held > WAITS.road ? Infinity : Math.max(d.x, shortOf(ROAD_FOLK.near))
     }

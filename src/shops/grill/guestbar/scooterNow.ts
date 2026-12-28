@@ -2,7 +2,6 @@
 // stand or he has it out, and the places along it that those walking by outside, and the cats, go round. No React.
 import { Vector3, type Object3D } from 'three'
 import type { Lang } from '@/data/i18n'
-import type { Rect } from '@/game/world/groundLayout'
 import { keep } from '@/game/system/hotKeep'
 import { onBike, STOOD, type Pose, type Ways } from '@/game/stock/scooterRide'
 import type { Marks } from './scooterMarks'
@@ -20,8 +19,8 @@ export const CRATE_SPOT = { ice: 0.64, nearer: 0.12, side: 0.37, out: 0.03, off:
 export const SCOOTER = keep(import.meta.hot, 'SCOOTER', {
   /** a click on it, or on its empty place (the market's card); its words as it's pointed at, short; null: none given */
   click: null as (() => void) | null, tip: null as ((lang: Lang) => string) | null,
-  /** on its stand before the shop; the room floor's frame: where it is as he has it out there (null: stood, or away), and what it takes up then ([x0, z0, x1, z1]) */
-  stood: true, at: null as Pose | null, on: null as Rect | null,
+  /** on its stand before the shop; where it is as he has it out there (null: stood, or away), the room floor's */
+  stood: true, at: null as Pose | null,
   /** him on his feet out there (null: not), the room floor's: stood beside it, or on his way to it or from it at (`vx`, `vz`) a second */
   him: null as Readonly<{ x: number; z: number; vx?: number; vz?: number }> | null,
   /** its component's own of it, while it's there; its key off its ring by the till: with him */
@@ -49,7 +48,8 @@ export function waitedFor(waited: number, x: number, z: number): number {
   floor.worldToLocal(V.set(x, 0, z))
   return Math.hypot(V.x - p.x, V.z - p.z) < NEAR_IT ? FOR_IT : waited
 }
-/** places on it as people stood there, for the cats, as he has it out: they get out of its way as they do of anyone's (`put`: x, z of the floor's). On its stand it's a thing like any other */
+/** places on it as people stood there, as he has it out (`put`: x, z of the floor's): for the cats, that get out of its way as they do of anyone's, and a supplier's truck, that waits for it on the
+ * road. On its stand it's a thing like any other */
 export function alongScooter(put: (x: number, z: number) => void) {
   const p = SCOOTER.at
   if (p) for (const a of ON_IT) put(...onBike(p, a, 0))

@@ -102,7 +102,7 @@ export function dropMarketRide(o?: THREE.Object3D) {
   if (r.view) { if (FOLLOW_STAND_IN.obj === r.view.at) FOLLOW_STAND_IN.obj = null; r.view.at.removeFromParent() }
   // (its box stays where he's put it down; the rest of it's back on the scooter)
   if (r.step !== 'back') { putAway(r.own.bike); SCOOTER.boxAt = null }
-  SCOOTER.at = SCOOTER.on = SCOOTER.him = null
+  SCOOTER.at = SCOOTER.him = null
   SCOOTER.keyOut = MARKET.trip.phase !== 'home' && MARKET.trip.phase !== 'leaving'
   ownerAway('market', false)
 }
