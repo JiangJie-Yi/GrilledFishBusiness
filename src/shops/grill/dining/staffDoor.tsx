@@ -7,7 +7,8 @@ import * as THREE from 'three'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
 import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
 import { inkBoxes, inkModel, inkTogether } from '@/scene/render/inkHull'
-import { OUTING_PX, paintOuting, whenWallPic } from '@/shops/grill/decor/wallPics'
+import { OUTING_PX, paintBigFrame, whenWallPic } from '@/shops/grill/decor/wallPics'
+import { useWallTrip } from '@/ui/kit/wallFameStore'
 import { cordFaces, facesGeometry, framedFaces } from './framedPicture'
 import { WallGlass, WallShade } from './wallShade'
 import { useGLTF } from '@react-three/drei'
@@ -374,7 +375,7 @@ export const KSTAND_H = 0.7, KSTAND_OFF = 0.215, KSTAND_ALONG = 0.68
 /**
  * The photograph of the owner and the staff out together (item 296, the owner's, 2026-11-17: 「員工專用與美人圖這邊加一張老闆與員工出遊的
  * 合照」), in the middle of the plaster between the staff's door's frame and the beauty scroll: a thin board, its face the photograph in its
- * frame and mount (wallPics' paintOuting; item 1880, the owner's 「員工合照…可以更細緻、自然、真實些」: a photograph of the game's own figures by a lake
+ * frame and mount (wallPics' paintBigFrame; item 1880, the owner's 「員工合照…可以更細緻、自然、真實些」: a photograph of the game's own figures by a lake
  * under Fuji, blender/wallphotos.py, its frame in its own round and its print set back in it behind glass, on a cord from a nail), hung a
  * little off the wall (clear of the light that spills from the stair by it, behind where the door's panel slides open past it). As big as
  * the koi print on the other wall (item 1170, the owner's 「員工旅遊照大小要跟版畫差不多大」: it was 0.46 by 0.36, the print 0.65 by 0.51
@@ -383,16 +384,21 @@ export const KSTAND_H = 0.7, KSTAND_OFF = 0.215, KSTAND_ALONG = 0.68
 export const OUTING_W = 0.65, OUTING_H = 0.51, OUTING_T = 0.02
 /** its middle along the wall from the staff door's (the door's frame ends 0.47 along, the scroll starts 1.38 along: the middle of between) */
 export const OUTING_ALONG = 0.93
-let OUTING_ZH = true
-const OUTING_TEX = signTexture(OUTING_PX[0], OUTING_PX[1], (g, w, h) => paintOuting(g, w, h, OUTING_ZH))
-/** its canvas painted again: its file in, or the page's language another (the board the owner holds up in it) */
+/** (item 2034, the owner's 「剛開業時是在門口拍張照」: which photograph's in it, the opening day's till the staff's first trip; null, none yet) */
+let OUTING_ZH = true, OUTING_TRIP: boolean | null = null
+const OUTING_TEX = signTexture(OUTING_PX[0], OUTING_PX[1], (g, w, h) => paintBigFrame(g, w, h, OUTING_ZH, !!OUTING_TRIP))
+/** its canvas painted again: its file in, the page's language another (the board the owner holds up in it), or another photograph in it */
 function repaintOuting() {
-  if (!OUTING_TEX) return
+  if (!OUTING_TEX || OUTING_TRIP === null) return
   const c = OUTING_TEX.image as HTMLCanvasElement
-  paintOuting(c.getContext('2d')!, c.width, c.height, OUTING_ZH)
+  paintBigFrame(c.getContext('2d')!, c.width, c.height, OUTING_ZH, !!OUTING_TRIP)
   OUTING_TEX.needsUpdate = true
 }
-whenWallPic('outing', repaintOuting)
+/** (item 2034) a photograph put in it: its file asked for as it's first wanted, the one before it left there till it's in */
+function putInFrame(trip: boolean) {
+  if (OUTING_TRIP === null) { OUTING_TRIP = trip; repaintOuting() }
+  whenWallPic(trip ? 'outing' : 'opening', () => { OUTING_TRIP = trip; repaintOuting() })
+}
 whenWallPic('pieces', repaintOuting)
 const OUTING_FACE = new THREE.MeshToonMaterial({ color: '#ffffff', map: OUTING_TEX })
 const OUTING_EDGE = new THREE.MeshToonMaterial({ color: '#3a2416' }), OUTING_CORD = new THREE.MeshToonMaterial({ color: '#a98a5c' }), OUTING_NAIL = new THREE.MeshToonMaterial({ color: '#c89a48' })
@@ -431,9 +437,11 @@ export function OutingPhoto() {
     OUTING_ZH = l !== 'ja' && l !== 'en'
     repaintOuting()
   })
+  const trip = useWallTrip()
+  useEffect(() => { putInFrame(trip) }, [trip])
   return (
     <group position-x={OUTING_T / 2}>
-      <primitive object={obj} {...nameOver('【照片】員工旅遊合照', '老闆與店裡的大家一起出遊，在湖邊與富士山合影')} />
+      <primitive object={obj} {...(trip ? nameOver('【照片】員工旅遊合照', '老闆與店裡的大家一起出遊，在湖邊與富士山合影') : nameOver('【照片】開店紀念', '開店第一天，老闆在店門口拍的'))} />
       <WallShade x={OUTING_BACK} w={OUTING_W} h={OUTING_H} soft={0.02} drop={0.011} side={0.004} />
       <WallGlass x={-OUTING_T * 0.6} w={OUTING_W - 2 * OUTING_RAIL} h={OUTING_H - 2 * OUTING_RAIL} />
     </group>

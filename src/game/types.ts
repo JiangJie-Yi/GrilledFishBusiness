@@ -1,6 +1,7 @@
 // Shapes of game state shared between the shops, the screens and App.
 import type { PlateKind } from '@/game/service/plateSize'
 import type { Face } from '@/game/guests/guestFace'
+import type { Entry, Seasoning } from '@/data/recipes'
 
 /** an AI customer as App shows them: seated and waiting, eating, or gone (with their rating) */
 export type GuestView = { id: number; state: 'waiting' | 'eating' | 'done' | 'angry'; rating: number | null; items: number;
@@ -30,5 +31,12 @@ export type Step = { k: string; at: Stage }
 export type Stage = 'before' | 'early' | 'late' | 'after'
 export type Notes = Record<string, { name: string; tries: Try[] }>
 
-/** one thing said in the talk with the second chef: by the owner or by him */
-export type Talk = { id: number; from: 'me' | 'chef'; text: string }
+/** one thing said in the talk with the second chef: by the owner or by him; (item 2028) under his words a card to press (ui/panels/ChefCard), or a few things to say with a press */
+export type Talk = { id: number; from: 'me' | 'chef'; text: string; card?: TalkCard; chips?: readonly string[] }
+/** (item 2028) a dish he's made, to put on the menu at `price`; a dish to take off the menu, or to price anew (as it was, `entry`): asked (brought out again once the shop's shut), or `did` */
+export type TalkCard =
+  | { kind: 'dish'; id: string; dabs: Seasoning[]; taste: number | null; price: number; did?: MenuDid }
+  | { kind: 'off'; entry: Entry; did?: MenuDid }
+  | { kind: 'price'; entry: Entry; to: number; did?: MenuDid }
+/** (item 2028) done on the menu: what made way for it (back again if it's taken back), and whether it's been taken back */
+export type MenuDid = { out?: Entry; undone?: boolean }

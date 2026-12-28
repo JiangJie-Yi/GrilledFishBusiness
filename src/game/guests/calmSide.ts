@@ -10,7 +10,8 @@
  * tofu, pickles: game/kitchen/sideDish), the cheapest of them to make; only with none of them on the menu in stock, one of its own dishes
  * as before.)
  * (Item 2023, the owner's 「如果送小菜會真的有人料理有人端去送。」: it's made and carried out now, so only what's made off the fire can be given
- * (madeSide), and rather one they've not ordered themselves; what's promised others and not begun on yet is counted out of the stock (lessOwed).)
+ * (madeSide), and rather one they've not ordered themselves; what's promised others and not begun on yet is counted out of the stock (lessOwed). With none of those to be had, a soup
+ * (soupSide): the miso soup's ladled from the pot and carried out the same.)
  */
 import { DISHES } from '@/data/menu'
 import { findItem, partEn, type Entry } from '@/data/recipes'
@@ -42,11 +43,12 @@ export function sideFit(e: Entry) {
   return sec !== 'soup' && sec !== 'drink'
 }
 
-/** the dish given to calm a grown-up kept waiting, off tonight's `menu` as `stock` stands; null: none of the menu's in stock to give. (Item 2021) `rice`: what's in the pot */
-export function calmSideOf(menu: readonly Entry[], stock: Stock, rice?: RiceMix): CalmSide | null {
+/** the dish given to calm a grown-up kept waiting, off tonight's `menu` as `stock` stands; null: none of the menu's in stock to give. (Item 2021) `rice`: what's in the pot. (Item 2023) `fit`: which of
+ * them could be */
+export function calmSideOf(menu: readonly Entry[], stock: Stock, rice?: RiceMix, fit = sideFit): CalmSide | null {
   let best: Entry | null = null, bestCost = Infinity, bestLeft = 0, bestSide = false
   for (const e of menu) {
-    if (!sideFit(e) || !canServe(e, stock)) continue
+    if (!fit(e) || !canServe(e, stock)) continue
     const cost = entryCost(e, {}, rice), left = portionsLeft(e, stock), side = isSide(e)
     // (item 1673: a small plate before any other dish, whatever it costs)
     if (bestSide && !side) continue
@@ -67,11 +69,24 @@ export function calmSideOf(menu: readonly Entry[], stock: Stock, rice?: RiceMix)
  * fire with what everybody's ordered) */
 export const madeSide = (e: Entry) => sideFit(e) && KITCHEN_IDS.has(e.parts[0].id)
 
-/** (item 2023) the one of `menu` made for them and carried out: `of`, which can be given of so much of a menu (calmSideOf, as the stock stands); one they've ordered themselves (`not`) only with
- * nothing else to give */
-export function treatSide(menu: readonly Entry[], not: readonly string[], of: (menu: readonly Entry[]) => CalmSide | null): CalmSide | null {
-  const made = menu.filter(madeSide)
-  return (not.length ? of(made.filter((e) => !not.includes(e.parts[0].id))) : null) ?? of(made)
+/** (item 2023) and with none of those to give, a soup off the menu: the egg-drop soup, made at the stove, or the miso soup, a bowl out of the pot */
+const MISO = 'MisoSoup'
+export const soupSide = (e: Entry) => e.parts.length === 1 && sectionOf(e.parts[0].id) === 'soup'
+
+/** which can be given of so much of a menu (calmSideOf, as the stock stands) */
+type SideOf = (menu: readonly Entry[], fit?: (e: Entry) => boolean) => CalmSide | null
+/** (item 2023) the one of `menu` made for them and carried out; one they've ordered themselves (`not`) only with nothing else to give; else a soup, the miso soup with the pot `hot`, never a second bowl
+ * to one who's ordered theirs */
+export function treatSide(menu: readonly Entry[], not: readonly string[], of: SideOf, hot = false): CalmSide | null {
+  const made = menu.filter(madeSide), id = (e: Entry) => e.parts[0].id
+  return (not.length ? of(made.filter((e) => !not.includes(id(e)))) : null) ?? of(made)
+    ?? of(menu.filter((e) => soupSide(e) && !not.includes(id(e)) && (hot || id(e) !== MISO)), soupSide)
+}
+/** (item 2023) and why there's none, for the button to say: nothing on the menu that could be given (stocking up wouldn't help), the miso soup not hot yet, or all there is of them out of stock */
+export type NoSide = 'menu' | 'pot' | 'stock'
+export function whyNoSide(menu: readonly Entry[], of: SideOf, hot: boolean, not: readonly string[] = []): NoSide {
+  const could = menu.filter((e) => madeSide(e) || (soupSide(e) && !not.includes(e.parts[0].id)))
+  return !could.length ? 'menu' : !hot && of(could.filter((e) => e.parts[0].id === MISO), soupSide) ? 'pot' : 'stock'
 }
 
 /** (item 2023) the stock less a portion of each dish promised already and not begun on yet: its food's taken only as the cook takes it up */

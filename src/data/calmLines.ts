@@ -56,12 +56,24 @@ export const CALM_SOLD_OUT: Pool = {
   en: ["Sorry, we've just run out. Your order won't be long!"],
 }
 /** (item 1582) the small dish on the house put in front of them: the one off tonight's menu (game/calmSide), by the menu's name
- * for it in each language (it was a plate of edamame, not on the menu); item 2023: said by whoever's carried it out to them, as they set it down */
-export const calmSideLines = (dish: { zh: string; ja: string; en: string }): Pool => ({
-  zh: [`這盤${dish.zh}招待您，先墊墊肚子！`, `先吃點${dish.zh}，這是店裡請的！`],
-  ja: [`${dish.ja}、サービスです。先にどうぞ！`, `${dish.ja}、お店からのサービスです！`],
-  en: [`Have some ${dish.en.toLowerCase()} on the house while you wait!`, `${dish.en}, on us, while you wait!`],
-})
+ * for it in each language (it was a plate of edamame, not on the menu); item 2023: said by whoever's carried it out to them, as they set it down. `when`: with nothing of their own yet (`first`),
+ * something to go on with; with what they ordered before them already (`after`); or come with it on the one tray (`with`), the one line for both */
+export const calmSideLines = (dish: { zh: string; ja: string; en: string }, when: 'first' | 'after' | 'with'): Pool => {
+  const en = dish.en.toLowerCase()
+  return when === 'first' ? {
+    zh: [`這份${dish.zh}招待您，先墊墊肚子！`, `先嚐嚐${dish.zh}，這是店裡請的！`],
+    ja: [`${dish.ja}、サービスです。先にどうぞ！`, `${dish.ja}、お店からのサービスです！`],
+    en: [`Have some ${en} on the house while you wait!`, `${dish.en}, on us, while you wait!`],
+  } : when === 'after' ? {
+    zh: [`這份${dish.zh}也招待您，剛剛讓您久等了！`, `再送您一份${dish.zh}，店裡請的，慢用！`],
+    ja: [`こちらの${dish.ja}もサービスです。お待たせしました！`, `${dish.ja}もどうぞ、お店からです。ごゆっくり！`],
+    en: [`Some ${en} on the house too, sorry about the wait!`, `And some ${en}, on us. Enjoy!`],
+  } : {
+    zh: [`您點的來了，這份${dish.zh}是店裡招待的！`, `讓您久等了，${dish.zh}一起送上，店裡請的！`],
+    ja: [`お待たせしました！こちらの${dish.ja}はサービスです。`, `ご注文の品です。${dish.ja}はお店からのサービスです！`],
+    en: [`Here's your order, and the ${en} is on the house!`, `Sorry for the wait! Your order, and some ${en} on us!`],
+  }
+}
 /** the customer's answer, a little mollified (or delighted at the dish, a child at the drink). (Item 2023: `told`, at the dish promised them; `side`, at it before
  * them; whoever it was said it or brought it, not 「老闆」 to a server) */
 export const CALM_GUEST: Record<'greet' | 'sorry' | 'told' | 'side' | 'drink', Pool> = {

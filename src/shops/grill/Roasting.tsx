@@ -19,7 +19,7 @@ import { GRILL_MOST, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt, typ
 import { CAT_OFF_AT, catFishOf } from '@/game/world/catMeal'
 import { FISH_WORLD } from './guestbar/catFish'
 import { tasteVerdict, type TasteVerdict } from '@/data/bossLines'
-import { calmedBy, EASED_MS, EASED_STEPS, easedFace, staysFor, type Eased } from '@/game/guests/calmServe'
+import { calmedIn, CALM_LEAST, EASED_MS, EASED_STEPS, easedFace, walksOut, type Eased } from '@/game/guests/calmServe'
 import { calmKind } from './guestbar/calmRun'
 import { servedSince } from '@/game/service/waterServe'
 import { WATER_SERVE } from './decor/waterServeState'
@@ -2513,6 +2513,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     * patienceIn(roomMood(getLights().on, typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark'))
   /** (item 2023) those just seen to (game/guests/calmServe's easedFace): how they look meanwhile, and till when (performance.now()'s) */
   const eased = useRef(new Map<number, Eased>())
+  /** (item 2023) those with a dish on the house before them, not finished: not up and off before they have (calmServe's walksOut) */
+  const treated = useRef(new Set<number>())
   /** (item 2023, the owner's 「這邊給個回饋感不夠」) one kept waiting seen to (guestbar/calmRun): so much of their patience back this very moment, not at the
    * next beat, their face with it, and what they've to say to it; a dish on the house before them, theirs to eat. How much of it there was to give back
    * (nothing, with the first of their food had) */
@@ -2524,10 +2526,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (share <= 0) return 0
     const now = guestTime.current, limit = patienceNow(), waits = g.lastAte === undefined
     if (waits) {
-      g.since = calmedBy(g.since, now, limit, share)
-      FUMING.set(id, Math.min(1, feltWait(now - g.since, tvEased(id) + blessEasedOf(g.since, now)) / limit))
+      const felt = (since: number) => feltWait(now - since, tvEased(id) + blessEasedOf(since, now))
+      // (a dish only promised yet, no more than its half: they stay for it (calmServe's CALM_HOLD))
+      g.since = calmedIn(g.since, now, limit, share, kind === 'side' && !dish ? 0 : CALM_LEAST[kind], felt)
+      FUMING.set(id, Math.min(1, felt(g.since) / limit))
     }
-    if (dish) { g.sideAt = now; g.sideUntil = Math.max(g.sideUntil ?? 0, now + SIDE_EAT_S) }
+    if (dish) { g.sideAt = now; g.sideUntil = Math.max(g.sideUntil ?? 0, now + SIDE_EAT_S); treated.current.add(id) }
     const face = easedFace(g.face ?? null, EASED_STEPS[kind])
     eased.current.set(id, { face, until: performance.now() + EASED_MS })
     g.face = face
@@ -3881,8 +3885,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const felt = feltWait(now - g.since, tvEased(g.id) + blessEasedOf(g.since, now))
       FUMING.set(g.id, g.lastAte === undefined ? Math.min(1, felt / limit) : 0)
       // (item 1837: nor kept with nothing left of what they'd ordered, the last of it burnt)
-      // (item 2023: nor off while they're being seen to: somebody bowing to them, a dish on the house on its way; no longer than CALM_HOLD)
-      if (g.lastAte === undefined && (felt > limit || !g.orders.length) && !staysFor(felt - limit, calmKind(g.id))) {
+      // (item 2023: nor off while they're being seen to: somebody bowing to them, a dish on the house on its way, no longer than CALM_HOLD; nor before they've finished it)
+      if (g.lastAte === undefined && walksOut({ felt, limit, none: !g.orders.length, kind: calmKind(g.id), eating: treated.current.has(g.id) })) {
         g.state = 'angry'
         if (mood === 'dark') gripe(g.id, 'dark')
         const owed = [...g.orders]
@@ -3939,7 +3943,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     for (const g of guests.current) if (g.sideAt !== undefined) {
       const m = MEALS.get(g.id)
       g.sideUntil = sideTill(m && sidesLeft(m), g.sideAt, now, SIDE_EAT_S)
-      if (g.sideUntil <= now) g.sideAt = undefined
+      if (g.sideUntil <= now) { g.sideAt = undefined; treated.current.delete(g.id) }
     }
     // someone who's finished (or walked out): once the last piece is eaten they get up and their plate is taken away
     // (GuestBar3D: it's told when they're done, after that last piece, and clears the plate a moment later), and
@@ -3971,6 +3975,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       BOWLS.setAt.delete(`soup:${g.seat}`)
       BOWLS.want = BOWLS.want.filter((x) => x.guest !== g.id)
       BOWLS.asked.delete(g.id)
+      treated.current.delete(g.id)
       RICE_AGAIN.delete(g.id)
       BOWLS.got.delete(`rice:${g.id}`)
       BOWLS.got.delete(`soup:${g.id}`)

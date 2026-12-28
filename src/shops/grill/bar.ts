@@ -34,7 +34,7 @@ import { payWithSpare, spareStart, type Spare } from '@/game/money/spareCash'
 import { newSafeBox, type SafeBox } from '@/game/money/safeBox'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
 import { drinkPick, soldTo } from '@/game/guests/drinkPick'
-import type { CalmSide } from '@/game/guests/calmSide'
+import type { CalmSide, NoSide } from '@/game/guests/calmSide'
 import type { Dryer, Drain } from '@/game/service/plates'
 import { LOW_SET, noPlates, plateStore, RACK_SET } from '@/game/service/plateKinds'
 import { SETTING } from '@/game/service/placeSetting'
@@ -1629,12 +1629,13 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 // sends them off for it); `onTreat`, App's, as one's taken: its cost the shop's, the log told)
 // (item 1582: the small dish on the house one off tonight's menu (game/calmSide), App's: `sideNow` the one that'd be given as the menu and
 // the stock stand (the button says which, what it's on the menu for and what it costs; none, greyed). It was edamame at a flat NT$30, booked by
-// `onDone`. Item 2023: `not` what they've ordered themselves, given only with nothing else to; `owed` those promised and not begun on yet. `takeSide`,
+// `onDone`. Item 2023: `not` what they've ordered themselves, given only with nothing else to; `owed` those promised and not begun on yet; `sideWhy`, with
+// none, why (game/calmSide's NoSide: the button says so). `takeSide`,
 // as the cook takes up its food: that one, or another with none of it left by now (`only`: that one or none), a portion out of stock and its cost the
 // shop's (null: none to be had); `onSide`, before them: on their bill, at nothing)
 export const CALM_ASK = keep(import.meta.hot, 'CALM_ASK', { used: new Map<number, CalmKind[]>(),
   give: null as ((guest: number, share: number, kind: CalmKind, said?: Record<Lang, readonly string[]>, dish?: boolean) => number) | null,
-  sideNow: null as ((not?: readonly string[], owed?: readonly string[]) => CalmSide | null) | null,
+  sideNow: null as ((not?: readonly string[], owed?: readonly string[]) => CalmSide | null) | null, sideWhy: null as ((not?: readonly string[]) => NoSide) | null,
   takeSide: null as ((dish: string, not?: readonly string[], only?: boolean) => CalmSide | null) | null, onSide: null as ((guest: number, dish: string) => void) | null,
   treats: new Set<number>(), onTreat: null as ((guest: number, id: DrinkId) => void) | null })
 /** a customer's bill paid at the till, once: cash into the drawer, and the shop's books told (GuestBar3D: as the cash key's pressed, or
@@ -2193,7 +2194,8 @@ export const PREP_JOB = keep(import.meta.hot, 'PREP_JOB', { id: null as string |
 // (`at` on each wanted: when it was asked for (performance.now()), item 835: the third cook's jobs taken whichever's waited longest)
 // (item 1604: `again`, a second bowl of rice asked for (おかわり): their own bowl taken up off their place by a server, filled again at the
 // cooker and brought back)
-export const BOWLS = keep(import.meta.hot, 'BOWLS', { want: [] as { guest: number; rice: boolean; soup: boolean; at?: number; min?: number; again?: boolean }[], asked: new Set<number>(), got: new Set<string>(),
+// (item 2023: `treat`, a bowl of soup on the house for a customer kept waiting (guestbar/calmRun), none of what they've ordered (`asked`, `got`): filled ahead of the rest)
+export const BOWLS = keep(import.meta.hot, 'BOWLS', { want: [] as { guest: number; rice: boolean; soup: boolean; at?: number; min?: number; again?: boolean; treat?: boolean }[], asked: new Set<number>(), got: new Set<string>(),
   setAt: new Map<string, number>(), ver: 0 })
 /** (item 1604) those at the bar who've had the question of another bowl of rice put this visit (おかわり: game/guests/okawari), asked for
  * or not: once a visit. Its own keep, not one of BOWLS': a page kept through a hot update keeps the BOWLS it had, without it */
