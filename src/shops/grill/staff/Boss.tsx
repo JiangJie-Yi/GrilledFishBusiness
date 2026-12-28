@@ -7026,7 +7026,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (at the fire one hand's out over it, the other as he holds it before his chest: that's no reason to stay back)
     short.own[0] = grill && !moving && (tongsAim || act === 'dab' || act === 'tongs')
     short.into = (onDoor?.grip ?? 0) > 0 ? onDoor!.into : leafPin?.into ?? null
-    applyReach(short, dt, (onDoor?.grip ?? 0) > 0 || (leafPin?.k ?? 0) > 0 ? AT_THE_DOOR : bedOn && (trip?.gate?.hand ?? 0) > 0.02 ? AT_THE_DOOR : atCounter ? SAT : (OWN_POSES.has(act) && !tillHands) || Math.abs(b.rotation.x) > 0.9 ? POSED : moving ? CARRYING : grill && !bedOn ? (act === 'cord' || act === 'lids' ? OVER_THE_LEDGE : AT_THE_FIRE) : AT_WORK)
+    applyReach(short, dt, (onDoor?.grip ?? 0) > 0 || (leafPin?.k ?? 0) > 0 ? AT_THE_DOOR : bedOn && (trip?.gate?.hand ?? 0) > 0.02 ? AT_THE_DOOR : atCounter ? SAT : (OWN_POSES.has(act) && !tillHands) || Math.abs(b.rotation.x) > 0.9 || onQuilt > 0 ? POSED : moving ? CARRYING : grill && !bedOn ? (act === 'cord' || act === 'lids' ? OVER_THE_LEDGE : AT_THE_FIRE) : AT_WORK)
     // (item 1213: his bag and the money in his hand at the till, where his palms now are; item 2012: as what he carries and seasons with is, his arm no longer than it is)
     tillHeld(tr, tillHands, s.yaw)
     if (grill && !fs.move) carriedAt()

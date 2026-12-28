@@ -76,7 +76,7 @@ function headOf(w: World, m: Man, out: THREE.Vector3) {
       q = REACH
     }
   }
-  const p = movedBy(q, ROOM.top, b, 1, 0, neck, 0, { x: 0, y: 0, z: 0 })
+  const p = movedBy(q, b, 1, 0, neck, 0, { x: 0, y: 0, z: 0 })
   return m.o.localToWorld(out.set(0, guest ? 0.24 : 0.16, guest ? 0 : 0.015).applyQuaternion(HEAD.getWorldQuaternion(T4)).add(V.set(p.x, p.y, p.z)))
 }
 function run(w: World, s: number, h = 1 / 60, again = 0) {
