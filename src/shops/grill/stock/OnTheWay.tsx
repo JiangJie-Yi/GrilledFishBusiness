@@ -69,7 +69,7 @@ export function NextVan({ lang }: { lang: Lang }) {
   const orders = useOrders(), now = useMinute(), stageOf = useStages()
   const o = orders.list.reduce<Order | null>((a, b) => (!a || b.due < a.due ? b : a), null)
   if (!o) return null
-  const says = deliverySays(lang), stage = stageOf(o, now), left = Math.max(0, o.due - now), all = o.boxes.length, van = stage === 'door' || stage === 'sign'
+  const says = deliverySays(lang), stage = stageOf(o, now), left = Math.max(0, Math.ceil(o.due - now)), all = o.boxes.length, van = stage === 'door' || stage === 'sign'
   const there = stage === 'door' ? says.door(boxesDown(o), all) : stage === 'sign' ? says.sign : stage === 'carry' ? says.carry(all - boxesLeft(o), all) : null
   return (
     <span className={`way-next is-${o.van}${van ? ' is-door' : ''}`} title={`${inLang(VAN_NAME[o.van], lang)}：${there ?? `${dueSaid(o.due, lang, now)}（${stage === 'soon' ? says.soon : says.left(left)}）`}`}>

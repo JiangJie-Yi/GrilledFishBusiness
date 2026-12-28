@@ -114,11 +114,13 @@ export type Meal = {
   soupAt: number
   stuck: number
   hush: number
+  /** (item 2037) and how long for something else due of their hand (s) */
+  due: number
   /** when the last mouthful of soup that's been counted was begun (the caller's own mark) */
   supAt: number
 }
 export const newMeal = (): Meal => ({ of: null, dish: 0, no: 0, k: 0, bit: 0, row: 0, dry: 0, last: null, run: 0, piece: '', chunks: 1, cuts: CUTS, done: 0, held: false, inHand: false,
-  rice: 0, soup: 0, sides: [], ids: [], riceAt: -1, soupAt: -1, stuck: 0, hush: 0, supAt: -1 })
+  rice: 0, soup: 0, sides: [], ids: [], riceAt: -1, soupAt: -1, stuck: 0, hush: 0, due: 0, supAt: -1 })
 const NO_DISHES: readonly string[] = []
 /** what's at their place besides, as it's set down and taken away: their rice and their soup (when each was set down, or none), their dishes from the stove (in
  * the order they came) */
@@ -171,6 +173,15 @@ export const HUSH_S = 1.5
 export function hushed(m: Meal, talking: boolean, dt: number) {
   m.hush = !talking ? 0 : m.of === null ? m.hush + dt : m.hush
   return talking && m.hush < HUSH_S
+}
+
+/** (item 2037) something else due of their hand (their drink, a bottle to open, up off their stool), the next mouthful waits on it too, but not for ever (s, of the
+ * shop's): one whose drink was never taken up sat before what they'd begun on till morning */
+export const DUE_S = 10
+/** whether it does this frame (`dt` on): `due`, something is */
+export function waitsDue(m: Meal, due: boolean, dt: number) {
+  m.due = !due ? 0 : m.of === null ? m.due + dt : m.due
+  return due && m.due < DUE_S
 }
 
 const sideLeft = (m: Meal) => { for (let i = 0; i < m.sides.length; i++) if (m.sides[i] > CRUMBS) return i; return -1 }

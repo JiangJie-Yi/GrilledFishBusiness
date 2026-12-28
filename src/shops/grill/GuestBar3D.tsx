@@ -213,7 +213,7 @@ import { ANSWER_S, hasCome, phoneEnd } from '@/game/guests/phoneOrders'
 import { boxGoes, type TakeoutOrder } from '@/game/guests/takeout'
 import { lateFate, lateWord } from '@/game/guests/lastOrders'
 import { takesAway } from '@/game/world/hours'
-import { atMeal } from '@/game/guests/stay'
+import { KEPT_MOST, atMeal, madeFor, mealOver } from '@/game/guests/stay'
 import { sayingNow } from '@/ui/kit/speechStore'
 import { soldTo } from '@/game/guests/drinkPick'
 import { ASK_LEAN, ASK_S, CLOSE_PACE, STUCK_MIN, MOP_END_S, MOP_WALK, SWEEP_END_S, SWEEP_WALK, askBow, askNext, barLeft, clearsOnTheWay, comesUp, cookHelps, foodToCome, loopTurns, mayWindUp, mopFor, mopsAfter, newBarNows, newPlaceNow, newStuck, nextPlace,
@@ -3201,7 +3201,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     (j.takeout ? TAKEOUT.orders.some((o) => o.id === j.guest && !o.gone && !o.taken) : guestHere(j.guest) || j.more.some((x) => guestHere(x.guest)))
   /** whether what's made for a customer's still to be brought to them: at their place, or off it at the toilet, and at their meal yet (item 1842: not one who's given up on the rest of it and sits
    * on done, till there's room to go and pay: their bowl of rice set down before them then, what they'd left cleared already, stood on the bar all night, and that place was never closed up) */
-  const guestSits = (id: number, seat: number) => eatsAt(seat) && shownRef.current.some((x) => x.id === id && x.seat === seat && (x.phase === 'sit' || x.phase.startsWith('wc')))
+  const guestSits = (id: number, seat: number) => eatsAt(seat) && shownRef.current.some((x) => x.id === id && x.seat === seat && madeFor(x.phase) === 'bring')
+  /** (item 2037) and whether it's still to be theirs: on their way in to it yet, it stands at the counter till they've sat */
+  const guestDue = (id: number, seat: number) => eatsAt(seat) && shownRef.current.some((x) => x.id === id && x.seat === seat && madeFor(x.phase) !== 'putBy')
   /** (item 1133, the owner's 「角色間行為避免僵硬」) the customer sat at `seat` turning to the server come up beside them with their food (at `at`,
    * the bar's frame) as it's said and set down, and a little nod of thanks (FolkFigure's GAZE): they sat on looking ahead, the plate set down
    * at their elbow by someone they never saw */
@@ -5732,6 +5734,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const tissueDue = useRef(new Map<number, { r: PlateRun; at: [number, number, number] }>())
   /** (item 1566) those whose tissues have been taken from their place's box: once each (let go as they leave) */
   const tissued = useRef(new Set<number>())
+  /** (item 2037) who's been on the kitchen's list; and since when what's in their hands has kept each one whose meal's over (the bar's clock) */
+  const listed = useRef(new Set<number>()), keptFrom = useRef(new Map<number, number>())
   /** this customer's plate is cleared away (after a moment); one still waiting for a plate needn't get one */
   const clear = (guest: number) => {
     waiting.current = waiting.current.filter((w) => w.guest !== guest)
@@ -7277,6 +7281,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // the list in their place was made from them as the list was next drawn, and the frame loop walked them on a few frames more before it
     // had the copy, which put them back by those frames along their way, a jump back on the way out of the toilet (item 45))
     let marked = false
+    // (item 2037: and who's been on the kitchen's list, for once they're off it, sat here yet)
+    for (const id of listed.current) if (!shownRef.current.some((x) => x.id === id)) listed.current.delete(id)
+    for (const g of guests) listed.current.add(g.id)
     for (const g of guests) {
       const s = shownRef.current.find((x) => x.id === g.id)
       if (!s || g.state === 'waiting' || g.state === 'eating' || s.phase === 'leave' || s.leaving || s.wipeAt) continue
@@ -8054,7 +8061,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const guest = guestsRef.current.find((x) => x.id === s.id)
         if (guest) s.items = guest.items
         // (item 1565: done, their chopsticks laid down since (the effect on the list left it): a tissue to their mouth now)
-        if (guest?.state === 'done' && !s.wipeAt && !s.leaving && !dashing && !chopsOut(CHOP_HOLDS.get(s.id)) && !staysForHomework(s.id, clock.current, guestsRef.current, seats, passing.current.room) && menuBy(s)) { s.wipeAt = performance.now(); DRAWER_KICK.set(s.seat, s.wipeAt); redraw() }
+        // (item 2037: off the kitchen's list by now, as those done are once a dozen more have come, all the same: they were never told to get up, and sat on till
+        // the shop broke up at half past six; and kept by what's in their hands KEPT_MOST at most)
+        if (!mealOver(guest, listed.current.has(s.id)) || s.wipeAt || s.leaving || staysForHomework(s.id, clock.current, guestsRef.current, seats, passing.current.room)) keptFrom.current.delete(s.id)
+        else {
+          const from = keptFrom.current.get(s.id) ?? clock.current, late = clock.current - from >= KEPT_MOST
+          keptFrom.current.set(s.id, from)
+          if (late && import.meta.env?.DEV) console.warn('[item 2037] kept on their stool', s.id, JSON.stringify({ dashing, chops: CHOP_HOLDS.get(s.id), menu: MENU_HANDS.has(s.id) }))
+          if ((!dashing && !chopsOut(CHOP_HOLDS.get(s.id)) && menuBy(s)) || late) { keptFrom.current.delete(s.id); s.wipeAt = performance.now(); DRAWER_KICK.set(s.seat, s.wipeAt); redraw() }
+        }
         // (item 1565: the tissue they wiped their mouth with by their plate as their hand puts it there, not as they're done (it lay there
         // before they'd reached for it))
         const due = tissueDue.current.get(s.id)
@@ -10349,7 +10364,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (left at the counter in their row for a server, and the plater free for the next customer's (item 207); they gone meanwhile,
         // put by)
         const j = bowlJob.current
-        if (j && guestSits(j.guest, j.seat)) {
+        if (j && guestDue(j.guest, j.seat)) {
           const set = { guest: j.guest, seat: j.seat, rice: j.rice, soup: j.soup, row: j.row ?? 0, up: 0, down: 0, wait: 0, treat: j.treat }
           if (j.treat) queueTreat(passQ.current, set); else passQ.current.push(set)
         }
@@ -10438,7 +10453,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const j = kitchenJob.current
         const held: { guest: number; seat: number; treat?: boolean }[] = []
         if (j) for (const p of [{ guest: j.guest, seat: j.seat, treat: j.treat }, ...j.more]) {
-          if (!guestSits(p.guest, p.seat)) continue
+          if (!guestDue(p.guest, p.seat)) continue
           // (item 1829: the one his hands have set it down on)
           const r = platerRow(p.guest)
           if (r < 0) { held.push(p); continue }
@@ -17213,7 +17228,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       SAKE.station = !!STATION_OBJ.group && !!given && waiters.current.length > 0
       const j0 = sakeJob.current
       // (poured and not yet taken, the customer gone meanwhile: not wanted)
-      if (j0 && j0.server === undefined && j0.t >= POUR_TOTAL && !guestSits(j0.guest, j0.seat)) sakeJob.current = null
+      if (j0 && j0.server === undefined && j0.t >= POUR_TOTAL && !guestDue(j0.guest, j0.seat)) sakeJob.current = null
       const j = sakeJob.current
       if (j && j.t >= 0 && j.was === undefined) j.was = SAKE.open
       // (poured: a tokkuri's worth out of the open bottle; finished, a new one opened only with sake left (item 199: it stood full again
@@ -17284,7 +17299,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     {
       // (a customer's bowls left at the counter, or not yet carried out, they gone meanwhile: not to be taken out (it stayed there for them,
       // and every customer's after it waited behind it))
-      dropBowls((b) => b.server !== undefined || guestSits(b.guest, b.seat))
+      dropBowls((b) => b.server !== undefined || guestDue(b.guest, b.seat))
       // (item 600: what's off the places laid out below, after the customers' bowls)
       const j = bowlJob.current, f = frame.current
       const now = performance.now()

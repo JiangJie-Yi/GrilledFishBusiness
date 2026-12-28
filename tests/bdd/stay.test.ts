@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { HOLD_MAX, NEXT_WAIT, STAY_MAX, atMeal, ateAll, gaveUpOnNext, holdsOn, overstayed, seenState } from '@/game/guests/stay'
+import { HOLD_MAX, KEPT_MOST, NEXT_WAIT, STALL_MOST, STAY_MAX, atMeal, ateAll, gaveUpOnNext, holdsOn, madeFor, mealOver, overstayed, seenState, stalls, type Stall } from '@/game/guests/stay'
+import { DUE_S, newMeal, waitsDue } from '@/game/guests/meal'
 
 // (item 207, the owner's: 「是否有客人站位置太久，需制定用餐時間」: a customer sat on two hours and more, waiting on a dish that was long in
 // coming, and their stool was nobody else's)
@@ -66,5 +67,44 @@ feature('不吃了的客人，後到的飯和湯不再端給他（第 1842 項�
   })
   scenario('等到生氣走的', ({ then }) => {
     then('也不端', () => { expect(atMeal('angry')).toBe(false) })
+  })
+})
+
+// (item 2037, found on two of five whole nights: a grandfather done eating at nine, a man at his third dish at half past two, sat on their stools till the shop broke up at 06:31, their
+// place gone all night and the crew on overtime; and one or two a night who waited four hours for a hand roll that had been made, and thrown away, before they'd got their shoes off)
+feature('吃完就起身、點的菜一定等得到（第 2037 項）', () => {
+  scenario('吃完以後被別的事留在座位上，廚房名單已經沒有他了，還是要起身', ({ then, and, but }) => {
+    then('名單上寫著吃完：該起身', () => { expect(mealOver({ state: 'done' }, true)).toBe(true) })
+    and('名單上已經沒有他（後面又來了十幾位）：一樣該起身', () => { expect(mealOver(undefined, true)).toBe(true) })
+    but('還在等、還在吃：不起身', () => { expect(mealOver({ state: 'waiting' }, true) || mealOver({ state: 'eating' }, true)).toBe(false) })
+    and('剛走進來、名單還沒有他：不算吃完', () => { expect(mealOver(undefined, false)).toBe(false) })
+    and(`手上的東西最多再留他 ${KEPT_MOST} 分鐘`, () => { expect(KEPT_MOST).toBeLessThanOrEqual(20) })
+  })
+  scenario('面前的菜一口都沒再少：不會坐到天亮', ({ given, when, then, and }) => {
+    const seen = new Map<number, Stall>()
+    given('他咬了一口，剩下的放在面前', () => { expect(stalls(seen, 7, 0.4, 100, false)).toBe(false) })
+    when('過了二十九分鐘，一口都沒少', () => { expect(stalls(seen, 7, 0.4, 129, false)).toBe(false) })
+    then(`滿 ${STALL_MOST} 分鐘：當他吃完，換下一道或起身`, () => { expect(stalls(seen, 7, 0.4, 130, false)).toBe(true) })
+    and('慢慢吃的人不受影響：每少一口就重新算', () => {
+      let gone = 0.1, cut = false
+      for (let t = 200; t < 400; t += 20) cut ||= stalls(seen, 8, (gone += 0.05), t, false)
+      expect(cut).toBe(false)
+    })
+    and('離開座位講電話、上廁所的時間不算', () => {
+      stalls(seen, 9, 0.5, 500, false)
+      for (let t = 501; t < 560; t++) stalls(seen, 9, 0.5, t, true)
+      expect(stalls(seen, 9, 0.5, 580, false)).toBe(false)
+    })
+  })
+  scenario('手要先去做別的事（喝一口、開瓶蓋）：下一口等一下，但不會一直等', ({ given, then, and }) => {
+    const m = newMeal()
+    given('杯子該拿了', () => { expect(waitsDue(m, true, 1)).toBe(true) })
+    then(`等了 ${DUE_S} 秒還沒拿成：先吃`, () => { for (let i = 0; i < DUE_S; i++) waitsDue(m, true, 1); expect(waitsDue(m, true, 1)).toBe(false) })
+    and('那件事過了，下次再從頭算', () => { waitsDue(m, false, 1); expect(waitsDue(m, true, 1)).toBe(true) })
+  })
+  scenario('菜比客人先好：留在出餐口等他坐下，不丟掉', ({ then, and, but }) => {
+    then('客人還在脫鞋、走進來：留著', () => { expect(madeFor('enter')).toBe('keep') })
+    and('坐好了，或去拿飲料、上廁所：端過去', () => { expect([madeFor('sit'), madeFor('wcGo'), madeFor('wcBack')]).toEqual(['bring', 'bring', 'bring']) })
+    but('已經要走、或走了：收掉', () => { expect([madeFor('leave'), madeFor(undefined)]).toEqual(['putBy', 'putBy']) })
   })
 })
