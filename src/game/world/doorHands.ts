@@ -10,7 +10,7 @@ import { trackAt, type Motion } from '@/game/staff/acting'
 /** the doors there are, each one's own few numbers: another door's another line here */
 export type DoorId = 'stair' | 'wcM' | 'wcF' | 'front' | 'dormBath' | 'balcony'
 /** In a door's own frame: `along` the wall from the middle of the way through it, `out` of the wall on the side its pull's on (its outside), up from its foot; the figures' measure (a grown-up
- * 1.07 tall). */
+ * 1.07 tall), the frame's own scale too. */
 export type DoorSpec = {
   zh: string; ja: string; en: string
   /** how wide the way through is, and its leaf; which way it runs open (1: on up along), and how far */
@@ -18,30 +18,36 @@ export type DoorSpec = {
   /** its pull: how high up it, how far in from the edge it shuts with (past its leaf's middle: it's by the edge it opens with), and how far out of the wall its face is; its other face (no pull on
    * it: the leaf's own edge is taken hold of) */
   pull: { up: number; in: number; out: number }; back: number
-  /** where one stops before it (how far out of the wall, or in behind it), and to turn back round to it once through; how far to either side they've room there */
-  stop: { out: number; in: number }; past: { out: number; in: number }; room: { out: number; in: number }
+  /** where one stops before it (how far out of the wall, or in behind it), and to turn back round to it once through; how far to either side they've room there; how far to the side of it one stands
+   * out before it for whoever's coming through */
+  stop: { out: number; in: number }; past: { out: number; in: number }; room: { out: number; in: number }; aside: number
   /** how heavy it is to draw (1: a light one's) */
   weight: number
   /** who goes through it */
   by: readonly ('owner' | 'crew' | 'guest')[]
 }
+/** the figures' measure in the shop's own (its walls', its doors' models'): how big its staff are there (guestbar/fixedSizes' STAFF_SCALE; the owner's a hair over it, a customer's by who they are) */
+export const SHOP_ME = 0.8227
+/** one of the shop's: itself as it's made, in the shop's measure; the rest of it (where one stands) in the figures' */
+const inShop = (d: DoorSpec): DoorSpec => ({ ...d, way: d.way / SHOP_ME, leaf: d.leaf / SHOP_ME, run: d.run / SHOP_ME, back: d.back / SHOP_ME,
+  pull: { up: d.pull.up / SHOP_ME, in: d.pull.in / SHOP_ME, out: d.pull.out / SHOP_ME } })
 export const DOORS: Record<DoorId, DoorSpec> = {
   // (the staff's, to the stair: item 2026's own picture. The floor behind it's 0.55 deep before the first tread)
-  stair: { zh: '樓梯門', ja: '階段の戸', en: 'Stair door', way: 0.82, leaf: 0.9, opens: 1, run: 0.82, pull: { up: 0.61, in: 0.08, out: 0.093 }, back: 0.067,
-    stop: { out: 0.46, in: 0.31 }, past: { out: 0.48, in: 0.31 }, room: { out: 0.24, in: 0.16 }, weight: 1.15, by: ['owner', 'crew'] },
-  wcM: { zh: '男廁的門', ja: '男子トイレの戸', en: "Men's toilet", way: 0.82, leaf: 0.86, opens: -1, run: 0.75, pull: { up: 0.61, in: 0.08, out: 0.093 }, back: 0.067,
-    stop: { out: 0.45, in: 0.3 }, past: { out: 0.45, in: 0.29 }, room: { out: 0.22, in: 0.16 }, weight: 1, by: ['guest', 'crew', 'owner'] },
-  wcF: { zh: '女廁的門', ja: '女子トイレの戸', en: "Women's toilet", way: 0.82, leaf: 0.86, opens: 1, run: 0.75, pull: { up: 0.61, in: 0.08, out: 0.093 }, back: 0.067,
-    stop: { out: 0.45, in: 0.3 }, past: { out: 0.45, in: 0.29 }, room: { out: 0.22, in: 0.16 }, weight: 1, by: ['guest', 'crew'] },
+  stair: inShop({ zh: '樓梯門', ja: '階段の戸', en: 'Stair door', way: 0.82, leaf: 0.9, opens: 1, run: 0.82, pull: { up: 0.61, in: 0.08, out: 0.093 }, back: 0.067,
+    stop: { out: 0.48, in: 0.29 }, past: { out: 0.49, in: 0.29 }, room: { out: 0.29, in: 0.195 }, aside: 0.67, weight: 1.15, by: ['owner', 'crew'] }),
+  wcM: inShop({ zh: '男廁的門', ja: '男子トイレの戸', en: "Men's toilet", way: 0.82, leaf: 0.86, opens: -1, run: 0.75, pull: { up: 0.61, in: 0.08, out: 0.093 }, back: 0.067,
+    stop: { out: 0.48, in: 0.29 }, past: { out: 0.48, in: 0.29 }, room: { out: 0.27, in: 0.195 }, aside: 0.67, weight: 1, by: ['guest', 'crew', 'owner'] }),
+  wcF: inShop({ zh: '女廁的門', ja: '女子トイレの戸', en: "Women's toilet", way: 0.82, leaf: 0.86, opens: 1, run: 0.75, pull: { up: 0.61, in: 0.08, out: 0.093 }, back: 0.067,
+    stop: { out: 0.48, in: 0.29 }, past: { out: 0.48, in: 0.29 }, room: { out: 0.27, in: 0.195 }, aside: 0.67, weight: 1, by: ['guest', 'crew'] }),
   // (the shop's own, from the leaves' line (bar's DOOR_LANE) in the middle of the way through it: its moving leaf's the outer one, its pull by the fixed leaf (blender/genkandoor.py). Come to from
   // the step under the eave, and shut from it, before an umbrella's put up there)
-  front: { zh: '玄關拉門', ja: '玄関の引き戸', en: 'Front door', way: 0.56, leaf: 0.56, opens: -1, run: 0.56, pull: { up: 0.62, in: 0.565, out: 0.021 }, back: 0.002,
-    stop: { out: 0.39, in: 0.385 }, past: { out: 0.41, in: 0.39 }, room: { out: 0.22, in: 0.14 }, weight: 1, by: ['guest', 'crew', 'owner'] },
+  front: inShop({ zh: '玄關拉門', ja: '玄関の引き戸', en: 'Front door', way: 0.56, leaf: 0.56, opens: -1, run: 0.56, pull: { up: 0.62, in: 0.565, out: 0.021 }, back: 0.002,
+    stop: { out: 0.395, in: 0.37 }, past: { out: 0.41, in: 0.37 }, room: { out: 0.27, in: 0.17 }, aside: 0.67, weight: 1, by: ['guest', 'crew', 'owner'] }),
   dormBath: { zh: '二樓浴室的門', ja: '二階の浴室の戸', en: 'Bathroom door', way: 0.72, leaf: 0.72, opens: 1, run: 0.7, pull: { up: 0.61, in: 0.08, out: 0.05 }, back: 0.05,
-    stop: { out: 0.42, in: 0.36 }, past: { out: 0.42, in: 0.36 }, room: { out: 0.15, in: 0.12 }, weight: 0.9, by: ['owner', 'crew'] },
+    stop: { out: 0.42, in: 0.36 }, past: { out: 0.42, in: 0.36 }, room: { out: 0.15, in: 0.12 }, aside: 0.55, weight: 0.9, by: ['owner', 'crew'] },
   // (item 2015's glass one: its outside's the landing here, its leaf the one on that side of the two, its iron by the post it shuts to; the stair's well close by on their right as they stop before it)
   balcony: { zh: '陽台的玻璃門', ja: 'ベランダのガラス戸', en: 'Balcony door', way: 0.732, leaf: 0.783, opens: -1, run: 0.732, pull: { up: 0.61, in: 0.052, out: 0.022 }, back: -0.016,
-    stop: { out: 0.38, in: 0.385 }, past: { out: 0.4, in: 0.385 }, room: { out: 0.12, in: 0.18 }, weight: 0.95, by: ['crew'] },
+    stop: { out: 0.38, in: 0.385 }, past: { out: 0.4, in: 0.385 }, room: { out: 0.12, in: 0.18 }, aside: 0.55, weight: 0.95, by: ['crew'] },
 }
 /** (a child, their figure so much of a grown-up's: its pull's over their head) */
 const LITTLE = 0.85, HALF_WIDE = 0.2, SIZED = new Map<DoorId, { size: number; d: DoorSpec }>()
@@ -366,9 +372,9 @@ export function standFor(d: DoorSpec, within: boolean, does: 'open' | 'shut', al
   return way * Math.max(-room, Math.min(most, at))
 }
 /** one with both hands full, a shoulder to it: how far side on to it (radians), and how far from its face the middle of them is (their weight on their feet, their head leant off it) */
-export const SHOULDERED = { round: 1.15, from: 0.245 }
-/** the shadow on the paper of a shut door of someone behind it, the lamp behind them: how far behind it (the figures' measure) it first shows, and is at its darkest; how much bigger than themselves it is as
- * it first shows */
+export const SHOULDERED = { round: 1.15, from: 0.25 }
+/** the shadow on the paper of a shut door of someone behind it, the lamp behind them: how far behind it (the shop's measure) it first shows, and is at its darkest; how much bigger it is as it first
+ * shows than right at it */
 export const SHADE = { from: 1.8, full: 0.45, big: 0.4 }
 /** how dark it is (0..1) and how big (1: as they are), them `behind` it (not behind it: nothing of it) */
 export function shadeOf(behind: number, out: { dark: number; big: number }) {

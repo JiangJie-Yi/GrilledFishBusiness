@@ -9,7 +9,7 @@ import { behindDoor } from '@/shops/grill/staff/doorRun'
 import { skyNow } from './ambient'
 import { canvasTex } from './base'
 
-/** the picture: how wide and high, how far up from their feet its foot is, the middle of their head (the figures' measure) */
+/** the picture: how wide and high, how far up from their feet its foot is, the middle of their head (the shop's measure: a fifth bigger than they are at the least, the lamp right behind them) */
 const PIC = { w: 0.86, h: 1, foot: 0.2, head: 0.77 }
 const SHADE = canvasTex(110, 128, (g) => {
   const k = 128 / PIC.h, x = 55, y = (up: number) => 128 - (up - PIC.foot) * k

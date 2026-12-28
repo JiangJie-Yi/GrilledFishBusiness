@@ -19,6 +19,7 @@ export type FigureReach = {
   kept: Kept[]; n: number; on: boolean; p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3
   to: BodyReach; now: BodyReach; ease: ReachEase; room: Room
   /** what they lean over, as it's eased; how much each hand (0, 1) is at something of the room's, not at their own head; how much of each is let go of; and hangs at their side, going along with them */ top: number; far: [number, number]; loose: [number, number]; hung: [number, number]
+  /** (item 2026) the way into what a hand of theirs is on, if that's something upright before them (a door's leaf: ./pinnedHand's `into`; whoever draws them says so, each frame) */ into: THREE.Vector3 | null
   /** a hand (0, 1) that's at nothing, held as they pose it: it goes along with them (whoever moves them says so, each frame) */ own: [boolean, boolean]
   /** how much of the lean and the turn their head keeps out of, as it's eased (the room's `look`) */ look: number
 }
@@ -28,7 +29,7 @@ export type Held = readonly [o: () => Part, by: number]
 /** a figure's: its body (its parent the frame it stands in), its two hands and its sleeves' parts (./sleeves, in the same order), what it has that hangs on its body, its head */
 export function newFigureReach(body: THREE.Object3D, hands: Part[], arms: Part[], held: readonly Held[] = [], whole: Part[] = []): FigureReach {
   return { body, hands: hands.map((o) => o ?? null), arms: arms.map((o) => o ?? null), held, whole: whole.filter((o) => !!o).map((o) => ({ o: o!, p: new THREE.Vector3(), s: new THREE.Vector3(), q: new THREE.Quaternion() })),
-    kept: [], n: 0, on: false, p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), to: newReach(), now: newReach(), ease: newReachEase(), room: { top: 0, lean: 0, tall: 0, squat: 0, toes: 0, hop: 0, turn: 0 }, top: 0, far: [1, 1], loose: [0, 0], hung: [0, 0], own: [false, false], look: LOOK }
+    kept: [], n: 0, on: false, p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), to: newReach(), now: newReach(), ease: newReachEase(), room: { top: 0, lean: 0, tall: 0, squat: 0, toes: 0, hop: 0, turn: 0 }, top: 0, far: [1, 1], loose: [0, 0], hung: [0, 0], into: null, own: [false, false], look: LOOK }
 }
 /** its body and hands as they were before the last frame's */
 export function undoReach(f: FigureReach) {
@@ -111,6 +112,8 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     Object.assign(f.room, room)
     // (what they lean over eased as the hand comes up over it: their feet went back and forward with it)
     f.room.edge = edgeFor(room, low); f.room.slow = room.slow; f.room.step = room.step; f.room.over = room.over; f.room.back = room.back; f.room.slide = room.slide; f.room.bend = room.bend; f.room.flat = room.flat
+    f.room.round = 0
+    if (room.flat && f.into && body.parent) { V.copy(f.into).applyQuaternion(body.parent.getWorldQuaternion(Q).invert()); f.room.round = Math.atan2(V.x, V.z) }
     f.room.top = room.top > 0 ? room.top : topUnder(low)
     left = reachFor(SH, ON, e, unit, f.room, to)
   } else to.lx = to.lz = to.tall = to.up = to.held = to.turn = to.on = to.by = to.piv = 0

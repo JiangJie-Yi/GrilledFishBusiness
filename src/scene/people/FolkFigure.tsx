@@ -3862,6 +3862,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     // (item 2012, last of all: their hands no further off than a short arm goes, their body after them)
     const got = ga?.fetch?.on && ga.fetch.has ? ga.fetch : null, gotIn = got && (got.left ? L : Rh)
     if (gotIn && fig.body) { fig.body.updateMatrix(); TAKEN_AT.copy(gotIn.position).applyMatrix4(fig.body.matrix) }
+    reaching.into = gear?.()?.door?.into ?? null
     applyReach(reaching, dt, reachBy.current)
     // (item 1931: what they've taken at the fridge, in the hand that took it till it's across to their right)
     if (heldRef.current && L && Rh && (got || fetchHeld.current)) {

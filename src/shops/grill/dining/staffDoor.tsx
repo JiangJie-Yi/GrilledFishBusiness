@@ -1,4 +1,5 @@
 import { slideDoorSound } from '@/shops/grill/sounds/restroomSound'
+import { SHOP_ME } from '@/game/world/doorHands'
 import { doorKept, slideDoor, useDoorRun } from '@/shops/grill/staff/doorRun'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { createPortal, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
@@ -550,7 +551,7 @@ export function StaffDoor() {
   }, [door])
   useEffect(() => () => { for (const o of sign.children) (o as THREE.Mesh).geometry.dispose() }, [sign])
   const g = useRef<THREE.Group>(null)
-  const root = useRef<THREE.Group>(null)
+  const root = useRef<THREE.Group>(null), hung = useRef<THREE.Group>(null)
   const stairs = useRef<THREE.Mesh>(null)
   const stairsDepth = useRef<THREE.Mesh>(null)
   const stairsHold = useRef<THREE.Mesh>(null)
@@ -569,7 +570,7 @@ export function StaffDoor() {
   const stairsHot = useRef(false)
   // (item 2026, the owner's 「老闆下來前門就開了，很不合邏輯，請製作開門的動作」: opened and shut by the hand of whoever goes through it (staff/doorRun), or by the player's; it slid open by itself for anyone
   // on the stair behind it, no one there yet, and shut again after them)
-  useDoorRun('stair', root, (k) => {
+  useDoorRun('stair', hung, (k) => {
     STAFF_DOOR_HOLD.k = k
     // (item 1815: over the wall)
     if (g.current) g.current.position.z = k * STAFF_SLIDE
@@ -602,6 +603,8 @@ export function StaffDoor() {
   const says = () => (doorKept('stair') ? '點一下關上（員工休息室）' : '點一下打開（員工休息室）')
   return (
     <group ref={root} name="staff-door">
+      {/* (item 2026: its own frame for whoever's at it, in the figures' measure) */}
+      <group ref={hung} scale={SHOP_ME} />
       {/* (item 1096: the toilets' door's frame, ROOM_K as high with the room (made so in blender/wcdoor.py since item 1131), as wide as the
           way through) */}
       <group scale={[1, 1, narrow]}><primitive object={frame} /></group>

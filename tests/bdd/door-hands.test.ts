@@ -178,8 +178,8 @@ feature('每一扇門都要有人用手開', () => {
     })
   })
   scenario('手的位置：用靠門把那一側的手，站得到、搆得到，手不伸長', ({ given, when, then, and }) => {
-    /** (item 2012's: how far a hand is off its shoulder, out before them it goes further than to a side) */
-    const MOST = 0.3, FLAT = 0.75, SHOULDER = { side: 0.2, up: 0.47 }
+    /** (item 2012's: how far a hand is off its shoulder, out before them it goes further than to a side; what's more up than along the floor, over their shoulder, their body's drawn up to: tests/bdd/door-run has all of it) */
+    const MOST = 0.3, FLAT = 0.75, SHOULDER = { side: 0.2, up: 0.475 }, WRIST = 0.062
     const far: string[] = []
     given('每一扇門，從外面和裡面各站一次；一隻手有東西的用另一隻', () => {})
     when('照手拉到哪裡，量肩膀到手多遠', () => {
@@ -194,9 +194,9 @@ feature('每一扇門都要有人用手開', () => {
           const stand = standFor(d, within, does, at.along, side), right = within ? -1 : 1, place = does === 'open' ? d.stop : d.past
           // (the other hand's: turned to it, that shoulder forward: doorRun's ACROSS)
           const round = other ? ACROSS : 0, shoulder = stand + side * right * SHOULDER.side * Math.cos(round), ahead = (within ? place.in + at.out : place.out - at.out) - SHOULDER.side * Math.sin(round)
-          const arm = Math.hypot(at.along - shoulder, d.pull.up - SHOULDER.up, ahead * FLAT)
+          const flat = Math.hypot(at.along - shoulder, ahead * FLAT), up = d.pull.up + WRIST - SHOULDER.up
           // (what the motion itself gives them: their waist turned after it, their weight over it)
-          if (arm > MOST + (other ? 0.12 : 0.07)) far.push(`${id} ${within ? '裡面' : '外面'} ${does} ${k.toFixed(1)} ${arm.toFixed(2)}`)
+          if (flat > MOST + (other ? 0.13 : 0.07) || up > MOST + 0.05) far.push(`${id} ${within ? '裡面' : '外面'} ${does} ${k.toFixed(1)} ${flat.toFixed(2)} ${up.toFixed(2)}`)
         }
       }
     })

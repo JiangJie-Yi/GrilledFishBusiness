@@ -1,5 +1,6 @@
 import { doorClick, LOCK_TEX, ToiletLive, WashstandLive, WcBin, WcBrush, WcDryer, WcMarks, WcOtohime, WcPads, WcPaper, WcRemote, WcTowelBox } from '@/shops/grill/rooms/Restroom'
 import { latchSound } from '@/shops/grill/sounds/restroomSound'
+import { SHOP_ME } from '@/game/world/doorHands'
 import { doorOpen, useDoorRun } from '@/shops/grill/staff/doorRun'
 import { DoorShade } from './doorShade'
 import { useEffect, useMemo, useRef } from 'react'
@@ -1339,7 +1340,7 @@ export function ToiletPanel({ who }: { who: 'm' | 'f' }) {
   })
   return (
     <>
-      <group ref={root} />
+      <group ref={root} scale={SHOP_ME} />
       <group ref={g} onClick={(ev) => { ev.stopPropagation(); if (getEdit().on) return; doorClick(who, Math.max(0, 1 - ev.distance / 8)) }}
         {...tipOver('廁所門', '點一下開關（有人時會敲門）')}>
         <group position={[-DOOR_OUT, DOOR_LIFT, 0]}>

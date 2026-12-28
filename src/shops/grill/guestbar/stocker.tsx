@@ -48,6 +48,7 @@ import { DOOR } from './doorBoxes'
 import { standStaff } from './doorStand'
 import { PART_STOCK, stockBack, stockOver, stockTold } from './partStock'
 import { carriedBy, endPort, newPort, portAsHeComes, portSoon, portStep, portWanted, type PortTrip } from './porter'
+import { SHOP_ME } from '@/game/world/doorHands'
 import { DOOR_FROM, doneAtDoor, doorHands, doorPlace, doorYaw, goThrough, leaveDoor, newPin, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 import { tripDoor, tripFaces, tripHands } from '@/shops/grill/staff/tripDoor'
 import { StockerLoad, STOCKER_LOAD, holdHands, inArms, loadDone, loadUp, putActs, PUTS, putStep, stepIn, unload } from './stockerLoad'
@@ -1993,12 +1994,12 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       s.d = Math.min(s.len, s.d + (s.closing ? dtWalk * BAG_STEP : dt * pace))
       // (item 2026, the owner's 「老闆下來前門就開了，很不合邏輯，請製作開門的動作」: a toilet's door by his own hand; the way in there ends in at its door, the turn, the stall)
       if (s.chore?.kind === 'roll' && g.current?.parent && s.path.length > 5) {
-        const n = s.path.length, pane = s.len - pathLength(s.path.slice(n - 3)) - s.path[n - 3].distanceTo(s.path[n - 4]) + WC_FRONT_OUT, to = back ? s.len - was - pane : pane - was
+        const n = s.path.length, pane = s.len - pathLength(s.path.slice(n - 3)) - s.path[n - 3].distanceTo(s.path[n - 4]) + WC_FRONT_OUT, to = (back ? s.len - was - pane : pane - was) / SHOP_ME
         if (Math.abs(to) < DOOR_FROM) {
           const a = s.path[back ? n - 4 : n - 3], b = s.path[back ? n - 5 : n - 2]
           WC_HOW.on = wcOn.current.subVectors(b, a).transformDirection(g.current.parent.matrixWorld).setY(0)
           wcDoor.current = goThrough(wcDoor.current, s.chore.who === 'm' ? 'wcM' : 'wcF', !back, g.current, to, figDt, WC_HOW)
-          s.d = Math.min(s.d, was + wcDoor.current.hold)
+          s.d = Math.min(s.d, was + wcDoor.current.hold * SHOP_ME)
         } else if (wcDoor.current) { leaveDoor(wcDoor.current); wcDoor.current = null }
       }
       const { p, dir } = alongPath(s.path, back ? s.len - s.d : s.d)

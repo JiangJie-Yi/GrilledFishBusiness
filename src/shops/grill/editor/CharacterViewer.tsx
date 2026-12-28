@@ -39,7 +39,7 @@ import { Glyph } from '@/ui/art/GameIcons'
 import { getCharHidden, onCharHidden, setCharHidden, toggleEdit } from '@/shops/grill/edit'
 import { CreatureOnStand, creatureSpeed, type Creature, type CreatureAct } from './creatures'
 import { exportFigure, setExportStand } from './exportModel'
-import { DoorOnStand } from './doorOnStand'
+import { DoorOnStand, gearOnStand } from './doorOnStand'
 import { MotionEditor } from './MotionEditor'
 import { MotionList } from './MotionList'
 import { MotionClock, playedActing, playedMix, PoseHolds } from './motionPlayer'
@@ -337,7 +337,7 @@ function Fitted({ children, onStats, spin, walk, pace, still: held, look, normal
         <OnTread value={tread}><group ref={feet}><group ref={inner}>{children(stepping)}</group></group></OnTread>
         <Deck tread={tread} />
         <LookOver root={inner} look={look} normals={normals && ready} />{holds && ready && <HoldsInRoom root={inner} />}{holds && <StageTools figure={inner} />}
-        {/* (item 2026: and the door they're at, in a motion done at one: after the figure, their hand put on it last) */}
+        {/* (item 2026: and the door they're at, in a motion done at one: they're told of their hand on it as the shop tells them) */}
         {holds && ready && <Suspense fallback={null}><DoorOnStand rig={holds} boss={boss} figure={inner} feet={feet} turn={outer} home={home} /></Suspense>}
       </group>
       <DustPuffs dust={tread.dust} by={tread} rim={TOP_R} />
@@ -921,7 +921,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
                   {(stepping) => <>
                     {e.group === 'boss' && <BossModel face={face} waistFan acting={playedActing} />}
                     {e.group === 'staff' && <StaffFigure id={`viewer-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={stepping} face={face} acting={editing ? playedActing : undefined} />}
-                    {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={stepping} mood={feltAtAll(mood)} ground acting={editing ? playedMix : undefined} />}
+                    {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={stepping} mood={feltAtAll(mood)} ground acting={editing ? playedMix : undefined} gear={editing ? gearOnStand : undefined} />}
                     {e.beast && <CreatureOnStand of={e.beast} act={stepping ? 'walk' : nowAct[0] === 'walk' ? 'stand' : nowAct[0]} place="stage" />}
                   </>}
                 </Fitted>

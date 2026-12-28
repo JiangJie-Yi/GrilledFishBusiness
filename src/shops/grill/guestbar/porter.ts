@@ -13,6 +13,7 @@ import { crewWord } from '@/game/world/speechPace'
 import { CARRIED, STORE_PASS, STORE_STATE } from '@/shops/grill/bar'
 import { boxDown } from '@/shops/grill/sounds/vanSound'
 import { COMMUTERS, turnToward } from '@/shops/grill/staff/commuteWalk'
+import { SHOP_ME } from '@/game/world/doorHands'
 import { leaveDoor, newPin, workingDoor, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 import { boxIn, goodsSaid, ON_ORDER } from '@/shops/grill/stock/onOrder'
 import { byFront, comersIn, comingOut, holdAt, newWalk, offHisFeet, stoodAt, stoodBy, walkedAll, walkOn, type Hold, type Walk } from './courierWalk'
@@ -247,7 +248,7 @@ export function portStep(T: PortTrip, o: THREE.Object3D, dt: number, now: number
     case 'walk': {
       const q = T.walk!, l = T.load
       DOOR_HOW.hands = l?.up ? 'full' : 'free'
-      DOOR_HOW.load = l?.up ? ARM[T.who].out + BOX[l.kinds[0]].d / 2 : undefined
+      DOOR_HOW.load = l?.up ? (ARM[T.who].out + BOX[l.kinds[0]].d / 2) / SHOP_ME : undefined
       // (out for one, or in with one and another left out there for him: he's back through it soon)
       DOOR_HOW.back = T.aim === 'stack' || T.aim === 'meet' || (T.aim === 'store' && leftOut() > 0 && carriers().includes(T.who))
       T.front = byFront(T.front, q, o, sc.frame, dt, DOOR_HOW)

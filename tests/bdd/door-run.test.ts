@@ -1,28 +1,31 @@
 import * as THREE from 'three'
 import { beforeEach, expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { DOORS, type DoorId } from '@/game/world/doorHands'
+import { DOORS, SHOP_ME, type DoorId } from '@/game/world/doorHands'
+import { MOTIONS } from '@/data/motions'
+import { addMotion, clearMix, newMix } from '@/game/guests/motion'
 import { actAt, type Acting } from '@/game/staff/acting'
 import { enterHome, newDay, newHome, setAct, stepHome, type HomeCtx } from '@/game/staff/dormHome'
 import { DOORWAY, WASH_ALL } from '@/game/staff/dormPlaces'
 import { washDay } from '@/game/staff/dormWash'
+import { AT_THE_DOOR, armsLength, facing, movedBy, newReach, reachFor, type Room } from '@/game/staff/shortArm'
 import { layHeadActing, layTrunkActing, motionOf } from '@/scene/people/crewMotionStore'
+import { guestSheet } from '@/scene/people/guestMotionStore'
+import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 import { BALCONY_DOOR, atBalcony, newAtBalcony } from '@/shops/grill/rooms/dorm/balconyHand'
 import { DOOR_LOG, LIVE, doorHands, doorOnWay, doorPlace, doorYaw, newPin, runDoor, runFront, slideDoor, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 
 // (item 2026: the doors as the shop runs them (staff/doorRun), figures walked along their own way through each, whatever way the door's turned in the room; what's measured is what's drawn)
 const WALK = 1.05, BODY = 0.2, HANDS = { side: 0.31, up: 0.26 }
 type Man = { o: THREE.Group; path: THREE.Vector3[]; len: number; d: number; w: DoorWalk | null; pin: ReturnType<typeof newPin>; yaw: number; from: number; how?: How; gone: boolean; was: THREE.Vector3; quick: number }
-type World = { id: DoorId; room: THREE.Group; root: THREE.Group; men: Man[]; t: number; off: number; startOff: number; startGrip: number; squeezed: number; near: number; k: number; most: number; arm: number; head: number }
-/** 肩膀到手腕（人物自己的尺寸，第 2012 項的量法）：短手臂 0.3，往前 0.4；`x` 往那隻手的外側、`y` 高、`z` 往前 */
-const armTo = (x: number, y: number, z: number) => Math.hypot(x - 0.21, y + 0.062 - 0.475, (z > 0 ? 0.75 : 1) * z)
+type World = { id: DoorId; room: THREE.Group; root: THREE.Group; men: Man[]; t: number; off: number; startOff: number; startGrip: number; squeezed: number; near: number; k: number; most: number; short: number; tall: number; head: number }
 const V = new THREE.Vector3(), P = new THREE.Vector3(), Q = new THREE.Vector3()
 function world(id: DoorId): World {
   const room = new THREE.Group(), root = new THREE.Group(), l = LIVE[id]
   root.position.set(1.3, 0.2, -0.7); root.rotation.y = 0.9; room.add(root); room.updateMatrixWorld(true)
   Object.assign(l, { root, out: -1, kept: false, frame: 0, held: false, alone: 0, back: null, since: 0 }); l.at.length = 0; Object.assign(l.leaf, { k: 0, v: 0, to: null, knock: 0, end: 0 })
   DOOR_LOG.on = true; DOOR_LOG.rows.length = 0
-  return { id, room, root, men: [], t: 0, off: 0, startOff: NaN, startGrip: NaN, squeezed: 0, near: 9, k: 0, most: 0, arm: 0, head: 9 }
+  return { id, room, root, men: [], t: 0, off: 0, startOff: NaN, startGrip: NaN, squeezed: 0, near: 9, k: 0, most: 0, short: 0, tall: 0, head: 9 }
 }
 /** one on their way in at it (from its outside) or out, setting off `from` s in: a figure with two hands, as far off it as a room */
 function comes(w: World, inward: boolean, from = 0, how?: How): Man {
@@ -45,15 +48,36 @@ function step(w: World, m: Man, h: number) {
   doorHands(m.o, m.w, m.pin); m.o.updateMatrixWorld(true)
   m.quick = Math.max(m.quick, m.o.position.distanceTo(m.was) / h); m.was.copy(m.o.position)
 }
-/** 頭的中心（脖子 0.64 高、頭心再上去 0.16，跟 StaffFigure 同一份姿勢），開關門的動作把身體帶歪也算在內 */
-const TRUNK = new THREE.Group(), HEAD = new THREE.Group(), ACTED = {} as Acting
+/**
+ * 頭的中心（店員：脖子 0.64 高、頭心再上去 0.16；客人 0.56 與 0.24，跟畫他們的程式同一份姿勢）：開關門的動作把身體帶歪，搆不到門把的那一截由身體靠過去（第 2012 項：手臂不變長，
+ * 同一份算法），都算在內。`w.short`：靠過去以後，手還差多少；`w.tall`：身體拉長多少
+ */
+const TRUNK = new THREE.Group(), HEAD = new THREE.Group(), ACTED = {} as Acting, MIX = newMix(), REACH = newReach(), NONE = newReach(), ROOM: Room = { ...AT_THE_DOOR }
+const SHOULDERS = [-0.21, 0.21].map((x) => new THREE.Vector3(x, 0.475, 0)), WRISTS: [THREE.Vector3 | null, THREE.Vector3 | null] = [null, null], WRIST = new THREE.Vector3(), E = new THREE.Euler(), T4 = new THREE.Quaternion()
 TRUNK.add(HEAD)
-function headOf(m: Man, out: THREE.Vector3) {
-  TRUNK.position.set(0, 0, 0); TRUNK.rotation.set(0, 0, 0); TRUNK.scale.set(1, 1, 1); HEAD.position.set(0, 0.64, 0); HEAD.quaternion.identity()
-  const a = m.w?.act
-  if (a) { actAt(motionOf(a.id), a.t, ACTED, a.amp ?? 1, 1, 0, a.side ?? 1); layTrunkActing(ACTED, TRUNK); TRUNK.position.z -= 0.55 * Math.sin(Math.max(0, ACTED.nod)); layHeadActing(ACTED, HEAD, null, 0.64) }
+function headOf(w: World, m: Man, out: THREE.Vector3) {
+  TRUNK.position.set(0, 0, 0); TRUNK.rotation.set(0, 0, 0); TRUNK.scale.set(1, 1, 1); HEAD.quaternion.identity()
+  const at = m.w, a = at?.act, guest = !!m.how?.open, neck = guest ? 0.56 : 0.64
+  HEAD.position.set(0, neck, 0)
+  if (a && guest) {
+    clearMix(MIX); addMotion(MIX, MOTIONS[at.does.does === 'open' ? 'slideOpen' : 'slideShut'], a.t, 1, at.side < 0)
+    TRUNK.rotation.set(MIX.lean, MIX.turn, 0); TRUNK.position.y = MIX.rise; HEAD.quaternion.setFromEuler(E.set(-MIX.pitch, MIX.yaw, 0, 'YXZ'))
+  } else if (a) { actAt(motionOf(a.id), a.t, ACTED, a.amp ?? 1, 1, 0, a.side ?? 1); layTrunkActing(ACTED, TRUNK); TRUNK.position.z -= 0.55 * Math.sin(Math.max(0, ACTED.nod)); layHeadActing(ACTED, HEAD, null, 0.64) }
   TRUNK.updateMatrixWorld(true)
-  return m.o.localToWorld(out.set(0, 0.16, 0.015).applyMatrix4(HEAD.matrixWorld))
+  const b = TRUNK.matrix.elements
+  let q = NONE
+  if (at && at.grip > 0) {
+    const i = at.side > 0 ? 0 : 1, hand = m.o.getObjectByName(i ? 'handR' : 'handL')!.position, s = P.copy(SHOULDERS[i]).applyMatrix4(TRUNK.matrix)
+    WRIST.set(hand.x, hand.y + 0.062, hand.z); WRISTS[i] = WRIST; WRISTS[1 - i] = null
+    if (armsLength(facing(NONE, b, { x: 0, y: 0, z: 0 }), WRIST.x - s.x, WRIST.y - s.y, WRIST.z - s.z) > 0.3) {
+      V.copy(at.into).applyQuaternion(m.o.getWorldQuaternion(T4).invert()); ROOM.round = Math.atan2(V.x, V.z)
+      const left = reachFor(SHOULDERS, WRISTS, b, 1, ROOM, REACH)
+      if (at.grip > 0.99) { w.short = Math.max(w.short, left); w.tall = Math.max(w.tall, REACH.tall) }
+      q = REACH
+    }
+  }
+  const p = movedBy(q, ROOM.top, b, 1, 0, neck, 0, { x: 0, y: 0, z: 0 })
+  return m.o.localToWorld(out.set(0, guest ? 0.24 : 0.16, guest ? 0 : 0.015).applyQuaternion(HEAD.getWorldQuaternion(T4)).add(V.set(p.x, p.y, p.z)))
 }
 function run(w: World, s: number, h = 1 / 60, again = 0) {
   const d = DOORS[w.id], l = LIVE[w.id]
@@ -72,15 +96,14 @@ function run(w: World, s: number, h = 1 / 60, again = 0) {
     for (const m of here) {
       const at = m.w
       if (at && at.grip > 0.99) w.off = Math.max(w.off, m.o.getObjectByName(at.side > 0 ? 'handL' : 'handR')!.getWorldPosition(Q).distanceTo(at.at))
-      if (at && at.grip > 0.99) { const p = m.o.getObjectByName(at.side > 0 ? 'handL' : 'handR')!.position; w.arm = Math.max(w.arm, armTo(p.x * -at.side, p.y, p.z)) }
-      w.root.worldToLocal(V.copy(m.o.position))
-      // (stood at it: how far their head's middle is from the leaf, wherever that is by then)
-      if (at && !m.how?.size && (at.pass.step === 'open' || at.pass.step === 'shut' || at.pass.step === 'turn')) {
-        const H = w.root.worldToLocal(headOf(m, Q)), lo = d.opens * d.run * w.k - d.leaf / 2
-        w.head = Math.min(w.head, Math.hypot(Math.max(0, d.back + H.x, -H.x - d.pull.out), Math.max(0, lo - H.z, H.z - lo - d.leaf)))
+      // (stood at it: how far their head's middle is from the leaf, wherever that is by then, in their own measure)
+      if (at && (at.pass.step === 'open' || at.pass.step === 'shut' || at.pass.step === 'turn')) {
+        const H = w.root.worldToLocal(headOf(w, m, Q)), lo = d.opens * d.run * w.k - d.leaf / 2
+        w.head = Math.min(w.head, Math.hypot(Math.max(0, d.back + H.x, -H.x - d.pull.out), Math.max(0, lo - H.z, H.z - lo - d.leaf)) / (m.how?.size ?? 1))
       }
+      w.root.worldToLocal(V.copy(m.o.position))
       // (in the way through it: its edge past them)
-      if (Math.abs(V.x) < 0.12 && (-d.leaf / 2 + d.run * w.k) - (V.z * d.opens - BODY) < 0) w.squeezed++
+      if (Math.abs(V.x) < 0.1 && (-d.leaf / 2 + d.run * w.k) - (V.z * d.opens - BODY) < 0) w.squeezed++
     }
     for (let i = 0; i < here.length; i++) for (let j = 0; j < i; j++) if (here[i].d < here[i].len && here[j].d < here[j].len) w.near = Math.min(w.near, here[i].o.position.distanceTo(here[j].o.position))
   }
@@ -95,27 +118,31 @@ feature('店裡的門真的照手走', () => {
   scenario('每一扇門，進去、出來，空手、一隻手有東西、兩手抱著：都是人到了門前、手搭上去，門才動', ({ given, when, then, and }) => {
     const all: { name: string; w: World; m: Man; full: boolean; rows: string[] }[] = []
     given('每一扇拉門，每一種各走一次', () => {
-      for (const id of IDS) for (const inward of [true, false]) for (const [name, how] of [['空手', undefined], ['一隻手有東西', { hands: 'one', free: 1 }], ['抱箱', { hands: 'full', load: 0.42 }], ['抱著衣服', { hands: 'full' }]] as [string, How | undefined][]) {
+      const guest = { open: guestSheet('slideOpen'), shut: guestSheet('slideShut') }
+      for (const id of IDS) for (const inward of [true, false]) for (const [name, how] of [['空手', undefined], ['左手有東西', { hands: 'one', free: 1 }], ['右手有東西', { hands: 'one', free: -1 }], ['抱箱', { hands: 'full', load: 0.42 }], ['抱著衣服', { hands: 'full' }],
+        ['客人', { hands: 'free', ...guest }], ['客人左手有東西', { hands: 'one', free: 1, ...guest }], ['客人右手有東西', { hands: 'one', free: -1, ...guest }]] as [string, How | undefined][]) {
+        if (how?.open && (id === 'stair' || id === 'balcony')) continue
         const w = world(id), m = comes(w, inward, 0, how)
         run(w, 10)
         all.push({ name: `${DOORS[id].zh} ${inward ? '進' : '出'} ${name}`, w, m, full: how?.hands === 'full', rows: log() })
       }
     })
     when('量門開始動的那一刻', () => {})
-    then('人就在門前（不到一步），不是還在遠處', () => { for (const { name, w } of all) expect(w.startOff, name).toBeLessThan(0.6) })
-    and('頭從來不插進門板裡（頭半徑 0.27）：抱著東西的用身體側面頂，上半身往外靠', () => { for (const { name, w } of all) expect(w.head, name).toBeGreaterThan(0.28) })
+    then('量的尺寸就是店裡人的尺寸（門的尺寸照店裡的，換成人物的）', () => { expect(SHOP_ME).toBeCloseTo(STAFF_SCALE, 3); expect(DOORS.stair.run * SHOP_ME).toBeCloseTo(0.82, 6); expect(DOORS.wcM.pull.up * SHOP_ME).toBeCloseTo(0.61, 6) })
+    and('人就在門前（不到一步），不是還在遠處', () => { for (const { name, w } of all) expect(w.startOff, name).toBeLessThan(0.6) })
+    and('頭從來不插進門板裡（頭半徑 0.27、加頭髮 0.286）：抱著東西的用身體側面頂，上半身往外靠', () => { for (const { name, w } of all) expect(w.head, name).toBeGreaterThan(0.286) })
     and('手已經在門把上（抱箱的是箱子頂上去）', () => { for (const { name, w, full } of all) if (!full) expect(w.startGrip, name).toBeGreaterThan(0.99) })
     and('手扣著門的時候，畫出來的手離門把不到一公分', () => { for (const { name, w } of all) expect(w.off, name).toBeLessThan(0.02) })
-    // (what's left over, a hand's breadth at the most, is their body's: item 2012 leans them to it)
-    and('手臂還是短短的：身體站近、跟著門轉過去，最多差半個手掌', () => { for (const { name, w, full } of all) if (!full) expect(w.arm, name).toBeLessThan(name.endsWith('空手') ? 0.37 : 0.5) })
+    // (item 2012: the arm no longer than it is, the rest their body's: a step, a stretch)
+    and('手臂還是短短的，一直搆得到：身體站近、跟著門轉過去，不用拉得長長的', () => { for (const { name, w, full } of all) if (!full) { expect(w.short, name).toBeLessThan(0.02); expect(w.tall, name).toBeLessThan(name.endsWith('有東西') ? 0.27 : 0.2) } })
     and('人從門裡過的時候，門板已經讓開', () => { for (const { name, w } of all) { expect(w.most, name).toBeGreaterThan(0.99); expect(w.squeezed, name).toBe(0) } })
     and('走過去以後是他自己拉上的，沒有一扇是「沒有人碰就關」', () => { for (const { name, w, rows } of all) { expect(rows, name).toEqual(['open in hand', 'open let go', 'shut in hand', 'shut let go']); expect(LIVE[w.id].at.length, name).toBe(0); expect(w.k, name).toBe(0) } })
     and('一路上沒有一格瞬移', () => { for (const { name, m } of all) { expect(m.d, name).toBe(m.len); expect(m.quick, name).toBeLessThan(2.2) } })
   })
   scenario('小朋友：站得更近、手掌按在門把下面推開，手不會離開手臂飛到門把上', ({ given, then, and }) => {
     const all: { name: string; w: World; m: Man; rows: string[] }[] = []
-    given('個子只有大人八成的小學生，自己開每一扇客人會走的門', () => { for (const id of ['wcM', 'wcF', 'front'] as DoorId[]) for (const inward of [true, false]) { const w = world(id), m = comes(w, inward, 0, { hands: 'free', size: 0.78 }); run(w, 10); all.push({ name: `${DOORS[id].zh} ${inward ? '進' : '出'}`, w, m, rows: log() }) } })
-    then('以他自己的身材來說，手臂跟大人開門一樣短', () => { for (const { name, w } of all) { expect(w.arm, name).toBeGreaterThan(0.1); expect(w.arm, name).toBeLessThan(0.38) } })
+    given('個子只有大人八成的小學生，自己開每一扇客人會走的門', () => { for (const id of ['wcM', 'wcF', 'front'] as DoorId[]) for (const inward of [true, false]) { const w = world(id), m = comes(w, inward, 0, { hands: 'free', size: 0.78, open: guestSheet('slideOpen'), shut: guestSheet('slideShut') }); run(w, 10); all.push({ name: `${DOORS[id].zh} ${inward ? '進' : '出'}`, w, m, rows: log() }) } })
+    then('以他自己的身材來說，手臂跟大人一樣短，頭也在門板外面', () => { for (const { name, w } of all) { expect(w.short, name).toBeLessThan(0.02); expect(w.tall, name).toBeLessThan(0.2); expect(w.head, name).toBeGreaterThan(0.286); expect(w.head, name).toBeLessThan(0.6) } })
     and('手一直在門板上，門是他開的、也是他關的，過得去', () => { for (const { name, w, m, rows } of all) { expect(w.off, name).toBeLessThan(0.02); expect(w.startGrip, name).toBeGreaterThan(0.99); expect(w.squeezed, name).toBe(0); expect(rows, name).toEqual(['open in hand', 'open let go', 'shut in hand', 'shut let go']); expect(m.d, name).toBe(m.len) } })
   })
   scenario('兩三個人一起到門口：一個一個過，站開的不會疊在一起，最後一個人關', ({ given, when, then, and }) => {

@@ -7,7 +7,7 @@ import { folkSpec } from '@/scene/people/FolkFigure'
 import { guestSheet } from '@/scene/people/guestMotionStore'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 import { DOOR_FROM, doorPlace, doorYaw, goThrough, leaveDoor, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
-import type { Hands } from '@/game/world/doorHands'
+import { SHOP_ME, type Hands } from '@/game/world/doorHands'
 import type { Shown } from './seats'
 
 /** how far out of the wall a toilet's way's point before the door is (bar's toiletsOf: `front`) */
@@ -24,17 +24,17 @@ const howOn = (par: THREE.Object3D | null, a: THREE.Vector3 | undefined, b: THRE
   return HOW
 }
 
-/** a toilet's, this frame, from `was` along their way (the bar's units, a grown-up 1.07 tall): how far along they may go; null: not at it */
+/** a toilet's, this frame, from `was` along their way (the shop's measure): how far along they may go; null: not at it */
 export function wcDoorStep(s: Shown, g: THREE.Object3D, was: number, dt: number): { d: number; door: DoorWalk } | null {
   const w = s.wc!, go = s.phase === 'wcGo', n = w.path.length - (go ? 3 : 2), pane = pathLength(w.path.slice(0, n)) + FRONT_OUT
-  const to = go ? pane - was : w.len - was - pane
+  const to = (go ? pane - was : w.len - was - pane) / SHOP_ME
   if (Math.abs(to) > DOOR_FROM) {
     if (w.door) { leaveDoor(w.door); w.door = null }
     return null
   }
   // (and on from there: round the corner in there, or back along the aisle)
   OUT.door = w.door = goThrough(w.door, w.who === 'm' ? 'wcM' : 'wcF', go, g, to, dt, howOn(g.parent, w.path[go ? n : n - 1], w.path[go ? n + 1 : n - 2], 'free', s.id))
-  OUT.d = was + w.door.hold
+  OUT.d = was + w.door.hold * SHOP_ME
   return OUT
 }
 
@@ -45,14 +45,14 @@ export type AtFront = { id: number; at: number; door: DoorWalk | null }
  * being closed, someone let by); `one`: something in their other hand; `a`, `b` two points of their way on past it. How far past where they may be that is (0: on they go)
  */
 export function frontStep(f: AtFront, g: THREE.Object3D, inward: boolean, at: number, pane: number, ready: boolean, one: boolean, a: THREE.Vector3 | undefined, b: THREE.Vector3 | undefined, dt: number): number {
-  const was = Math.min(f.at, at), to = pane - was
+  const was = Math.min(f.at, at), to = (pane - was) / SHOP_ME
   if (Math.abs(to) > DOOR_FROM) {
     if (f.door) { leaveDoor(f.door); f.door = null }
     f.at = at
     return 0
   }
   f.door = goThrough(f.door, 'front', inward, g, to + (ready ? 0 : 0.4), dt, howOn(g.parent, a, b, one ? 'one' : 'free', f.id))
-  const over = Math.max(0, at - was - f.door.hold)
+  const over = Math.max(0, at - was - f.door.hold * SHOP_ME)
   f.at = at - over
   return over
 }
@@ -70,6 +70,6 @@ export function folkAtDoor(ga: GearAt, g: THREE.Object3D, w: DoorWalk | null | u
   d.k = on ? w.grip : 0
   d.act = on && w.act ? { id: w.does.does === 'open' ? 'slideOpen' : 'slideShut', t: w.act.t } : null
   if (!on) return
-  d.at.copy(w.at); d.left = w.side < 0
+  d.at.copy(w.at); d.left = w.side < 0; d.into = w.into
   if (w.grip >= 0.999) { PIN.at.copy(w.at); g.updateWorldMatrix(true, false); pinHand(g.getObjectByName(d.left ? 'handR' : 'handL'), PIN) }
 }

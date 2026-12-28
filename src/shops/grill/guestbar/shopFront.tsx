@@ -8,6 +8,7 @@ import { StaticBatch } from '@/scene/render/StaticBatch'
 import { addFlare } from '@/scene/effects/lightFlare'
 import { FLARE, throughPaper } from '@/shops/grill/decor/lampFlares'
 import { DOOR_R, DOOR_THROUGH, doorBlocked, doorSide, doorWanted, type DoorWalker } from '@/game/world/slideDoor'
+import { SHOP_ME } from '@/game/world/doorHands'
 import { atDoor, doorBusy, doorKept, runFront, slideDoor } from '@/shops/grill/staff/doorRun'
 import { inkModel } from '@/scene/render/inkHull'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
@@ -520,7 +521,7 @@ function GenkanDoorImpl() {
   // open, or let go (doorClicked); in edit mode nothing: the piece is picked as any other)
   return (
     <group ref={ref}>
-      <group ref={anchor} position={[DOOR_LANE.x, 0, DOOR_LANE.line]} rotation={[0, Math.PI / 2, 0]} />
+      <group ref={anchor} position={[DOOR_LANE.x, 0, DOOR_LANE.line]} rotation={[0, Math.PI / 2, 0]} scale={SHOP_ME} />
       {/* (item 1096: ROOM_K as high about its sill, as wide: the way through as wide for the people. Item 1131: built so in
           blender/genkandoor.py (its heights as seen, its carvings round and its brass square at them), drawn as it is: the scale-y here
           that squashed it is gone) */}

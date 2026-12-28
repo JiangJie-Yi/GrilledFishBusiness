@@ -11,7 +11,7 @@ import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { atStacks, BEFORE, byLantern, COL, DOOR, drawDoor, IN_BY, MEET, onStand, onStep, ROUND, signersNow, standMine, stepMine } from '@/shops/grill/guestbar/doorBoxes'
 import { newPort, portAsHeComes, portStep, portWanted, type PortTrip } from '@/shops/grill/guestbar/porter'
 import { byFront, comersIn, holdAt, newWalk, offHisFeet, stoodAt, stoodBy, walkedAll, walkOn, type Walk } from '@/shops/grill/guestbar/courierWalk'
-import { DOORS } from '@/game/world/doorHands'
+import { DOORS, SHOP_ME } from '@/game/world/doorHands'
 import { DOOR_LOG, leaveDoor, LIVE, runFront, workingDoor, type DoorWalk } from '@/shops/grill/staff/doorRun'
 import { YARD_PLACE } from '@/shops/grill/guestbar/yardPlace'
 import { SIGNING, SIGNS } from '@/shops/grill/guestbar/vanNow'
@@ -32,7 +32,7 @@ function drawn(frame: THREE.Object3D, o: THREE.Object3D, p: THREE.Vector3) {
   frame.localToWorld(o.position.copy(p)); o.updateMatrixWorld(true)
   const d = DOORS.front, l = LIVE.front
   l.root!.worldToLocal(V.copy(o.position))
-  if (Math.abs(V.x) < 0.12 && -d.leaf / 2 + d.run * l.leaf.k - (V.z * d.opens - 0.18) < 0) LEAF.into++
+  if (Math.abs(V.x) < 0.12 && -d.leaf / 2 + d.run * l.leaf.k - (V.z * d.opens - 0.2) < 0) LEAF.into++
 }
 /** the shop as they're run in it: the clock (ms) in `at`, what's on order `all`; put back as it was after */
 function inTheShop<X>(all: Order[], go: (w: { at: (ms?: number) => number; frame: THREE.Group; put: (o: Order) => void }) => X): X {
@@ -44,7 +44,7 @@ function inTheShop<X>(all: Order[], go: (w: { at: (ms?: number) => number; frame
   try {
     const scene = new THREE.Scene(), frame = new THREE.Group(), slots = Array.from({ length: 24 }, () => new THREE.Object3D())
     const leaf = new THREE.Group(), l = LIVE.front
-    leaf.position.set(LEAF.x, 0, LEAF.z); leaf.rotation.y = Math.PI / 2; frame.add(leaf)
+    leaf.position.set(LEAF.x, 0, LEAF.z); leaf.rotation.y = Math.PI / 2; leaf.scale.setScalar(SHOP_ME); frame.add(leaf)
     frame.scale.setScalar(SCALE); scene.add(frame); scene.updateMatrixWorld(true)
     Object.assign(l, { root: leaf, out: -1, kept: false, frame: 0, held: false, alone: 0, back: null, since: 0 }); l.at.length = 0; Object.assign(l.leaf, { k: 0, v: 0, to: null, knock: 0, end: 0 })
     DOOR_LOG.on = true; DOOR_LOG.rows.length = 0; LEAF.into = LEAF.nobody = 0

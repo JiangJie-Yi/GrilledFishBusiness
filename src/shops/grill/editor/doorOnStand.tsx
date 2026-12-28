@@ -4,21 +4,31 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { DOORS, gripAt, gripsOf, handFor, handOn, leafAlone, roundTo, SHOULDERED, standFor, type DoorId } from '@/game/world/doorHands'
+import { DOORS, gripAt, gripsOf, handFor, handOn, leafAlone, roundTo, SHOP_ME, SHOULDERED, standFor, type DoorId } from '@/game/world/doorHands'
+import { newUmbPose } from '@/game/guests/rainGear'
 import { SHOVE, shoved, shovedAt } from '@/game/staff/gateShove'
 import { GATE_LEAF, leafAt } from '@/game/staff/gateSwing'
-import { pinHand, type Pin } from '@/scene/people/pinnedHand'
+import type { Pin } from '@/scene/people/pinnedHand'
+import type { GearAt } from '@/scene/people/rainGear3D'
 import { inkBoxes } from '@/scene/render/inkHull'
 import { BAR_GATES } from '@/shops/grill/bar'
 import { DOOR_LIFT, DOOR_OUT, useWcDoor } from '@/shops/grill/dining/wc'
-import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
+import { OWNER_IN_STAFF, STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 import { LeafOf, PostOf } from '@/shops/grill/roasting/barGate'
 import { drawnCentre } from '@/shops/grill/staff/Boss'
 import { PLAY, REST, usePlayed } from './motionPlayer'
 import type { Rig } from './motionRigs'
 
-/** how tall a grown-up is, in a door's measure and in their own figure's (the owner's a little less): how big the door is to them */
-const TALL = { door: 1.07, crew: 0.97, boss: 0.95 }
+/** a customer's hand on it, as the shop tells them it (their figure's `gear`); none, not at one */
+const GEAR: GearAt = { umb: -1, pose: newUmbPose(), standAt: null, coat: -1, worn: false, coatPose: null, bundle: 0 }
+export const gearOnStand = () => (GEAR.door ? GEAR : null)
+/** the figure's hand held to what they're at, as the shop tells them (StaffFigure's and the owner's walker's userData.pin, a customer's gear): their arm and their body after it as there */
+function held(g: THREE.Object3D, pin: Pin | null) {
+  g.userData.pin = pin ?? undefined
+  if (pin) { const d = (GEAR.door ??= { at: pin.at, k: 0, left: false }); d.at = pin.at; d.k = pin.k; d.left = pin.side > 0; d.into = pin.into } else GEAR.door = undefined
+}
+/** (and let go of as the stage's cleared of it) */
+const useLetGo = (figure: Group) => useEffect(() => { const g = figure.current; return () => { if (g) held(g, null) } }, [figure])
 /** the stage turned for it: seen from behind them, on the side of the hand that does it; the camera this much further back, aimed this much higher and up over that */
 const TURNED = Math.PI - 0.82, BACK = 1.5, AIMED = 0.16, OVER = 0.75
 /** back to where it began for another go, this long before that (of the rest after it) */
@@ -65,11 +75,13 @@ function useTurned({ feet, turn, home }: Pick<OnStand, 'feet' | 'turn' | 'home'>
 const GATE = { G: BAR_GATES[1].leaf, open: 1.4, from: 0.16, step: 0.17 }, SWUNG = { ang: 0, vel: 0 }
 function TheGate({ boss, figure, feet, turn, home }: OnStand) {
   const root = useRef<THREE.Group>(null), leaf = useRef<THREE.Group>(null)
-  const pin = useMemo<Pin>(() => ({ side: -1, at: new THREE.Vector3(), k: 0, palm: null }), [])
+  const pin = useMemo<Pin>(() => ({ side: -1, at: new THREE.Vector3(), k: 0, palm: null, into: new THREE.Vector3() }), [])
   useTurned({ feet, turn, home })
+  useLetGo(figure)
   useFrame(() => {
     const g = figure.current, f = feet.current, r = root.current, l = leaf.current
     if (!g || !f || !r || !l) return
+    held(g, null)
     // (as big to them as it is in the shop)
     const u = g.scale.x / STAFF_SCALE
     r.scale.setScalar(u)
@@ -86,14 +98,14 @@ function TheGate({ boss, figure, feet, turn, home }: OnStand) {
     f.position.set(0, 0, (at + (-GATE.from - at) * again) * u)
     // (the owner's belly's at it before his hands are)
     if (boss || now.grip <= 0) return
-    const touch = m.touch, hand = g.getObjectByName('handL')
-    if (!hand) return
+    const touch = m.touch
     l.updateWorldMatrix(true, false)
     l.localToWorld(pin.at.set(shovedAt(GATE.G / 2, GATE.G) + (touch?.[0] ?? 0), SHOVE.up + (touch?.[1] ?? 0), GATE_LEAF.thick / 2 + SHOVE.palm - (touch?.[2] ?? 0)))
     pin.k = now.grip
-    g.updateWorldMatrix(true, true)
-    pinHand(hand, pin)
-  })
+    // (square before them, however far it's swung)
+    f.getWorldDirection(pin.into!)
+    held(g, pin)
+  }, -1)
   return (
     <group ref={root} rotation-y={Math.PI} name="door-on-stand">
       <group ref={leaf}><LeafOf end={1} G={GATE.G} /></group>
@@ -119,13 +131,15 @@ function TheDoor({ door: which, does, shove, boss, figure, feet, turn, home }: O
     })
   }, [frame, leaf, rail])
   const root = useRef<THREE.Group>(null), slid = useRef<THREE.Group>(null)
-  const pin = useMemo<Pin>(() => ({ side: -1, at: new THREE.Vector3(), k: 0, palm: null }), [])
+  const pin = useMemo<Pin>(() => ({ side: -1, at: new THREE.Vector3(), k: 0, palm: null, into: new THREE.Vector3() }), [])
   useTurned({ feet, turn, home })
+  useLetGo(figure)
   useFrame(() => {
     const g = figure.current, f = feet.current, r = root.current, l = slid.current
     if (!g || !f || !r || !l) return
-    // (as big to them as it is in the shop)
-    const u = (g.scale.x * (boss ? TALL.boss : TALL.crew)) / TALL.door
+    held(g, null)
+    // (as big to them as it is in the shop: the doors' own measure's the staff's, game/world/doorHands)
+    const u = g.scale.x / (boss ? OWNER_IN_STAFF : 1)
     r.scale.setScalar(u)
     const m = PLAY.rig.of(PLAY.id), t = PLAY.t, now = gripAt(m, Math.min(t, 1), HELD), grips = gripsOf(m)
     // (gone back to begin again, the last of the rest)
@@ -147,20 +161,23 @@ function TheDoor({ door: which, does, shove, boss, figure, feet, turn, home }: O
     r.updateWorldMatrix(true, false)
     pin.at.set(-HAND.out - (off?.[2] ?? 0), d.pull.up + (off?.[1] ?? 0), HAND.along + d.opens * (does === 'open' ? 1 : -1) * (off?.[0] ?? 0))
     r.localToWorld(pin.at)
-    const right = side > 0, hand = g.getObjectByName(right ? 'handL' : 'handR') ?? g.getObjectByName(right ? 'BossHandL' : 'BossHandR')
-    if (!hand) return
+    const right = side > 0, hand = boss ? g.getObjectByName(right ? 'BossHandL' : 'BossHandR') : null
+    pin.side = right ? -1 : 1
     pin.k = now.grip
-    pin.palm = boss ? drawnCentre(g, hand) : null
-    g.updateWorldMatrix(true, true)
-    pinHand(hand, pin)
-  })
+    pin.palm = hand ? drawnCentre(g, hand) : null
+    pin.into!.set(1, 0, 0).transformDirection(r.matrixWorld)
+    held(g, pin)
+    // (the clock first, then this, then the figure: motionPlayer's MotionClock)
+  }, -1)
   // (its rail as it lies in the shop: made toward +z, the men's turned about its own line)
   const men = which === 'wcM'
   return (
     <group ref={root} rotation-y={-Math.PI / 2} name="door-on-stand">
-      <primitive object={frame} />
-      <primitive object={rail} />
-      <group ref={slid}><group position={[-DOOR_OUT, DOOR_LIFT, 0]} scale={[1, 1, men ? 1 : -1]}><primitive object={leaf} /></group></group>
+      <group scale={1 / SHOP_ME}>
+        <primitive object={frame} />
+        <primitive object={rail} />
+      </group>
+      <group ref={slid}><group scale={1 / SHOP_ME}><group position={[-DOOR_OUT, DOOR_LIFT, 0]} scale={[1, 1, men ? 1 : -1]}><primitive object={leaf} /></group></group></group>
       {/* (a boarded sill under it and the way it runs, past the turntable's edge) */}
       <mesh position={[-0.03, -0.045, d.opens * d.run * 0.5]} receiveShadow>
         <boxGeometry args={[0.34, 0.08, d.way + d.run + 0.24]} />

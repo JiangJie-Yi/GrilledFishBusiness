@@ -365,6 +365,7 @@ import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { TONGS_AIM, TONGS_HAND, TONGS_OFF, TONGS_TIP, handFor, holdTongs, tongsTo, openOn, lieAt, restTongs, turnTongs } from './bossTongs'
 import { bossActs, bossLooks, newBossActing, type BossActing, type FireNow } from './bossActing'
 import { DOOR_FROM, doneAtDoor, doorPlace, doorYaw, goThrough, leaveDoor, type DoorWalk, type How } from './doorRun'
+import { SHOP_ME } from '@/game/world/doorHands'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 import { money } from '@/data/currency'
 import { hookRender } from '@/scene/kit/sceneHook'
@@ -4601,10 +4602,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // futon in his arms, its front end put to it and swung along; in through it, an elbow back to its edge)
         const dr = bd.door && bd.door.pts === bd.pts ? bd.door : null
         const futonOn = bd.phase === 'toDress' && ff.on && ff.held >= 1, wsc = m.parent ? m.parent.getWorldScale(CAT_WS).x || 1 : 1
-        const doorPer = wsc / GRILL_SCALE, toPane = dr?.stair ? (dr.at - bd.d) * doorPer : NaN
+        const doorMe = GRILL_SCALE * SHOP_ME, doorPer = wsc / doorMe, toPane = dr?.stair ? (dr.at - bd.d) * doorPer : NaN
         let atDoor: DoorWalk | null = null
-        if (dr?.stair && Math.abs(toPane) < DOOR_FROM + (futonOn ? CARRY_REACH / GRILL_SCALE : 0)) {
-          DOOR_HOW.hands = futonOn ? 'full' : 'free'; DOOR_HOW.load = futonOn ? CARRY_REACH / GRILL_SCALE : 0
+        if (dr?.stair && Math.abs(toPane) < DOOR_FROM + (futonOn ? CARRY_REACH / doorMe : 0)) {
+          DOOR_HOW.hands = futonOn ? 'full' : 'free'; DOOR_HOW.load = futonOn ? CARRY_REACH / doorMe : 0
           DOOR_HOW.left = (bd.len - bd.d) * doorPer
           DOOR_HOW.on = null
           if (dr.stair === 'down' && toPane < 0 && m.parent) {
@@ -6910,7 +6911,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       palm.current ??= drawnCentre(root, parts.handR)
       palmL.current ??= drawnCentre(root, parts.handL)
       const his = (REST.R.x < 0) === (onDoor.side > 0)
-      DOOR_PIN.at.copy(onDoor.at); DOOR_PIN.k = onDoor.grip; DOOR_PIN.palm = his ? palm.current : palmL.current
+      DOOR_PIN.at.copy(onDoor.at); DOOR_PIN.k = onDoor.grip; DOOR_PIN.palm = his ? palm.current : palmL.current; DOOR_PIN.into = onDoor.into
       pinHand(his ? parts.handR : parts.handL, DOOR_PIN)
     }
     // (and on the second gate's leaf as he draws it open: roasting/barGate has where)
@@ -7024,6 +7025,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // ---- (item 2012) his hands no further off than a short arm goes, his body after them; what's in them below, where they are now
     // (at the fire one hand's out over it, the other as he holds it before his chest: that's no reason to stay back)
     short.own[0] = grill && !moving && (tongsAim || act === 'dab' || act === 'tongs')
+    short.into = (onDoor?.grip ?? 0) > 0 ? onDoor!.into : leafPin?.into ?? null
     applyReach(short, dt, (onDoor?.grip ?? 0) > 0 || (leafPin?.k ?? 0) > 0 ? AT_THE_DOOR : bedOn && (trip?.gate?.hand ?? 0) > 0.02 ? AT_THE_DOOR : atCounter ? SAT : (OWN_POSES.has(act) && !tillHands) || Math.abs(b.rotation.x) > 0.9 ? POSED : moving ? CARRYING : grill && !bedOn ? (act === 'cord' || act === 'lids' ? OVER_THE_LEDGE : AT_THE_FIRE) : AT_WORK)
     // (item 1213: his bag and the money in his hand at the till, where his palms now are; item 2012: as what he carries and seasons with is, his arm no longer than it is)
     tillHeld(tr, tillHands, s.yaw)

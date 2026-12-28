@@ -568,7 +568,8 @@ function OwnerWalkerImpl() {
     // (item 2012, last of all: his hands no further off than a short arm goes, his body after them)
     if (hands.current && body.current) {
       const [l, r] = hands.current, sr = (shortReach.current ??= newFigureReach(body.current, [l.node, r.node], [o.getObjectByName('BossUpperL'), o.getObjectByName('BossUpperR')]))
-      applyReach(sr, dt, (pin?.k ?? 0) > 0 && /^(slide|push)/.test((o.parent?.userData.act as { id?: string } | undefined)?.id ?? '') ? AT_THE_DOOR : o.parent?.userData.reachRoom ? (o.parent.userData.reachRoom as ReachRoom) : holdK > 0 || holdKL > 0 || !!washHands || scrub !== undefined || atK > 0 ? AT_WORK : posing || holds ? (pace.current > 0.5 ? CARRYING : WORKING) : POSED)
+      sr.into = pin?.into ?? null
+      applyReach(sr, dt, (pin?.k ?? 0) > 0 && (pin!.into || /^(slide|push)/.test((o.parent?.userData.act as { id?: string } | undefined)?.id ?? '')) ? AT_THE_DOOR : o.parent?.userData.reachRoom ? (o.parent.userData.reachRoom as ReachRoom) : holdK > 0 || holdKL > 0 || !!washHands || scrub !== undefined || atK > 0 ? AT_WORK : posing || holds ? (pace.current > 0.5 ? CARRYING : WORKING) : POSED)
     }
     const t = tray.current
     if (t?.visible) {

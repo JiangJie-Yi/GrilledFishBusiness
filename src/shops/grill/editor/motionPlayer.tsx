@@ -101,6 +101,7 @@ export function withKey(m: Motion, c: TrackId, t: number, v: number, reach: Reco
 
 /** the motion's clock, run as the stage is drawn, before the figure's posed; the timeline's playhead moved with it */
 export function MotionClock() {
+  // (first of all in a frame: a door on the stage, then the figure at it, go by it (./doorOnStand))
   useFrame((_, dt) => {
     if (!PLAY.on) return
     const m = PLAY.rig.of(PLAY.id)
@@ -112,7 +113,7 @@ export function MotionClock() {
     }
     if (PLAY.rig.key === 'crew') { const t = Math.min(PLAY.t, m.loop ? PLAY.t : 1); handsOnStage(PLAY.id, t, actAt(playedBig(m, PLAY.id), t, PLAY.acting), m.touch) }
     if (PLAY.head) PLAY.head.style.left = `${Math.min(1, PLAY.t) * 100}%`
-  })
+  }, -2)
   return null
 }
 

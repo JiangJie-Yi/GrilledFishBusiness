@@ -31,6 +31,7 @@ import { AISLE, aisleCornerOf, askPantry, CARRIED, doorOf, doorOutOf, FIGURES, g
 import { bagRustle } from '@/shops/grill/sounds/restroomSound'
 import { backingBeep, boxDown, engineRunning, vanDoor, vanHorn } from '@/shops/grill/sounds/vanSound'
 import { turnToward } from '@/shops/grill/staff/commuteWalk'
+import { SHOP_ME } from '@/game/world/doorHands'
 import { doorHands, leaveDoor, newPin, workingDoor, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 import { floorAt } from '@/shops/grill/staff/goBy'
 import { boxIn, downBy, goodsSaid, ON_ORDER, signBy, vanAt } from '@/shops/grill/stock/onOrder'
@@ -431,7 +432,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
       if (o) {
         const lot = v.phase === 'carry' ? v.lots[v.lot] : null
         DOOR_HOW.hands = lot ? 'full' : 'free'
-        DOOR_HOW.load = lot ? ARM.out + BOX[lot.kinds[0]].d / 2 : undefined
+        DOOR_HOW.load = lot ? (ARM.out + BOX[lot.kinds[0]].d / 2) / SHOP_ME : undefined
         DOOR_HOW.back = v.phase === 'carry' || v.phase === 'empty' || (v.phase === 'meet' && v.till)
         v.front = byFront(v.front, q, o, fl, dt, DOOR_HOW)
       }

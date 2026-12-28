@@ -169,6 +169,8 @@ export type DoorWalk = AtDoor & {
   hold: number
   /** their hand on it: which (1: their right), how far it's out to it (0..1), where it is (the world's) */
   side: 1 | -1; grip: number; at: THREE.Vector3
+  /** the way into its leaf from where they are (the world's, flat, 1 long) */
+  into: THREE.Vector3
   /** which way they're to face (the world's, flat, 1 long), or their own way; how much of that's still to come of away again */
   turns: boolean; face: THREE.Vector3
   /** what their body does with it (the staff's motions) */
@@ -181,7 +183,7 @@ export type DoorWalk = AtDoor & {
 }
 const newWalk = (door: DoorId, inward: boolean, who: THREE.Object3D): DoorWalk => ({
   door, inward, who, pass: newPass(), toStop: 0, toPast: 0, seen: 0, sees: newSees(), does: newDoes(), slide: 0, stand: 0, by: 1, there: false, rest: new THREE.Vector3(), off: new THREE.Vector3(), slid: 0, pace: 0, sv: 0, span: 1, last: 0, near: 0, hold: Infinity, side: 1, grip: 0, at: new THREE.Vector3(),
-  turns: false, face: new THREE.Vector3(), act: null, said: { id: 'slideOpen', t: 0 }, pin: null, per: 1,
+  turns: false, face: new THREE.Vector3(), into: new THREE.Vector3(), act: null, said: { id: 'slideOpen', t: 0 }, pin: null, per: 1,
 })
 /** done with it, on their own way again (those who stood aside for them still wait till they're by) */
 export const doneAtDoor = (w: DoorWalk) => w.pass.step === 'done' || (w.pass.step === 'away' && w.pass.turned <= 0 && w.pass.beat < 0)
@@ -214,13 +216,12 @@ function stood(w: DoorWalk, there: boolean, dt: number) {
   w.by = Math.min(1, w.by + dt / w.span)
 }
 const HERE = new THREE.Vector3()
-/** whether they're in the way of whoever comes through it: no further to the side of its middle than this (the figures' measure) */
-const IN_WAY = 0.5
-const inWay = (l: Live, who: THREE.Object3D) => !!l.root && Math.abs(l.root.worldToLocal(who.getWorldPosition(HERE)).z) < IN_WAY
+/** whether they're in the way of whoever comes through it: no further than this outside its posts (the figures' measure) */
+const IN_WAY = 0.11
+const inWay = (l: Live, who: THREE.Object3D) => !!l.root && Math.abs(l.root.worldToLocal(who.getWorldPosition(HERE)).z) < DOORS[l.id].way / 2 + IN_WAY
 const soft = (k: number) => k * k * (3 - 2 * k)
-/** how far aside one stands for someone coming out; a load's front this far off it as it's stood before it; how near where they stop they're turned square to it; how far before its middle one's
- * still in the way through it; from how far off where they stop they make for its pull's side */
-const ASIDE = 0.55, LOAD_GAP = 0.012, SQUARE = 0.3, NEARS = 0.5
+/** a load's front this far off it as it's stood before it; how near where they stop they're turned square to it; from how far off where they stop they make for its pull's side */
+const LOAD_GAP = 0.012, SQUARE = 0.3, NEARS = 0.5
 /** as quick as this (the figures' measure a second) they're walking up to it */
 const WALKS = 0.35
 /** how quick they step back off it from a shoulder or an elbow to it (the figures' measure a second) */
@@ -275,7 +276,7 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
   // (coming up to it, theirs to open: to its pull's side as they come, not a step aside once they've stopped)
   const nears = p.step === 'come' && !line && w.toStop < NEARS && !s.ahead && !s.busy && !s.taken && leaf.k < 0.3
   // (out before it they've all the floor to stand aside on, in behind it as much as there is)
-  const aside = -d.opens * (within ? d.room.in : ASIDE)
+  const aside = -d.opens * (within ? d.room.in : d.aside)
   const stands = line ? aside : p.step === 'wait' || nears ? (r.aside ? aside : standFor(d, within, 'open', HAND.along, w.side)) : p.step === 'open' || p.step === 'shut' || p.step === 'turn'
     ? standFor(d, within, does, HAND.along, w.side) : 0
   // (what they carry's front, swung along with it, does it for them: they're stood where they are; shutting it, their elbow at its edge)
@@ -298,6 +299,7 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
   root.updateWorldMatrix(true, false)
   root.getWorldQuaternion(Q)
   OUT.set(l.out, 0, 0).applyQuaternion(Q); ALONG.set(0, 0, 1).applyQuaternion(Q)
+  w.into.copy(OUT).multiplyScalar(within ? 1 : -1)
   // (none of it with both full)
   if (!full && r.grip > 0) {
     // (and as far off that as the motion's own has their hand: along to the side the leaf's going, up, and out)
@@ -308,7 +310,8 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
   }
   if (r.u >= 0) {
     const a = w.said
-    a.id = full ? 'shoveDoor' : r.does === 'open' ? 'slideOpen' : 'slideShut'; a.t = r.u; a.amp = d.weight
+    // (across themselves, with the one that's free, less of it: turned half side on to it, their weight over to the side was their head into it)
+    a.id = full ? 'shoveDoor' : r.does === 'open' ? 'slideOpen' : 'slideShut'; a.t = r.u; a.amp = d.weight * (full || w.side === near ? 1 : 0.55)
     // (their arms full: by the side of them that's to the leaf, turned along it: their weight off it, their head well clear of it)
     a.side = full ? ((d.opens * (inward ? -1 : 1) * (r.does === 'open' ? 1 : -1)) as 1 | -1) : w.side
     w.act = a
@@ -430,7 +433,7 @@ export function doorHands(o: THREE.Object3D, w: DoorWalk | null | undefined, pin
   }
   if (w.act) ud.act = w.act
   if (w.grip > 0) {
-    pin.side = w.side > 0 ? -1 : 1; pin.k = w.grip; pin.at.copy(w.at)
+    pin.side = w.side > 0 ? -1 : 1; pin.k = w.grip; pin.at.copy(w.at); pin.into = w.into
     ud.pin = w.pin = pin
     const right = w.side > 0, hand = o.getObjectByName(right ? 'handL' : 'handR') ?? o.getObjectByName(right ? 'BossHandL' : 'BossHandR')
     pin.palm = middleOf && hand ? middleOf(o, hand) : null
