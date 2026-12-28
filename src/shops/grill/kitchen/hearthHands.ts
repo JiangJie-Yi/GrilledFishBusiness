@@ -4,11 +4,14 @@
 import { handsBusy } from '@/game/kitchen/mode'
 import { keep } from '@/game/system/hotKeep'
 import { VIEW_NOW } from '@/scene/kit/viewNow'
+import { getClock } from '@/ui/kit/clockStore'
 
 const HANDS = keep(import.meta.hot, 'HANDS', {
   busy: false,
   /** when something was last in hand, or cooking (performance.now()) */
   doneAt: -1e9,
+  /** the day anything of it was last in hand */
+  day: -1,
   told: new Set<() => void>(),
 })
 
@@ -18,10 +21,13 @@ export const onHands = (f: () => void) => { HANDS.told.add(f); return () => { HA
 export const handsNow = () => HANDS.busy
 /** how long since the player last had a hand in it, or anything of theirs cooking on it (s) */
 export const handsLeft = () => (performance.now() - HANDS.doneAt) / 1000
+/** whether they've had a hand in it today */
+export const handsToday = () => HANDS.day === getClock().day
 
 /** this frame: the shop open, something of the hearth's in the player's hand, how much of theirs is cooking */
 export function handsTick(open: boolean, inHand: boolean, cooking: number, now: number) {
   if (inHand || cooking > 0) HANDS.doneAt = now
+  if (inHand) HANDS.day = getClock().day
   const busy = handsBusy({ open, inHand, cooking, since: now - HANDS.doneAt })
   if (busy === HANDS.busy) return
   HANDS.busy = busy

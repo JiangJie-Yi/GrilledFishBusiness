@@ -220,9 +220,10 @@ export const STICKS_MOST = 9
 export const LEFT_S = 30
 /**
  * Whether the `laid` sticks on it are a fire of the player's own for him to keep off: as long as they're at it, `left` s gone by since they last had a hand in it or anything cooking on it;
- * for good with nobody hired (`crew`), as then he lights none himself (item 1858). (One lit of a morning to try a dish out on kept him from the bed the whole day, nobody near it for hours)
+ * for the day with nobody hired (`crew`), as then he lights none himself (item 1858), if they've had a hand in it at all today (`today`: else it's the one his own fish was done on). (One lit of
+ * a morning to try a dish out on, or his own at noon, kept him from the bed the whole day, nobody near it for hours)
  */
-export const playersFire = (s: { laid: number; left: number; crew: boolean }) => s.laid > STICKS_MOST && (!s.crew || s.left < LEFT_S)
+export const playersFire = (s: { laid: number; left: number; crew: boolean; today: boolean }) => s.laid > STICKS_MOST && (s.left < LEFT_S || (!s.crew && s.today))
 /** the hours gone by in one go (on to the next day, the guide's skip), the clock at `minute` now: how far he'd have got, begun on time (s); past the plan's end, it's done */
 export const hearthBy = (minute: number) => Math.max(0, minute - PREP_FROM)
 /** the last handful of salt: the fire caught (most of its charcoal red), the doors not open yet, nothing of anybody's on it, once a day */

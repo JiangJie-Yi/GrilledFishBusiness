@@ -18,7 +18,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { keptText } from '@/ui/kit/saveStore'
 import { SUPPLIES } from '@/shops/grill/bar'
 import { KINDLED } from './kindled'
-import { handsLeft, handsNow } from './hearthHands'
+import { handsLeft, handsNow, handsToday } from './hearthHands'
 
 /** his going over it this afternoon: what's to be done and in what order, the bed as he found it, how far he's got (s), how far the salt's been worked, how many bags he's tipped in */
 export type HearthRun = { plan: HearthPlan; from: Bed; t: number; sent: number; bags: number }
@@ -113,7 +113,7 @@ export const PAIL_FULL = { stubs: 1, lumps: 2 } as const
 /** whether he's to be at it now, `free` to leave his place (not while the player's cooking on it themselves: only looking on at it, they're there to see him) */
 export function hearthCalls(free: boolean): 'no' | 'wait' | 'go' {
   const c = getClock(), h = kept()
-  return hearthDue({ minute: c.minute, done: h.done === c.day, open: SHOP.open, free, cooking: handsNow() || playersFire({ laid: KINDLED.laid, left: handsLeft(), crew: HEARTH.crew }) })
+  return hearthDue({ minute: c.minute, done: h.done === c.day, open: SHOP.open, free, cooking: handsNow() || playersFire({ laid: KINDLED.laid, left: handsLeft(), crew: HEARTH.crew, today: handsToday() }) })
 }
 /** (Roasting's lightStep) whether the charcoal may be laid on it: it's been seen to today, or won't be any more */
 export const bedReady = () => HEARTH.run === null && hearthCalls(true) === 'no'

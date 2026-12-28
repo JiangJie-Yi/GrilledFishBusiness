@@ -122,16 +122,19 @@ feature('什麼時候整理爐子（第 2025 項）', () => {
     but('店已經開了，或太晚了，就不整理', () => { expect(hearthDue({ ...s, open: true })).toBe('no'); expect(hearthDue({ ...s, minute: QUICK_LAST + 1 })).toBe('no') })
   })
   scenario('中午自己生過火、走開了：他一樣整理；人還在爐邊，或還沒請員工，就不動那爐火', ({ then, and, but }) => {
-    const fire = { laid: 20, crew: true }
+    const fire = { laid: 20, crew: true, today: true }
     then('手剛離開爐子，火還是玩家的，他等著', () => expect(playersFire({ ...fire, left: 3 })).toBe(true))
     but('走開半分鐘，他就把那爐火收掉、開始整理', () => {
       expect(playersFire({ ...fire, left: LEFT_S })).toBe(false)
       expect(hearthDue({ minute: PREP_FROM + 20, done: false, open: false, free: true, cooking: playersFire({ ...fire, left: LEFT_S }) })).toBe('go')
     })
     and('還沒請員工，晚上沒有人會幫忙重新生火：那爐火他不動', () => expect(playersFire({ ...fire, crew: false, left: 3600 })).toBe(true))
+    but('那是他自己中午烤魚的火（玩家今天沒碰過爐子）：請了人或沒請，他都收', () => {
+      for (const crew of [true, false]) expect(playersFire({ laid: 13, crew, today: false, left: 1e6 })).toBe(false)
+    })
     and('剩下幾根的，不管誰留的，他都收', () => {
-      expect(playersFire({ laid: STICKS_MOST, crew: false, left: 0 })).toBe(false)
-      expect(playersFire({ laid: 0, crew: true, left: 0 })).toBe(false)
+      expect(playersFire({ laid: STICKS_MOST, crew: false, today: true, left: 0 })).toBe(false)
+      expect(playersFire({ laid: 0, crew: true, today: true, left: 0 })).toBe(false)
     })
   })
   scenario('時間被跳過：照該做到的地方接著做', ({ given, then, and }) => {

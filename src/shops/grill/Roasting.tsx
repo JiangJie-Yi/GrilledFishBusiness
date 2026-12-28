@@ -29,7 +29,7 @@ import { CALM_GUEST, CALM_OWNER, PROP_TALK, calmSideLines } from '@/data/calmLin
 import { SkewerStore } from '@/shops/grill/kitchen/SkewerStore'
 import { LedgeLids } from '@/shops/grill/kitchen/LedgeLids'
 import { lidsTouch } from '@/shops/grill/kitchen/lidsStore'
-import { handsNow, handsTick, onHands } from '@/shops/grill/kitchen/hearthHands'
+import { handsNow, handsTick, handsToday, onHands } from '@/shops/grill/kitchen/hearthHands'
 import { OrderRail } from '@/shops/grill/kitchen/orderRail'
 import { Torch } from '@/shops/grill/kitchen/torch'
 import { BossTongs, TONGS_AIM } from '@/shops/grill/staff/bossTongs'
@@ -1321,7 +1321,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (!F.list.length) return
     if (now) { for (const c of F.list) if (!c.gone) { c.gone = true; c.g.visible = false; cleared(c) } F.list = []; restack(); return }
     F.on = true
-    window.dispatchEvent(new CustomEvent('jgs-owner-says', { detail: fireCleared(lang) }))
+    // (the player's: told what's become of it. His own, his fish done on it, he clears without a word)
+    if (handsToday()) window.dispatchEvent(new CustomEvent('jgs-owner-says', { detail: fireCleared(lang) }))
   }
   /** (each frame) one more of them down every FALL_EACH_S, the fire with them */
   const fallStep = (dt: number) => {
