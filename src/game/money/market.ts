@@ -11,7 +11,7 @@ import type { Clock } from '@/game/world/clock'
 
 /** what's caught: dearest some days, cheap others (0.8 to 1.25 of its usual) */
 export const SEA_GOODS: ReadonlySet<string> = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Salmon', 'Hokke', 'Buri',
-  'Gindara', 'Nodoguro', 'ShrimpSkewer', 'Scallop', 'Squid'])
+  'Gindara', 'Nodoguro', 'ShrimpSkewer', 'Scallop', 'Squid', 'IseEbi', 'Kinki'])
 /** meat and what's grown: a few in a hundred either way */
 export const FARM_GOODS: ReadonlySet<string> = new Set(['Yakitori', 'PorkBelly', 'GrilledCorn', 'GrilledShiitake', 'Shishito', 'KingOyster',
   'Asparagus', 'Okra', 'Potato', 'SweetPotato', 'Onion', 'Negi', 'Carrot', 'Gobo', 'Daikon', 'Tomato', 'Cucumber', 'Eggplant', 'Piman', 'Paprika'])

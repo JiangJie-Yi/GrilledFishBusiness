@@ -214,6 +214,7 @@ import { boxGoes, type TakeoutOrder } from '@/game/guests/takeout'
 import { lateFate, lateWord } from '@/game/guests/lastOrders'
 import { takesAway } from '@/game/world/hours'
 import { atMeal } from '@/game/guests/stay'
+import { sayingNow } from '@/ui/kit/speechStore'
 import { soldTo } from '@/game/guests/drinkPick'
 import { ASK_LEAN, ASK_S, CLOSE_PACE, STUCK_MIN, MOP_END_S, MOP_WALK, SWEEP_END_S, SWEEP_WALK, askBow, askNext, barLeft, clearsOnTheWay, comesUp, cookHelps, foodToCome, loopTurns, mayWindUp, mopFor, mopsAfter, newBarNows, newPlaceNow, newStuck, nextPlace,
   nextRound, oneWay, furtherOn, cookTakes, readyFor as placeReady, sipsBeforeHome, stretchesFirst, stuckStep, tally, toMop, toServe, windsUp, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
@@ -9037,11 +9038,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 1966: the first of their food come, their phone put away for it: before their hands go together, and before a bite)
     for (const s of shown) if (s.phase === 'sit' && !s.fed && (FED.has(s.id) || !onlySoup(s.id))) { s.fed = true; stowPhone(s) }
     // (item 1526: their food first come, sat: some put their hands together for it, a beat after its hop, once their hands are free (no drink
-    // at their mouth, no phone or book going away; still full after GASSHO_WAIT, none), and say so (開動了) as their hands meet)
+    // at their mouth, no phone or book going away; still full after GASSHO_WAIT, none), and say so (開動了) as their hands meet; (item 2024) not over what they're saying of the lobster just come)
     const nowG = clock.current * 1000
     for (const s of shown) {
       if (s.gassho !== undefined) {
-        if (s.gassho >= 0 && !s.gasshoSaid && nowG >= s.gassho + GASSHO_SAY) { s.gasshoSaid = true; onSay?.('guest', sayNow(ITADAKI[lang]), s.id) }
+        if (s.gassho >= 0 && !s.gasshoSaid && nowG >= s.gassho + GASSHO_SAY) { s.gasshoSaid = true; if (!sayingNow(s.id)?.rare) onSay?.('guest', sayNow(ITADAKI[lang]), s.id) }
         continue
       }
       if (s.phase !== 'sit' || !FED.has(s.id)) continue

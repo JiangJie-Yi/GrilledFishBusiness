@@ -79,6 +79,17 @@ const onPlate = (id: string) => !OFF_PLATE.has(id) && !!SERVED_SHAPES[id]
 /** laid out off its stick in pieces, in what room it's given; or one piece, with an outline of its own */
 const inPieces = (id: string) => (SERVED_SHAPES[id]?.chunks ?? 1) > 1
 
+/** (item 2024) what fills the wide platter by itself: a thing in one piece over seven tenths as wide as it (the lobster's two halves, the kinki, two ayu on their skewers) */
+export const fillsPlatter = (id: string) => onPlate(id) && !inPieces(id) && SERVED_SHAPES[id].size[1] / 1000 > 0.7 * PLATE_DIMS.wide.w
+/**
+ * Whether one who's ordered `had` can have `more` as well on the one plate: with one of those on it there's no room for another thing off the fire, nor for one of those beside another thing (they lay
+ * half over each other); what comes in a bowl or a dish of its own (the rice, the soup, what the kitchen makes) they always can
+ */
+export const platterHolds = (had: readonly string[], more: readonly string[]) => !(had.some(fillsPlatter) && more.some(onPlate)) && !(more.some(fillsPlatter) && had.some(onPlate))
+
+/** ... nor is one of them taken away: there's no box it goes in whole */
+export const takenAway = (ids: readonly string[]) => !ids.some(fillsPlatter)
+
 /** the longest and the widest a thing in one piece is on a plate of a kind */
 export const fitsOn = (kind: PlateKind) => PLATE_DIMS[kind].l - 2 * PLATE_EDGE
 export const widthOn = (kind: PlateKind) => PLATE_DIMS[kind].w - 2 * PLATE_EDGE
