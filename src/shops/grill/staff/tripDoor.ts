@@ -13,7 +13,7 @@ export type TripDoor = { at: DoorWalk | null; pin: Pin }
 /** before their step (commuteWalk's tripStep): where they are at it, and so how far on they may go */
 export function tripDoor(o: THREE.Object3D, tr: Trip, dt: number): DoorWalk | null {
   const h = (tr.hand ??= { at: null, pin: newPin() })
-  tr.most = undefined; tr.atDoor = false
+  tr.most = undefined; tr.atDoor = tr.lined = false
   if (!o.parent || !o.visible || tr.done || tr.t <= tr.wait) { leaveDoor(h.at); return (h.at = null) }
   // (their nod back to the room first, by the front door where they stop before it: their hand out to it only after)
   const nods = tr.dir === 'out' && tr.stair === undefined && tr.nod < NOD_S
@@ -21,6 +21,7 @@ export function tripDoor(o: THREE.Object3D, tr: Trip, dt: number): DoorWalk | nu
   if (!h.at) return null
   tr.most = tr.d + h.at.hold / h.at.per
   tr.atDoor = !doneAtDoor(h.at)
+  tr.lined = tr.dir === 'in' && h.at.pass.step === 'come' && h.at.sees.ahead > 0
   return h.at
 }
 /** after it: stood where they're to be for it (`p`, where their step has them, moved there), and which way they face (`was`: a frame's turn on from it) */
