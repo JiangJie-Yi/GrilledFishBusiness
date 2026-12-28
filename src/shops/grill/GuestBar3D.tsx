@@ -7156,8 +7156,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     SAKE.want = []
     SAKE.ready.clear()
     sakeJob.current = null
-    // (item 1006: and nothing left cooking at a station from the night before; item 1829: nor a dish of it still his)
-    endKitchen(kitchenJob, false)
+    // (item 1006: and nothing left cooking at a station from the night before; item 1829: nor a dish of it still his. Item 2028: but for one being tried out as the doors open: finished with, and
+    // what's in the pan to the sink, as with any nobody's waiting on (dishWanted); not gone out of the pan before him)
+    if (!kitchenJob.current?.trial) endKitchen(kitchenJob, false)
     calmShut()
   }, [open])
   /** each shown guest's name tag, faded with them as they go out of the door */
