@@ -12,9 +12,8 @@ import type { Dish } from '@/data/menu'
 import { SeasoningArt } from '@/ui/art/SeasoningArt'
 import { SEASONINGS, SEASON_COST, type Seasoning } from '@/data/recipes'
 import { STORAGES, stockLabelOf, stockNameOf, storageName, storageOf, type Storage } from '@/data/storage'
-import { CUTS, DEAR_PAR, PAR, STOCK_CAP, dearGood, inPacks, keepsDry, packOf, roomFor } from '@/game/money/economy'
-import { goOf, RICE_KEPT } from '@/game/kitchen/riceBin'
-import { riceInBin, sacksSewn } from '@/shops/grill/kitchen/riceStore'
+import { CUTS, DEAR_PAR, PAR, STOCK_CAP, dearGood, keepsDry, roomFor } from '@/game/money/economy'
+import { RICE_STOCK } from '@/game/kitchen/riceKinds'
 import { freshGrade, keepsFor } from '@/game/stock/freshness'
 import { lotGrades, type Lot } from '@/game/stock/lots'
 import { BATTER, EGG, FRYOIL, GARNISH_GOODS, GARNISH_PAR, NORI, SEASON_PAR, SHISO, seasonId, supplyName } from '@/game/stock/supplies'
@@ -29,6 +28,7 @@ import { WARE_ALL, type WareKind } from '@/game/service/ware'
 import { DrinkStockBody } from './DrinkStockPanel'
 import { OnOrderLine, OnTheWay } from './OnTheWay'
 import { useOrders } from './onOrder'
+import { RiceShelf } from './RiceShelf'
 import { SupplyTable } from './SupplyTable'
 import { supplyNow, supplyState } from './supplyNow'
 import { frostSound, usePanelSound } from '@/ui/kit/uiSound'
@@ -245,7 +245,8 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
   const orders = useOrders(), way = useMemo(() => coming(orders), [orders])
   const [nudge, setNudge] = useState<{ id: string; k: number } | null>(null)
   const st = STORAGES.find((s) => s.id === zone)!
-  const goods = p.foods.filter((x) => storageOf(x.id) === zone)
+  // (item 2021: not the rice, seven of them on a shelf of their own: ./RiceShelf)
+  const goods = p.foods.filter((x) => storageOf(x.id) === zone && x.id !== RICE_STOCK)
   const seasonings = SEASONINGS.filter((k) => storageOf(seasonId(k)) === zone)
   const count = p.foods.reduce((n, x) => n + (p.quantities[x.id] ?? 0), 0)
   /** why its 補 does nothing: enough there, or (item 1977) what's wanting ordered already */
@@ -261,15 +262,11 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
     const cost = p.unitCost(x.id)
     const have = stock[x.id] ?? 0
     const out = have <= 0
-    // (what's bought by the pack (the rice: a bag cooks a pot of ten portions) is ordered in whole bags, and doesn't go off)
-    const pack = packOf(x.id)
-    // (item 1952: the rice's own: two sacks' worth, the bin's with it)
-    const rice = x.id === 'Onigiri'
     // (item 2024: a dear one (the lobster, the kinki): one's kept, bought one at a time, what it costs on the button itself)
     const dear = dearGood(x.id), days = dear ? Math.round((keepsFor(x.id) / 24) * 10) / 10 : 0
-    const par = rice ? RICE_KEPT : dear ? DEAR_PAR : Math.max(PAR, pack)
+    const par = dear ? DEAR_PAR : PAR
     const due = way[x.id] ?? 0
-    const need = inPacks(x.id, par - have - due)
+    const need = Math.max(0, par - have - due)
     // (no buying past the room there is (STOCK_CAP): a button's off once it's full; what's asked for past it isn't bought)
     const room = roomFor(x.id, have + due)
     const full = room <= 0
@@ -281,10 +278,10 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
     const { trend, by } = dayTrend(cost, usual)
     const pct = Math.round(Math.abs(by) * 100)
     const priceTip = trend === 'same'
-      ? tl(lang, `平常 ${money(usual * pack)}，今天跟平常差不多`, `通常 ${money(usual * pack)}、今日はいつも通り`, `Usually ${money(usual * pack)}; about the same today`)
+      ? tl(lang, `平常 ${money(usual)}，今天跟平常差不多`, `通常 ${money(usual)}、今日はいつも通り`, `Usually ${money(usual)}; about the same today`)
       : trend === 'up'
-        ? tl(lang, `平常 ${money(usual * pack)}，今天比平常貴 ${pct}%`, `通常 ${money(usual * pack)}、今日は ${pct}% 高い`, `Usually ${money(usual * pack)}; ${pct}% dearer today`)
-        : tl(lang, `平常 ${money(usual * pack)}，今天比平常便宜 ${pct}%`, `通常 ${money(usual * pack)}、今日は ${pct}% 安い`, `Usually ${money(usual * pack)}; ${pct}% cheaper today`)
+        ? tl(lang, `平常 ${money(usual)}，今天比平常貴 ${pct}%`, `通常 ${money(usual)}、今日は ${pct}% 高い`, `Usually ${money(usual)}; ${pct}% dearer today`)
+        : tl(lang, `平常 ${money(usual)}，今天比平常便宜 ${pct}%`, `通常 ${money(usual)}、今日は ${pct}% 安い`, `Usually ${money(usual)}; ${pct}% cheaper today`)
     const f = Math.round(p.fresh[x.id] ?? 100)
     const grade = freshGrade(f)
     return (
@@ -296,11 +293,10 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
         onContextMenu={(e) => { e.preventDefault(); if (research) p.onRemove(x.id) }}
         onKeyDown={(e) => { if (research && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); p.onAdd(x.id) } }}>
         <span className="chiller-bin-head">
-          <FoodArt id={pack > 1 ? 'RiceBag' : x.id} store={storageOf(x.id)} band />
+          <FoodArt id={x.id} store={storageOf(x.id)} band />
           <FitLine className="chiller-bin-name">{kept?.name ?? name}<Waters id={x.id} lang={lang} /></FitLine>
           {n > 0 && <span key={n} className="chiller-taken" aria-hidden="true">{tl(lang, '試', '試', 'Try')}×{n}</span>}
           {kept?.has && <FitLine className="chiller-bin-has" min={8}>{kept.has}</FitLine>}
-          {rice && <FitLine className="chiller-bin-has" min={8}>{tl(lang, `桶裡 ${goOf(riceInBin())} 合・沒開的 ${sacksSewn()} 袋`, `米びつ ${goOf(riceInBin())}合・未開封 ${sacksSewn()}袋`, `${goOf(riceInBin())} cups in the bin · ${sacksSewn()} unopened`)}</FitLine>}
           {cutLeft > 0 && <FitLine className="chiller-bin-has" min={8}>{tl(lang, `已切 ${cutLeft} 片（天婦羅用）`, `切り置き ${cutLeft}枚（天ぷら用）`, `${cutLeft} sliced (for tempura)`)}</FitLine>}
         </span>
         {/* (its English under it, for the Chinese and Japanese: in English it'd only say the name again, so its line's left blank, the card
@@ -310,9 +306,9 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
             against the room of 100 all but empty whatever's in: now one line, the count big with what it means beside it (out, low, enough,
             full), the bar against the usual stock (PAR) it's filled up to, and that usual stock said under it with the cost) */}
         <StockMeter lang={lang} have={have} due={due} par={par} state={out ? 'out' : roomFor(x.id, have) <= 0 ? 'full' : have < par ? 'low' : 'ok'}
-          unit={pack > 1 ? tl(lang, '份', '人前', '') : tl(lang, '份', '個', '')}
-          cost={<small className="chiller-day-price" title={pack > 1 ? `${tl(lang, `一袋 ${pack} 份`, `1袋 ${pack}人前`, `${pack} a bag`)}，${priceTip}` : priceTip}>
-            <FitLine min={8}>{tl(lang, '今日', '本日', 'Today')} <em>{money(cost * pack)}</em>{trend !== 'same' && <i className={`chiller-trend is-${trend}`}>{trend === 'up' ? tl(lang, '漲', '高', 'up') : tl(lang, '跌', '安', 'down')}</i>}</FitLine>
+          unit={tl(lang, '份', '個', '')}
+          cost={<small className="chiller-day-price" title={priceTip}>
+            <FitLine min={8}>{tl(lang, '今日', '本日', 'Today')} <em>{money(cost)}</em>{trend !== 'same' && <i className={`chiller-trend is-${trend}`}>{trend === 'up' ? tl(lang, '漲', '高', 'up') : tl(lang, '跌', '安', 'down')}</i>}</FitLine>
           </small>} />
         <OnOrderLine lang={lang} orders={orders} id={x.id} n={due} />
         {!out && !keepsDry(x.id) && (
@@ -335,10 +331,7 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
         )}
         {!out && !keepsDry(x.id) && <LotStrip lang={lang} lots={p.lots?.[x.id]} />}
         <span className="chiller-buy">
-          {pack > 1 ? <>
-            <span role="button" tabIndex={-1} className={`chiller-btn${can(pack) ? '' : ' is-off'}`} title={tl(lang, `叫 1 袋（${pack} 份）`, `1袋仕入れる（${pack}人前）`, `Order a bag (${pack})`)} onClick={buy(pack)}>{tl(lang, '+1袋', '+1袋', '+1 bag')}</span>
-            <span role="button" tabIndex={-1} className={`chiller-btn${can(2 * pack) ? '' : ' is-off'}`} title={tl(lang, `叫 2 袋（${2 * pack} 份）`, `2袋仕入れる`, `Order 2 bags`)} onClick={buy(2 * pack)}>{tl(lang, '+2袋', '+2袋', '+2')}</span>
-          </> : dear ? (
+          {dear ? (
             <span role="button" tabIndex={-1} className={`chiller-btn chiller-fill chiller-dear${can(1) ? '' : ' is-off'}`} onClick={buy(1)}
               title={tl(lang, `貴的食材一次叫一尾，不跟著一鍵補貨進來。放得住約 ${days} 天，壞了就整尾賠掉`, `高い食材は1尾ずつ。まとめ補充では入りません。日持ちは約${days}日、傷めば丸ごと損`, `Dear goods come one at a time, never with a restock. It keeps about ${days} days; spoiled, the whole of it is lost`)}>
               <FitLine min={8}>{tl(lang, `叫 1 尾 ${money(cost)}`, `1尾 ${money(cost)}`, `Order 1, ${money(cost)}`)}</FitLine></span>
@@ -415,6 +408,8 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
   return (
     <>
       <div className="chiller-scroll">
+        {zone === 'ambient' && <RiceShelf lang={lang} stock={stock} cash={cash} onBuy={p.onBuy}
+          taste={research ? { n: p.quantities[RICE_STOCK] ?? 0, add: () => p.onAdd(RICE_STOCK), back: () => p.onRemove(RICE_STOCK) } : null} />}
         <section className={`chiller-zone is-${zone}`}>
           {/* (the freezer's own temperature as it is now, its thermostat's and its lid's (it warms with the lid up); the fridges' as their
               displays have it) */}

@@ -60,8 +60,8 @@ function Splash({ x, at, soft, coins }: { x: number; at: number; soft?: boolean;
   )
 }
 
-/** the card: `big` down it (two characters), `small` on the seal in the water at its foot; `onDone` as it's all gone under */
-export function BlessingCard({ nth, big, small, onDone }: { nth: number; big: string; small: string; onDone: () => void }) {
+/** the card: `big` down it (two characters), `small` on the seal in the water at its foot, `does` what it brings (item 2027), one after another as the bream dives; `onDone` as it's all gone under */
+export function BlessingCard({ nth, big, small, does, onDone }: { nth: number; big: string; small: string; does: readonly string[]; onDone: () => void }) {
   const show = SHOWS[nth % SHOWS.length]
   return (
     <div className="bless" aria-hidden="true" onAnimationEnd={(e) => { if (e.target === e.currentTarget) onDone() }}>
@@ -89,6 +89,7 @@ export function BlessingCard({ nth, big, small, onDone }: { nth: number; big: st
       })}
       <span className="bless-water"><svg viewBox={`0 0 ${W} 60`}><defs><linearGradient id="bless-deep" x1="0" y1="0" x2="0" y2="1"><stop offset="0.1" stopColor="#74d8ee" /><stop offset="0.9" stopColor="#2b98c0" /></linearGradient></defs><g><path d={wave(14, 13)} /><path className="bless-crest" d={crest(14, 13)} /><path className="bless-swell" d="M8 30 q9 -7 18 0 M58 38 q9 -7 18 0 M112 31 q9 -7 18 0 M166 39 q9 -7 18 0 M214 30 q9 -7 18 0" /></g></svg></span>
       <small>{small}</small>
+      <span className="bless-does">{does.map((d, i) => <i key={d} style={vars({ '--at': `${1.05 + i * 0.13}s` })}>{d}</i>)}</span>
     </div>
   )
 }

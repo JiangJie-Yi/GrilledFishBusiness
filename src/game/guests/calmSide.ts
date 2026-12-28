@@ -14,6 +14,7 @@ import { DISHES } from '@/data/menu'
 import { findItem, partEn, type Entry } from '@/data/recipes'
 import { sectionOf } from '@/data/kitchenDishes'
 import { canServe, entryCost, needOf, portionsLeft, takeNeed, type Stock } from '@/game/money/economy'
+import { RICE_STOCK, tidy, type RiceMix } from '@/game/kitchen/riceKinds'
 import { isSide } from '@/game/kitchen/sideDish'
 
 export type CalmSide = {
@@ -39,12 +40,12 @@ export function sideFit(e: Entry) {
   return sec !== 'soup' && sec !== 'drink'
 }
 
-/** the dish given to calm a grown-up kept waiting, off tonight's `menu` as `stock` stands; null: none of the menu's in stock to give */
-export function calmSideOf(menu: readonly Entry[], stock: Stock): CalmSide | null {
+/** the dish given to calm a grown-up kept waiting, off tonight's `menu` as `stock` stands; null: none of the menu's in stock to give. (Item 2021) `rice`: what's in the pot */
+export function calmSideOf(menu: readonly Entry[], stock: Stock, rice?: RiceMix): CalmSide | null {
   let best: Entry | null = null, bestCost = Infinity, bestLeft = 0, bestSide = false
   for (const e of menu) {
     if (!sideFit(e) || !canServe(e, stock)) continue
-    const cost = entryCost(e), left = portionsLeft(e, stock), side = isSide(e)
+    const cost = entryCost(e, {}, rice), left = portionsLeft(e, stock), side = isSide(e)
     // (item 1673: a small plate before any other dish, whatever it costs)
     if (bestSide && !side) continue
     if ((side && !bestSide) || cost < bestCost || (cost === bestCost && left > bestLeft)) { best = e; bestCost = cost; bestLeft = left; bestSide = side }
@@ -54,7 +55,7 @@ export function calmSideOf(menu: readonly Entry[], stock: Stock): CalmSide | nul
   const after = takeNeed(stock, needOf(e))
   if (!after) return null
   const take: Stock = {}
-  for (const [k, q] of Object.entries(after)) if (q !== (stock[k] ?? 0)) take[k] = q - (stock[k] ?? 0)
+  for (const [k, q] of Object.entries(after)) if (q !== (stock[k] ?? 0)) take[k] = k === RICE_STOCK ? tidy(q - (stock[k] ?? 0)) : q - (stock[k] ?? 0)
   const p = e.parts[0], d = DISHES.find((x) => x.id === e.shop)!
   const en = partEn(findItem(d, p.id)?.en, p.dabs, d.roast ? 'grill' : 'plain', p.id) ?? p.name
   return { entry: e, cost: bestCost, price: e.price, names: { zh: e.name, ja: e.ja, en }, take }

@@ -20,7 +20,7 @@ import { NERVE_PLAIN, nerveOf, STRAIN } from './nerve'
  *
  * For whoever builds on it (the life upstairs, who's drawn to whom): natureOf, fitOf, fitWhy, pairLevel, clashOdds, bondWith; EQ is nerveOf; charm, game/staff/charm
  */
-export type Natured = Pick<Worker, 'zh' | 'years' | 'skill' | 'speed' | 'stamina' | 'look'> & Partial<Pick<Worker, 'skills' | 'note' | 'intro'>>
+export type Natured = Pick<Worker, 'zh' | 'years' | 'skill' | 'speed' | 'stamina' | 'look'> & Partial<Pick<Worker, 'skills' | 'note' | 'intro' | 'role'>>
 
 /** 0..1, by some words (nerve's way, on words of its own; game/staff/charm's too) */
 export const unit = (s: string) => {
@@ -31,9 +31,9 @@ export const unit = (s: string) => {
 }
 /** what's written of them on their card that says something of their nature (data/people's TRAITS and INTRO), and a special skill: so many times as likely */
 const TELLS: readonly (readonly [RegExp, Partial<Record<NatureId, number>>])[] = [
-  [/笑容滿分|招呼客人有一套/, { sunny: 4, gentle: 2, shy: 0.1, sharp: 0.3 }], [/帶人很有一套/, { bold: 2.5, gentle: 2, shy: 0.1 }],
+  [/笑容滿分|招呼客人有一套|見人就笑|嘴巴很甜/, { sunny: 4, gentle: 2, shy: 0.1, sharp: 0.3 }], [/帶人很有一套/, { bold: 2.5, gentle: 2, shy: 0.1 }],
   [/做事細|一絲不苟|帳目清清楚楚|講究/, { cool: 2, gentle: 2, hasty: 0.4 }], [/手腳快|動作麻利|做事很快|跑得快/, { hasty: 2.2, bold: 1.3 }], [/慢工出細活|動作慢/, { hasty: 0.1, dreamy: 1.8, gentle: 1.6 }],
-  [/丟三落四|送錯桌|找錯錢|叫錯貨/, { dreamy: 2, hasty: 1.6, cool: 0.4 }], [/熱鬧/, { sunny: 2.5, bold: 1.8, shy: 0.1, cool: 0.5 }], [/多見識|想試試看/, { sunny: 1.5 }],
+  [/丟三落四|送錯桌|找錯錢|叫錯貨|有點迷糊/, { dreamy: 2, hasty: 1.6, cool: 0.4 }], [/熱鬧/, { sunny: 2.5, bold: 1.8, shy: 0.1, cool: 0.5 }], [/多見識|想試試看/, { sunny: 1.5 }],
   [/書法|養花|日劇|吉他|拍照/, { dreamy: 2.2, gentle: 1.4, bold: 0.6 }], [/爬山|晨跑|衝浪|棒球|相撲/, { bold: 1.9, sunny: 1.5, shy: 0.6 }], [/釣魚|泡湯|清酒瓶/, { cool: 1.6, sharp: 1.4 }], [/桌遊/, { sharp: 1.7, cool: 1.3 }],
 ]
 const SKILL_TELLS: Partial<Record<SkillId, Partial<Record<NatureId, number>>>> = { craftsman: { cool: 2.5, sharp: 1.5 }, whirlwind: { hasty: 2.5, bold: 1.5 }, quick: { hasty: 1.8 },

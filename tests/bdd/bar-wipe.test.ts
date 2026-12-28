@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
   BALL_UP_AT, BALL_UP_S, BAR_APART, BEHIND, BY_BAR, CLEAR_BEAT, CLEAR_LEN, CRUMPLE_AT, CRUMPLE_S, DISH_BACK, DISH_OFF, HAND_UP, PAIR_BY, PAIR_FROM, PAPER_BY, PAPER_FROM, PASS, PUT, ROUND_UP, SIDE_WALK, SQUARE_BACK, STROKE_BOW, STROKE_REACH, STROKES,
-  CLOTH_IN, CLOTH_OUT, CRUMPLE_FLAT, clearAt, clearSkip, clearStart, clothInHand, crumpleAt, dishAway, newCrumple, handLow, holdBehind, newClothAt, pairOut, paperDown, passHand, passNext, passSpeed, passStart, passStroke, putAt, putOver, putUp, roundUp, sidePace, slowIn,
+  CLOTH_IN, CLOTH_OUT, CRUMPLE_FLAT, clearAt, clearSkip, clearStart, clothInHand, crumpleAt, dishAway, newCrumple, handLow, holdBehind, newClothAt, pairOut, paperDown, passHand, passNext, passSpeed, passStart, passStroke, putAt, putFacing, putOver, putUp, roundUp, sidePace, slowIn,
   slowOut, strokeAt, trayFrom, type ClothAt, type WipePass,
 } from '@/game/service/barWipe'
 import type { BarRound } from '@/game/service/barPrep'
@@ -230,6 +230,7 @@ feature('擦吧台：抹布只左右平移，人不會湊進去又退出來', ()
       expect(putOver(0)).toBe(0)
       expect(putOver(0.5)).toBeCloseTo(PUT.over, 9)
     })
+    and('轉身走開時收回身前：不留在背後的吧台上，站著擦的時候不動', () => { expect(putFacing(0)).toBe(1); expect(putFacing(0.8)).toBe(1); expect(putFacing(-1.3)).toBe(1); expect(putFacing(1.7)).toBeLessThan(0.6); expect(putFacing(-2.2)).toBe(0); expect(putFacing(Math.PI)).toBe(0) })
     and('走開時照原路收回：只看離定點多遠，來回一樣', () => { expect(putAt(0.2)).toBe(putAt(0.2)); expect(putAt(PUT.from)).toBe(0); expect(putUp(PUT.upFrom)).toBe(0) })
   })
   scenario('手放在吧台上，不會陷進檯面', ({ then, and }) => {

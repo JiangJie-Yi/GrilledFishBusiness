@@ -14,6 +14,8 @@ export const PAY_STEP = {
   treads: [{ x: -0.61, top: 0.2 }, { x: -0.44, top: 0.055 }],
   foot: -0.086, strip: { x: -0.712, y: 0.007 },
 } as const
+/** the counter over it: its marble's edge on their side, how high its top is (item 2012: what they pull themselves up on and lean over to the tray) */
+export const PAY_COUNTER = { x: -0.961, top: 0.69 } as const
 /** the middle of it along the counter: the change tray a little to their left (the genkan's corner beyond's for who waits there, and the bench's shoes) */
 export const PAY_STEP_Z = (PAY_STEP.z0 + PAY_STEP.z1) / 2
 /** where one paying stands up on it: the whole of the flat of their bottom on the upper tread, their face just short of the counter's marble edge

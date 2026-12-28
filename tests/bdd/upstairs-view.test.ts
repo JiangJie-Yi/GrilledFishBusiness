@@ -6,7 +6,7 @@ import { keepPivot } from '@/scene/interact/orbitGuard'
 import { standAt, standing, yawOf, type Framed } from '@/scene/interact/shopFrame'
 import { FREE_ROOM } from '@/data/views'
 import { FACES, UP_LINE, UP_MIDDLE, UP_PAN, WALL_H, wallsAway, type P3 } from '@/game/staff/dormView'
-import { ROOM, SPOTS, STAIR_TOP, TABLE, seatOf } from '@/game/staff/dormPlaces'
+import { DESK_CUSHION, ROOM, SLEEP, SPOTS, STAIR_TOP, TABLE, seatOf } from '@/game/staff/dormPlaces'
 
 // (item 2016, the owner's 「然後2樓視角要跟一樓一樣可以360度轉。」, the third time after items 426 and 1640)
 const V = ([x, y, z]: P3) => new THREE.Vector3(x, y, z)
@@ -38,9 +38,13 @@ const px = (cam: THREE.PerspectiveCamera, eye: THREE.Vector3, target: THREE.Vect
 const WALLS = [
   { id: 'left', by: 'x', at: FACES.left, a: ROOM.z0, b: ROOM.z1, h: WALL_H }, { id: 'right', by: 'x', at: FACES.right, a: ROOM.z0, b: ROOM.z1, h: WALL_H },
   { id: 'back', by: 'z', at: FACES.back, a: ROOM.x0, b: ROOM.x1, h: WALL_H }, { id: 'front', by: 'z', at: FACES.front, a: ROOM.x0, b: ROOM.x1, h: WALL_H },
+  // (item 2031: the closet's doors, between the left wall and where they sleep)
+  { id: 'closet', by: 'x', at: SLEEP.x0, a: ROOM.z0, b: SLEEP.curtain, h: WALL_H },
 ] as const
-/** what's to be seen from anywhere: those sat round the table, stood at the stair's head, before the television, on the mats at the front */
-const SEEN: THREE.Vector3[] = [...[0, 1, 2, 3].map((k) => seatOf(k as 0 | 1 | 2 | 3)), STAIR_TOP, SPOTS.shelf, SPOTS.mat, TABLE].map((p) => new THREE.Vector3(p.x, 0.5, p.z))
+/** what's to be seen from anywhere: those sat round the table, stood at the stair's head, before the television, on the mats at the front; (item 2031) in the kitchen, at the owner's desk, at the brazier, at
+ * the washing machine; and from its front and its left where they sleep (behind the bathroom from the right) */
+const SEEN: THREE.Vector3[] = [...[0, 1, 2, 3].map((k) => seatOf(k as 0 | 1 | 2 | 3)), STAIR_TOP, SPOTS.shelf, SPOTS.mat, TABLE, SPOTS.kettle, SPOTS.fridge, DESK_CUSHION, SPOTS.brazier, SPOTS.washer, SPOTS.closet]
+  .map((p) => new THREE.Vector3(p.x, 0.5, p.z))
 /** the camera, `off` from the middle, `yaw` round and `up` from the level (degrees) */
 const eyeAt = (off: number, yaw: number, up: number) => MID.clone().add(new THREE.Vector3(Math.sin(yaw * DEG) * Math.cos(up * DEG), Math.sin(up * DEG), Math.cos(yaw * DEG) * Math.cos(up * DEG)).multiplyScalar(off))
 
@@ -60,7 +64,7 @@ feature('二樓的視角跟一樓一樣，360 度轉、拉近拉遠、滑動（�
           }
         }
         // (out past at least one of them, those beyond the room are there: never open to nothing behind it)
-        const far = { left: Math.sin(yaw * DEG) > 0.35, right: Math.sin(yaw * DEG) < -0.35, back: Math.cos(yaw * DEG) > 0.35, front: Math.cos(yaw * DEG) < -0.35 }
+        const far = { left: Math.sin(yaw * DEG) > 0.35, right: Math.sin(yaw * DEG) < -0.35, back: Math.cos(yaw * DEG) > 0.35, front: Math.cos(yaw * DEG) < -0.35, closet: Math.sin(yaw * DEG) > 0.35 && Math.cos(yaw * DEG) > 0 }
         for (const w of WALLS) if (far[w.id] && away[w.id]) bare.push(`${w.id} ${yaw}° ${up}°`)
       }
     })
@@ -68,16 +72,17 @@ feature('二樓的視角跟一樓一樣，360 度轉、拉近拉遠、滑動（�
     and('房間另一邊的牆都在（從後面看出去不是空的）', () => { expect(bare).toEqual([]) })
   })
 
-  scenario('一上樓整個房間就在看得到的正中間，比以前遠不到兩成', ({ given, then, and }) => {
+  // (item 2031: the room over twice as big, its middle 8.2 m off; before 6.31, 7.4 at the most)
+  scenario('一上樓整個房間就在看得到的正中間；房間大了一倍多，只比以前遠三成', ({ given, then, and }) => {
     const { f, eye, target } = framedNow(), cam = lens()
     let xs: number[] = [], ys: number[] = []
     given('1920×911、菜單沒開', () => { const ps = LINE.map((p) => px(cam, eye, target, p)); xs = ps.map((p) => p[0]); ys = ps.map((p) => p[1]) })
-    then('房間、壁櫥、浴室都在畫面裡，左右留的一樣多', () => {
+    then('房間、壁櫥、浴室、陽台都在畫面裡，左右留的一樣多', () => {
       expect(Math.min(...ys)).toBeGreaterThan(0); expect(Math.max(...ys)).toBeLessThan(H)
       expect(Math.min(...xs)).toBeGreaterThan(0); expect(Math.max(...xs)).toBeLessThan(W)
       expect(Math.abs(Math.min(...xs) - (W - Math.max(...xs)))).toBeLessThan(2)
     })
-    and('以前離看的地方 6.31 公尺', () => { expect(f.off).toBeGreaterThan(5); expect(f.off).toBeLessThan(6.31 * 1.2) })
+    and('以前離看的地方 6.31 公尺', () => { expect(f.off).toBeGreaterThan(5); expect(f.off).toBeLessThan(6.31 * 1.32) })
   })
 
   scenario('轉到哪、拉多近，房間的中間一直在畫面正中間，轉回來就是原來的畫面', ({ given, when, then, and }) => {

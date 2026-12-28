@@ -2,7 +2,9 @@
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
 import { type Seasoning, findItem, signature, recipeKey, MENU_MIN, MENU_MAX, partName, SEASON_NAME, houseLeft, withWay } from '@/data/recipes'
 import { money as sumSaid } from '@/data/currency'
-import { takesOf, partCost, menuPrice, goodsOf, roomFor, costOf, averageOrder, eachOrder, topUpOrder, hasFood, takeNeed, stockBudget, dearGood } from '@/game/money/economy'
+import { usedBy, takesOf, bagsRoom, partCost, menuPrice, goodsOf, plus, roomFor, costOf, averageOrder, eachOrder, topUpOrder, hasFood, takeNeed, stockBudget, dearGood } from '@/game/money/economy'
+import { RICE_STOCK, riceGood, riceGoodIn, riceSaid, sackCost } from '@/game/kitchen/riceKinds'
+import { riceNow } from '@/shops/grill/kitchen/riceStore'
 import { dishName, understand, bestDabs, expectedTaste, cookable } from '@/game/kitchen/chefChat'
 import { nameIn, tl } from '@/data/i18n'
 import { ingredientName } from '@/data/storage'
@@ -17,11 +19,12 @@ import { useState, useRef } from 'react'
 import type { Talk } from '@/game/types'
 import { ALL_ITEMS } from '@/app/dishes'
 import { dayPrice, marketDay, pricesOn } from '@/game/money/market'
-import { getClock } from '@/ui/kit/clockStore'
+import { getClock, minutesNow } from '@/ui/kit/clockStore'
+import { hhmm } from '@/game/world/clock'
 import { SEASON_GOODS, GARNISH_GOODS } from '@/game/stock/supplies'
 import { tossSpoiled } from '@/game/stock/lots'
 import type { Restock } from '@/ui/panels/Menu'
-import { ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
+import { foodWhere, ON_ORDER, orderIn, riceBuy, withOrders } from '@/shops/grill/stock/onOrder'
 import { JUG } from '@/game/stock/jugStock'
 import { packsOf } from '@/game/stock/supplyTable'
 import { rackFits } from '@/game/stock/jugRack'
@@ -55,10 +58,10 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     for (const x of plans) {
       if (made.length >= max) break
       // (item 1362: one made of the shop's own food out of what it's made of, a sweet potato sliced as its slices are wanted)
-      const next = takeNeed(left, takesOf(d, x.id))
+      const next = takeNeed(left, usedBy(d, x.id))
       if (!next) continue
       left = next
-      spent += partCost(d, { id: x.id, dabs: x.dabs, name: '', ja: '' })
+      spent += partCost(d, { id: x.id, dabs: x.dabs, name: '', ja: '' }, riceNow())
       // (several cooks take turns, dish by dish, each as able as they are)
       const skill = Array.isArray(skills) ? skills[made.length % skills.length] : skills
       const taste = Math.round(Math.max(5, Math.min(98, x.taste + (skill - 0.7) * 15 + (Math.random() - 0.5) * (1 - skill) * 30)))
@@ -139,7 +142,8 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
         const dabs = signature(x.dabs)
         const part = { id: x.id, dabs, name: partName(item, d.roast?.names[x.id] ?? item.name, x.id, dabs, 'zh', d.roast ? 'grill' : 'plain'),
           ja: partName(item, d.roast?.names[x.id] ?? item.name, x.id, dabs, 'ja', d.roast ? 'grill' : 'plain') }
-        return { key: recipeKey(x.id, dabs), shop: d.id, name: part.name, ja: part.ja, price: menuPrice(d, part), parts: [part] }
+        // (item 2021: what's made with a dearer rice asked a little more for)
+        return { key: recipeKey(x.id, dabs), shop: d.id, name: part.name, ja: part.ja, price: menuPrice(d, part, riceNow()), parts: [part] }
       }).filter((e, i, all) => !cur.some((c) => c.key === e.key) && all.findIndex((o) => o.key === e.key) === i)
       // (listed in the menu's sections' order: 烤物, 炸物, 玉子・蛋料理, 飯物, 湯, 飲料)
       return { ...m, [d.id]: entriesBySection([...cur, ...add]).slice(0, MENU_MAX) }
@@ -209,7 +213,9 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
         const room = MENU_MAX - entriesOf(d.id).length
         if (room <= 0) { reply = T.menuFull(MENU_MAX); break }
         const { up, who } = makeMenu(d, Math.min(intent.n, room))
-        reply = up.length ? T.menuMade(up.map((m) => m.name), who) : T.menuNone()
+        // (item 1999: what's short ordered already, on its way or by the front door: when it's in, not to order it)
+        const min = minutesNow(), at = foodWhere(min), day = (due: number) => (Math.floor(due / 1440) > Math.floor(min / 1440) ? tl(lang, '明天 ', '明日', 'tomorrow at ') : tl(lang, '', '', 'at '))
+        reply = up.length ? T.menuMade(up.map((m) => m.name), who) : at === null ? T.menuNone() : T.menuWaits(typeof at === 'string' ? at : { when: day(at.due) + hhmm(at.due % 1440) })
         break
       }
       case 'advise': {
@@ -229,7 +235,8 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
       case 'stock': {
         const goods = goodsOf(d)
         // (item 1665: the stock named as the stock's cards name it, the ingredient: 鮮蝦 not 蝦串)
-        const low = goods.filter((g) => (stock[g.id] ?? 0) < 3).map((g) => `${ingredientName(g, lang)}${tl(lang, '剩', '残り', ' left')} ${stock[g.id] ?? 0}`)
+        // (item 2021: the rice by its weight)
+        const low = goods.filter((g) => (stock[g.id] ?? 0) < 3).map((g) => `${ingredientName(g, lang)}${tl(lang, '剩', '残り', ' left')} ${g.id === RICE_STOCK ? riceSaid(stock[g.id] ?? 0) : stock[g.id] ?? 0}`)
         reply = goods.every((g) => !(stock[g.id] ?? 0)) ? T.stockEmpty() : T.stock(low.slice(0, 6))
         break
       }
@@ -283,6 +290,15 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   /** buy in n of something (paid from the cash in hand, at the day's market price (item 1737, game/money/market)); what was paid, nought
    * if nothing was bought (the stock panel's float of what it cost, or its button's shake). (Item 1977) Ordered: stock once its van's come and it's carried in */
   const buyIn = (d: DishInfo, id: string, want: number): number => {
+    // (item 2021: `want` bags of one of the rices (rice:<which>); the shop's raw rice asked for by itself is the one it buys as a rule, by the bag)
+    const buys = riceBuy(), rice = riceGoodIn(id) ?? (id === RICE_STOCK ? buys.kind : null)
+    if (rice) {
+      const bags = Math.min(want, bagsRoom(rice, withOrders(stock)[RICE_STOCK] ?? 0, buys.sewn)), cost = sackCost(rice) * bags
+      if (bags <= 0 || cost > budget) return 0
+      book('bought', cost)
+      orderIn({ [riceGood(rice)]: bags }, cost)
+      return cost
+    }
     const it = ALL_ITEMS.get(id) ?? d.bases.find((b) => b.id === id) ?? SEASON_GOODS.find((g) => g.id === id) ?? GARNISH_GOODS.find((g) => g.id === id)
     // (no more than there's room for (economy's STOCK_CAP): the rest isn't bought)
     const n = Math.min(want, roomFor(id, withOrders(stock)[id] ?? 0))
@@ -314,8 +330,8 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   /** the three ways to restock all at once: 補到平均 (whatever's under the average, up to it), 各補 5, 補滿 (everything up to PAR) */
   // (item 1737: at the day's market prices, as the buttons show them (stage's restockCostNow))
   const restockOf = (d: DishInfo, how: Restock) => {
-    const price = pricesOn(marketDay(getClock())), due = withOrders(stock)
-    return how === 'avg' ? averageOrder(d, due, price) : how === 'each' ? eachOrder(d, 5, due, price) : topUpOrder(d, due, undefined, price)
+    const price = pricesOn(marketDay(getClock())), due = withOrders(stock), rice = riceBuy()
+    return how === 'avg' ? averageOrder(d, due, price, rice) : how === 'each' ? eachOrder(d, 5, due, price, rice) : topUpOrder(d, due, undefined, price, rice)
   }
   /** everything out on the board to try put back: refunded (nothing was made) */
   const putAllBack = () => {
@@ -323,12 +339,12 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
       const n = orders[dish.id][x.id] ?? 0
       if (!n) continue
       if (ai) book('revenue', -x.price * n)
-      book('food', -costOf(x) * n)
-      // (item 2024: one made of the shop's own food, what it's made of: there were portions of the dish itself in the stock)
-      const parts = takesOf(dish, x.id)
+      // (item 2021: what it was put out at, and what it took: its rice by the weight. Taken as it's put out (core/kitchen's changeQty): one made of the shop's own food gives that back)
+      book('food', -partCost(dish, { id: x.id, dabs: [], name: '', ja: '' }, riceNow()) * n)
+      const parts = usedBy(dish, x.id)
       setStock((st) => {
         const next = { ...st }
-        for (const [k, q] of Object.entries(parts)) next[k] = (next[k] ?? 0) + q * n
+        for (const [k, q] of Object.entries(parts)) next[k] = plus(k, next[k] ?? 0, q * n)
         return next
       })
     }

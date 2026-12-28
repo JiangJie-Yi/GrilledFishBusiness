@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three'
 import { DOOR_INV, DOOR_OPEN, DOOR_PULL } from '@/shops/grill/guestbar/shopFront'
-import { DOOR_THROUGH, DOOR_ZONE, OWN_GO, ownerDoorBeat } from '@/game/world/slideDoor'
+import { DOOR_HAND_UP, DOOR_THROUGH, DOOR_ZONE, OWN_GO, ownerDoorBeat } from '@/game/world/slideDoor'
 
 export type FrontGate = {
   /** the way it's for (Boss's bd.pts), going out (or in), where along it (its units) he stops before the door, and a step past it */
@@ -89,11 +89,14 @@ export function frontGateLet(g: FrontGate | null | undefined, me: THREE.Object3D
 
 /** his hand's place on the pull (the world's) for the leaf `drawn` open: from his side of it (`outside`: the street's), and from inside, shutting,
  * on the leaf's edge in the doorway (the leaf runs open outside the fixed one, its pull behind it) */
-function pullAt(drawn: number, outside: boolean, shutting: boolean, out: THREE.Vector3) {
-  out.copy(DOOR_PULL.shut).addScaledVector(DOOR_PULL.run, drawn)
-  if (outside) return out.addScaledVector(DOOR_PULL.face, PULL_IN)
-  if (shutting) return out.addScaledVector(DOOR_PULL.run, -PULL_EDGE).addScaledVector(DOOR_PULL.face, -PULL_IN * 0.4)
-  return out.copy(DOOR_PULL.shut).addScaledVector(DOOR_PULL.run, -PULL_EDGE).addScaledVector(DOOR_PULL.face, -PULL_IN)
+function pullAt(drawn: number, outside: boolean, shutting: boolean, me: THREE.Object3D, out: THREE.Vector3) {
+  out.copy(DOOR_PULL.shut)
+  if (outside || shutting) out.addScaledVector(DOOR_PULL.run, drawn)
+  if (!outside) out.addScaledVector(DOOR_PULL.run, -PULL_EDGE)
+  out.addScaledVector(DOOR_PULL.face, outside ? PULL_IN : shutting ? -PULL_IN * 0.4 : -PULL_IN)
+  // (item 2012: no higher than his short arm has it)
+  out.y = Math.min(out.y, me.getWorldPosition(V).y + DOOR_HAND_UP * me.getWorldScale(V).y)
+  return out
 }
 
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -144,7 +147,7 @@ export function frontGateStep(g: FrontGate, me: THREE.Object3D, par: THREE.Objec
       if (DOOR_PULL.wanted && DOOR_PULL.by === me) frontGateLet(g, me)
       else if (b.drawn !== null && g.t < 8) { DOOR_PULL.by = me; DOOR_PULL.shutting = false; DOOR_PULL.drawn = b.drawn; g.mine = true }
       g.hand = g.mine ? b.hand : Math.max(0, g.hand - dt * 4)
-      pullAt(DOOR_PULL.drawn, outside, false, g.at)
+      pullAt(DOOR_PULL.drawn, outside, false, me, g.at)
       // (turned to it as his hand goes out, the pull on his right)
       if (g.step === 'open') { const k = Math.min(1, g.t / TURN_TO_S); NOW.face = g.yaw0 + angle(faceTo(g.at, par, x, z, rs) - g.yaw0) * k * k * (3 - 2 * k) }
     } else g.hand = Math.max(0, g.hand - dt * 4)
@@ -172,7 +175,7 @@ export function frontGateStep(g: FrontGate, me: THREE.Object3D, par: THREE.Objec
       DOOR_PULL.by = me; DOOR_PULL.shutting = b.hand >= 0.999 || b.drawn < 1; DOOR_PULL.drawn = b.drawn; g.mine = true
     } else if (DOOR_PULL.by === me) frontGateLet(g, me)
     g.hand = b.hand
-    pullAt(g.gaveUp ? DOOR_OPEN.k : DOOR_PULL.by === me ? DOOR_PULL.drawn : 0, !outside, true, g.at)
+    pullAt(g.gaveUp ? DOOR_OPEN.k : DOOR_PULL.by === me ? DOOR_PULL.drawn : 0, !outside, true, me, g.at)
     NOW.face = g.yaw0 + angle(faceTo(g.at, par, x, z, rs, SHUT_RIGHT) - g.yaw0) * b.turn
     if (b.go) { g.step = 'done'; frontGateLet(g, me) }
     return NOW

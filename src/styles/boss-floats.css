@@ -191,6 +191,12 @@
   white-space: nowrap; box-shadow: 0 0 0 1.5px #f4fdff, 0 0 0 3px #1d82aa, 0 3px 8px rgb(0 0 0 / 0.4);
   animation: bless-seal 3.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
+/* (item 2027: what it brings, four little plates under the seal, two by two) */
+.bless .bless-does { left: 50%; top: 237px; display: grid; grid-template-columns: auto auto; gap: 7px 8px; width: max-content; transform: translateX(-50%); }
+.bless-does i {
+  padding: 4px 9px; border-radius: 3px; background: #f4fdff; color: #135a78; font: 700 13px/1 var(--brush); text-align: center; white-space: nowrap;
+  box-shadow: 0 0 0 1.5px #1d82aa, 0 3px 8px rgb(0 0 0 / 0.35); animation: bless-plate 0.34s cubic-bezier(0.2, 1.4, 0.4, 1) var(--at) both;
+}
 .bless-water { left: 0; bottom: 0; width: 260px; height: 60px; mask-image: radial-gradient(ellipse 52% 100% at 50% 0, #000 62%, transparent); animation: bless-well 3.5s both; }
 .bless-water.is-back { bottom: 8px; }
 .bless-water svg { display: block; width: 100%; height: 100%; }
@@ -253,6 +259,7 @@
   0%, 16% { opacity: 0; transform: translateX(-50%) scale(0.4); } 25% { opacity: 1; transform: translateX(-50%) scale(1); }
   88% { opacity: 1; transform: translateX(-50%); } 98%, 100% { opacity: 0; transform: translateX(-50%) translateY(10px); }
 }
+@keyframes bless-plate { from { opacity: 0; transform: translateY(-8px) scale(0.7); } }
 @keyframes bless-drift { to { transform: translateX(40px); } }
 @keyframes bless-leap { from { offset-distance: 0%; } to { offset-distance: 100%; } }
 @keyframes bless-tail { from { transform: rotate(-15deg) scaleX(0.94); } to { transform: rotate(15deg) scaleX(0.94); } }
@@ -270,7 +277,7 @@
 /* (less movement asked for: the bream over the card as it's held, no spray, all of it only faded in and out) */
 @media (prefers-reduced-motion: reduce) {
   .bless { animation-duration: 2.6s; }
-  .bless-glow, .bless-water, .bless-water g, .bless-card, .bless-tail { animation: none; }
+  .bless-glow, .bless-water, .bless-water g, .bless-card, .bless-tail, .bless-does i { animation: none; }
   .bless small { animation: none; transform: translateX(-50%); }
   .bless-leap { animation: none; offset-distance: 50%; }
   .bless-splash { display: none !important; }

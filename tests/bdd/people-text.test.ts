@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BACKGROUNDS, INTRO, PAY, TRAITS } from '@/data/people'
+import { BACKGROUNDS, INTRO, PART_ALL, PART_KINDS, PAY, TRAITS } from '@/data/people'
 import { PEOPLE_TEXT, peopleIn } from '@/data/peopleText'
 import { CANDIDATES } from '@/game/staff/hiring'
 
@@ -8,7 +8,7 @@ import { CANDIDATES } from '@/game/staff/hiring'
 const phrases = () => {
   const out = new Set<string>()
   const add = (x: unknown) => { if (typeof x === 'string') out.add(x); else if (Array.isArray(x)) x.forEach(add); else if (x && typeof x === 'object') Object.values(x).forEach(add) }
-  add(BACKGROUNDS); add(TRAITS); add(PAY); add(INTRO)
+  add(BACKGROUNDS); add(TRAITS); add(PAY); add(INTRO); add(PART_KINDS); add(PART_ALL)
   return [...out]
 }
 const han = /[一-鿿]/

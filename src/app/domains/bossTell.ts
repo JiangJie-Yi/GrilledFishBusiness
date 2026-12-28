@@ -7,8 +7,9 @@ import { bondAfter, bondLogged, bondOf, BOND_DELTA } from '@/game/staff/affinity
 import { bondWith, natureBy } from '@/game/staff/nature'
 import { BOSS_TELL, cheerOk, HANG_AT, SCOLD_NOW, scoldGapOk, scoldKind, scoldsAfter, SORE_S, type BossSaw } from '@/game/staff/scold'
 import type { Rota } from '@/game/staff/shifts'
-import { dutyDay, moodFor, OWNER_AT, SHOP, STAFF_GAZE, STAFF_TIRED } from '@/game/world/shopState'
+import { CREW_ROLES, dutyDay, moodFor, OWNER_AT, SHOP, STAFF_GAZE, STAFF_TIRED } from '@/game/world/shopState'
 import { BOSS_CHEER, BOSS_SCOLD, cheerLog, scoldLog, STAFF_CHEERED, STAFF_SCOLDED } from '@/data/scoldLines'
+import { PART_SCOLDED } from '@/data/partLines'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { personName } from '@/data/people'
 import type { ChatCore } from '@/app/core/chat'
@@ -62,7 +63,8 @@ export function useBossTell(chatCore: ChatCore, shopCore: ShopCore, hiredNow: Mu
         // (a look round at him as he says it, then their head goes down (StaffFigure, by SCOLD_NOW))
         STAFF_GAZE.set(e.id, { x: OWNER_AT.x, z: OWNER_AT.z, from: now + 150, until: now + HANG_AT * 1000 })
         later(HANG_AT * 1000, () => {
-          sayStaff.current(e.id, STAFF_SCOLDED[kind], SHOP.day, k)
+          // (item 2029: a part-timer flusters: the first telling-off of a thing, not the nagging)
+          sayStaff.current(e.id, kind === 'scold' && CREW_ROLES.get(e.id) === 'part' ? PART_SCOLDED : STAFF_SCOLDED[kind], SHOP.day, k)
           // (sore after it, a telling-off; worn out and spoken to, sheepish)
           // (item 1969: the longer on their face, the harder they take it; past the crying (moodCues' TOLD_CRY) the face alone)
           moodFor(e.id, kind === 'chide' ? 'shy' : 'mad', SORE_S * 1000, { act: null })

@@ -57,9 +57,10 @@ export function kamaTick(k: Kama, dt: number): { kama: Kama; cooked: boolean } {
 }
 
 /** a rice ball's rice taken from the cooker (none left: still made, from the last of the pot (the order's never held up)); the last of it
- * taken, the cooker's empty, to be washed and put on again */
-export function takeRice(rice: number, kama: Kama): { rice: number; kama: Kama } {
-  const left = Math.max(0, rice - 1)
+ * taken, the cooker's empty, to be washed and put on again. (Item 2021: `n` of it, by what the dish weighs (game/kitchen/riceKinds' riceIn); less left than `least`, there's nothing more
+ * to be had out of it: scraped out) */
+export function takeRice(rice: number, kama: Kama, n = 1, least = 0): { rice: number; kama: Kama } {
+  const over = Math.round(Math.max(0, rice - n) * 100) / 100, left = over < least ? 0 : over
   return { rice: left, kama: left === 0 && kama.state === 'done' ? emptyKama() : kama }
 }
 

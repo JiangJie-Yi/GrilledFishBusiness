@@ -10,7 +10,6 @@ import { stockNameOf } from '@/data/storage'
 import { starsOf } from '@/game/kitchen/taste'
 import { idealSteps, recipeSteps, timingTips } from '@/game/kitchen/research'
 import { byKind, menuKindName, menuKindOf, offMenu, type MenuKind } from '@/game/kitchen/menuMix'
-import { menuPrice } from '@/game/money/economy'
 import { GARNISH, SHISO } from '@/game/stock/supplies'
 import { Glyph, Stars } from '@/ui/art/GameIcons'
 import { DishArt } from '@/ui/art/DishArt'
@@ -42,8 +41,9 @@ type Props = {
   shelf: 'on' | 'off'
   recipes: Recipe[]
   entries: Entry[]
-  /** what a part costs to make (the food and what goes on it) */
+  /** what a part costs to make (the food and what goes on it), and what it's put on the menu at (item 2021: both by the rice that's in the pot) */
   partCost: (p: Part) => number
+  putAt: (p: Part) => number
   onPublish: (e: Entry) => void
   onUnpublish: (key: string) => void
   onReprice: (key: string, price: number) => void
@@ -75,7 +75,7 @@ const PREP: Record<string, [string, string, string]> = {
 }
 const pick = (lang: Lang, x: [string, string, string]) => x[lang === 'ja' ? 1 : lang === 'en' ? 2 : 0]
 
-export function DishList({ dish, lang, shelf, recipes, entries, partCost, onPublish, onUnpublish, onReprice, open: shopOpen }: Props) {
+export function DishList({ dish, lang, shelf, recipes, entries, partCost, putAt, onPublish, onUnpublish, onReprice, open: shopOpen }: Props) {
   // (the row open to how it's made: one at a time)
   const [openKey, setOpenKey] = useState('')
   // (item 1917) the price being typed over, one dish's at a time, the menu's only once it's confirmed; and the dish just put to its new one, its box lit a moment
@@ -198,7 +198,7 @@ export function DishList({ dish, lang, shelf, recipes, entries, partCost, onPubl
   } else {
     for (const r of byKind(offMenu(recipes, entries), (x) => x.part.id)) {
       under(r.part.id, r.key)
-      const at = roast ? menuPrice(dish, r.part) : suggestPrice(r.cost)
+      const at = roast ? putAt(r.part) : suggestPrice(r.cost)
       rows.push(row(r.key, recipeKey(r.part.id, r.part.dabs), nameOf(r.part), dishBlurb(r.part, lang),
         <><b className="rcp-price">{money(at)}</b>
           {!shopOpen && <button type="button" className="rcp-put" disabled={full} title={full ? t(lang, `菜單滿了（${MENU_MAX} 樣）`, `メニューがいっぱい（${MENU_MAX} 品）`, `The menu’s full (${MENU_MAX})`) : undefined}
