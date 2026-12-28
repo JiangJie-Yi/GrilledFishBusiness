@@ -36,6 +36,8 @@ export function parcelWay(b: GiveBeat, to: readonly [number, number], out: [numb
   out[1] = high + (to[1] - high) * b.down
   return out
 }
+/** who thanks them for what they've held out: him, there to take it; else one of the floor's staff (`by`; 'owner', there's nobody else in to: nobody) */
+export const thanksFrom = (here: boolean, by: string): string | null => (here ? 'owner' : by !== 'owner' ? by : null)
 /** how long it's left on the bar for the player to open (s) before it opens by itself; the shop running itself, he opens it soon */
 export const PATIENCE = { player: 25, auto: 4 } as const
 

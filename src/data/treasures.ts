@@ -72,6 +72,12 @@ export const TREASURES: readonly Treasure[] = [
   { id: 'knife', size: [2, 1], grade: 2, from: 'post', day: 8, made: 'metal', name: ['師傅的柳刃', '親方の柳刃', 'The master’s yanagiba'], about: ['磨了三十年，短了一大截。師傅說：換你了', '三十年研いで、ずいぶん短くなった。「次はお前だ」', 'Thirty years on the stone, a hand shorter. “Your turn,” he wrote'], how: ['以前的師傅寄來的', '昔の親方から届く', 'Sent by his old master'] },
   { id: 'bear', size: [2, 2], grade: 2, from: 'post', day: 13, made: 'wood', name: ['木雕熊', '木彫りの熊', 'Carved bear'], about: ['市場的老朋友從北海道扛回來的，叼著一條鮭魚', '市場の旧友が北海道から担いできた、鮭をくわえた熊', 'An old friend at the fish market lugged it back from Hokkaido, salmon and all'], how: ['魚市場的老朋友旅行回來', '市場の旧友が旅から帰る', 'An old friend from the fish market comes back from a trip'] },
 ]
+/** said by one of the floor's staff, him not at his fire to say it himself */
+export const GIFT_THANKS_CREW: { zh: readonly string[]; ja: readonly string[]; en: readonly string[] } = {
+  zh: ['謝謝您！老闆一回來我就跟他說。', '謝謝！老闆看到一定很高興。'],
+  ja: ['ありがとうございます！店主が戻ったら伝えますね。', 'ありがとうございます！店主も喜びます。'],
+  en: ['Thank you! I’ll tell the owner as soon as he’s back.', 'Thank you! The owner will be so pleased.'],
+}
 /** the owner's thanks for one, back over the bar */
 export const GIFT_THANKS: { zh: readonly string[]; ja: readonly string[]; en: readonly string[] } = {
   zh: ['給我的？太客氣了，謝謝！', '哎呀，這怎麼好意思，謝謝你！', '謝謝，我會好好收著。', '有心了！下次來，招待你一杯。'],

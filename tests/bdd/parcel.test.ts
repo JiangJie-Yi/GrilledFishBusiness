@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CLOTH_OFF, draped, fallen, GIVE, GIVE_S, giveBeat, newGive, newOpen, OPEN, openBeat, parcelWay, PATIENCE, type GiveBeat } from '@/game/guests/parcel'
+import { CLOTH_OFF, draped, fallen, GIVE, GIVE_S, giveBeat, newGive, newOpen, OPEN, openBeat, parcelWay, PATIENCE, thanksFrom, type GiveBeat } from '@/game/guests/parcel'
+import { GIFT_THANKS_CREW } from '@/data/treasures'
 
 // (item 1979, the owner's 「有客人、好友贈與的一些小道具物件會放入」)
 const run = () => Array.from({ length: 201 }, (_, i) => ({ k: i / 200, ...giveBeat(i / 200, newGive()) }))
@@ -16,6 +17,14 @@ feature('客人把小禮物交給老闆', () => {
     and('先舉到胸前、欠身說一句話，才往吧台裡遞', () => { for (const b of all) if (b.over > 0) { expect(b.up).toBeCloseTo(1, 2); expect(b.k).toBeGreaterThan(GIVE.says) } })
     and('放穩在吧台上，手才放開', () => { const last = all.filter((b) => b.held).pop()!; expect([last.over, last.down, last.hand]).toEqual([1, 1, 1]) })
     but('手收回來以前不會起身', () => { expect(giveBeat(1, newGive()).hand).toBe(0); expect(GIVE_S).toBeLessThan(4) })
+  })
+  scenario('老闆不在火邊時，不會隔空冒出他的道謝', ({ given, when, then, and, but }) => {
+    let by = ''
+    given('外場的人在店裡', () => { by = 'mei' })
+    when('老闆出去搬炭，客人把禮物放上橫檔', () => { expect(thanksFrom(false, by)).not.toBe('owner') })
+    then('由外場的人道謝，話是替老闆說的', () => { expect(thanksFrom(false, by)).toBe('mei'); for (const l of [GIFT_THANKS_CREW.zh, GIFT_THANKS_CREW.ja, GIFT_THANKS_CREW.en]) for (const s of l) expect(s).not.toMatch(/給我|俺に|For me/) })
+    and('老闆在火邊，就是他自己謝', () => { expect(thanksFrom(true, by)).toBe('owner') })
+    but('店裡沒有別人，就沒人開口', () => { expect(thanksFrom(false, 'owner')).toBeNull() })
   })
   scenario('放在吧台裡側的橫檔上，老闆那邊看得到', ({ given, when, then, and, but }) => {
     let all: { over: number; z: number; y: number }[] = []
