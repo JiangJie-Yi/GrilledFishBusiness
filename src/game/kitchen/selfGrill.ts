@@ -17,9 +17,10 @@ import { sipNight } from '@/game/service/selfDrink'
 export const GRILL_DAYS = 0.6
 /** the game's minutes of the day his first's had from (rolled between these), and none begun after GRILL_LAST: one takes the game's hour or
  * so at its own speed (the game's minute a second: fetched and skewered, over the fire 15 to 34 of them as the fish has it, a little past
- * done, eaten), done before the doors open at 16:30 */
-export const GRILL_FROM: readonly [number, number] = [13 * 60, 14 * 60 + 40]
-export const GRILL_LAST = 15 * 60 + 20
+ * done, eaten). His lunch (item 2025: it was from one to half past three): eaten in time to start on the hearth, from noon, and do the whole of it (./hearthPrep's
+ * PREP_FROM), a second after a bad one too, last night's charcoal and this fish's out of it together */
+export const GRILL_FROM: readonly [number, number] = [10 * 60 + 30, 11 * 60]
+export const GRILL_LAST = 11 * 60 + 40
 /** a second, so long after a first that came out badly; never more than GRILL_MOST */
 export const GRILL_AGAIN = 10
 export const GRILL_MOST = 2

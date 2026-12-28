@@ -86,19 +86,25 @@ export type BedStick = { x: number; y: number; z: number; heat: number; wide?: n
   along?: readonly number[] }
 /** a stick under this heat is still catching (black, a dull red in its cracks): what the torch is played on */
 export const TORCH_COLD = 0.8
+/** (item 2025) of a pile of them, its foot: those lying no higher than this over the lowest */
+export const TORCH_FOOT = STICK_R * 3
 /**
  * Where on the bed the torch's flame is played (`out`: the top of a stick): among the sticks lying on the bed still catching (TORCH_COLD),
  * those within `reach` (flat) of `from` (the user's hands as it's played: as far as its wand and flame go), their middle, each weighed by
  * how far it's still to go (the blacker, the more); then the one of them lying nearest that middle (the flame on a stick, never on the salt
- * between two). Whether there's one.
+ * between two). Whether there's one. (Item 2025: the charcoal's a tower now: of those, the ones at its foot, as a cook lights one, the fire climbing up it from there. In at the top of
+ * it, as high up as his hands had the torch, its flame went by over it: the owner played it on eighteen black sticks again and again, and not one of them caught)
  */
 export function coldSpot(sticks: readonly (BedStick | null | undefined)[], from: { x: number; z: number }, reach: number, out: { x: number; y: number; z: number }) {
   const ok = (s: BedStick | null | undefined): s is BedStick => !!s && !s.gone && !s.dying && s.settled !== false && s.heat < TORCH_COLD
     && Math.hypot(s.x - from.x, s.z - from.z) <= reach
+  let low = Infinity
+  for (let i = 0; i < sticks.length; i++) { const s = sticks[i]; if (ok(s) && s.y < low) low = s.y }
+  low += TORCH_FOOT
   let w = 0, x = 0, z = 0
   for (let i = 0; i < sticks.length; i++) {
     const s = sticks[i]
-    if (!ok(s)) continue
+    if (!ok(s) || s.y > low) continue
     const k = 1 - s.heat / TORCH_COLD
     w += k; x += k * s.x; z += k * s.z
   }
@@ -107,8 +113,9 @@ export function coldSpot(sticks: readonly (BedStick | null | undefined)[], from:
   let best: BedStick | null = null, bd = Infinity
   for (let i = 0; i < sticks.length; i++) {
     const s = sticks[i]
-    if (!ok(s)) continue
-    const d = Math.hypot(s.x - x, s.z - z)
+    if (!ok(s) || s.y > low) continue
+    // (as near it as each other: the one on his side)
+    const d = Math.hypot(s.x - x, s.z - z) + 0.05 * Math.hypot(s.x - from.x, s.z - from.z)
     if (d < bd) { bd = d; best = s }
   }
   if (!best) return false
@@ -120,14 +127,16 @@ export function coldSpot(sticks: readonly (BedStick | null | undefined)[], from:
 export const TORCH_TOOK = 0.55
 /**
  * (item 1943) lighting a cold bed, where the flame's to be next (`out`): it's kept on a stick till that's caught (TORCH_TOOK), then on to the nearest one that hasn't, of those within
- * `reach` of `from`. Whether there's one.
+ * `reach` of `from` (item 2025: round the foot of a tower of them before any higher up). Whether there's one.
  */
 export function nextSpot(sticks: readonly (BedStick | null | undefined)[], at: { x: number; z: number }, from: { x: number; z: number }, reach: number, out: { x: number; y: number; z: number }) {
-  let best: BedStick | null = null, bd = Infinity
+  let best: BedStick | null = null, bd = Infinity, low = Infinity
+  const ok = (s: BedStick | null | undefined): s is BedStick => !!s && !s.gone && !s.dying && s.settled !== false && Math.max(...(s.along ?? [s.heat])) < TORCH_TOOK && Math.hypot(s.x - from.x, s.z - from.z) <= reach
+  for (let i = 0; i < sticks.length; i++) { const s = sticks[i]; if (ok(s) && s.y < low) low = s.y }
   for (let i = 0; i < sticks.length; i++) {
     const s = sticks[i]
-    if (!s || s.gone || s.dying || s.settled === false || Math.max(...(s.along ?? [s.heat])) >= TORCH_TOOK || Math.hypot(s.x - from.x, s.z - from.z) > reach) continue
-    const d = Math.hypot(s.x - at.x, s.z - at.z)
+    if (!ok(s)) continue
+    const d = Math.hypot(s.x - at.x, s.z - at.z) + Math.max(0, s.y - low - TORCH_FOOT) * 9
     if (d < bd) { bd = d; best = s }
   }
   if (!best) return false

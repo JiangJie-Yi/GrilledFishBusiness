@@ -16,21 +16,27 @@ export type Dab<T, K> = { on: T; kinds: K[]; how: DabHow; taste: number; wait: n
 export type Dabs<T, K> = { line: Dab<T, K>[]; now: Dab<T, K> | null; t: number; s: number; beats: readonly number[]; lots: number; pre: number; post: number; row: number }
 export const newDabs = <T, K>(): Dabs<T, K> => ({ line: [], now: null, t: 0, s: 0.9, beats: [], lots: 0, pre: 0, post: 0, row: 0 })
 
-/** (s) how long he's at one: with little on the fire, with all he can do on it (`busy` 0..1, fireActs' busyOf) */
-const DAB_S = [0.9, 0.62] as const
-export const dabS = (busy: number) => DAB_S[0] + (DAB_S[1] - DAB_S[0]) * busy
+/** (s) how long he's at one, by how it's put on: with little on the fire, with all he can do on it (`busy` 0..1, fireActs' busyOf). (Item 2025, the owner's 「老闆的
+ * 烤法與灑鹽、塗醬料方法。感覺變得很優雅」, after a robata's cook: with the time for it the salt's rubbed off slowly from high over it, falling like snow, and the
+ * brush goes its whole length in one stroke, twice. It was 0.9 s of either: three flicks at it, four strokes to and fro. With a lot on he's quicker about it, never so quick
+ * that it's a twitch again) */
+const DAB_S: Record<DabHow, readonly [number, number]> = { pinch: [2.3, 1.3], brush: [1.9, 1.2], spoon: [1.1, 0.8] }
+export const dabS = (busy: number, how: DabHow) => DAB_S[how][0] + (DAB_S[how][1] - DAB_S[how][0]) * busy
 
-/** (item 1965, the owner's 「把每位員工的效益最大化」; as item 2025's cook throws the one handful over a whole row) what's waiting for salt beside the one he takes a pinch for has it with the
- * same: no more of them than `most`, each more taking him `each` longer (s) */
-export const THROW = { most: 4, each: 0.25 } as const
+/** (item 2025, the owner's 「老闆的烤法與灑鹽…感覺變得很優雅」, off the robata's cook in his video: one handful, thrown from high over a whole row of fish) what's waiting for salt as he takes a
+ * handful has it with the one throw: no more of them than `most`, each more taking him `each` longer (s). With a lot on he lets the first of them wait up to `waits` (s) for the ones he's
+ * about to put up: three salted in one long throw took him less time than three pinches, one after another, and it can be seen for what it is */
+export const THROW = { most: 4, each: 0.32, waits: 7 } as const
+export const saltHolds = (s: { pressed: number; here: number; coming: boolean; waited: number }) => s.pressed >= 0.5 && s.here < 2 && s.coming && s.waited < THROW.waits
 
 /** (item 1866; s) a seasoning's round: his hand out to its pot, a dip in it, over to the food with it (then what he does there: dabS), back to its pot. With a lot
  * on the fire each is as much quicker as BRISK has it. One after another wanting the same thing, no more than ROW of them, he does with the one dip, as a cook
  * brushes along a row */
-export const ROUND = { reach: 0.26, dip: 0.24, over: 0.26, back: 0.22 } as const
+/** (item 2025: at his ease he takes his time about it, the brush drained on its pot's mouth too; pressed, half as long) */
+export const ROUND = { reach: 0.4, dip: 0.55, over: 0.46, back: 0.38 } as const
 export type DabLeg = keyof typeof ROUND | 'on'
 export type DabRound = Record<keyof typeof ROUND, number>
-export const BRISK = 0.4, ROW = 3
+export const BRISK = 0.5, ROW = 3
 export function roundOf(busy: number, out: DabRound = { ...ROUND }): DabRound {
   for (const k in ROUND) out[k as keyof typeof ROUND] = ROUND[k as keyof typeof ROUND] * (1 - BRISK * busy)
   return out
@@ -51,7 +57,7 @@ export function legOf<T, K>(d: Dabs<T, K>, r: DabRound) {
   return LEG
 }
 
-/** (item 1965) along a row with the one dip of a brush or a spoon, each but the first so much of the time the first takes: once up and down it, not twice */
+/** (item 1965) along a row with the one dip of a brush or a spoon, each but the first so much of the time the first takes: the brush once along it, not twice */
 export const NEXT_S = 0.7
 
 /** asked for: together with what's still waiting to go on the same one, if anything is */

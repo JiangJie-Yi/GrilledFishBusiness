@@ -84,6 +84,8 @@ export type Piece = {
   turnT: number
   /** (item 1829) which way about its rod (±1, roasting/rod's turnOnRod): as the owner's tongs go round with it */
   turnWay?: number
+  /** (item 2025) how high he has it up out of the salt just now, to look at or to turn (metres) */
+  up?: number
   sideSet: boolean
   wasDone: boolean
   /** (item 1843) done with the owner out: up out of the heat till he takes it off (game/staff/ownerDue) */
@@ -251,7 +253,7 @@ export type RoastingProps = {
   /** the player's best way with each food, from the tasting notes: the chef may cook to it */
   notes?: Record<string, { doneness?: number; dabs?: Record<string, number> }>
   /** something to tell the diner (it isn't cooked yet, it's burnt) */
-  onNotice?: (what: 'notCooked' | 'burnt' | 'waste' | 'fireFull' | 'offTable' | 'heapFull' | 'needSkewer' | 'binBurnt' | 'coldCoal') => void
+  onNotice?: (what: 'notCooked' | 'burnt' | 'waste' | 'fireFull' | 'offTable' | 'heapFull' | 'needSkewer' | 'binBurnt' | 'coldCoal' | 'hearthHis') => void
   /** written every frame: how much smoke is coming off the fire (0..1), from food that's cooked and still on it */
   smoke?: RefObject<number>
   /** likewise for black smoke, from food left on until it burns */

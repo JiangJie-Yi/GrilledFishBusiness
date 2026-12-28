@@ -31,6 +31,21 @@ export function carryFree(phase: CarryPhase, k: number) {
   if (phase === 'place') return 0
   return phase === 'back' ? soft(k / 0.5) : 1
 }
+/**
+ * (Item 2025, the owner's 「整個照影片改」「老闆的烤法…感覺變得很優雅」) with the time for it he draws a skewer up out of the salt by its end, looks at it, turns it and stands it
+ * back where it was; it was spun round in its hole in half a second. How long that takes him (s; `busy` 0..1: pressed, as quick as it was); how high it's up `k`
+ * (0..1) of the way through (metres; `look`: one only looked at), and how far round it's come by then (0..1), most of it up there
+ */
+const TURN_EASY = 2.4
+export const turnS = (busy: number) => FLIP_S.twist * (TURN_EASY + (1 - TURN_EASY) * clamp(busy))
+export const LIFTED = { turn: 0.17, look: 0.1 } as const
+export const liftAt = (k: number, look = false) => (look ? LIFTED.look : LIFTED.turn) * soft(k / 0.3) * (1 - soft((k - 0.7) / 0.3))
+export const roundAt = (k: number) => soft((k - 0.14) / 0.72)
+/** (item 2025, off the same cook's: 「上桌前在塔頂的火上燎一下，皮才脆」) what's off the fire and has a skin's held a moment over the flames out of the tower's top on its way to its plate: how
+ * long (s; 0: straight there), with the fire burning up out of it (`top`, how high the tower's alight, metres) and the time for it. With a lot waiting for his hands, short, and only one in
+ * SEAR_EVERY (`since`: how many have gone straight to their plates since the last): his hands were full four fifths of an ordinary evening, and two in thirty had it */
+export const SEAR_EVERY = 3
+export const searS = (busy: number, top: number, since = 0) => (top < 0.35 ? 0 : busy <= 0.6 ? 1.2 - 0.8 * clamp(busy) : since >= SEAR_EVERY - 1 ? 0.7 : 0)
 export const flipFree = (phase: FlipPhase, k: number) => (phase === 'reach' ? 1 - soft(k / 0.7) : phase === 'twist' ? 0 : phase === 'back' ? soft(k / 0.5) : 1)
 
 /**
@@ -65,6 +80,10 @@ export const flankLead = (lead: number, r: number, dr: number, by: number, turne
 
 /** how busy the fire is (0..1), by what's on it and waiting on the board: two or three an easy evening, eight or more all he can do */
 export const busyOf = (pieces: number) => soft((pieces - 2) / 6)
+/** (item 2025, the owner's 「老闆的烤法與灑鹽、塗醬料方法。感覺變得很優雅」) how full his own two hands are (0..1): by how many are on the fire to be seen to, and by how many things wait
+ * for them this moment (`waits`: raw and ready on the board, done on the fire, still to be seasoned), whichever's the more. Not by how many in the shop are waiting: with a dozen orders
+ * still being skewered and three on the fire he's nothing to hurry over, and all that he does gracefully was never seen but in an empty shop */
+export const handsFull = (over: number, waits: number) => soft(Math.max((over - 5) / 3, (waits - 2) / 3))
 /** (item 1858, the owner's 「營運很容易虧錢超難賺」) so much of the time off each reach and each way over with a lot waiting, `busy` (0..1): as long about them as
  * ever on an easy evening. In a rush he was nine seconds of each skewer at it, one after another, all evening long: four to eight lay on the board waiting for him,
  * two of the fire's eight places in use, and every dish of the shop behind them */
@@ -81,6 +100,12 @@ export function paced(go: Go, busy: number, rate = 1) {
 export const DAB_ACT: Record<'pinch' | 'brush' | 'spoon', CrewMotionId> = { pinch: 'season', brush: 'baste', spoon: 'dust' }
 /** when in each its salt comes off his fingers, its glaze goes on, its powder's tapped off (0..1 of it: the motions' keys are timed to them; by its own, in one
  * that's been changed in the motion editor: moments' dabBeats) */
+/** (item 2025, the owner's 「灑鹽…感覺變得很優雅」, by item 2012's 「手臂短短的是本遊戲的風格取向」: his hand stays by his face, and what's in it goes the rest of the way) salt thrown out of a hand `y` high
+ * for what's `to` high (over the table's top): up to so far over that, no higher than under the hood's mouth, and down on it like snow (a flake's fall, not a stone's); how fast it sets off
+ * upward, how long it's in the air (s) */
+export const SALT_FALL = 3.4, SALT_OVER = 0.6, SALT_TOP = 1.28
+export const saltUp = (y: number, to: number) => Math.sqrt(2 * SALT_FALL * Math.max(0.03, Math.min(SALT_TOP, to + SALT_OVER) - y))
+export const saltFor = (y: number, to: number) => { const up = saltUp(y, to); return (up + Math.sqrt(up * up + 2 * SALT_FALL * Math.max(0, y - to))) / SALT_FALL }
 export const DAB_BEATS: Record<'pinch' | 'brush' | 'spoon', readonly number[]> = { pinch: [0.36, 0.52, 0.68], brush: [0.3, 0.65], spoon: [0.42, 0.62] }
 /** how many of a dab's `beats` have come by `now`, not yet by `was` (0..1) */
 export function beatsIn(beats: readonly number[], was: number, now: number) {

@@ -18,6 +18,7 @@ import { CUTE_IDS, HABITAT } from '@/ui/art/CuteFood'
 import { inSeason, isSpecial, portionsOf, priceWhole, SPECIAL_FISH, SPECIAL_IDS, specialItem, weightSaid } from '@/data/specialFish'
 import { eatenSo, isFull, pagesOf, readBook, rubbed, type RubbingBook } from '@/game/play/fishRubbings'
 import { afterClosing, asKept, boxed, chosen, emptyBox, fishDay, fishMinute, NEEDS, portionsIn, putBack, readBox, takenOut, unsaid, whenOf, whyNot, type ShopThen } from '@/game/stock/specialCatch'
+import { FULL_LAST } from '@/game/kitchen/hearthPrep'
 
 const AFTERNOON: ShopThen = { open: false, minute: 14 * 60, opensAt: 16 * 60 + 30, crew: 3, treated: false }
 /** every table one off the fire's written in (item 2024's dish-everywhere has the menu's own in them; these are never on it, and are in the same ones) */
@@ -92,6 +93,11 @@ feature('特殊的魚：八種、各有季節、帶回來之後怎麼用（第 2
       const late = { ...AFTERNOON, minute: 16 * 60 + 10 }
       expect(late.opensAt - late.minute).toBeLessThan(NEEDS.self)
       expect(whenOf('self', late)).toBe('after'); expect(whenOf('treat', late)).toBe('after'); expect(whenOf('special', late)).toBe('now')
+    })
+    and('（第 2025 項）爐子還沒整理好，現在烤會耽誤的就等收店後；早上來得及的照樣現在烤，當日限定不受影響', () => {
+      expect(whenOf('self', { ...AFTERNOON, minute: 13 * 60, hearthBy: FULL_LAST })).toBe('after'); expect(whenOf('treat', { ...AFTERNOON, minute: 13 * 60, hearthBy: FULL_LAST })).toBe('after')
+      expect(whenOf('self', { ...AFTERNOON, minute: 10 * 60 + 30, hearthBy: FULL_LAST })).toBe('now')
+      expect(whenOf('self', { ...AFTERNOON, hearthBy: 0 })).toBe('after'); expect(whenOf('special', { ...AFTERNOON, hearthBy: 0 })).toBe('now')
     })
     and('員工都還沒到，犒賞就等收店後', () => { expect(whenOf('treat', { ...AFTERNOON, crew: 0 })).toBe('after') })
     and('營業中不能掛牌；一天只犒賞一次', (w) => {

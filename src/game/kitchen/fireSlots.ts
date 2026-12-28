@@ -14,11 +14,12 @@ export const RING_SLOTS = 8
 /** how many raw pieces wait on the board at most (item 115, the owner's, 2026-11-15: "ten at most, 10/10; not queued up one on another":
  * it was four, the rest waiting unseen in the fridge in a queue) */
 export const BOARD_SLOTS = 10
-/** the bearings kept clear round the fire (the camera's line onto it, the plate's old place; and the uchiwa fan stood by the hearth's edge
- * (item 104, the owner's, 2026-11-14: two corn skewers stood right in front of it, at 80° and 116°, as the camera sees it)), and by how much
- * each side */
+/** the bearings kept clear round the fire (the camera's line onto it, the plate's old place; the uchiwa fan stood by the hearth's edge
+ * (item 104, the owner's, 2026-11-14: two corn skewers stood right in front of it, at 80° and 116°, as the camera sees it); and, item 2025, the grill
+ * net in its corner with the embers raked out to it, and beside it, -48, the third cook's way in from his bay with the charcoal: so they all stand on
+ * the guests' side and the left, as in the owner's video), and by how much each side */
 // (item 1090: the fan's bearing 97 now, the ledge it hangs from in on the smaller hearth's face: 85 it was)
-export const AVOID = [54, -40, 97]
+export const AVOID = [54, -48, 97, 3]
 /** the fan's bearing (in AVOID) */
 export const FAN_AZ = 97
 export const AVOID_BY = 26

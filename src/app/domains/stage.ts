@@ -121,7 +121,7 @@ export function useStage(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   // (by the screen's size: a tablet, touch screen or not, keeps the 3D grill)
   const flatGrill = phone && !!dish.roast
   const sceneOffFire = (n: number, now: number) => { offFire.current = n; loose.current = now }
-  const sceneNotice = (what: 'notCooked' | 'burnt' | 'waste' | 'fireFull' | 'offTable' | 'heapFull' | 'needSkewer' | 'binBurnt' | 'coldCoal') => say(what === 'fireFull' ? UI[lang].fireFull(FIRE_CAPACITY) : UI[lang][what])
+  const sceneNotice = (what: 'notCooked' | 'burnt' | 'waste' | 'fireFull' | 'offTable' | 'heapFull' | 'needSkewer' | 'binBurnt' | 'coldCoal' | 'hearthHis') => say(what === 'fireFull' ? UI[lang].fireFull(FIRE_CAPACITY) : UI[lang][what])
   const sceneOrder = (id: string, guest?: number, reuse = false) => {
     const ok = changeQty(id, 1, reuse)
     // (a customer's side (the miso soup or the sake with their dishes) on their bill, at its price, as their dishes are: paid at the till as

@@ -19,11 +19,12 @@ export const fireLow = (load: number) => (load >= BUSY_AT ? BUSY_LOW : FIRE_LOW)
  * (item 1858) the evening's fire lit before the doors open, as a grill shop's is: from LIGHT_AT the owner lays it himself, a stick at a time, up to LIT (over what a busy
  * kitchen keeps it at, so nobody's called to it as the first orders come). Lit only as the doors opened, its first charcoal took the only cook four parts in ten of the
  * first hour, and those sat down by seven waited two of the game's hours for a bite. `minute`: of the day; `crew`: people coming in tonight (a new shop's fire is the
- * player's own to light); `done`: it's been up to LIT today already. How high to lay it now, 0 for nothing to do
+ * player's own to light); `done`: it's been up to LIT today already. How high to lay it now, 0 for nothing to do. (Item 2025) `made`: he's got its bed ready for tonight already: built up on
+ * it there and then, the one job on from the other; lit from LIGHT_AT all the same
  */
 // (item 1943: from twenty past three on, ten of the game's minutes sooner than it was: charcoal has to be set alight now, and what's laid on it after takes a while to catch)
 export const LIGHT_AT = OPEN_AT - 70, LIT = BUSY_LOW + 0.04
-export const lightTo = (s: { minute: number; crew: boolean; fire: number; done: boolean }) => (s.crew && !s.done && s.minute >= LIGHT_AT && s.fire < LIT ? LIT : 0)
+export const lightTo = (s: { minute: number; crew: boolean; fire: number; done: boolean; made?: boolean }) => (s.crew && !s.done && (s.made || s.minute >= LIGHT_AT) && s.fire < LIT ? LIT : 0)
 /**
  * (item 1943, the owner's 「木炭放下去，連噴燈都沒用就燃了?」) charcoal doesn't light itself: what the owner does about the evening's fire next (`to`, lightTo's). He lays KINDLING
  * sticks first, the way they're to lie, black as they are (enough of them on one another that the flame on the middle sets off the rest); then takes the torch to them; and once
@@ -34,10 +35,14 @@ export const KINDLING = 18
 /** ... and this many are enough: he doesn't go for another portion of it (six at the least: coalPile's COAL_PER_ADD) for the few that are short */
 export const KINDLED_BY = KINDLING - 4
 export type LightStep = 'none' | 'lay' | 'torch'
-export const lightStep = (s: { minute: number; crew: boolean; to: number; laid: number; red: number; more: boolean }): LightStep => {
-  if (s.red > 0) return s.to && s.more ? 'lay' : 'none'
-  if (!s.crew || s.minute < LIGHT_AT) return 'none'
-  if (s.laid >= KINDLED_BY || (s.laid > 0 && !(s.to && s.more))) return s.to || s.minute < OPEN_AT ? 'torch' : 'none'
+// (item 2025: `bed` false: the hearth's bed is being made for the day (./hearthPrep), dug up or not combed yet: none goes on it till it is; `made`: he's just done that: it's built up at once,
+// and stands there black till LIGHT_AT. A fire burning on it before that's the player's: none put on it)
+export const lightStep = (s: { minute: number; crew: boolean; to: number; laid: number; red: number; more: boolean; bed?: boolean; made?: boolean }): LightStep => {
+  if (s.bed === false) return 'none'
+  const time = s.minute >= LIGHT_AT
+  if (s.red > 0) return time && s.to && s.more ? 'lay' : 'none'
+  if (!s.crew || !(time || s.made)) return 'none'
+  if (s.laid >= KINDLED_BY || (s.laid > 0 && !(s.to && s.more))) return time && (s.to || s.minute < OPEN_AT) ? 'torch' : 'none'
   return s.to && s.more ? 'lay' : 'none'
 }
 /** ... and how long (s: the game's minutes) one of them takes him, the walk there and back in it; so with the hours before it gone by in one go (on to the next day: the clock

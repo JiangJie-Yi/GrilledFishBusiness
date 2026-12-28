@@ -303,6 +303,7 @@ import { hasPhoneOut, ordersHere, paysSat, sitsAgain, type QrAct } from '@/game/
 import { cardAt } from './roasting/lipPlan'
 import { servedWarm } from '@/game/stock/fridgeTemp'
 import { goodsSaid, ON_ORDER } from '@/shops/grill/stock/onOrder'
+import { atMarket } from '@/shops/grill/stock/marketNow'
 import { inLang, VAN_NAME } from '@/data/deliveryText'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { COUNTER, Register } from './guestbar/register'
@@ -321,6 +322,9 @@ import { asideNow, giveWay, vanAsks } from './guestbar/vanWay'
 import { HeldRiceBall, WashedRice } from './guestbar/heldRice'
 import { beginCoal, coalYaw, endCoal, poseCoal, stepCoal } from './guestbar/coalAct'
 import { CatFishHand, fishAway, fishHands, fishOff, freezerPlace } from './guestbar/fishRun'
+import { hearthActs, hearthLets, hearthPlace } from './guestbar/hearthTrip'
+import { beginHearth, dropHearth, endHearth, HEARTH, hearthCalls, hearthFirst, stepHearth } from './kitchen/hearthStore'
+import { hearthStart } from '@/game/staff/hearthRound'
 import { BarMeal } from './guestbar/BarMeal'
 import { BoxFishHand, boxAway, boxHands, boxHome, boxPlace, rareDue } from './guestbar/boxRun'
 import { SkewerBunch } from './guestbar/skewerBunch'
@@ -698,7 +702,7 @@ const IN_HAND_PHASES: ReadonlySet<string> = new Set(['go', 'set', 'bowlGo', 'bow
 const HUG_AHEAD = 0.45
 /** (item 1829) what the third cook turns to as he comes up to each of his places, its mark's name (the others': facesThere) */
 const PLATER_FACES: Readonly<Record<string, string>> = { toPrep: 'prep-board', toShape: 'prep-board', toGrate: 'prep-grater', toSkTray: 'skewer-tray', toHolder: 'skewer-holder',
-  toSink: 'SinkBasinFloor', toLeave: 'SinkBasinFloor', toSkSink: 'SinkBasinFloor', toKama: 'cooker-top', toSack: 'rice-bin', toPour: 'rice-bin', toHearth: 'FirePit' }
+  toSink: 'SinkBasinFloor', toLeave: 'SinkBasinFloor', toSkSink: 'SinkBasinFloor', toKama: 'cooker-top', toSack: 'rice-bin', toPour: 'rice-bin', toHearth: 'hearth-middle' }
 function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, top = 0.465, people = true, mark = '食堂', counters: given, scale = 1, offset,
   servers: serversNow = [], plater: platerNow = null, stocker = null, helper = null, omiki, onDrink, onSay, open = true }:
   { guests: GuestView[]; at: THREE.Vector3; length?: number; drawCounter?: boolean; lang: Lang
@@ -5655,6 +5659,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (bossWash.current) walking('owner', bossWash.current.path)
     if (bossCoal.current) walking('owner', bossCoal.current.path)
     if (bossFish.current) walking('owner', bossFish.current.path)
+    if (bossHearth.current && bossHearth.current.phase !== 'work') walking('owner', bossHearth.current.path)
     if (bossBox.current) walking('owner', bossBox.current.path)
     const guestWays = seats.map((st, n): PathRoute => ({ kind: 'guest', who: 'guest', from: 'door', to: `seat-${n}`, pts: pathTo(counters, st) }))
     PATH_MAP.routes = [...pathsMap.current.staff, ...live, ...guestWays]
@@ -6025,6 +6030,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const bossCoalFor = useRef(0)
   /** (item 1995) the owner gone to the freezer for the fish he'll grill the cat at the door (guestbar/fishRun): there, at it, and home with it */
   const bossFish = useRef<(BossErrand & { phase: 'go' | 'take' | 'back'; up?: boolean; right?: boolean; has?: boolean; face?: number }) | null>(null)
+  /** (item 2025) the owner getting the hearth ready of an afternoon (guestbar/hearthTrip): there, turned to it and at it, and home; `face` the way he's turned as he starts */
+  const bossHearth = useRef<(BossErrand & { phase: 'go' | 'turn' | 'work' | 'back'; face: number }) | null>(null)
   const bossBox = useRef<(BossErrand & { phase: 'go' | 'take' | 'back'; has?: boolean; face?: number }) | null>(null)
   const bossObj = useRef<THREE.Group | null>(null)
   /** where the owner is just now, in the bar's frame: his own figure's place (at the fire while the shop's shut, along the aisle while it's
@@ -6814,7 +6821,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     ownerRound('wash', !!bossWash.current)
     const b = bossWash.current, o = bossObj.current
-    if (o) o.visible = !!b || !!bossCoal.current || !!bossFish.current || !!bossBox.current
+    if (o) o.visible = !!b || !!bossCoal.current || !!bossFish.current || !!bossHearth.current || !!bossBox.current
     // (item 1889: a server's washing broken off (the night's end, sent home): what's in their hand back in the sink)
     const sw = staffWash.current
     if (sw && (waiters.current[sw.wi]?.hw !== sw.b || waiters.current[sw.wi]?.phase !== 'handwash')) {
@@ -6873,7 +6880,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const now = performance.now(), W = COAL_WANTED
       W.asked = job.ask > 0
       // (able to: as for his other jobs away from it (guestbar/lanternRound's))
-      W.able = !!given && !!o && !taken && !SHOP.leaving && !bossWash.current && OWNER_OUT.by === null && !bossAway() && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600
+      W.able = !!given && !!o && !taken && !SHOP.leaving && !bossWash.current && !bossHearth.current && OWNER_OUT.by === null && !bossAway() && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600
       W.other = theirs
       W.open = open
       W.over = OWNER_GRILL.over
@@ -6887,7 +6894,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1843: his tongs down on their rest first)
       if (bossCoalFor.current < COAL_OFF_S || !ownerReady('coal')) return
       bossCoalFor.current = 0
-      takeFromCrate()
+      takeFromCrate(COAL_PER_ADD.max)
       const from = bossNow(), path = rightTo(errandWay(from, coalBay), coalBay)
       // (the last step into the bay itself: a way ends on the clear floor before it)
       b = bossCoal.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: bossYaw() ?? OWNER_YAW }
@@ -6934,7 +6941,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     let b = bossFish.current
     ownerRound('fish', !!b)
     if (!b) {
-      if (M.step !== 'ask' || !o || !f || !given || SHOP.leaving || bossWash.current || bossCoal.current || OWNER_OUT.by !== null || bossAway() || !ownerReady('fish')) return
+      if (M.step !== 'ask' || !o || !f || !given || SHOP.leaving || bossWash.current || bossCoal.current || bossHearth.current || OWNER_OUT.by !== null || bossAway() || !ownerReady('fish')) return
       const from = bossNow(), at = freezerPlace(scene, f, from)
       // (no freezer in the room to go to: on with it)
       if (!at) { M.step = 'got'; return }
@@ -6959,6 +6966,56 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     bossFish.current = null
     fishAway(o)
     ownerAway('fish', false)
+  }
+  /**
+   * (item 2025, the owner's 「照他的擺法調整……最重要的是前置作業」「老闆的烤法……感覺變得很優雅」) the hearth got ready before the doors open: once it's time (kitchen/hearthStore) and nothing keeps him at his place
+   * he goes round into the bay to it, does it all himself, step by step (game/staff/hearthRound has where he is and what's in his hands at any moment), and comes home. The doors opened on him
+   * half way, the rest of it's done with at once: the bed isn't left dug up
+   */
+  const bossHearthTick = (step: number) => {
+    const o = bossObj.current, f = frame.current
+    let b = bossHearth.current
+    ownerRound('hearth', !!b)
+    if (!b) {
+      // (his way there lost with the page's hot update: what he'd begun, done)
+      if (HEARTH.on) dropHearth()
+      if (!o || !f || !given || !HEARTH.frame) return
+      const now = performance.now()
+      // (nor while he's on his way to the market or home from it: the day skipped on, he was set down at the hearth with himself still to come up the lane)
+      const free = !SHOP.leaving && !bossWash.current && !bossCoal.current && !bossFish.current && !rareDue() && !atMarket() && OWNER_OUT.by === null && !bossAway() && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600
+        && CHEF_CARRY.key === null && CHEF_TURN.key === null && now >= Math.max(OWNER_GRILL.dabUntil, OWNER_GRILL.fanUntil, OWNER_GRILL.pierceUntil) && !HOOD_DUTY.wait && !SELF_GRILL.on
+      if (hearthCalls(free) !== 'go' || !ownerReady('hearth')) return
+      const at = hearthStart(beginHearth().plan), spot = new THREE.Vector3(), face = hearthPlace(f, at.x, at.z, at.yaw, spot)
+      const from = bossNow(), path = rightTo(errandWay(from, spot), spot)
+      b = bossHearth.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: bossYaw() ?? OWNER_YAW, face }
+      ownerAway('hearth', true)
+    }
+    if (!o || !f) return
+    b.t += step
+    const stop = SHOP.leaving || SHOP.open || HOOD_DUTY.wait
+    const home = (it: NonNullable<typeof b>) => { it.phase = 'back'; hearthLets(o); errandHome(it) }
+    let done = false
+    if (b.phase === 'back') done = errandWalk(b, step, true)
+    else if (stop || !HEARTH.run) { dropHearth(); home(b) }
+    else if (b.phase === 'go') { if (errandWalk(b, step, false)) b.phase = 'turn' }
+    else if (b.phase === 'turn') {
+      b.yaw = turnSmooth(b.yaw, b.face, step)
+      if (Math.abs(Math.atan2(Math.sin(b.face - b.yaw), Math.cos(b.face - b.yaw))) < 0.05) b.phase = 'work'
+    } else {
+      const more = stepHearth(step), p = HEARTH.pose
+      b.yaw = hearthPlace(f, p.x, p.z, p.yaw, b.pos)
+      if (!more) { endHearth(); home(b) }
+    }
+    o.visible = !done
+    // (in the bay and at its end, let into it as the third cook is: roasting/hearthGuard)
+    FIGURES.set(o, b.phase !== 'back' && b.phase !== 'go' || b.pos.distanceToSquared(coalBay) < b.pos.distanceToSquared(bossNow()) ? 'sous' : 'owner')
+    errandStand(b, o, step)
+    o.userData.scrub = o.userData.washHands = undefined
+    if (b.phase === 'work') hearthActs(o, step, drawnCentre)
+    if (!done) return
+    bossHearth.current = null
+    FIGURES.set(o, 'owner')
+    ownerAway('hearth', false)
   }
   /** (item 2032) the rare fish a meal's to be made of out of its box of ice (guestbar/boxRun), by day or once the night's last customer's gone; the grill has it from there */
   const bossBoxTick = (step: number) => {
@@ -9873,7 +9930,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
        * its own; the pot stands further in on the counter than the cooker, and that put them in the counter to the chest, the top through
        * them (the owner's 「有個致命的問題動作都會深陷進模型去」) */
       const soupStand = () => frontOf(soupPot(), kamaSpot(), kamaTop())
-      const hearthAt = () => { marks.current.delete('FirePit'); return inBar('FirePit', home()) }
+      const hearthAt = () => { marks.current.delete('hearth-middle'); return inBar('hearth-middle', home()) }
       /** where the water's thrown from: his own bay at the table's far end (Roasting's SOUS_AT), facing in over the hearth's near side */
       const hearthSpot = () => home()
       /** (item 1832) where they stand to the irons and the crate: the bay by them, the third cook's own place, the second standing in for him gone
@@ -13579,7 +13636,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (given && closesUp(wi)) closeBar()
           else if (ragLeft(wi)) clothAway()
           // (item 1837: nor one on their way home already as the shop's left, the floor still to sweep)
-        } else if (w.t >= 0.25 && !offToday(wi) && !w.out && !due && !(ownerServes && (!ownerFree('serve') || bossAway()))) looks: {
+        // (item 2025: the owner seeing to the floor himself, the hearth's got ready first: last night's papers off the bar wait for it, they had him half an hour of it)
+        } else if (w.t >= 0.25 && !offToday(wi) && !w.out && !due && !(ownerServes && (!ownerFree('serve') || bossAway() || hearthFirst()))) looks: {
           w.t = 0
           // (not at their place: the day's first moment, stood where it was before the kitchen's floor was looked at (in the miso pot): over to it)
           // (or by the takeaway stand, waiting there (item 722))
@@ -17426,6 +17484,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 1832: or to put charcoal on his fire himself)
     bossCoalTick(step, dt)
     bossFishTick(step)
+    bossHearthTick(step)
     bossBoxTick(step)
     // (the sake station (item 177): the open bottle posed by the pour, in the pourer's hands; its stream and its level; the tokkuri and the cup
     // where they are: set out and poured into, waiting at the pass, lifted onto the server's tray, carried, set down at the customer's place)

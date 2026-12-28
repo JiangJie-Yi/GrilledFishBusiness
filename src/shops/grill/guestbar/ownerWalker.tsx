@@ -11,7 +11,7 @@ import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 import { carryHand, mopPose } from '@/scene/people/cleanTools'
 import { STEPS_BOB } from '@/game/staff/doorSteps'
 import { gateHands, waddleLeft } from '@/game/staff/gateHands'
-import { BossModel, drawnCentre, eyeFold, layOwnerAct, layOwnerActing } from '@/shops/grill/staff/Boss'
+import { BossModel, drawnCentre, eyeFold, layOwnerAct, layOwnerActing, turnOwnerHead } from '@/shops/grill/staff/Boss'
 import { HELD_DIP, newRoom, type Room } from '@/scene/people/moodPose'
 import { TO_SIGHT } from '@/data/moodActs'
 import { actAt, stillActing, type Acting } from '@/game/staff/acting'
@@ -135,6 +135,8 @@ function headTop(o: THREE.Object3D, body: THREE.Object3D) {
   skin.computeBoundingBox()
   return TOP_BOX.copy(skin.boundingBox!).applyMatrix4(skin.matrixWorld).applyMatrix4(TOP_INV.copy(o.matrixWorld).invert()).max.y
 }
+/** (item 2025) how quick his head comes round to what he looks at (a second) */
+const LOOK_RATE = 9
 export const OwnerWalker = memo(OwnerWalkerImpl)
 function OwnerWalkerImpl() {
   const g = useRef<THREE.Group>(null)
@@ -178,6 +180,8 @@ function OwnerWalkerImpl() {
   /** (item 1680) the way he's getting down, or last got down (kept as he gets up again) */
   const stoopShape = useRef<StoopShape>(STOOP)
   const squat = useRef(0)
+  /** (item 2025) how far his head's turned to what he's at just now */
+  const looking = useRef(0)
   const modelAt = useRef<THREE.Vector3 | null>(null)
   /** (item 1832) the acting over his pose just now, and how far he bends at his waist for the job it's of (0 to 1), not about his feet */
   const actS = useRef<Acting | null>(null)
@@ -546,6 +550,9 @@ function OwnerWalkerImpl() {
         r.spin = r.body === 1 ? TO_SIGHT.stand : 0
         r.r = r.l = full || stooped || onSteps > 0 || sqTo > 0 ? 0 : 1
         layOwnerAct(model)
+        // (item 2025: his head turned to what he's at (`look`, radians to his left), his body stood aside from it)
+        looking.current += (((o.parent?.userData.look as number | undefined) ?? 0) - looking.current) * (1 - Math.exp(-LOOK_RATE * dt))
+        if (Math.abs(looking.current) > 1e-3) turnOwnerHead(model, looking.current)
       }
     }
     // (item 1832: the acting over it all, as on the crew's figures (StaffFigure): made afresh each frame, so it never adds up)

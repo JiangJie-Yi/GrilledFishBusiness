@@ -39,7 +39,8 @@ const URL = import.meta.env.BASE_URL + 'models/orderPrinter.glb'
  * the stand's front at 0.645), between the basket (its rim 2 cm off the stand's corner) and the hearth's frame (from along -0.209, 3.6 cm
  * off), the fan's peg (lay 0.84) clear behind; its front to the cooks (LAY), its foot 1.5 mm over the table's top (y 0) (measured,
  * tests/e2e/_lip1539.mjs outside git) */
-const AT = new THREE.Vector3().addScaledVector(ALONG, -0.545).addScaledVector(LAY, 0.45).setY(0.0015)
+// (item 2025: the hearth's frame comes to along -0.55 now: 0.36 further from it and 0.62 toward the customers, clear of the basket and of the frame by 5 cm each)
+const AT = new THREE.Vector3().addScaledVector(ALONG, -0.905).addScaledVector(LAY, -0.17).setY(0.0015)
 const YAW = Math.atan2(LAY.x, LAY.z)
 /** the stand as made is K times its first size (blender/orderprinter.py): the tickets are worked out in that first size, drawn K times over */
 const K = 1.5

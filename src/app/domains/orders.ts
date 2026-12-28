@@ -7,6 +7,9 @@ import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RI
 import { CARE } from '@/shops/grill/kitchen/counterStore'
 import { RICE_BIN, riceNow } from '@/shops/grill/kitchen/riceStore'
 import { SOUP_DAYS } from '@/shops/grill/kitchen/soupStore'
+import { HEARTH } from '@/shops/grill/kitchen/hearthStore'
+import { HEARTH_KEY } from '@/game/kitchen/hearthKept'
+import { BED_SALT, saltCost } from '@/game/stock/bedSalt'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { personName } from '@/data/people'
 import { METER_KEY, VISITS_KEY, DAYS_KEY, BOSS_FATIGUE_KEY } from '@/app/keys'
@@ -94,6 +97,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       localStorage.removeItem(RICE_KEY)
       // (and what was ordered and still on its way, how fast each good went (item 1977))
       localStorage.removeItem(ORDERS_KEY)
+      // (and the hearth's bed: how worn it is, the day it was last made ready (item 2025))
+      localStorage.removeItem(HEARTH_KEY)
       // (and the owner's rides to the market, the rare fish, his most spirit and his book of fish rubbings (item 2032))
       localStorage.removeItem(MARKET_KEY)
       localStorage.removeItem(SPECIAL_SAVE)
@@ -102,7 +107,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     } catch {
       // storage blocked
     }
-    saveRef.current = { ledger: { revenue: 0, food: 0, fuel: 0, wage: 0, bought: 0, offering: 0, promo: 0, till: 0, tillIn: 0, utility: 0, overtime: 0, night: 0, rent: 0, platform: 0, cardFee: 0, tossed: 0, refunds: 0, gift: 0 }, stock: startingSupplies(), hired: {}, notes: {}, owner: null, opened: {} }
+    saveRef.current = { ledger: { revenue: 0, food: 0, fuel: 0, wage: 0, bought: 0, offering: 0, promo: 0, till: 0, tillIn: 0, utility: 0, overtime: 0, night: 0, rent: 0, platform: 0, cardFee: 0, tossed: 0, refunds: 0, gift: 0, salt: 0, saltNight: 0 }, stock: startingSupplies(), hired: {}, notes: {}, owner: null, opened: {} }
     window.location.replace(window.location.pathname + '?v=' + Date.now())
   }, [saveRef])
   // (the owner taking money out of the register's drawer: it goes into the shop's cash)
@@ -152,7 +157,21 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       talk('stock', tl(lang, `收店把鍋裡剩的 ${n} 碗味噌湯倒掉了（${money(cost)} 記成食材損耗）`, `店じまいで鍋に残った味噌汁${n}杯を捨てた（${money(cost)}を食材の損失に）`,
         `The ${n} bowl${n === 1 ? '' : 's'} of miso soup left in the pot poured away for the night (${money(cost)} as a food loss)`))
     }
-    return () => { CARE.onTake = null; RICE_BIN.onTip = null; SOUP_DAYS.onToss = null }
+    // (item 2025, the owner's 「還有鋪鹽床的用鹽及成本」: a bag of salt cut open and tipped into the hearth's bed as he makes it ready of an afternoon (kitchen/hearthStore): off the stock as it
+    // goes in, its cost on the sheet of the day it's for (it was paid for as it was bought); and once he's done, a line of the day's log says how much went in, or that there was none)
+    HEARTH.onSalt = (n) => {
+      const cost = saltCost(n)
+      shiftStockRef.current({ [BED_SALT]: -n })
+      book('salt', cost)
+      book('saltNight', cost)
+    }
+    HEARTH.onDone = ({ bags, kind }) => {
+      if (kind !== 'full') return
+      const lang = langRef.current, cost = money(saltCost(bags))
+      talk('stock', bags ? tl(lang, `老闆把爐子整理好了，鹽床添了 ${bags} 袋新鹽（${cost}）`, `店主が炉を整えた。塩床に新しい塩を${bags}袋（${cost}）`, `The owner has the hearth ready: ${bags} new sack${bags === 1 ? '' : 's'} of salt in its bed (${cost})`)
+        : tl(lang, '鋪鹽床的鹽用完了，老闆把舊鹽過篩再鋪（庫存的補充用品可以訂）', '塩床用の塩が切れ、古い塩をふるって敷き直した（在庫の消耗品で注文できる）', 'No salt left for the hearth\'s bed: the old was sifted and laid again (order some under the stock\'s supplies)'))
+    }
+    return () => { CARE.onTake = null; RICE_BIN.onTip = null; SOUP_DAYS.onToss = null; HEARTH.onSalt = null; HEARTH.onDone = null }
   }, [langRef, book, stockRef, shiftStockRef, talk])
   useEffect(() => {
     TILL_CASH.onTake = (amount) => {

@@ -6,17 +6,16 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { SOFT_DOT } from '@/scene/effects/softDot'
 import { tick } from '@/scene/kit/speed'
-import { letUp } from '@/game/staff/dabs'
+import { TOWER } from '@/shops/grill/kitchen/coalLayer'
 import type { Piece } from './piece'
+import { SALT_FALL, saltFor, saltUp } from '@/game/staff/fireActs'
 import { alongOf } from './tongsCarry'
 
-/** how many can be in the air; of all that goes on a piece, how many; how big one is; how fast they fall (a flake's way, not a stone's); how long what's let go of at one beat
- * takes to run out between his fingers (s); how wide it runs; how many of them go on past what they're for, down into the fire; how long it's in the air at the least, and so much more
- * for each metre off to the side of it his hand is (s): his arm's a short one (item 2012), the middle of the fire a metre past it, so it's flung up and over, and comes down on it like
- * snow all the same (straight across to it, it was a white streak a third of a second long) */
-const MOST = 260, HANDFUL = 200, SIZE = 0.048, FALL = 3.4, RUNS = 0.34, WIDE = 0.07, PAST = 0.3, AIR = { least: 0.35, each: 0.45 }
-/** (Roasting's lotOn) some of it let go of `from` his fingers over `onto` (the fire's frame), `share` of all of it */
-export const SALT_SNOW: { fling: ((from: THREE.Vector3, onto: Piece, share: number) => void) | null } = { fling: null }
+/** how many can be in the air; of all that goes on a piece, how many; how big one is (how they fly and fall: game/staff/fireActs' saltFor); how long what's let go of at one beat
+ * takes to run out between his fingers (s); how wide it runs; how many of them go on past what they're for, down into the fire */
+const MOST = 360, HANDFUL = 200, SIZE = 0.048, RUNS = 0.34, WIDE = 0.07, PAST = 0.3
+/** (Roasting's lotOn) some of it let go of `from` his fingers over `onto` (the fire's frame; item 2025: null, over the fire itself: down on the charcoal and into it), `share` of all of it */
+export const SALT_SNOW: { fling: ((from: THREE.Vector3, onto: Piece | null, share: number) => void) | null } = { fling: null }
 const TO = new THREE.Vector3(), AWAY = -1e4
 
 export const SaltSnow = memo(function SaltSnow() {
@@ -35,10 +34,11 @@ export const SaltSnow = memo(function SaltSnow() {
       for (let n = Math.round(HANDFUL * share); n > 0; n--) {
         const i = s.next, x = from.x + (Math.random() - 0.5) * WIDE, z = from.z + (Math.random() - 0.5) * WIDE
         s.next = (i + 1) % MOST
-        alongOf(onto, 0.08 + 0.86 * Math.random(), TO)
-        const up = from.y - TO.y, t = Math.max(Math.sqrt((2 * Math.max(0.1, up)) / FALL), AIR.least + AIR.each * Math.hypot(TO.x - x, TO.z - z))
+        if (onto) alongOf(onto, 0.08 + 0.86 * Math.random(), TO)
+        else { const a = 2 * Math.PI * Math.random(), r = 0.36 * Math.sqrt(Math.random()); TO.set(r * Math.cos(a), TOWER.top * (0.3 + 0.7 * Math.random()), r * Math.sin(a)) }
+        const tx = TO.x + (Math.random() - 0.5) * WIDE - x, tz = TO.z + (Math.random() - 0.5) * WIDE - z, t = saltFor(from.y, TO.y)
         s.from.set([x, from.y, z], i * 3)
-        vel.set([(TO.x + (Math.random() - 0.5) * WIDE - x) / t, letUp(up, t, FALL), (TO.z + (Math.random() - 0.5) * WIDE - z) / t], i * 3)
+        vel.set([tx / t, saltUp(from.y, TO.y), tz / t], i * 3)
         if (left[i] <= 0) s.up++
         wait[i] = RUNS * Math.random()
         left[i] = Math.random() < PAST ? 2 * t : t
@@ -55,7 +55,7 @@ export const SaltSnow = memo(function SaltSnow() {
       const j = i * 3
       if (wait[i] > 0) { wait[i] -= dt; if (wait[i] > 0) { pos[j + 1] = AWAY; continue } pos[j] = from[j]; pos[j + 1] = from[j + 1]; pos[j + 2] = from[j + 2] }
       left[i] -= dt
-      vel[j + 1] -= FALL * dt
+      vel[j + 1] -= SALT_FALL * dt
       for (let c = 0; c < 3; c++) pos[j + c] += vel[j + c] * dt
       // (into the table's top, or done: far out of sight)
       if (left[i] <= 0 || pos[j + 1] < 0.004) { left[i] = 0; pos[j + 1] = AWAY; s.up-- }

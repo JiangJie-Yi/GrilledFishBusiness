@@ -4,14 +4,16 @@
 // (OWNER_GRILL). What's in the teeth goes where they are as they're drawn (staff/bossTongs' holdTongs), never ahead of them nor after them; and
 // they're aimed all the way: put at the end of it in the first frame of the setting down, the whole skewer went a metre and more with them.
 import * as THREE from 'three'
-import { CARRY_S, carryAt, carryFree, FLIP_S, flipAt, flipFree, type CarryPhase } from '@/game/staff/fireActs'
+import { CARRY_S, carryAt, carryFree, FLIP_S, flipAt, flipFree, searS, type CarryPhase } from '@/game/staff/fireActs'
 import { carryWay, coast, handOver, lineWay, newSweep, overAll, paceOver, RACK, reachS, reachUp, reachWay, rolled, setSweep, shoulderTo, sideways, sweepK, turnTo, type Standing } from '@/game/staff/tongsWay'
 import { ALONG, COOK_NOTCH, FIRE_SHIFT, LAY, OWNER_GRILL } from '@/shops/grill/bar'
+import { TOWER } from '@/shops/grill/kitchen/coalLayer'
 import { TONGS_AIM, TONGS_TIP } from '@/shops/grill/staff/bossTongs'
 import { CARRY_LEAN, CARRY_STEP, CHEF_CARRY } from './crew'
 import { CHEF_AT, NOTCH_STEP } from './kitchen'
 import type { Piece } from './piece'
-import { hurry } from './rush'
+import { hurry, ownRush } from './rush'
+import { FATTY } from './tuning'
 
 const soft = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
 const UP = new THREE.Vector3(0, 1, 0)
@@ -188,7 +190,7 @@ export const TEETH_HOME = HOME.clone().addScaledVector(LAY, -0.85).addScaledVect
 /** taken up: what he's at from now on. The one place any carrying of his begins */
 export function takeUp(p: Piece, kind: 'toFire' | 'toPlate') {
   const C = CHEF_CARRY
-  C.key = p.key; C.kind = kind; C.phase = 'reach'; C.t = 0
+  C.key = p.key; C.kind = kind; C.phase = 'reach'; C.t = 0; SEARING.on = 'no'
   C.from.copy(p.node.position); C.fromQ.copy(p.node.quaternion)
   NOW.step = 'none'
 }
@@ -279,6 +281,25 @@ export const NOW = {
   t: 0, lean: 0, line: new THREE.Vector3(), turn: false,
 }
 const TONG_EASE = 0.12
+/**
+ * (Item 2025, the owner's 「整個照影片改」) one with a skin to it held over the flames out of the tower's top on its way from the fire to its plate (fireActs' searS): `on`, on its way
+ * there, over them or gone on; how long he holds it there; where its middle's to be, and where it's to be for that. Its `roll` to and fro there (radians), and how
+ * far down toward them and up again (metres); how high over the tower's top, no lower and no higher than so
+ */
+export const SEARING = { on: 'no' as 'no' | 'to' | 'over' | 'done', s: 0, key: null as string | null, since: 0 }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __searing: SEARING })
+/** whether it's one with a skin to it, off the fire on its rod; and (s) how long it'd be held over them, taken off this moment (nought: straight to its plate). (Item 1965) one that's held so goes by
+ * itself, never two in his tongs over the flames; two that go straight there on the one trip count as one of `since` */
+const skinOn = (p: Piece) => !p.tonged && p.container !== 'cat' && FATTY.test(p.id) && !!holdOf(p).u
+export const searsNow = (p: Piece) => (skinOn(p) ? searS(ownRush(), OWNER_GRILL.lit ? TOWER.top : 0, SEARING.since) : 0)
+const SEAR_AT = new THREE.Vector3(), SEAR_TO = new THREE.Vector3(), SEAR = { roll: 0.8, dip: 0.06, over: 0.2, least: 0.66, most: 1.02 }
+function searTo(p: Piece, destQ: THREE.Quaternion) {
+  const n = p.node
+  SEAR_AT.set(0, Math.min(SEAR.most, Math.max(SEAR.least, TOWER.top + SEAR.over)), 0)
+  // (its middle over them, turned as it's to lie on its plate)
+  alongOf(p, 0.5, SEAR_TO).sub(n.position).applyQuaternion(Q1.copy(n.quaternion).invert()).applyQuaternion(destQ)
+  return SEAR_TO.subVectors(SEAR_AT, SEAR_TO)
+}
 /** home from it with nothing in them so much slower than out to it; and (s) by then after he's let go he can be at the next, from wherever they are */
 const TONG_HOME = 1.45, TONG_OFF_S = 0.16
 const OVER = newSweep()
@@ -415,11 +436,41 @@ export function carryInTongs(p: Piece, dest: THREE.Vector3, destQ: THREE.Quatern
     const k = outTo(f, p, h, C.from, C.fromQ, C.t - NOW.began), over = C.t - NOW.began - NOW.s
     beat('reach', k, NOW.round0 * soft(k / 0.8))
     if (onIt(over, TONG_WAIT_S)) {
-      if (TWO.next(p, h)) return 'on'
+      const sears = C.kind === 'toPlate' ? searsNow(p) : 0
+      if (C.kind === 'toPlate' && skinOn(p)) SEARING.since = sears ? 0 : SEARING.since + 1
+      if (sears) TWO.drop(); else if (TWO.next(p, h)) return 'on'
       caughtLog('reach', over, C.from)
-      setOver(p, h, dest, destQ, all, at)
+      SEARING.s = sears
+      SEARING.on = SEARING.s ? 'to' : 'no'; SEARING.key = p.key
+      setOver(p, h, SEARING.s ? searTo(p, destQ) : dest, destQ, all, at)
       C.phase = 'carry'; C.t = over < 0.1 ? over : 0
     }
+    return 'on'
+  }
+  if (C.phase === 'carry' && (SEARING.on === 'to' || SEARING.on === 'over')) {
+    standTo(SEAR_AT, C.stand); C.face.copy(SEAR_AT); C.hold = true
+    lookAt(f, SEAR_AT)
+    if (SEARING.on === 'to') {
+      const t = C.t / NOW.pace, K = t < CARRY_S.carry ? sweepK('carry', t, OVER) : sweepK('place', t - CARRY_S.carry, OVER), eased = 1 - soft(C.t / TONG_EASE)
+      carryWay(K, OVER, M)
+      turnAt(K, true, C.fromQ, destQ, n.quaternion)
+      n.position.copy(TEETH.on ? TEETH.at : M).sub(gripTo(p, h, n.quaternion, G))
+      if (eased > 0 && TEETH.on) n.position.addScaledVector(NOW.off, eased)
+      C.lean = leanTo(C.from) * (1 - soft(K / 0.35)) + leanTo(SEAR_AT) * soft((K - 0.4) / 0.4)
+      beat('carry', 0.5 * K, NOW.round0 * (1 - soft(K / 0.35)) + NOW.round1 * soft((K - 0.55) / 0.3))
+      if (t >= CARRY_S.carry + CARRY_S.place) { SEARING.on = 'over'; C.t = 0 }
+    } else {
+      const k = Math.min(1, C.t / SEARING.s)
+      lineOf(p, h, destQ, LAY, L)
+      n.quaternion.setFromAxisAngle(L, SEAR.roll * Math.sin(2 * Math.PI * k)).multiply(destQ)
+      M.copy(SEAR_TO).add(gripTo(p, h, n.quaternion, G)); M.y -= SEAR.dip * Math.sin(Math.PI * k)
+      n.position.copy(TEETH.on ? TEETH.at : M).sub(G)
+      C.lean = leanTo(SEAR_AT)
+      beat('carry', 0.5, NOW.round1)
+      if (k >= 1) { C.from.copy(n.position); C.fromQ.copy(n.quaternion); setOver(p, h, dest, destQ, all, at); SEARING.on = 'done'; C.t = 0 }
+    }
+    aimAt(f, M, L)
+    inTeeth(p, h)
     return 'on'
   }
   if (C.phase === 'carry' || C.phase === 'place') {
@@ -438,7 +489,8 @@ export function carryInTongs(p: Piece, dest: THREE.Vector3, destQ: THREE.Quatern
     standTo(dest, C.stand); C.face.copy(dest); C.hold = true
     lookAt(f, K < 0.25 ? n.position : dest)
     C.lean = leanTo(C.from) * (1 - soft(K / 0.35)) + leanTo(dest) * soft((K - 0.4) / 0.4)
-    beat(C.phase, k, NOW.round0 * (1 - soft(K / 0.35)) + NOW.round1 * soft((K - 0.55) / 0.3))
+    // (from over the flames: on from where his body was with it there)
+    beat(C.phase, C.phase === 'carry' && SEARING.on === 'done' ? 0.5 + 0.5 * k : k, NOW.round0 * (1 - soft(K / 0.35)) + NOW.round1 * soft((K - 0.55) / 0.3))
     if (C.phase === 'carry') { if (k >= 1) { C.phase = 'place'; C.t -= s } return 'on' }
     // (onto a plate or into a box: coming down to its size there as it's set down)
     if (C.kind === 'toPlate') n.userData.placeK = k

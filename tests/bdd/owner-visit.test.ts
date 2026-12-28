@@ -5,7 +5,7 @@ import { VISIT_S, VISIT_SEEN, VISIT_TIMES, visitAt, visitDue, visitKey, visitLen
 import { OWNER_AT_HOME, enterHome, newHome, stepHome, callAway, type HomeCtx } from '@/game/staff/dormHome'
 import type { HomeAct } from '@/game/staff/dormActs'
 import { homeWords } from '@/game/staff/homeWords'
-import { OPEN_AT } from '@/game/world/hours'
+import { FULL_LAST } from '@/game/kitchen/hearthPrep'
 
 const DAYS = Array.from({ length: 200 }, (_, d) => d + 1)
 feature('老闆有時會上二樓，跟住在那裡的人一起坐坐', () => {
@@ -13,12 +13,12 @@ feature('老闆有時會上二樓，跟住在那裡的人一起坐坐', () => {
     let at: number[] = []
     s.given('兩百天的中午', () => { at = DAYS.map((d) => visitAt(d, 'noon')).filter((x): x is number => x !== null) })
     s.then('大約十天去六天', () => { expect(at.length / DAYS.length).toBeGreaterThan(0.5); expect(at.length / DAYS.length).toBeLessThan(0.75) })
-    s.and('都在十二點十分到一點四十分之間出發，不是每天同一個時間', () => {
-      expect(Math.min(...at)).toBeGreaterThanOrEqual(12 * 60 + 10)
-      expect(Math.max(...at)).toBeLessThanOrEqual(13 * 60 + 40)
-      expect(new Set(at.map((m) => Math.round(m / 5))).size).toBeGreaterThan(10)
+    s.and('都在十一點十分到十一點四十分之間出發，不是每天同一個時間', () => {
+      expect(Math.min(...at)).toBeGreaterThanOrEqual(11 * 60 + 10)
+      expect(Math.max(...at)).toBeLessThanOrEqual(11 * 60 + 40)
+      expect(new Set(at.map((m) => Math.round(m / 2))).size).toBeGreaterThan(10)
     })
-    s.and('下樓時離開店還有一個半小時以上', () => { for (const m of at) { const d = DAYS.find((x) => visitAt(x, 'noon') === m)!; expect(m + visitLen(d, m, visitKey(d, 'noon'))).toBeLessThan(OPEN_AT - 90) } })
+    s.and('（第 2025 項）下樓時還來得及把爐子整套整理好', () => { for (const m of at) { const d = DAYS.find((x) => visitAt(x, 'noon') === m)!; expect(m + visitLen(d, m, visitKey(d, 'noon'))).toBeLessThan(FULL_LAST) } })
   })
   scenario('一段時間只去一次；太晚才有空就不去了', (s) => {
     const day = DAYS.find((d) => visitAt(d, 'noon') !== null && visitAt(d, 'night') !== null)!
@@ -26,24 +26,24 @@ feature('老闆有時會上二樓，跟住在那裡的人一起坐坐', () => {
     s.given('中午跟晚上都想上去的一天', () => expect(noon).toBeLessThan(night))
     s.then('時間到以前不去，到了就去', () => { expect(visitDue(day, noon - 1, '')).toBe(null); expect(visitDue(day, noon + 1, '')).toBe(visitKey(day, 'noon')) })
     s.and('去過了就不再去，晚上那次照樣去', () => { expect(visitDue(day, noon + 5, visitKey(day, 'noon'))).toBe(null); expect(visitDue(day, night + 1, visitKey(day, 'noon'))).toBe(visitKey(day, 'night')) })
-    s.and('忙到兩點多才有空，那次就算了', () => expect(visitDue(day, VISIT_TIMES.noon.until - VISIT_S.least + 1, '')).toBe(null))
+    s.and('忙到快中午才有空，那次就算了', () => expect(visitDue(day, VISIT_TIMES.noon.until - VISIT_S.least + 1, '')).toBe(null))
   })
   scenario('玩家正在看二樓的時候，老闆有空就也上來，不用剛好碰到他自己想去的時間', (s) => {
-    const T = 13 * 60, long = VISIT_SEEN.after + 1
+    const T = 11 * 60 + 20, long = VISIT_SEEN.after + 1
     s.given('玩家切到二樓看著他們', () => expect(visitSeen(3, T, 0, -1e9)).toBe(null))
     s.when('看了幾秒', () => expect(VISIT_SEEN.after).toBeLessThan(10))
     s.then('十天有七天以上他會上來', () => expect(DAYS.filter((d) => visitSeen(d, T, long, -1e9)).length / DAYS.length).toBeGreaterThan(0.7))
     s.and('起床後、備料前，或公休的晚上才會；上班時間、睡覺時間不會', () => {
-      for (const m of [5 * 60, 11 * 60, 14 * 60 + 30, 16 * 60, 17 * 60, 23 * 60]) expect(DAYS.some((d) => visitSeen(d, m, long, -1e9)), String(m)).toBe(false)
-      for (const m of [11 * 60 + 40, 14 * 60, 18 * 60 + 20, 21 * 60]) expect(DAYS.some((d) => visitSeen(d, m, long, -1e9)), String(m)).toBe(true)
+      for (const m of [5 * 60, 11 * 60, 12 * 60, 14 * 60 + 30, 16 * 60, 17 * 60, 23 * 60]) expect(DAYS.some((d) => visitSeen(d, m, long, -1e9)), String(m)).toBe(false)
+      for (const m of [11 * 60 + 10, 11 * 60 + 40, 18 * 60 + 20, 21 * 60]) expect(DAYS.some((d) => visitSeen(d, m, long, -1e9)), String(m)).toBe(true)
     })
     s.and('才剛下樓不會馬上又上來', () => { for (const d of DAYS) expect(visitSeen(d, T, long, d * 1440 + T - 20)).toBe(null) })
     s.but('他自己那次就算去過了，也會在備料前回到樓下', () => {
-      for (const d of DAYS) for (let m = 11 * 60 + 30; m < 15 * 60; m += 7) {
+      for (const d of DAYS) for (let m = 11 * 60 + 5; m < 15 * 60; m += 7) {
         const key = visitSeen(d, m, long, -1e9)
         if (!key) continue
         expect(visitDue(d, Math.max(m, visitAt(d, 'noon') ?? m) + 1, key)).toBe(null)
-        expect(m + visitLen(d, m, key)).toBeLessThanOrEqual(15 * 60)
+        expect(m + visitLen(d, m, key)).toBeLessThan(FULL_LAST)
       }
     })
   })

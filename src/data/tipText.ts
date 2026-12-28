@@ -28,6 +28,10 @@ const CAT_TIPS: Record<string, [ja: string, en: string]> = Object.fromEntries(CA
 
 export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   // ---- names
+  '整理爐子的工具': ['炉の手入れ道具', 'Tools for making the hearth ready'],
+  '老闆正在整理爐子': ['店主が炉を整えているところ', 'The owner is making the hearth ready'],
+  '今天的鹽床整理好了': ['今日の塩床はもう整っている', 'Today\'s salt bed is ready'],
+  '老闆中午十二點用它們整理爐子': ['昼の十二時、店主がこれで炉を整える', 'The owner makes the hearth ready with them at noon'],
   '2F 員工休息室／倉庫': ['2F 休憩室／倉庫', '2F staff room / store'],
   '【下駄箱】': ['【下駄箱】', '[Shoe cupboard]'],
   '【廊燈】神前廊燈': ['【灯籠】神前灯籠', '[Lantern] Shrine lantern'],
@@ -1014,6 +1018,7 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   // (item 1244: who's in the bath upstairs (their tag already in the page's language: SPEAKERS), and their answer to a knock)
   [/^使用中：(.+)在洗澡$/, (m) => `使用中：${m[1]}が入浴中`, (m) => `Occupied: ${m[1]} is in the bath`],
   [/^(.+)在裡面：「有人喔，馬上好。」$/, (m) => `${m[1]}（中から）：「入ってます、すぐ出ます。」`, (m) => `${m[1]}, from inside: "Someone's in. Won't be long."`],
+  [/^鋪鹽床的鹽還有 (\d+) 袋$/, (m) => `塩床用の塩、残り ${m[1]} 袋`, (m) => `${m[1]} sack${m[1] === '1' ? '' : 's'} of salt left for the bed`],
   [/^剩 (\d+)\/(\d+)$/, (m) => `残り ${m[1]}/${m[2]}`, (m) => `${m[1]}/${m[2]} left`],
   // (item 1800: how many of the customers are watching the TV over the way in, and what it does for them: tvSays)
   [/^(\d+) 位客人在看，耐心只掉一半$/, (m) => `${m[1]}人が見ている（我慢の減りが半分）`, (m) => `${m[1]} watching: patience lost half as fast`],

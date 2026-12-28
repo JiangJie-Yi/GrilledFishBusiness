@@ -4,7 +4,8 @@ import { useClock, getClock, setClock } from '@/ui/kit/clockStore'
 import { phoneClear } from '@/ui/kit/phoneStore'
 import { ticketsClear } from '@/ui/kit/ticketStore'
 import { isLate, hoursText } from '@/game/world/hours'
-import { PREP_AT, gameMinutes } from '@/app/timing'
+import { gameMinutes } from '@/app/timing'
+import { nextStop } from '@/game/world/nextStop'
 import { restPerHour, type Role } from '@/data/staff'
 import { dayTurnSound } from '@/ui/kit/uiSound'
 import { BLESS, SHOP, STAFF_SAY, STAFF_TALK, PREP_CREW, ON_DUTY, OWNER_AT, RATING_FLOW, CROWD } from '@/game/world/shopState'
@@ -64,13 +65,15 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
    */
   const dayDone = () => setDaySum(null)
   /**
-   * On to the next business day's getting ready (PREP_AT, half an hour before opening), not the hours sat through (the owner's): the button
+   * On to the next business day's getting ready (game/world/nextStop: one in the afternoon, as the hearth's made ready, item 2025; from there on
+   * to half an hour before opening), not the hours sat through (the owner's): the button
    * under the clock while the shop's shut (item 327); today's if it's still to come, else tomorrow's. The staff rested those hours as they
    * would have, no more than a run of days lets them (game/shifts' floor: the owner keeps that rule); past midnight, the new day's applicants
    */
   const toNextWorkday = () => {
     const c = getClock()
-    const next = c.minute < PREP_AT ? { day: c.day, minute: PREP_AT } : { day: c.day + 1, minute: PREP_AT }
+    const next = nextStop(c)
+    if (!next) return
     const hours = ((next.day - c.day) * 1440 + next.minute - c.minute) / 60
     setClock(next)
     if (next.day !== c.day) newDay.current(next.day)

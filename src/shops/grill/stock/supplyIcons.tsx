@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { ROLL, SOAP, TOWEL } from '@/game/guests/washroom'
 import { RECEIPT } from '@/game/money/receipts'
+import { BED_SALT } from '@/game/stock/bedSalt'
 import { CANDLE, MATCH } from '@/game/stock/candleStock'
 import { BENTO_BOX, BIN_BAG, CEDAR_BOX, FOIL, FRY_PAPER, GAS_CAN, NAPKIN, PLACEMAT, PULP_BOX, SOUP_CUP, SPLIT_STICKS, SPONGE, TAKE_BAG } from '@/game/stock/consumables'
 import { CUPS } from '@/game/stock/cupStock'
@@ -174,6 +175,14 @@ const DRAWN: Readonly<Record<string, ReactNode>> = {
     <path d="M10.1 14.2 H21.9 M10.1 23.4 H21.9" stroke="#f0a03a" strokeWidth="1.2" />
     <path d="M16.2 15.4 Q19.4 18.2 18.2 20.8 Q17.4 22.2 16 22.2 Q14.4 22.2 13.8 20.6 Q13.2 18.6 14.6 17.6 Q14.8 18.8 15.6 19 Q15 17 16.2 15.4 Z" fill="#ffd27a" />
     <path d="M11.8 11.4 V25.6" {...gleam} />
+  </>,
+  // (item 2025: a 25 kg paper sack of salt: its mouth sewn shut, its blue band, 塩)
+  [BED_SALT]: <>
+    <path d="M8 6.6 Q16 4.8 24 6.6 L25.2 26.4 Q25.2 28 23.6 28 H8.4 Q6.8 28 6.8 26.4 Z" fill="#fbfaf5" {...o} />
+    <path d="M21.8 7.2 Q22.8 17 22.2 27.4 H23.6 Q24.6 27.4 24.6 26.4 L23.5 7.2 Z" fill="#dcd9cf" />
+    <path d="M8.4 9 Q16 7.2 23.6 9" fill="none" stroke="#b8442f" strokeWidth="0.9" strokeDasharray="1.6 1" />
+    <path d="M7.2 21.8 H24.8 L25 25.4 H7 Z" fill="#2f6fae" />
+    <text x="15.8" y="19.4" textAnchor="middle" fontSize="8.6" fontWeight="700" fill="#27598f">塩</text>
   </>,
   // (a roll of foil in its box's place, a sheet of it pulled out, creased)
   [FOIL]: <>

@@ -1,19 +1,19 @@
 """Binchotan (備長炭): the sticks and the pieces they break into, for the crate, the hand and the fire.
 
-As it comes from the kiln: hard, dark grey with a silvery sheen, dusted with the white ash it's smothered in, a little bent, never quite
-round, checked across and split along. Six sticks, each its own (item 1835, the owner's 「看起來要很像真的」: they were six alike): a long
-round, a stout one, one snapped off slantwise, a round split in half, a split wedge, and a broken stub; six broken pieces. One material for
-all of them, its pictures laid out as an atlas (the bark, the split wood's grain, the ends: sawn, with their rings and the checks out from
-the heart, and snapped, glassy and faceted): the face, its relief, and how it burns (the emissive texture, which the game's own shader reads
-as numbers, shops/grill/kitchen/coalLayer: green the seams the heat shows through, blue where the ash lies on it, red how late it catches).
+The pressed kind the video's shop burns (オガ備長炭: item 2025, the owner's 「整個照影片改」): square, its edges taken off, a round hole right
+through it; hard, dark grey with a silvery sheen, dusted with white ash, checked across. Six sticks: four whole ones, each its own way up and
+round, one snapped across at one end, and a stub; six broken pieces. One material for all of them, its pictures laid out as an atlas (its
+sides, the inside of its hole, the ends: cut, with the checks in them, and snapped, glassy and faceted): the face, its relief, and how it
+burns (the emissive texture, which the game's own shader reads as numbers, shops/grill/kitchen/coalLayer: green the seams the heat shows
+through, blue where the ash lies on it, red how late it catches).
 
 Run:
     blender -b --factory-startup --python blender/binchotan.py -- <project path>
 Writes public/models/binchotan.glb and blender/binchotan.blend.
 
-Frame: each piece along +y (the game's up; Blender's +z), its middle at the origin: a stick 0.3 long and about 0.032 round (the game scales
-it to each stick's length and thickness), a piece 0.05 to 0.1 long. A split one's split face looks along +x (the game lays it that side up,
-its bark down). Nodes: BinStick0..5, BinChunk0..5, and BinAsh0..5 (clumps of ash about 0.04 across, open underneath at y = 0: their
+Frame: each piece along +y (the game's up; Blender's +z), its middle at the origin: a stick 0.3 long and 0.032 half its side (the game scales
+it to each stick's length and thickness), a piece 0.05 to 0.1 long. Two of its sides look along x (the game lays it on one of its four).
+Nodes: BinStick0..5, BinChunk0..5, and BinAsh0..5 (clumps of ash about 0.04 across, open underneath at y = 0: their
 flattened undersides left out, as they lie in the salt).
 """
 import math
@@ -230,108 +230,73 @@ MAT = pbr("Binchotan", (1, 1, 1), tex=face_tex, nrm=nrm_tex, nrm_strength=1.0, r
 LEN, RAD = 0.3, 0.032
 
 
-def piece(name, L, R, rng, section="round", NA=10, NL=4, bend=0.03, wob=0.05, jag=0.004, slant=(0.0, 0.0), ends=(0, 1), taper=0.06, flip=(False, False)):
-    """a stick (or a piece of one) along z. `section`: 'round' (never quite: a few low ridges and flats, `wob`), 'half' (its split face a
-    chord looking along +x) or 'wedge' (split twice, the edge between the two faces along +x), the bark round the rest. Bent a little,
-    thicker at one end; each end cut across (`ends` 0 or 1: which of the sawn pictures) or snapped (2: rough, a ring inside it sunk or proud
-    by turns), wandering by `jag`, sloped across by `slant` (of its radius). Closed across in a ladder, not a fan"""
-    ph = rng.uniform(0, 6.28, 4)
-    # (round it: each point's angle and how far out, and the runs of them that shade as one: the bark, and each split face its own)
-    if section == "round":
-        ring = [(2 * math.pi * i / NA, 1.0) for i in range(NA)]
-        runs = [("bark", list(range(NA)) + [0])]
-        heart, far = (0.0, 0.0), 1.0
-    elif section == "half":
-        a0 = math.radians(52)
-        ring = [(a0 + (2 * math.pi - 2 * a0) * i / (NA - 1), 1.0) for i in range(NA)]
-        runs = [("bark", list(range(NA))), ("split", [NA - 1, 0])]
-        heart, far = (math.cos(a0), 0.0), 1.0 + math.cos(a0)
-    else:
-        a0 = math.radians(112)
-        ring = [(0.0, 1.0)] + [(a0 + (2 * math.pi - 2 * a0) * i / (NA - 2), 1.0) for i in range(NA - 1)]
-        runs = [("split", [0, 1]), ("bark", list(range(1, NA))), ("split", [NA - 1, 0])]
-        heart, far = (1.0, 0.0), 2.0
+def piece(name, L, R, rng, NL=2, jag=0.02, slant=(0.0, 0.0), ends=(0, 1), flip=(False, False), hole=0.32):
+    """a stick (or a piece of one) along z, of the pressed charcoal the video's shop burns (item 2025, the owner's 「整個照影片改」; the split and round
+    limb wood of items 1784 and 1835 before it): square, R half its side, its four edges taken off, a round hole right through it (`hole`, of R).
+    Never quite true: each corner a hair off, by turns. Each end cut across (`ends` 0 or 1: which of the sawn pictures) or snapped (2), wandering
+    by `jag` of R and sloped across by `slant`. The sides the bark's picture, the hole the split wood's. Its ends are bands from the edge in to
+    the hole, no fan"""
+    cut_ = 0.2
+    outer = [(c - s * t, s + c * t) for c, s in ((1, 0), (0, 1), (-1, 0), (0, -1)) for t in (cut_ - 1, 1 - cut_)]
+    inner = [(hole * math.cos(math.radians(45 * i - 22.5)), hole * math.sin(math.radians(45 * i - 22.5))) for i in range(8)]
+    ph = rng.uniform(0, 6.28, 2)
+    off = [[(1 + float(rng.normal(0, 0.012)), 1 + float(rng.normal(0, 0.012))) for _ in range(8)] for _ in range(NL + 1)]
+    rough = [[float(rng.uniform(0, jag)) * (6 if ends[e] == 2 else 1) for _ in range(16)] for e in range(2)]
 
-    def at(i, j):
-        a, k = ring[i % len(ring)]
-        t = j / NL
-        r = k * (1 + wob * math.sin(3 * a + ph[0] + 0.8 * t) + 0.6 * wob * math.sin(5 * a + ph[1] - 1.1 * t)) * (1 + taper * (t - 0.5)) / (1 + 0.5 * wob)
-        x, y = R * r * math.cos(a), R * r * math.sin(a)
-        z = -L / 2 + L * t
-        for end, jj, sg in ((0, 0, 1), (1, NL, -1)):
+    def at(ring, i, j):
+        x, y = ring[i % 8]
+        if ring is outer:
+            x, y = x * off[j][i % 8][0], y * off[j][i % 8][1]
+        z = -L / 2 + L * j / NL
+        for e, jj, sg in ((0, 0, 1), (1, NL, -1)):
             if j == jj:
-                z += sg * (jags[end][i % len(ring)] + slant[end] * R * (1 + math.cos(a - ph[2 + end])) / 2)
-        s = bend * L * math.sin(t * math.pi)
-        return x + s * math.cos(ph[3]), y + s * math.sin(ph[3]), z
+                z += sg * R * (rough[e][i % 8 + (0 if ring is outer else 8)] + slant[e] * (1 + x * math.cos(ph[e]) + y * math.sin(ph[e])) / 2)
+        return x * R, y * R, z
 
-    jags = [[abs(float(rng.normal(0, jag))) for _ in ring] for _ in range(2)]
-    vs, fs, uvs, soft = [], [], [], []
+    vs, fs, uvs = [], [], []
     bw, bh = BARK_W / N, BARK_H / N
 
     def uv_along(z):
         v = min(1.0, max(0.0, (z + L / 2) / L)) if L > 0.2 else 0.5 + z / LEN
         return (1 - v if flip[1] else v) * (bh - 2 / N) + 1 / N
 
-    for kind, run in runs:
-        base, m = len(vs), len(run)
+    # (the sides, each its own strip so it's lit flat: how far round it each starts)
+    along = [0.0]
+    for i in range(8):
+        along.append(along[-1] + math.dist(outer[i], outer[(i + 1) % 8]))
+    for i in range(8):
+        base = len(vs)
         for j in range(NL + 1):
-            for q, i in enumerate(run):
-                p = at(i, j)
+            for q in range(2):
+                p = at(outer, i + q, j)
+                u = along[i + q] / along[8]
                 vs.append(p)
-                if kind == "bark":
-                    a = ring[i][0] / (2 * math.pi) if not (q == m - 1 and section == "round") else 1.0
-                    u = (1 - a if flip[0] else a) * bw
-                else:
-                    u = (SPLIT[0] + 1 + (SW - 2) * q / (m - 1)) / N
-                uvs.append((u, uv_along(p[2])))
+                uvs.append(((1 - u if flip[0] else u) * bw, uv_along(p[2])))
         for j in range(NL):
-            for q in range(m - 1):
-                a = base + j * m + q
-                fs.append((a, a + 1, a + 1 + m, a + m))
-                soft.append(True)
-    # (the ends)
-    n = len(ring)
-    for end, j, sg in ((0, 0, -1), (1, NL, 1)):
-        pts = [at(i, j) for i in range(n)]
-        ex, ey = ENDS[ends[end]]
-        mx, my = sum(p[0] for p in pts) / n, sum(p[1] for p in pts) / n
-        ox, oy = (mx, my) if section == "round" else (heart[0] * R + (mx if section == "round" else 0), 0.0)
-
-        def end_uv(p):
-            k = (END_R - 1.5) / (R * far * 1.06)
-            return (ex + (p[0] - ox) * k) / N, (ey + (p[1] - oy) * k * (-sg)) / N
-
-        first = len(vs)
-        for p in pts:
+            k = base + 2 * j
+            fs.append((k, k + 1, k + 3, k + 2))
+    # (the hole, right through)
+    base = len(vs)
+    for j in (0, NL):
+        for i in range(9):
+            p = at(inner, i, j)
             vs.append(p)
-            uvs.append(end_uv(p))
-        ring_ = [first + i for i in range(n)]
-        if ends[end] == 2:
-            cz = sum(p[2] for p in pts) / n + sg * float(rng.uniform(0.05, 0.28)) * R
-            inner = len(vs)
-            for p in pts:
-                q = (mx + (p[0] - mx) * 0.52, my + (p[1] - my) * 0.52, 0.45 * p[2] + 0.55 * cz + float(rng.normal(0, 0.1 * R)))
-                vs.append(q)
-                uvs.append(end_uv(q))
-            for i in range(n):
-                p, q = first + i, first + (i + 1) % n
-                a, b = inner + i, inner + (i + 1) % n
-                fs.append((p, a, b, q) if sg < 0 else (p, q, b, a))
-                soft.append(False)
-            ring_ = [inner + i for i in range(n)]
-        if sg < 0:
-            ring_ = ring_[::-1]
-        lo, hi = 1, n - 1
-        fs.append((ring_[0], ring_[1], ring_[n - 1]))
-        soft.append(False)
-        while hi - lo > 2:
-            fs.append((ring_[lo], ring_[lo + 1], ring_[hi - 1], ring_[hi]))
-            soft.append(False)
-            lo += 1
-            hi -= 1
-        if hi - lo == 2:
-            fs.append((ring_[lo], ring_[lo + 1], ring_[hi]))
-            soft.append(False)
+            uvs.append(((SPLIT[0] + 1 + (SW - 2) * i / 8) / N, uv_along(p[2])))
+    for i in range(8):
+        fs.append((base + i, base + 9 + i, base + 10 + i, base + 1 + i))
+    # (the ends)
+    k_ = (END_R - 1.5) / (R * 1.3)
+    for e, j, sg in ((0, 0, -1), (1, NL, 1)):
+        ex, ey = ENDS[ends[e]]
+        base = len(vs)
+        for ring in (outer, inner):
+            for i in range(8):
+                p = at(ring, i, j)
+                vs.append(p)
+                uvs.append(((ex + p[0] * k_) / N, (ey - p[1] * k_ * sg) / N))
+        for i in range(8):
+            o0, o1, i0, i1 = base + i, base + (i + 1) % 8, base + 8 + i, base + 8 + (i + 1) % 8
+            fs.append((o0, o1, i1, i0) if sg > 0 else (o0, i0, i1, o1))
     me_ = bpy.data.meshes.new(name)
     me_.from_pydata(vs, [], fs)
     me_.update()
@@ -341,28 +306,24 @@ def piece(name, L, R, rng, section="round", NA=10, NL=4, bend=0.03, wob=0.05, ja
             uvl[li].uv = uvs[me_.loops[li].vertex_index]
     o = bpy.data.objects.new(name, me_)
     bpy.context.collection.objects.link(o)
-    finish(o, name, MAT, smooth_shade=True)
-    for poly, s in zip(me_.polygons, soft):
-        poly.use_smooth = s
-    bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
-    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.normals_make_consistent(inside=False)
-    bpy.ops.object.mode_set(mode="OBJECT")
+    finish(o, name, MAT, smooth_shade=False)
     print("BIN_TRIS", name, sum(len(p.vertices) - 2 for p in me_.polygons))
     return o
 
 
 rng_of = lambda k: np.random.default_rng(k)  # noqa: E731
+# (0 to 3 whole ones, 4 snapped across at one end, 5 a stub, both: game/kitchen/coalTower's Size)
 parts = [
-    piece("BinStick0", LEN, RAD, rng_of(100), NA=9, NL=4, bend=0.045, wob=0.05, ends=(0, 1), slant=(0.15, 0.5)),
-    piece("BinStick1", LEN, RAD, rng_of(101), NA=10, NL=3, bend=0.02, wob=0.075, ends=(1, 0), slant=(0.1, 0.2), taper=0.1, flip=(True, False)),
-    piece("BinStick2", LEN, RAD, rng_of(102), NA=9, NL=4, bend=0.03, wob=0.06, jag=0.006, ends=(2, 0), slant=(1.5, 0.3), flip=(False, True)),
-    piece("BinStick3", LEN, RAD, rng_of(103), "half", NA=8, NL=4, bend=0.02, wob=0.04, jag=0.005, ends=(0, 2), slant=(0.2, 0.8), flip=(True, True)),
-    piece("BinStick4", LEN, RAD, rng_of(104), "wedge", NA=7, NL=4, bend=0.025, wob=0.035, jag=0.006, ends=(1, 2), slant=(0.3, 0.9)),
-    piece("BinStick5", LEN, RAD, rng_of(105), NA=9, NL=3, bend=0.015, wob=0.085, jag=0.014, ends=(2, 2), slant=(1.0, 1.9), taper=0.14, flip=(True, False)),
+    piece("BinStick0", LEN, RAD, rng_of(100), ends=(0, 1)),
+    piece("BinStick1", LEN, RAD, rng_of(101), ends=(1, 0), slant=(0.0, 0.12), flip=(True, False)),
+    piece("BinStick2", LEN, RAD, rng_of(102), ends=(0, 0), slant=(0.1, 0.0), flip=(False, True)),
+    piece("BinStick3", LEN, RAD, rng_of(103), ends=(1, 1), flip=(True, True)),
+    piece("BinStick4", LEN, RAD, rng_of(104), ends=(1, 2), jag=0.05, slant=(0.0, 0.7)),
+    piece("BinStick5", LEN, RAD, rng_of(105), ends=(2, 2), jag=0.06, slant=(0.5, 0.9), flip=(True, False)),
 ]
 for k in range(6):
     rng = rng_of(200 + k)
-    parts.append(piece(f"BinChunk{k}", float(rng.uniform(0.05, 0.1)), 0.024, rng, ("round", "wedge", "half")[k % 3], NA=(8, 6, 7)[k % 3], NL=2, bend=0.02, wob=0.09, jag=0.006, ends=(2, 2), slant=(0.5, 0.8)))
+    parts.append(piece(f"BinChunk{k}", float(rng.uniform(0.05, 0.1)), 0.024, rng, NL=1, ends=(2, 2), jag=0.06, slant=(0.4, 0.7), flip=(k % 2 == 1, k % 3 == 1)))
 
 # (the ash a stick burns down to: grey clumps, granular, lumpy on top and flat underneath (they lie on the bed, none balanced on a point),
 # a pale ash grey flecked with darker grains and a few white ones; their own material)

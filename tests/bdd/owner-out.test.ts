@@ -51,11 +51,11 @@ feature('老闆一次只在一個地方（第 216、1836 項）', () => {
     then('他在爐前，沒有不見到打烊', (w) => { expect(w.own.visible).toBe(true); expect(OWNER_OUT.on).toBe(false); expect(OWNER_OUT.by).toBe(null) })
     and('別的事又找得到他', () => { expect(ownerFree('serve')).toBe(true); expect(ownerFree('lantern')).toBe(true) })
   })
-  scenario('他自己跑一趟的事（洗碗、夾炭、去冷凍庫拿魚、第 2032 項去冰盒拿魚）：店面每一格都說那一趟還在不在', ({ given, then }) => {
+  scenario('他自己跑一趟的事（洗碗、夾炭、去冷凍庫拿魚、第 2032 項去冰盒拿魚、第 2025 項開店前整理爐子）：店面每一格都說那一趟還在不在', ({ given, then }) => {
     given('店面的程式', (w) => { w.src = readFileSync('src/shops/grill/GuestBar3D.tsx', 'utf8') })
     then('一種都不漏', (w) => {
       const jobs = [...new Set([...(w.src as string).matchAll(/ownerAway\('(\w+)', true\)/g)].map((m) => m[1]))].sort()
-      expect(jobs).toEqual(['box', 'coal', 'fish', 'wash'])
+      expect(jobs).toEqual(['box', 'coal', 'fish', 'hearth', 'wash'])
       for (const job of jobs) expect(w.src, job).toContain(`ownerRound('${job}', `)
     })
   })

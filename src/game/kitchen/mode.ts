@@ -11,8 +11,8 @@ export const modeOf = (shopOpen: boolean, research = false): KitchenMode => (sho
 const NO_HEARTH: readonly string[] = ['upstairs', 'yard']
 export const hearthFrom = (view: string) => !NO_HEARTH.includes(view)
 
-/** whether food can be picked up, put on the fire and seasoned by hand */
-export const canCookByHand = (m: KitchenMode, view: string) => m !== 'service' && hearthFrom(view)
+/** whether food can be picked up, put on the fire and seasoned by hand (item 2025: `his`, not while the owner's making the hearth ready of an afternoon: there's nothing to cook over yet) */
+export const canCookByHand = (m: KitchenMode, view: string, his = false) => m !== 'service' && hearthFrom(view) && !his
 /** (item 2000) how long after the last thing done at the hearth the player's still at it (ms) */
 export const HANDS_MS = 20_000
 /** (item 2000) whether the player's at the hearth just now, from whatever view: something of its in hand, food of theirs cooking, or only just done (`since`, ms). What

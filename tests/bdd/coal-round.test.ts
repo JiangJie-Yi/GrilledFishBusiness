@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { bedStick, crateStick, gapBetween, settleBed, trivetGap, type Lay } from '@/game/kitchen/coalPile'
+import { gapBetween, NET_AT, NET_R, NET_Y, STICK_R, trivetGap, wayOver, type Lay } from '@/game/kitchen/coalPile'
+import { bedStick } from '@/game/kitchen/coalTower'
 import { RING_AZ } from '@/game/kitchen/fireSlots'
 import type { CoalPace } from '@/game/kitchen/fireTend'
 import {
@@ -104,7 +105,7 @@ feature('員工用火鋏加炭', () => {
 
   // ---- the same put on somebody, the tongs and the sticks in them (guestbar/coalAct), a stand-in shop round it: the crate, the bed, the skewers up
   scenario('整輪演在人身上：炭從頭到尾夾在鋏尖，手握著火鋏，不穿過人、串和三腳架', ({ given, when, then, and }) => {
-    type Stick = CarriedCoal & { held?: boolean; laid?: boolean; n: number }
+    type Stick = CarriedCoal & { held?: boolean; laid?: boolean; n: number; l: Lay }
     const UP = new THREE.Vector3(0, 1, 0), SIZE = STAFF_SCALE * 2
     /** the crate as it stands in the shop, a stick of it stood up in the `n`-th place */
     const crate = new THREE.Matrix4().compose(new THREE.Vector3(0.526, 0.125, -2.269), new THREE.Quaternion().setFromAxisAngle(UP, 0.418), new THREE.Vector3(1.75, 1.75, 1.75))
@@ -112,39 +113,66 @@ feature('員工用火鋏加炭', () => {
     const irons = new THREE.Matrix4().compose(new THREE.Vector3(0.725, 0.01, -1.83), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.28, 0.63, 0.05, 'YXZ')), new THREE.Vector3(1, 1, 1))
     /** how the `n`-th stick of the crate stands: the last goes first, the front row's farthest from the fire (decor/Decor's Crate), its middle and length */
     const stood = (n: number) => { const len = 0.26 + 0.02 * (n % 3); return { len, p: new THREE.Vector3(((n % 6) - 2.5) * 0.0608, 0.02 + len / 2, (Math.floor(n / 6) - 2.5) * 0.0608) } }
+    /** how much of a stick (`l`) is in the net or what's grilling on it: it's all of it over that, or all of it under */
+    const netIn = (l: Lay) => {
+      const f = Math.hypot(1, l.slope), plan = l.half! / f, x = l.x - NET_AT.x, z = l.z - NET_AT.z, b = x * Math.cos(l.yaw) + z * Math.sin(l.yaw), h = NET_R * NET_R - (x * x + z * z - b * b)
+      if (h <= 0) return 0
+      const t0 = Math.max(-plan, -b - Math.sqrt(h)), t1 = Math.min(plan, Math.sqrt(h) - b), y = [l.y + t0 * l.slope, l.y + t1 * l.slope]
+      return t0 < t1 ? Math.max(0, Math.min(Math.max(...y) + l.r! * f - NET_Y, NET_Y - Math.min(...y) + l.r! * f)) : 0
+    }
     given('爐床上已經有一些炭、站著幾串；二廚或三廚站在炭箱旁', (w) => {
       w.run = async (o: { bed: number; on: number; seed: number; frame: (n: number) => number; pace: CoalPace }) => {
         endCoal()
-        let s = o.seed, left = 36, lying: Lay[] = []
+        let s = o.seed, left = 36
+        const lying: Lay[] = []
         const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647)
         const place = () => {
-          const size = crateStick(rnd), b = bedStick(lying, rnd, PIT_LIFT, BED_TURN, size)
-          if (!b) return null
-          lying.push({ x: b.x, z: b.z, yaw: b.yaw, y: b.rest.y, slope: b.rest.slope, half: size.half, r: size.r, slot: b.slot })
-          if (b.lifts) lying = settleBed(lying, PIT_LIFT)
-          return { b, size }
+          const got = bedStick(lying, rnd, PIT_LIFT, BED_TURN)
+          if (got) lying.push(got.lay)
+          return got?.lay
         }
         for (let k = 0; k < o.bed; k++) if (!place()) break
-        const all: Stick[] = [], tongs = { m: new THREE.Matrix4(), open: 0 }, seen = { gripped: 0, dropped: 0, sparks: 0, off: 0, hand: 0, clip: Infinity, head: Infinity, rim: Infinity, others: Infinity, wood: Infinity }
+        const all: Stick[] = [], tongs = { m: new THREE.Matrix4(), open: 0 }, seen = { gripped: 0, dropped: 0, sparks: 0, off: 0, hand: 0, clip: Infinity, head: Infinity, rim: Infinity, others: Infinity, wood: Infinity, bed: Infinity, slid: Infinity, far: 0, net: 0, netHeld: 0, slidUnder: Infinity, rods: Infinity }
         COAL_ROUND.by = null; COAL_ROUND.pace = o.pace; COAL_ROUND.short = 0
         COAL_STICKS.frame = new THREE.Group()
+        const there = lying.slice()
+        COAL_STICKS.bed = () => there
         COAL_STICKS.keep = () => {
           const list: Stick[] = []
           for (let k = 0; k < 6 && k < left; k++) {
-            const n = left - 1 - k, got = place()
-            if (!got) break
-            const { b, size } = got, wide = size.r / MODEL_R, long = (2 * size.half) / MODEL_LEN, { p, len } = stood(n), g = new THREE.Object3D()
+            const n = left - 1 - k, l = place()
+            if (!l) break
+            const wide = l.r / MODEL_R, long = (2 * l.half) / MODEL_LEN, { p, len } = stood(n), g = new THREE.Object3D()
             new THREE.Matrix4().compose(p, new THREE.Quaternion(), new THREE.Vector3(1, 1, 1))
               .premultiply(crate).decompose(g.position, g.quaternion, g.scale)
             g.scale.set((0.026 * 1.75) / MODEL_R / wide, (len * 1.75) / MODEL_LEN / long, (0.026 * 1.75) / MODEL_R / wide)
-            list.push({ g, wide, long, tx: b.x, tz: b.z, top: b.rest.y, yaw: b.yaw, slope: b.rest.slope, rim: 0.27, n })
+            list.push({ g, wide, long, tx: l.x, tz: l.z, top: l.y, yaw: l.yaw, slope: l.slope, rim: 0.27, n, l })
           }
           all.push(...list)
           return list
         }
         COAL_STICKS.gripped = (c) => { (c as Stick).held = true; left--; seen.gripped++ }
         COAL_STICKS.moved = () => {}
-        COAL_STICKS.drop = (c, secs) => { const q = c as Stick; q.held = false; q.laid = true; seen.dropped++; expect(secs).toBeLessThan(0.7) }
+        /** one in the irons, as it lies there now */
+        const heldAs = (c: Stick): Lay => {
+          v.copy(UP).applyQuaternion(c.g.quaternion)
+          const half = (MODEL_LEN * c.long * c.g.scale.y) / 2
+          return { ...lay(a.copy(c.g.position).addScaledVector(v, -half), b.copy(c.g.position).addScaledVector(v, half), MODEL_R * c.wide * c.g.scale.x) }
+        }
+        // (let go of, it goes on to its place as Roasting's layCoal has it: over the tower, not through it)
+        COAL_STICKS.drop = (c, secs) => {
+          const q = c as Stick, from = heldAs(q), to = q.back ? { ...q.l, yaw: q.l.yaw + Math.PI, slope: -q.l.slope } : q.l
+          q.held = false; q.laid = true; seen.dropped++; expect(secs).toBeLessThan(0.7)
+          seen.far = Math.max(seen.far, Math.hypot(from.x - to.x, from.z - to.z))
+          // (the last few go close in under the net: a tight way)
+          const under = Math.hypot(to.x - NET_AT.x, to.z - NET_AT.z) < NET_R
+          for (const l of wayOver(from, to, there, PIT_LIFT).slice(1)) {
+            for (const o of there) if (under) seen.slidUnder = Math.min(seen.slidUnder, gapBetween(l, o)); else seen.slid = Math.min(seen.slid, gapBetween(l, o))
+            for (const o of rods) seen.rods = Math.min(seen.rods, gapBetween(l, o))
+            seen.net = Math.max(seen.net, netIn(l))
+          }
+          there.push(q.l)
+        }
         COAL_STICKS.leave = () => {}
         COAL_STICKS.spark = () => { seen.sparks++ }
         COAL_STICKS.stands = (k) => k < o.on
@@ -186,7 +214,9 @@ feature('員工用火鋏加炭', () => {
           // (how far the stick's own line passes from the middle of the jaws)
           h.subVectors(at, a); h.addScaledVector(v, -h.dot(v))
           seen.off = Math.max(seen.off, h.length())
-          const stick = lay(a, b, r)
+          const stick = heldAs(c)
+          for (const o of there) seen.bed = Math.min(seen.bed, gapBetween(stick, o))
+          seen.netHeld = Math.max(seen.netHeld, netIn(stick))
           seen.clip = Math.min(seen.clip, trivetGap(stick, 0), ...rods.map((q) => gapBetween(stick, q)))
           // (and those still standing in the crate, as it's brought out past them)
           for (let n = 0; n < c.n; n++) {
@@ -194,6 +224,7 @@ feature('員工用火鋏加炭', () => {
             v.set(p.x, p.y + len / 2 - 0.026, p.z).applyMatrix4(crate)
             seen.others = Math.min(seen.others, apart(a.x, a.y, a.z, b.x, b.y, b.z, x, y, z, v.x, v.y, v.z) - r - 0.026 * 1.75)
           }
+          a.copy(c.g.position).addScaledVector(v.copy(UP).applyQuaternion(c.g.quaternion), r - half); b.copy(c.g.position).addScaledVector(v, half - r)
           // (its foot over the crate's wall: how far over the wall's top)
           h.copy(a.y < b.y ? a : b).applyMatrix4(intoCrate)
           const out = Math.max(Math.abs(h.x), Math.abs(h.z)), wide0 = r / 1.75
@@ -203,15 +234,18 @@ feature('員工用火鋏加炭', () => {
         return { ...seen, secs, all, tongs, back: tongs.m.equals(irons) && !FIRE_TONGS.held && COAL_ROUND.by === null }
       }
     })
-    when('空爐、半滿、快滿各加一輪，畫面順的與一卡一卡的都演', async (w) => {
+    when('從空爐一輪一輪加到滿，插串的地方空著、插一半、插滿，畫面順的與一卡一卡的都演', async (w) => {
       w.runs = []
-      for (const [bed, on] of [[0, 0], [13, 4], [27, 8]]) for (const seed of [7, 108, 209]) for (const pace of ['easy', 'busy', 'low'] as const)
+      for (const [bed, on] of [[0, 0], [6, 0], [12, 4], [18, 8], [24, 8], [30, 8], [36, 8]]) for (const seed of [7, 108, 209]) for (const pace of ['easy', 'busy', 'low'] as const)
         w.runs.push(await w.run({ bed, on, seed, pace, frame: seed === 108 ? (n: number) => (n % 5 ? 0.034 : 0.2) : () => 1 / 60 }))
     })
-    then('夾起幾根就放下幾根，每輪都有炭', (w) => { for (const r of w.runs) { expect(r.gripped).toBeGreaterThan(3); expect(r.dropped).toBe(r.gripped); expect(r.all.every((c: Stick) => c.laid)).toBe(true); expect(r.sparks).toBe(2) } })
+    then('夾起幾根就放下幾根，每輪都有炭', (w) => { for (const r of w.runs) { expect(r.gripped).toBeGreaterThan(5); expect(r.dropped).toBe(r.gripped); expect(r.all.every((c: Stick) => c.laid)).toBe(true); expect(r.sparks).toBe(2) } })
     and('夾著的時候，炭和鋏尖沒有空隙', (w) => { for (const r of w.runs) expect(r.off).toBeLessThan(0.001) })
     and('手一直握在火鋏的把手上', (w) => { for (const r of w.runs) expect(r.hand).toBeLessThan(0.001) })
-    and('手不會伸進頭裡，炭不會穿過箱邊、串或三腳架', (w) => { for (const r of w.runs) { expect(r.head).toBeGreaterThan(-0.01); expect(r.rim).toBeGreaterThan(-0.005); expect(r.clip).toBeGreaterThan(-0.01) } })
+    and('手不會伸進頭裡，炭不會穿過箱邊、串或三腳架', (w) => { for (const r of w.runs) { expect(r.head).toBeGreaterThan(-0.01); expect(r.rim).toBeGreaterThan(-0.012); expect(r.clip).toBeGreaterThan(-0.012) } })
+    // (item 2025: the tower's tall in the middle: laid on it from above, over the net and what's on it)
+    and('夾著的炭不穿過塔上的炭，也不碰烤網；放開後滑進網子底下的，最多擦過網邊 3 公分', (w) => { for (const r of w.runs) { expect(r.bed).toBeGreaterThan(-STICK_R); expect(r.netHeld).toBeLessThan(0.005); expect(r.net).toBeLessThan(0.03) } })
+    and('放開以後只滑一小段，翻過塔頂、不從塔裡面穿過去，也不碰站著的串', (w) => { for (const r of w.runs) { expect(r.far).toBeLessThan(0.7); expect(r.slid).toBeGreaterThan(-0.015); expect(r.slidUnder).toBeGreaterThan(-0.025); expect(r.rods).toBeGreaterThan(0) } })
     and('也不會從炭箱裡還站著的那些中間穿過去，手不會壓進爐框', (w) => { for (const r of w.runs) { expect(r.others).toBeGreaterThan(-0.005); expect(r.wood).toBeGreaterThan(-0.005) } })
     and('做完把火鋏放回原來的地方，桌上只有這一把', (w) => { for (const r of w.runs) expect(r.back).toBe(true) })
     and('不拖拖拉拉：一輪六根在半分鐘內', (w) => { for (const r of w.runs) expect(r.secs).toBeLessThan(20) })

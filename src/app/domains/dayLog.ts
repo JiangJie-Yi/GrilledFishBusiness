@@ -6,6 +6,8 @@ import { keptText } from '@/ui/kit/saveStore'
 import { holdPacer } from '@/scene/render/FramePacer'
 import { setTip } from '@/scene/interact/hoverTip'
 import { BOOK_DAYS } from '@/game/money/moneyWord'
+import { bagsWanted, lastNight } from '@/game/stock/bedSalt'
+import { HEARTH } from '@/shops/grill/kitchen/hearthStore'
 import type { PanelsPart } from './panels'
 import type { ShopCore } from '@/app/core/shop'
 import type { ViewCore } from '@/app/core/view'
@@ -30,6 +32,11 @@ export function useDayLog(viewCore: ViewCore, shopCore: ShopCore, panelsPart: Pa
   // (item 1614: and for the owner going over them in his book in the room (staff/Boss): what he says of the night before's takings by
   // what its sheet came to)
   useEffect(() => { BOOK_DAYS.days = dayLog }, [dayLog])
+  // (item 2025: and for how much salt he lays the hearth's bed with, by how many came the night before)
+  useEffect(() => {
+    HEARTH.bagsOn = (day) => bagsWanted(lastNight(dayLog, day))
+    return () => { HEARTH.bagsOn = null }
+  }, [dayLog])
   // (dev: the books' days, to look at and to set (item 650's check: days running met, before the shop opens))
   useEffect(() => { if (import.meta.env.DEV) Object.assign(window, { __dayLog: { get: () => dayLogNow.current, set: (d: DayRecord[]) => setDayLog(d) } }) }, [])
   // (and the frame pacer doesn't judge for a while after any of these, or the view flown elsewhere: a moment of slow frames, figures built

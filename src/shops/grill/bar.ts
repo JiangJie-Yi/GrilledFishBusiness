@@ -424,9 +424,9 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 /** what takes the owner off his place at the fire: out on the floor serving (no server hired: he carries the plates, clears them and takes
  * the washed ones back himself, the owner's: nothing flies), washing up at the sink, the third cook's rounds with none hired; out to the
  * stone lantern before the way in to light its candle (item 1365, guestbar/lanternRound); round to the crate to put charcoal on his fire (item
- * 1832); to the rice-ball counter, to put it away or set it out with no cook in to (item 1972, guestbar/ownerCare); to the wall by the way in with what's come for it, the
- * shop shut (item 2034, guestbar/wallRound) */
-export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern' | 'coal' | 'fan' | 'care' | 'fish' | 'boxes' | 'box' | 'meal' | 'market' | 'wall'
+ * 1832); to the rice-ball counter, to put it away or set it out with no cook in to (item 1972, guestbar/ownerCare); of an afternoon to get the hearth ready (item 2025, guestbar/hearthTrip);
+ * to the wall by the way in with what's come for it, the shop shut (item 2034, guestbar/wallRound) */
+export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern' | 'coal' | 'fan' | 'care' | 'fish' | 'hearth' | 'boxes' | 'box' | 'meal' | 'market' | 'wall'
 /**
  * The owner off his place at the fire, and what for: GuestBar3D walks a figure of him for that job; Roasting's (Boss), at his place in the
  * kitchen, is hidden meanwhile. `by`: the one job that has him (item 216, the owner's 「老闆會引分身」: the three each set and cleared the one
@@ -637,7 +637,7 @@ export function ownerAway(by: OwnerJob, on: boolean) {
 export const ownerFree = (by: OwnerJob) => OWNER_OUT.by === null || OWNER_OUT.by === by
 /** the day put away (the shop shut): whatever job has him lets him go, its round dropped with it. (Item 1836) but not out at the stone lantern, nor
  * washing up, nor (item 1884) at the wall fan: those rounds go on by themselves and let him go as they end; let go of here as well there were two of him till he was back */
-export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash' && OWNER_OUT.by !== 'fan' && OWNER_OUT.by !== 'care' && OWNER_OUT.by !== 'boxes' && OWNER_OUT.by !== 'meal' && OWNER_OUT.by !== 'market' && OWNER_OUT.by !== 'wall') ownerAway(OWNER_OUT.by, false) }
+export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash' && OWNER_OUT.by !== 'fan' && OWNER_OUT.by !== 'care' && OWNER_OUT.by !== 'hearth' && OWNER_OUT.by !== 'boxes' && OWNER_OUT.by !== 'meal' && OWNER_OUT.by !== 'market' && OWNER_OUT.by !== 'wall') ownerAway(OWNER_OUT.by, false) }
 /** (item 1843) which of the floor's jobs wants him off his fire just now (game/staff/ownerDue): his hands empty first, his tongs put down on their rest (`clear`,
  * Boss's each frame). They stayed up in the air where he'd stood */
 export const OWNER_DUE = keep(import.meta.hot, 'OWNER_DUE', newDue<OwnerJob>())
@@ -2376,8 +2376,9 @@ export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, sta
    * board): Roasting's, each frame. Shut, his tongs only to something over a lit fire and his fan only to a lit one (Boss); what he mutters
    * of the fire or what's on it only so (data/bossLines' cues, item 1234). And how many are on the big chopping board (raw, waiting their
    * turn, or being got ready there): he wipes it down only bare */
-  /** (item 1965) `raw`: of those, what lies there ready for him to put on, not what's still in its store or being got ready */
-  lit: false, over: 0, onBoard: 0, raw: 0,
+  /** (item 2025) `waits`: how many things wait for his hands this moment: raw on the board (`raw`, item 1965's too: what lies there ready for him to put on, not what's still in its store or being
+   * got ready), done on the fire, still to be seasoned */
+  lit: false, over: 0, onBoard: 0, waits: 0, raw: 0,
   /** (item 1829, the owner's 「目前的動作太過拘束、死板，尤其是正在燒烤的時候」) what of his work with a skewer he acts out (game/staff/crewMotions: put on
    * the fire, taken off it, turned over where it stands), how far on he is with it (0..1, game/staff/fireActs), how free his tongs' hand is (0 as they
    * touch it), which way round he goes with it (±1), and how far round its rod his tongs are (`wind`, radians) */

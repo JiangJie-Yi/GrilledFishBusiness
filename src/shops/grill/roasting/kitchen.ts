@@ -1,8 +1,8 @@
-import { type HearthZones } from '@/game/kitchen/hearthGuard'
+import { BODY, type HearthZones, PIT_ROOM, SLOT_ROOM } from '@/game/kitchen/hearthGuard'
 import * as THREE from 'three'
 import type { Look, Role } from '@/data/staff'
 import { ALONG, inKitchen, kitchenOf, GRILL_COUNTERS, GRILL_OFFSET, ROAST_OFFSET, GRILL_SCALE, SIDE_PULL, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, CUBBY, CUBBY2, COOK_NOTCH, SOUS_NOTCH, SOUS_STAND_IN } from '@/shops/grill/bar'
-import { HEARTH_HALF, HEARTH_LONG } from './hearth'
+import { HEARTH_BOX } from '@/game/kitchen/hearthBox'
 
 /**
  * The cook's table everything stands on (the fire pit, the tray, the plates): a thick top of pale planks, its front
@@ -169,7 +169,8 @@ export const BOSS_ASIDE = bossFrame(ALONG.clone().multiplyScalar(ASIDE_ALONG).ad
  */
 export const HEARTH_ZONES: HearthZones = {
   table: { along: [COOK_TABLE.along[0], COOK_TABLE.along[1]], lay: [COOK_TABLE.lay[0], COOK_TABLE.lay[1]] },
-  pit: { along: [FIRE_SHIFT.dot(ALONG) - HEARTH_HALF * HEARTH_LONG, FIRE_SHIFT.dot(ALONG) + HEARTH_HALF * HEARTH_LONG], lay: [-HEARTH_HALF, HEARTH_HALF] },
+  // (item 2025: its salt goes on nearly to the third cook's bay: his own place in it is as near it as anybody stands)
+  pit: { along: [FIRE_SHIFT.dot(ALONG) + HEARTH_BOX.u[0], Math.min(FIRE_SHIFT.dot(ALONG) + HEARTH_BOX.u[1], SOUS_NOTCH.along[0] + SOUS_STAND_IN - PIT_ROOM - BODY - SLOT_ROOM)], lay: [HEARTH_BOX.v[0], HEARTH_BOX.v[1]] },
   notch: { along: [COOK_NOTCH.along[0], COOK_NOTCH.along[1]], lay: [COOK_NOTCH.lay[0], COOK_NOTCH.lay[1]] },
   bay: { along: [SOUS_NOTCH.along[0], SOUS_NOTCH.along[1]], lay: [SOUS_NOTCH.lay[0], SOUS_NOTCH.lay[1]] },
   // (item 2004: the counters' cook faces, where the kitchen's floor begins: the first one's across it, the side one's along it)

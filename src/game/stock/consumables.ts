@@ -12,6 +12,7 @@
 import type { Lang } from '@/data/i18n'
 import { yen } from '@/data/osaka'
 import type { Stock } from '@/game/money/economy'
+import { BAG_COST, BED_SALT } from './bedSalt'
 
 export const GAS_CAN = 'supply:gascan'
 export const FOIL = 'supply:foil'
@@ -51,6 +52,9 @@ export const PACKS: Readonly<Record<string, Pack>> = {
   // (five sponges ¥350; fifty bin bags ¥600)
   [SPONGE]: { n: 5, cost: yen(350), start: 3, low: 2 },
   [BIN_BAG]: { n: 50, cost: yen(600), start: 50, low: 10 },
+  // (item 2025: the salt for the hearth's bed, two 25 kg bags at a time. Under three, more's ordered: what's put down at closing time comes at three the next day, after that
+  // afternoon's bed is laid, so what's in the store has two of them to do)
+  [BED_SALT]: { n: 2, cost: 2 * BAG_COST, start: 4, low: 3 },
 }
 export const isConsumable = (id: string) => id in PACKS
 /** one not used by anything yet, so not listed nor ordered, `false` here (item 1957: the bar's papers were, till each laid was counted: roasting/placemats' takeMat) */
@@ -106,5 +110,6 @@ const NAMES: Readonly<Record<string, readonly [string, string, string]>> = {
   [NAPKIN]: ['餐巾紙', '紙ナプキン', 'Paper napkins'],
   [SPONGE]: ['菜瓜布', 'スポンジ', 'Sponges'],
   [BIN_BAG]: ['垃圾袋', 'ゴミ袋', 'Bin bags'],
+  [BED_SALT]: ['鹽床用鹽', '塩床の塩', 'Bed salt'],
 }
 export const consumableName = (id: string, lang: Lang) => NAMES[id]?.[lang === 'ja' ? 1 : lang === 'en' ? 2 : 0] ?? null

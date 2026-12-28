@@ -6,6 +6,7 @@ import type { StockTab } from '@/shops/grill/stock/StockPanel'
 import { onPantryAsk, onPantryShut, onDrinkPanel, DRINK_PANEL } from '@/shops/grill/bar'
 import { getEdit, useEditSel, setCharHidden, toggleEdit } from '@/shops/grill/edit'
 import { handsNow, onHands } from '@/shops/grill/kitchen/hearthHands'
+import { hearthHis, onHearthHis } from '@/shops/grill/kitchen/hearthStore'
 import { TOOL_PAGE } from '@/scene/interact/toolPage'
 import type { ShopCore } from '@/app/core/shop'
 import type { ViewCore } from '@/app/core/view'
@@ -19,7 +20,7 @@ export function usePanels(viewCore: ViewCore, shopCore: ShopCore, kitchenCore: K
   // (item 2000, the owner's 「原本是僅有"火烤造台"這個視角可以操作灶台，這個部份拿掉」) Cooked and seasoned by hand from there and from any other view the hearth's seen from
   // (`hand`), its fire shown at the top left from there too while they're at it (`hands`)
   const research = !ai && view === 'grill'
-  const hand = canCookByHand(modeOf(ai, research), view)
+  const hand = canCookByHand(modeOf(ai, research), view, useSyncExternalStore(onHearthHis, hearthHis))
   const hands = useSyncExternalStore(onHands, handsNow)
   // (what's at the top left over the buttons: the grill's fire at its own view (item 1563: open too, only to be read: it was by hand only, from
   // e8e9e163), the owner's hunger on his; none of either, the buttons go up)

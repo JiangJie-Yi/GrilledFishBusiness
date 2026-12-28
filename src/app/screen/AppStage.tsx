@@ -212,14 +212,14 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                 {/* (item 696: what's gone on gifts for the staff; item 1679, their dinners out and trips with it) */}
                 <p><span>{tl(lang, '員工福利', '福利厚生', 'Staff perks')}</span><b className="money">−{moneyFigure(ledger.gift ?? 0)}</b></p>
                 {/* (and the rent, the delivery platform's cut and the card company's fee (item 210: a shop in Osaka)) */}
-                {([['revenue', ledger.revenue], ['foodCost', -ledger.food], ['fuel', -ledger.fuel], ['utility', -(ledger.utility ?? 0)], ['wage', -ledger.wage],
+                {([['revenue', ledger.revenue], ['foodCost', -ledger.food], ['fuel', -ledger.fuel], ['bedSalt', -(ledger.salt ?? 0)], ['utility', -(ledger.utility ?? 0)], ['wage', -ledger.wage],
                   ['rent', -(ledger.rent ?? 0)], ['platform', -(ledger.platform ?? 0)], ['cardFee', -(ledger.cardFee ?? 0)]] as const)
                   .map(([k, v]) => (
                     <p key={k}><span>{UI[lang][k]}</span><b className="money">{v < 0 ? '−' : ''}{(k === 'fuel' || k === 'utility' || k === 'cardFee' ? fineFigure : moneyFigure)(Math.abs(v))}</b></p>
                   ))}
                 {(() => {
                   // (as the day's sheet reckons it (game/daySummary): the rent and the fees out of it, and the reviews bought and the offerings)
-                  const profit = ledger.revenue - ledger.food - ledger.fuel - ledger.wage - (ledger.utility ?? 0) - (ledger.rent ?? 0) - (ledger.platform ?? 0)
+                  const profit = ledger.revenue - ledger.food - ledger.fuel - (ledger.salt ?? 0) - ledger.wage - (ledger.utility ?? 0) - (ledger.rent ?? 0) - (ledger.platform ?? 0)
                     - (ledger.cardFee ?? 0) - (ledger.promo ?? 0) - (ledger.offering ?? 0) - (ledger.gift ?? 0)
                   return (
                     <>

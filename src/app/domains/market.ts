@@ -18,7 +18,7 @@ import { mealBond, mealPairs, MEAL_BOND, type CrewMeal } from '@/game/staff/crew
 import { CANDIDATES } from '@/game/staff/hiring'
 import { natureOf } from '@/game/staff/nature'
 import {
-  ANSWER, CASH_LEAST, cheapDay, crateOf, freshWants, goesAt, hisPicks, HOME_BEFORE, LATEST, LOW_KINDS, missesAfter, offerOf, PETROL, picksCost, picksSave, rideable, spendMost, TRIP, wantsToGo,
+  ANSWER, CASH_LEAST, cheapDay, crateOf, freshWants, goesAt, hisPicks, HOME_BEFORE, LOW_KINDS, missesAfter, offerOf, OWN_LATEST, PETROL, picksCost, picksSave, rideable, spendMost, TRIP, wantsToGo,
   whyNoTrip,
   type Picks,
 } from '@/game/stock/marketStalls'
@@ -29,14 +29,14 @@ import { inHours, OPEN_AT } from '@/game/world/hours'
 import { SHOP } from '@/game/world/shopState'
 import { businessDay, weatherOf } from '@/game/world/weather'
 import { GAME_SPEED, paused } from '@/scene/kit/speed'
-import { bossAway, CAT_FEED, HOME_VISIT, OWNER_OUT, PANTRY, SELF_GRILL } from '@/shops/grill/bar'
+import { bossAway, CAT_FEED, HOME_VISIT, OWNER_OUT, ownerRound, PANTRY, SELF_GRILL } from '@/shops/grill/bar'
 import { SCOOTER } from '@/shops/grill/guestbar/scooterNow'
 import { atMarket, MARKET, sendOff, gone, stays } from '@/shops/grill/stock/marketNow'
 import { goodsSaid, ON_ORDER, owed, withOrders } from '@/shops/grill/stock/onOrder'
 import { answer, canUse, crewIn, fishName, keeps, leftNow, mealHurried, mealTick, openBoxCard, openScooterCard, scooterTip, shopThen, skyNow, SPECIAL, tellSpecial, tidy, today, type Meal } from '@/shops/grill/stock/specialNow'
 import { getClock, minutesNow, onClock } from '@/ui/kit/clockStore'
 import { boxesSound, joySound, tabSound } from '@/ui/kit/uiSound'
-import { PREP_AT } from '@/app/timing'
+import { PREP_FROM } from '@/game/kitchen/hearthPrep'
 import type { ChatCore } from '@/app/core/chat'
 import type { KitchenCore } from '@/app/core/kitchen'
 import type { MoneyCore } from '@/app/core/money'
@@ -272,7 +272,9 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       const c = getClock(), at = minutesNow(), trip = MARKET.trip, ask = SPECIAL.ask
       if (SHOP.open) mealHurried(); else if (!SPECIAL.meal) tidies()
       mealTick()
-      if (trip.phase === 'home' && c.minute >= goesAt(c.day) && c.minute <= LATEST && !SHOP.open && !SPECIAL.opens && MARKET.trip.day < c.day && goesToday(c.day) && !why()) goes()
+      const due = trip.phase === 'home' && c.minute >= goesAt(c.day) && c.minute <= OWN_LATEST && !SHOP.open && !SPECIAL.opens && MARKET.trip.day < c.day && goesToday(c.day), no = due ? why() : null
+      MARKET.due = due && (!no || no === 'busy')
+      if (due && !no) goes()
       // (kept from setting off, his hands full or the player at his fire: he still has his time out there)
       if (ask?.ride && trip.phase === 'leaving') stays(Math.min(at + ask.ride + 2, homeBy(c.day)))
       if (ask && trip.phase === 'away' && at >= Math.max(ask.at, trip.since + ask.ride)) {
@@ -311,10 +313,14 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       if (SPECIAL.opens) { SPECIAL.opens = false; tellSpecial() }
       mealTick(true)
       tidies()
-      const c = getClock(), left = goesAt(c.day)
-      if (SHOP.open || c.minute < PREP_AT - 5 || c.minute > PREP_AT + 5 || from >= c.day * 1440 + left || atMarket() || SPECIAL.meal || HOME_VISIT.on) return
-      if (!goesToday(c.day) || !rideable(weatherOf(businessDay(c.day, c.minute)), left, c.minute + LANDED_MOST + 20 - left)) return
+      const c = getClock(), left = Math.max(goesAt(c.day), c.minute - TRIP)
+      if (SHOP.open || c.minute < PREP_FROM - 5 || c.minute > PREP_FROM + 5 || from >= c.day * 1440 + goesAt(c.day) || atMarket() || SPECIAL.meal || HOME_VISIT.on) return
+      // (item 2025: off before noon and home after it, so the morning's sky and the afternoon's: the sky's day turns over then)
+      if (!goesToday(c.day) || !rideable(weatherOf(businessDay(c.day, left)), left, NOON - left) || !rideable(weatherOf(businessDay(c.day, c.minute)), NOON, c.minute + LANDED_MOST + 20 - NOON)) return
       goes(true)
+      // (item 2025: his from this moment, not from when his ride's first drawn: whichever job looked in between had him in the shop as well as on the road. Abed as it's skipped, he
+      // gets up first, seen to)
+      if (atMarket() && !bossAway()) ownerRound('market', true)
     })
     return () => { window.clearInterval(tick); off(); SPECIAL.app = null; Object.assign(SCOOTER, { click: null, tip: null }) }
   }, [book, cashNow, hiredNow, pairsNow, sayStaff, setHired, setPairs, shiftStockRef, stockRef])

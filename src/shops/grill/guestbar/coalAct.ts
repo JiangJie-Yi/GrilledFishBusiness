@@ -7,7 +7,7 @@
 // from the tips, the hand on the handle. So a stick's never off the tips nor the tongs out of the hand, whatever the speed and however long a frame.
 // Where a stick's to be gripped and laid is asked of the crate and the bed as it's begun (COAL_STICKS), never a place written down here.
 import * as THREE from 'three'
-import { FEET, heightOver, lieAt, type Lay } from '@/game/kitchen/coalPile'
+import { FEET, heightOver, lieAt, type Lay, NET_AT, NET_R, OVER_NET } from '@/game/kitchen/coalPile'
 import { RING_AZ } from '@/game/kitchen/fireSlots'
 import { keep } from '@/game/system/hotKeep'
 import { sizeOf } from '@/game/staff/acting'
@@ -27,9 +27,8 @@ const GRIP = 0.7
 const WIDE = 0.1
 /** how much higher than the rim a stick's foot is lifted before it's swung round, and how high over its place it's let go of (metres) */
 const RIM_ROOM = 0.03, SET_DOWN = 0.02
-/** a stick let go of short of its place goes on to it over the others there: let go of at least so far over it, about so high, and no higher (the
- * trivet's ring is 0.40 up) */
-const TOSS_OVER = 0.04, TOSS_Y = 0.32, TOSS_MOST = 0.34
+/** a stick let go of short of its place goes on to it over the others there: let go of at least so far over it, and no lower than so high */
+const TOSS_OVER = 0.04, TOSS_Y = 0.32
 /** and as far as this again (metres) the long way round, clear of what stands there, rather than past it; the end of a stick away from whoever's
  * at it taken hold of only for this much */
 const PAST = 0.25, FAR_END = 0.05
@@ -38,9 +37,9 @@ const PAST = 0.25, FAR_END = 0.05
 const LAY_OFF = 0.1
 /** what stands round the fire that the irons aren't to go through: a skewer, leaning in over it (so much further in than its foot, so high up), its
  * rod bare up to its food (from so far up it, so round); a leg of the trivet, in two straight pieces out and down from under the net's ring (how
- * far out and how high each end: game/kitchen/coalPile's TRIVET); the ring itself (its underside), over all that goes in under it. How round they
+ * far out from the net's middle and how high each end: game/kitchen/coalPile's TRIVET); the ring itself (its underside), over all that goes in under it. How round they
  * are (metres) */
-const ROD_IN = 0.16, ROD_UP = 0.98, FOOD_AT = 0.42, FOOD_R = 0.07, LEG = [0.292, 0.4, 0.368, 0.306, 0.4, 0.19] as const, RING_R = 0.292, RING_Y = 0.391, POST_R = 0.009
+const ROD_IN = 0.16, ROD_UP = 0.98, FOOD_AT = 0.42, FOOD_R = 0.07, LEG = [0.292, 0.4, 0.368, 0.306, 0.4, 0.19] as const, RING_Y = 0.391, POST_R = 0.009
 /** how round an arm of the tongs is, the hand, with a little room to them, and the room a stick's to have (metres) */
 const ARM_R = 0.012, HAND_ROOM = 0.095, STICK_ROOM = 0.004
 /** looking along a way in: the quickest anything on it goes (metres a second, their own pace's), the least step (of the beat); how far on the tips go
@@ -212,8 +211,9 @@ const standing = (from: number, to: number): readonly Post[] => RING_AZ.map((az)
 })
 const RODS = standing(0, FOOD_AT), FOODS = standing(FOOD_AT, 1)
 const LEGS: readonly Post[] = FEET.flatMap(([fx, fz]) => {
-  const l = Math.hypot(fx, fz) || 1, x = fx / l, z = fz / l, [r0, y0, r1, y1, r2, y2] = LEG
-  return [[x * r0, y0, z * r0, x * r1, y1, z * r1], [x * r1, y1, z * r1, x * r2, y2, z * r2]] as Post[]
+  const l = Math.hypot(fx - NET_AT.x, fz - NET_AT.z), x = (fx - NET_AT.x) / l, z = (fz - NET_AT.z) / l, [r0, y0, r1, y1, r2, y2] = LEG
+  const at = (r: number, y: number) => [NET_AT.x + x * r, y, NET_AT.z + z * r]
+  return [[...at(r0, y0), ...at(r1, y1)], [...at(r1, y1), ...at(r2, y2)]] as unknown as Post[]
 })
 /** which of the places round the fire have a skewer in them, as a way in's looked for */
 const TAKEN = RING_AZ.map(() => true)
@@ -230,16 +230,14 @@ function roomBy(ax: number, ay: number, az: number, bx: number, by: number, bz: 
   for (const q of LEGS) least = Math.min(least, apart(ax, ay, az, bx, by, bz, q[0], q[1], q[2], q[3], q[4], q[5]))
   return least - r - POST_R
 }
-/** and between one and the trivet's ring over it, where it goes in under that */
+/** and between one and the net on its trivet's ring, where it goes in under that; or, the tower's higher than it (item 2025), all of it over what's grilling there */
 function underRing(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number) {
-  const ux = bx - ax, uz = bz - az, a = ux * ux + uz * uz + 1e-12, b = ax * ux + az * uz, h = b * b - a * (ax * ax + az * az - RING_R * RING_R)
+  const ux = bx - ax, uz = bz - az, x = ax - NET_AT.x, z = az - NET_AT.z, a = ux * ux + uz * uz + 1e-12, b = x * ux + z * uz, h = b * b - a * (x * x + z * z - NET_R * NET_R)
   if (h <= 0) return Infinity
-  let least = Infinity
-  for (let s = -1; s < 2; s += 2) {
-    const t = (s * Math.sqrt(h) - b) / a
-    if (t > 0 && t < 1) least = Math.min(least, RING_Y - ay - (by - ay) * t - r)
-  }
-  return least
+  const q = Math.sqrt(h), t0 = Math.max(0, (-b - q) / a), t1 = Math.min(1, (q - b) / a)
+  if (t0 >= t1) return Infinity
+  const y0 = ay + (by - ay) * t0, y1 = ay + (by - ay) * t1
+  return Math.max(RING_Y - Math.max(y0, y1), Math.min(y0, y1) - OVER_NET) - r
 }
 /** and by all of it: the irons as they are now (solve: each arm open so far), gone on outward by `on`, the hand, what's in them */
 function roomNow(A: Act, c: CarriedCoal | null, open: number, on: number) {
@@ -357,13 +355,14 @@ function layBy(A: Act, c: CarriedCoal, i: number, least: number) {
   const wx = (s * Math.cos(c.yaw)) / flat, wy = (s * c.slope) / flat, wz = (s * Math.sin(c.yaw)) / flat
   polar(A, T.set(c.tx + wx * GRIP * half, c.top + wy * GRIP * half, c.tz + wz * GRIP * half), AT)
   let left = wayIn(AT, i >> 1, A.lay)
+  A.lay.above = Math.hypot(c.tx - NET_AT.x, c.tz - NET_AT.z) > NET_R + 0.1
   const end = wx * (A.x - c.tx) + wz * (A.z - c.tz) > 0 ? 0 : FAR_END
   let cost = left + end
   if (cost >= least) return cost
   // (short of it: only as far in as it's let go of over what lies there)
   const got = left > 0.02 ? LET[i] : null
   if (got) {
-    if (!got.d) letGo(A, A.lay.a, A.lay.d, Math.atan2(wz, wx), half, r, Math.min(TOSS_MOST, Math.max(AT.y + TOSS_OVER, TOSS_Y)), got)
+    if (!got.d) letGo(A, A.lay.a, A.lay.d, Math.atan2(wz, wx), half, r, Math.max(AT.y + TOSS_OVER, TOSS_Y), got)
     A.lay.d = Math.min(A.lay.d, got.d)
     left = Math.hypot(A.x + Math.sin(A.lay.a) * A.lay.d - T.x, A.z + Math.cos(A.lay.a) * A.lay.d - T.z)
     cost = left + end

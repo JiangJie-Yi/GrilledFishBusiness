@@ -379,6 +379,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
           // (item 1300: the drinks the shop's own had, counted afresh from this sheet: those had while it's shut go on the next day's)
           if (ledgerNow.current.selfNight) book('selfNight', -ledgerNow.current.selfNight)
           if (ledgerNow.current.tossedNight) book('tossedNight', -ledgerNow.current.tossedNight)
+          if (ledgerNow.current.saltNight) book('saltNight', -ledgerNow.current.saltNight)
           const made = !!st.made || sum.revenue >= st.goal
           setDaySum({ s: sum, day: st.day, from: st.from, to: hhmm(getClock().minute), goal: st.goal, made, streak: made ? st.streak + 1 : 0, broke: !made && st.streak > 0 })
           // (item 1671: kept, with the whole of the game, by the save point this sheet brings on (device's, as daySum's set in this same redraw))

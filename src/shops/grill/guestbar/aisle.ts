@@ -5,7 +5,8 @@ import { type Counter } from '@/shops/grill/bar'
  * the cats' stand by the door with its cats (item 387: moved along the wall into the aisle (the owner's, item 96), the cat at its front
  * 0.42 from the stools' backs, those going by walked into it: aisleSqueeze) */
 // (item 1462: and on along that side, the genkan's shoe cupboard and the bamboo out by the door: stepped aside and stood so, those in the genkan were up to 0.2 into the cupboard)
-const WALL_PIECES = ['bench', 'bench2', 'kabutostand', 'kabuto', 'doorcats', 'owncat', 'koban', 'doorcat0', 'doorcat1', 'doorcat2', 'doorcat3', 'shoecab', 'doorbamboo']
+// (item 2025: and the sake stand's cabinet under the shrine)
+const WALL_PIECES = ['bench', 'bench2', 'sakecabinet', 'kabutostand', 'kabuto', 'doorcats', 'owncat', 'koban', 'doorcat0', 'doorcat1', 'doorcat2', 'doorcat3', 'shoecab', 'doorbamboo']
 /** one this far in behind a piece's front, by their own way, isn't before it (it's been moved by hand to the way's other side) */
 export const WALL_PAST = 0.3
 /** (item 1494) the pieces kept clear of all of one stepped aside by them, not only of their body: how far out from their middle the furthest of them comes (`reach`, the

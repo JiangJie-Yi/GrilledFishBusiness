@@ -298,6 +298,12 @@ function aimQuat(out: THREE.Quaternion, axis: THREE.Vector3, up: THREE.Vector3) 
   M.makeBasis(x, y, z)
   return out.setFromRotationMatrix(M)
 }
+/** (item 2025) how far the flame goes to get to `a` (the world's units), played nearly level from `tip` along `way`: past it by more than it's wide there, or behind it, never */
+const FLAME_BY = 0.14, BY = new THREE.Vector3()
+function levelTo(tip: THREE.Vector3, way: THREE.Vector3, a: THREE.Vector3) {
+  const far = BY.subVectors(a, tip).dot(way)
+  return far > 0 && BY.addScaledVector(way, -far).length() < FLAME_BY ? far : Infinity
+}
 /**
  * The can's pitch (radians, up +) held by its grip at `g` for the flame out of its wand's mouth to go through `a`, `h` the flat way to it:
  * the mouth (nx along the can from the grip, ny over it, the world's units) and the flame's way (`rise` over the can's) turn together, so
@@ -850,7 +856,8 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
     b.updateWorldMatrix(true, false)
     const tipW = V[1].copy(tipAt).applyMatrix4(b.matrixWorld)
     const dirW = V[2].copy(along).transformDirection(b.matrixWorld)
-    const reach = !using && !played ? FREE_FLAME : dirW.y < -0.05 ? (TORCH.aim.y - tipW.y) / dirW.y : Infinity
+    // (item 2025: played nearly level, at charcoal piled as high as his hands: as far as it is to there, if it goes by close to it. It counted as never getting to any of it)
+    const reach = !using && !played ? FREE_FLAME : dirW.y < -0.2 ? (TORCH.aim.y - tipW.y) / dirW.y : levelTo(tipW, dirW, TORCH.aim)
     const hits = (using || played) && f > 0.3 && reach > 0 && reach <= FLAME_MAX
     const hitW = V[3].copy(tipW).addScaledVector(dirW, hits ? reach : 0)
     TORCH.tip.copy(tipW); TORCH.hits = hits

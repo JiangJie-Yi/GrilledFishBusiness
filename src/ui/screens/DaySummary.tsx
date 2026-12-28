@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom'
 import { tl, type Lang } from '@/data/i18n'
 import { adviceOf, type DaySummary as Summary } from '@/game/money/daySummary'
 import { goalBonus } from '@/game/money/dayGoal'
+import { BAG_COST } from '@/game/stock/bedSalt'
 import { charmName } from '@/data/charmLines'
 import { Glyph, Stars } from '@/ui/art/GameIcons'
 import { FitLine } from '@/ui/kit/FitLine'
@@ -18,6 +19,7 @@ import { useEsc } from '@/ui/kit/useEsc'
  * read them (item 329) */
 export const AUTO_S = 10
 const AUTO_TIPS_S = 16
+const bags = (salt: number) => Math.round(salt / BAG_COST)
 const nt = (n: number) => `${money(Math.round(n).toLocaleString('en-US'))}`
 
 export function DaySummary({ s, day, hours, goal, goalMade, streak = 0, broke = false, lang, nameOf, whoOf, onClose }: { s: Summary; day: number; hours?: [string, string]; goal?: number
@@ -69,6 +71,8 @@ export function DaySummary({ s, day, hours, goal, goalMade, streak = 0, broke = 
     // (item 1300: and the drinks the shop's own had from the fridges, at what they cost; item 1972: and the rice balls left over they took home)
     ...((s.selfUse ?? 0) > 0.5 ? [[t('其中店內自用', 'うち店の自家消費', "of which the shop's own use"), -(s.selfUse ?? 0), false, true] as Row] : []),
     [t('燃料（備長炭）', '燃料（備長炭）', 'Charcoal'), -s.fuel, false],
+    // (item 2025, the owner's 「鋪鹽床的用鹽及成本」: what was poured into the hearth's bed that afternoon)
+    ...(s.salt ? [[t(`鹽床用鹽（${bags(s.salt)} 袋）`, `塩床の塩（${bags(s.salt)}袋）`, `Bed salt (${bags(s.salt)} bag${bags(s.salt) === 1 ? '' : 's'})`), -s.salt, false] as Row] : []),
     [t('人事', '人件費', 'Wages'), -s.wage, false],
     // (of the wages, what was paid over the hour's pay, as Japan's labour law has it (game/hours, item 210): past eight hours, and the night's)
     ...(s.overtime > 0.5 ? [[t('其中加班費（超過 8 小時）', 'うち残業代（8 時間超）', 'of which overtime (past 8 h)'), -s.overtime, false, true] as Row] : []),

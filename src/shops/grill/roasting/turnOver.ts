@@ -4,10 +4,11 @@
 // it's coming on. What his eyes are on meanwhile. When one's due and what becomes of it is the grill's (Roasting); the ways to it and home again,
 // the carrying's (tongsCarry).
 import * as THREE from 'three'
-import { FLIP_S, flipAt, flipFree, TURN_FIRST, turnsItself, type FlipPhase } from '@/game/staff/fireActs'
+import { FLIP_S, flipAt, flipFree, liftAt, roundAt, TURN_FIRST, turnS, turnsItself, type FlipPhase } from '@/game/staff/fireActs'
 import { OWNER_GRILL } from '@/shops/grill/bar'
 import { CHEF_CARRY } from './crew'
 import type { Piece } from './piece'
+import { ownRush } from './rush'
 import { acts, aimAt, alongOf, gripTo, holdOf, inTeeth, justOff, letGo, lineOf, lookAt, onIt, outTo, setOff, standTo, TEETH } from './tongsCarry'
 
 const soft = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
@@ -17,13 +18,14 @@ const UP = new THREE.Vector3(0, 1, 0), COALS = new THREE.Vector3(0, 0.2, 0)
 const ROUND = 0.75, WAIT_S = 0.35
 /** one looked at: turned so far and back (radians), how long about it (s), the tongs so far round it as they come; (s) between two of them, at the least
  * and the most; no sooner through its grilling than `from` */
-const LOOK = { turn: 0.62, s: 0.95, off: 0.3, gap: [4.5, 9] as const, from: 0.12 }
+const LOOK = { turn: 0.62, s: 1.25, off: 0.3, gap: [4.5, 9] as const, from: 0.12 }
 
 /** which one he's at (null: none), `look` only to see how it's coming on; how far on, and how long the reach is; to his left or his right (±1) he turns
- * it; how far it's turned now by that look (radians, about its rod as roasting/rod's turnOnRod has it). `due`, the one that's been waiting for it
+ * it; how far it's turned now by that look (radians, about its rod as roasting/rod's turnOnRod has it); (item 2025) how high out of the salt he has it
+ * now (metres), and how long this one's turning takes him (s: fireActs' turnS). `due`, the one that's been waiting for it
  * the longest this frame, how far through it is (and was the frame before); how long till he looks at another, and the last he did */
 export const CHEF_TURN = {
-  key: null as string | null, look: false, phase: 'idle' as FlipPhase, t: 0, s: 0, side: 1, peek: 0,
+  key: null as string | null, look: false, phase: 'idle' as FlipPhase, t: 0, s: 0, side: 1, peek: 0, up: 0, long: FLIP_S.twist,
   due: null as Piece | null, most: 0, before: 0, wait: 4, last: null as string | null,
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __chefTurn: CHEF_TURN })
@@ -65,7 +67,7 @@ function wayOf(p: Piece) {
 /** he sets about it: `p` turned over, or (`look`) only a little and back */
 function begin(p: Piece, look: boolean, all: readonly Piece[], at: (key: string) => THREE.Vector3) {
   const T = CHEF_TURN, C = CHEF_CARRY
-  T.key = p.key; T.look = look; T.phase = 'reach'; T.t = 0; T.peek = 0
+  T.key = p.key; T.look = look; T.phase = 'reach'; T.t = 0; T.peek = 0; T.up = 0
   T.side = Math.random() < 0.5 ? -1 : 1
   if (look) T.last = p.key
   const h = holdNow(p)
@@ -73,7 +75,7 @@ function begin(p: Piece, look: boolean, all: readonly Piece[], at: (key: string)
   T.s = setOff(p, h, p.node.position, p.node.quaternion, T.side, all, at('box'))
 }
 /** left off: something else for his hands, or it's gone from there */
-export function leaveTurn() { const T = CHEF_TURN; T.key = null; T.phase = 'idle'; T.peek = 0 }
+export function leaveTurn() { const T = CHEF_TURN; T.key = null; T.phase = 'idle'; T.peek = 0; T.up = 0 }
 
 /**
  * What he's at with one that stands there, `dt` s on (`f` the fire's frame, `at` where a thing of the grill's is): true while he's at it, and `turned`
@@ -94,19 +96,20 @@ export function turning(f: THREE.Object3D, all: readonly Piece[], at: (key: stri
     const k = outTo(f, p, h, p.node.position, p.node.quaternion, T.t)
     lookAt(f, alongOf(p, 0.45, G))
     acts('turn', flipAt('reach', k * FLIP_S.reach), flipFree('reach', k), -T.side * (T.look ? LOOK.off : ROUND) * soft(k / 0.8))
-    if (onIt(T.t - T.s, WAIT_S)) { T.phase = 'twist'; T.t = 0; if (!T.look) turned(p) }
+    if (onIt(T.t - T.s, WAIT_S)) { T.phase = 'twist'; T.t = 0; T.long = turnS(ownRush()); if (!T.look) turned(p) }
     return true
   }
   // (their teeth stay on its rod where it stands, it turns between them; what's to be carried has him cut a look short: back from as far as it's come)
-  const s = T.look ? LOOK.s : FLIP_S.twist
+  const s = T.look ? LOOK.s : T.long
   if (T.look && C.key !== null) { const u = T.t / s; if (u < 0.35) T.t = (1 - u) * s; else if (u < 0.65) T.t = 0.65 * s }
   const k = Math.min(1, T.t / s)
   let round: number
+  T.up = liftAt(k, T.look)
   if (T.look) {
     const a = LOOK.turn * soft(k / 0.35) * (1 - soft((k - 0.65) / 0.35))
     T.peek = a * T.side * wayOf(p)
     round = T.side * (a - LOOK.off)
-  } else round = T.side * ROUND * (2 * soft(p.turnT) - 1)
+  } else round = T.side * ROUND * (2 * roundAt(p.turnT) - 1)
   aimAt(f, G, L)
   inTeeth(p, h, false)
   acts('turn', flipAt('twist', k * FLIP_S.twist), 0, round)
