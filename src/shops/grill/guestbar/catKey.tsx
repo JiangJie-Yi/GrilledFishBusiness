@@ -71,6 +71,8 @@ function LockAndKey({ on, home }: { on: THREE.Object3D; home: number }) {
     const key = catKeyOf(scene, new THREE.Vector3(0, -1, 0))
     key.matrixAutoUpdate = false
     key.visible = false
+    // (item 2012: off to the till's ring and back: no part of where the stand stands, for those going by (aisle's measureWall))
+    key.traverse((o) => { o.userData.swings = true })
     return { at, plug, key }
   }, [scene])
   /** the way it's on (the world's): where it set out from, where it's off to; which of the two is the ring, that may be swinging yet; what it was doing last frame */

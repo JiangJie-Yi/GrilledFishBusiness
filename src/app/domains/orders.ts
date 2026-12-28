@@ -3,7 +3,7 @@ import { CREW_LOAD, SPEAKERS } from '@/game/world/shopState'
 import { facedBy } from '@/game/staff/nerve'
 import { hearsCross } from '@/shops/grill/till/paying'
 import { SAVE_KEY, RESUME_KEY, GAME_KEY, SAVING } from '@/app/saved'
-import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, SUPPLIES, type DrinkId, DRINKS, ONIGIRI_TRAY } from '@/shops/grill/bar'
+import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, SOUP, SUPPLIES, type DrinkId, DRINKS, ONIGIRI_TRAY } from '@/shops/grill/bar'
 import { CARE } from '@/shops/grill/kitchen/counterStore'
 import { RICE_BIN, riceNow } from '@/shops/grill/kitchen/riceStore'
 import { SOUP_DAYS } from '@/shops/grill/kitchen/soupStore'
@@ -16,6 +16,7 @@ import { CUPS_KEY } from '@/game/service/paperCups'
 import { FRY_PAPER, papersFor } from '@/game/stock/consumables'
 import { noteUses, USE_KEY } from '@/shops/grill/stock/inUse'
 import { TREASURES_KEY } from '@/ui/kit/treasureStore'
+import { WALL_KEY } from '@/ui/kit/wallFameStore'
 import { GAS_TAP_KEY } from '@/shops/grill/kitchen/gasState'
 import { ROOM_KEY } from '@/shops/grill/rooms/dorm/roomState'
 import { RICE_KEY } from '@/game/kitchen/riceBin'
@@ -24,7 +25,8 @@ import { startingSupplies } from '@/game/stock/supplies'
 import { useRef, useEffect, useCallback } from 'react'
 import { BOSS_FX } from '@/shops/grill/staff/Boss'
 import { tl, nameIn } from '@/data/i18n'
-import { calmSideOf } from '@/game/guests/calmSide'
+import { calmSideOf, lessOwed, treatSide, whyNoSide } from '@/game/guests/calmSide'
+import { soupReady } from '@/game/kitchen/soup'
 import { cardFee, platformCut } from '@/game/money/costs'
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
 import { drawerTotal, floatOf, refundFor } from '@/game/money/till'
@@ -84,6 +86,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       localStorage.removeItem(ROOM_KEY)
       // (and the treasures in the chest under the beckoning cats (item 1879))
       localStorage.removeItem(TREASURES_KEY)
+      // (and what's come to hang by the way in: the opening day's photograph alone again (item 2034))
+      localStorage.removeItem(WALL_KEY)
       // (and the rice: the sacks still sewn up by the bin (item 1952))
       localStorage.removeItem(RICE_KEY)
       // (and what was ordered and still on its way, how fast each good went (item 1977))
@@ -170,10 +174,18 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     // (a customer kept waiting given a dish on the house (item 348, game/calm); item 1582: one off tonight's menu from its stock, the cheapest
     // to make (game/calmSide): a portion of it out of stock, what it costs to make the shop's food, the log says which and what it's on the
     // menu for; it was a plate of edamame at a flat NT$30, not on the menu)
-    const sideNow = () => calmSideOf(Object.values(menuByRef.current).flat(), stockRef.current, riceNow())
-    CALM_ASK.sideNow = sideNow
-    CALM_ASK.giveSide = () => {
-      const s = sideNow(), lang = langRef.current
+    // (item 2023, the owner's 「如果送小菜會真的有人料理有人端去送。」: made and carried out to them now (guestbar/calmRun), so off the fire (treatSide), and out of stock and
+    // booked as the cook takes its food up (`takeSide`: the one promised, or with none of it left by then another), not at the press of the button; those promised
+    // and not begun on yet (`owed`) counted out)
+    const menuNow = () => Object.values(menuByRef.current).flat()
+    const given = (stock: typeof stockRef.current) => (m: readonly Entry[], fit?: (e: Entry) => boolean) => calmSideOf(m, stock, riceNow(), fit)
+    const soupHot = () => soupReady(SOUP.pot, SOUP.left)
+    CALM_ASK.sideNow = (not = [], owed = []) => { const m = menuNow(); return treatSide(m, not, given(lessOwed(stockRef.current, m, owed)), soupHot()) }
+    CALM_ASK.sideWhy = (not = []) => whyNoSide(menuNow(), given(stockRef.current), soupHot(), not)
+    CALM_ASK.takeSide = (dish, not = [], only = false) => {
+      const m = menuNow(), lang = langRef.current, of = given(stockRef.current)
+      // (the soup promised is there to be ladled as it's asked for here)
+      const s = treatSide(m.filter((e) => e.parts[0].id === dish), [], of, true) ?? (only ? null : treatSide(m, not, of, soupHot()))
       if (!s) return null
       shiftStockRef.current(s.take)
       book('food', s.cost, 'calmSide')
@@ -181,6 +193,11 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
         `お待たせしたお客さんに${s.names.ja}を一皿サービス（メニュー価格 ${money(s.price)}、原価 ${money(s.cost)}）`,
         `${s.names.en} on the house for a customer kept waiting (menu ${money(s.price)}, cost ${money(s.cost)})`))
       return s
+    }
+    // (item 2023: before them: a line of their bill, at nothing (one with no bill to pay hasn't one))
+    CALM_ASK.onSide = (guest, dish) => {
+      const t = bills.current[DISHES[0].id]?.[guest]
+      if (t && !t.settled) (t.side ??= []).push({ id: `treat:${dish}`, price: 0 })
     }
     // (item 1293: a child calmed with a drink taken from the fridge on the house: what the bottle cost the shop into its food, as the dish's;
     // not on their bill; the log says what they had (item 1582: and what it sells for, beside what it was bought for))
@@ -212,7 +229,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       if (card) { setPaidTick((n) => n + 1); book('cardFee', cardFee(amount)) }
       else book('tillIn', amount)
     }
-    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.sideNow = null; CALM_ASK.giveSide = null; CALM_ASK.onTreat = null; SIDE_SALE.sell = () => false; SUPPLIES.again = () => true }
+    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.sideNow = null; CALM_ASK.sideWhy = null; CALM_ASK.takeSide = null; CALM_ASK.onSide = null; CALM_ASK.onTreat = null; SIDE_SALE.sell = () => false; SUPPLIES.again = () => true }
   }, [langRef, sellSideRef, bills, owing, setPaidTick, book, setLedger, menuByRef, stockRef, shiftStockRef])
   /** a customer walked out: take back the price of what they didn't eat */
   const refund = (ids: string[], d: DishInfo, guest?: number, why?: string) => {

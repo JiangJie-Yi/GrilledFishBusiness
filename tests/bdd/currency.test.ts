@@ -68,9 +68,9 @@ feature('貨幣可以選：新台幣、日圓、美元（第 1738 項）', () =>
 
 feature('原物料及價位照大阪的價位（第 1738 項）', () => {
   scenario('菜單的價錢是大阪天滿居酒屋的價錢：都是 10 日圓的倍數', ({ then, and }) => {
-    then('每一樣的價錢換成日圓都是整十', () => {
+    then('每一樣的價錢換成日圓都是整十（大肥沙丁魚照店主圖上的 ¥1,628）', () => {
       for (const it of [...grill.items, ...grill.bases, ...KITCHEN_DISHES]) {
-        if (!it.price) continue
+        if (!it.price || it.id === 'ToroIwashi') continue
         expect(Math.abs(it.price / YEN - inYen(it.price)), it.id).toBeLessThan(1e-6)
         expect(inYen(it.price) % 10, it.id).toBe(0)
       }
@@ -84,6 +84,11 @@ feature('原物料及價位照大阪的價位（第 1738 項）', () => {
       for (const id of skewers) { expect(at(id), id).toBeGreaterThanOrEqual(180); expect(at(id), id).toBeLessThanOrEqual(550) }
       expect(at('Saury')).toBe(780)
       for (const b of grill.bases) { expect(inYen(b.price), b.id).toBeGreaterThanOrEqual(1380); expect(inYen(b.price), b.id).toBeLessThanOrEqual(1580) }
+    })
+    and('店主圖上的五道照圖上的價錢（第 2024 項），菜單上看到的也是；原本的沙丁魚、香魚沒動', () => {
+      const at = (id: string) => inYen(grill.items.find((x) => x.id === id)!.price), seen = (id: string) => inYen(menuPrice(grill, { id, dabs: ['salt'], name: '', ja: '' }))
+      for (const [id, y] of Object.entries({ IseEbi: 19800, Kinki: 14300, OdoriAyu: 2200, ToroIwashi: 1628, EbiMaki: 660 })) { expect(at(id), id).toBe(y); expect(seen(id), id).toBe(y) }
+      expect([at('Iwashi'), at('ExtraFish')]).toEqual([580, 880])
     })
     and('客人在菜單上看到的價錢（加了調味）也是整十日圓', () => {
       for (const it of grill.items) {

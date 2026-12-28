@@ -61,10 +61,8 @@ feature('牆上的合照與簽名板', () => {
     then('手形、魚拓、雜誌、貼紙、杯墊、漫畫像、大入袋都在牆上', () => {
       for (const id of ['tegata', 'gyotaku', 'page', 'sticker', 'mat', 'cartoon', 'pouch', 'player']) expect(hung.some((p) => p.id === `sign-${id}`), id).toBe(true)
     })
-    and('沒有兩件用同一張圖、同一種歪法', () => {
+    and('沒有兩件用同一張圖', () => {
       expect(new Set(hung.map((p) => `${p.sheet ?? ''}${p.rect}`)).size).toBe(hung.length)
-      const slants = hung.filter((p) => !p.lean).map((p) => p.tilt)
-      expect(new Set(slants).size).toBe(slants.length)
     })
     and('指著每一件，都說得出它是誰留的，三種語言都有；編輯器裡的名字也是', () => {
       for (const p of hung) {
@@ -74,15 +72,21 @@ feature('牆上的合照與簽名板', () => {
       }
     })
   })
-  scenario('掛得一點點歪，但彼此不碰', ({ then, and }) => {
-    then('掛在牆上的（不在層架上的）任兩件至少隔 5 公釐，歪不超過 3 度', () => {
+  scenario('掛得正，彼此不碰（第 2036 項：簽名牆要正式、好看）', ({ then, and }) => {
+    then('掛在牆上的（不在層架上的）任兩件至少隔 5 公釐，沒有一件歪', () => {
       const hung = WALL_PIECES.filter((p) => !p.lean && !p.wall)
-      for (const p of hung) expect(Math.abs(p.tilt), p.id).toBeLessThan(3)
+      for (const p of hung) expect(Math.abs(p.tilt), p.id).toBeLessThanOrEqual(0.5)
       for (let i = 0; i < hung.length; i++) for (let j = i + 1; j < hung.length; j++) {
         const A = corners(hung[i]), B = corners(hung[j]), span = (P: number[][], k: number) => [Math.min(...P.map((q) => q[k])), Math.max(...P.map((q) => q[k]))]
         const g = Math.max(...[0, 1].map((k) => { const a = span(A, k), b = span(B, k); return Math.max(b[0] - a[1], a[0] - b[1]) }))
         expect(g, `${hung[i].id} × ${hung[j].id}`).toBeGreaterThan(5)
       }
+    })
+    and('上排六件頂端在同一條線上，左右間距一樣（差不到 5 公釐）', () => {
+      const row = ['tegata', 'player', 'sticker', 'gyotaku', 'page', 'mat'].map((id) => WALL_PIECES.find((p) => p.id === `sign-${id}`)!)
+      for (const p of row) expect(p.up + p.rect[3] / 2000, p.id).toBeCloseTo(1.73, 3)
+      const gaps = row.slice(1).map((p, i) => row[i].back - row[i].rect[2] / 2000 - (p.back + p.rect[2] / 2000))
+      expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(0.005)
     })
     and('也不碰到站在層架上的那幾塊與層架', () => {
       const span = (P: number[][], k: number) => [Math.min(...P.map((q) => q[k])), Math.max(...P.map((q) => q[k]))]

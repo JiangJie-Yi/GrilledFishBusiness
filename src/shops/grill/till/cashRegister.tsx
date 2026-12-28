@@ -464,7 +464,8 @@ export function RegisterKeys({ lang }: { lang: Lang }) {
       const parts = TILL_STATE.parts, n = rungLines(k, parts.length)
       if (n > rung.current) {
         rung.current = n
-        REGISTER.pressed.set(n > TILL_STATE.items ? 'D2' : 'D1', now)
+        // (item 2023: a small dish on the house, on its own key, at nothing)
+        REGISTER.pressed.set(n <= TILL_STATE.items ? 'D1' : parts[n - 1] === 0 ? 'D4' : 'D2', now)
         beep('ok')
       }
       if (pk < RUNG_K && k >= RUNG_K) { REGISTER.pressed.set('SUBTOTAL', now); beep('ok') }
@@ -474,7 +475,7 @@ export function RegisterKeys({ lang }: { lang: Lang }) {
         REGISTER.pressed.set('CASH', now)
         beep('ok')
         // (the sale's settled, the day's takings counted; item 1978: in the money it's paid in)
-        const lines = linesIn(parts).map((amount, i) => ({ label: i < TILL_STATE.items ? DEPTS[0].name : DEPTS[1].name, amount, qty: 1 }))
+        const lines = linesIn(parts).map((amount, i) => ({ label: i < TILL_STATE.items ? DEPTS[0].name : parts[i] === 0 ? `${DEPTS[3].name}（招待）` : DEPTS[1].name, amount, qty: 1 }))
         REGISTER.state = settle(REGISTER.state.mode === 'REG' ? REGISTER.state : setMode(REGISTER.state, 'REG'), lines, TILL_STATE.tender, 'CASH', dateAt(getClock())).state
         // (the cashier unlocks the drawer to take the money: the key's turned upright; the bill goes into it (GuestBar3D, bar's payIn))
         if (REGISTER.state.drawerLocked) REGISTER.state = turnDrawerKey(REGISTER.state)

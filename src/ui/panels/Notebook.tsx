@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
-import { CHEF_TALK } from '@/data/chefTalk'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { CHEF_TALK, chefChips } from '@/data/chefTalk'
 import type { Lang } from '@/data/i18n'
 import type { Dish } from '@/data/menu'
 import { findItem, MENU_MAX, MENU_MIN, partName, recipeKey, signature,
-  type Entry, type Part, type Seasoning } from '@/data/recipes'
+  houseLeft, type Entry, type Part, type Seasoning } from '@/data/recipes'
 import { menuKindName, menuMix, offMenu } from '@/game/kitchen/menuMix'
 import { Glyph } from '@/ui/art/GameIcons'
+import { BOOK_AT, bookAsked, bookAskedAt, onOfficeFocus, type BookView } from '@/ui/kit/officeFocus'
 import { panelSound } from '@/ui/kit/uiSound'
 import { sectionRank } from '@/data/kitchenDishes'
 import type { Notes, Talk, Try } from '@/game/types'
+import type { CardAct } from '@/game/kitchen/chefTurn'
+import { ChefCard } from './ChefCard'
 import { DishList } from './DishList'
 import { SYMBOL, currencyNow, inCurrency, money, PLACES, RATE } from '@/data/currency'
 import { onYenGrid } from '@/data/osaka'
@@ -86,6 +89,9 @@ type Props = {
   /** what's been said with him, and saying something to him (he answers, and cooks what he's asked) */
   talk: Talk[]
   onTalk: (text: string) => void
+  /** (item 2028) a card under his words pressed; on a full menu, what would make way for a dish */
+  onCard: (id: number, act: CardAct) => void
+  outFor: (id: string) => string | null
 }
 
 const t = (lang: Lang, zh: string, ja: string, en?: string) => (lang === 'ja' ? ja : lang === 'en' ? en ?? zh : zh)
@@ -112,7 +118,7 @@ export function MenuProgress({ dish, lang, entries }: { dish: Dish; lang: Lang; 
  * aren't on it, to put on, and the second cook to ask what's worth trying (料理研製). The first two one list between them (panels/DishList; item 1900: the
  * recipe book was a tab of its own beside this one, item 1156, the same dishes over again)
  */
-export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, onReprice, open, partCost, putAt, chef, talk, onTalk }: Props) {
+export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, onReprice, open, partCost, putAt, chef, talk, onTalk, onCard, outFor }: Props) {
   const [prices, setPrices] = useState<Record<string, string>>({})
   const [picked, setPicked] = useState<string[]>([])
   const [setName, setSetName] = useState('')
@@ -120,7 +126,10 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
   const recipes = recipesOf(dish, notes, partCost), off = offMenu(recipes, entries).length
   // one thing at a time: the menu, what's not on it, or the second chef (to begin with, him, once there's one and nothing's been tried; nothing on the menu
   // yet, the dishes there are to put on it)
-  const [view, setView] = useState<'menu' | 'off' | 'chef'>(() => (chef && !Object.keys(notes).length ? 'chef' : !entries.length && off ? 'off' : 'menu'))
+  // (item 2024: or the one asked for as the office was opened, or since (ui/kit/officeFocus))
+  const askedAt = useSyncExternalStore(onOfficeFocus, bookAskedAt)
+  const [at, setAt] = useState<{ view: BookView; of: number }>(() => ({ view: bookAsked() ?? (chef && !Object.keys(notes).length ? 'chef' : !entries.length && off ? 'off' : 'menu'), of: askedAt }))
+  const view = askedAt > at.of ? BOOK_AT.view : at.view, setView = (v: BookView) => setAt({ view: v, of: askedAt })
   const T = CHEF_TALK[lang]
   const [hello] = useState(() => T.hello())
   const log = useRef<HTMLOListElement>(null)
@@ -223,7 +232,11 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
                   <ol className="nb-chat" ref={log} aria-live="polite">
                     <li className="from-chef"><b>{chef}</b>{hello}</li>
                     {talk.map((m) => (
-                      <li key={m.id} className={`from-${m.from}`}>{m.from === 'chef' && <b>{chef}</b>}{m.text}</li>
+                      <li key={m.id} className={`from-${m.from}${m.card ? ' has-card' : ''}`}>{m.from === 'chef' && <b>{chef}</b>}{m.text}
+                        {/* (item 2028: the dish he's made, to put on the menu from here; what he's to be told, a press away) */}
+                        {m.card && <ChefCard id={m.id} card={m.card} dish={dish} lang={lang} entries={entries} open={open} partCost={partCost} onCard={onCard} outFor={outFor} />}
+                        {m.chips && <span className="nb-say">{m.chips.map((c) => <button key={c} type="button" disabled={m !== latest} onClick={() => send(c)}>{c}</button>)}</span>}
+                      </li>
                     ))}
                     {/* (item 2028: he's heard, at once: three dots till he's answered) */}
                     {latest?.from === 'me' && <li className="from-chef is-thinking" aria-hidden="true"><b>{chef}</b><i /><i /><i /></li>}
@@ -237,7 +250,8 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
                   </form>
                   {/* (things often said, one tap away; the cooking uses up the food) */}
                   <div className="nb-chef-acts">
-                    {T.chips.map((c) => <button key={c} type="button" onClick={() => send(c)}><Glyph id="chat" size={12} className="is-lead" />{c}</button>)}
+                    {/* (item 2024: and while any of the house's new dishes hasn't been tried, that next to a menu made up) */}
+                    {chefChips(T, houseLeft(notes).length > 0).map((c) => <button key={c} type="button" onClick={() => send(c)}><Glyph id="chat" size={12} className="is-lead" />{c}</button>)}
                   </div>
                 </>
               ) : (

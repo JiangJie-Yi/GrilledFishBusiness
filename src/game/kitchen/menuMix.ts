@@ -18,8 +18,9 @@ export const MENU_KINDS: readonly { id: MenuKind; zh: string; ja: string; en: st
 ]
 /** the basics: on the menu or not, not counted toward opening */
 export const MENU_BASICS: ReadonlySet<string> = new Set(['Rice', 'MisoSoup'])
-const FISH: ReadonlySet<string> = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Salmon', 'Hokke', 'Buri', 'Gindara', 'Nodoguro'])
-const SKEWER: ReadonlySet<string> = new Set(['Yakitori', 'PorkBelly', 'Sausage', 'Squid', 'ShrimpSkewer', 'Scallop', 'BloodCake'])
+const FISH: ReadonlySet<string> = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Salmon', 'Hokke', 'Buri', 'Gindara', 'Nodoguro',
+  'Kinki', 'OdoriAyu', 'ToroIwashi'])
+const SKEWER: ReadonlySet<string> = new Set(['Yakitori', 'PorkBelly', 'Sausage', 'Squid', 'ShrimpSkewer', 'Scallop', 'BloodCake', 'IseEbi', 'EbiMaki'])
 /** grilled but not a vegetable: the mochi toasted on the net goes with the rice */
 const WITH_RICE: ReadonlySet<string> = new Set(['NetMochi'])
 

@@ -2,6 +2,8 @@ import { memo, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { reachArm } from '@/scene/people/sleeves'
+import { applyReach, newFigureReach, undoReach, type FigureReach } from '@/scene/people/bodyReach'
+import { AT_WORK, CARRYING, POSED, WORKING, type Room as ReachRoom } from '@/game/staff/shortArm'
 import { layTurn } from '@/scene/people/layHand'
 import { TRAY_FOOT, OBON_AT, OBON_HAND_X, OBON_HAND_Y, SweepBroom, ownerSweepPose, floorWipePose, LEAN_WAIST, OWNER_BEND } from '@/scene/people/StaffFigure'
 import { motionOf } from '@/scene/people/crewMotionStore'
@@ -140,6 +142,8 @@ function OwnerWalkerImpl() {
   const tray = useRef<THREE.Mesh>(null)
   /** (item 1055) his figure (squashed as he lands), how far through his steps he is, his height (the world's; his frame's) */
   const body = useRef<THREE.Group>(null)
+  /** (item 2012) his arms short, his body after his hands (scene/people/bodyReach) */
+  const shortReach = useRef<FigureReach | null>(null)
   const steps = useRef(0)
   /** (item 1821) his footfalls out in the rain, to the stone lantern and back (scene/effects/DustPuffs: a small splash at each; never dust) */
   const falls = useRef(newSteps())
@@ -210,6 +214,7 @@ function OwnerWalkerImpl() {
     return () => { off?.(); if (standIn.current && FOLLOW_STAND_IN.obj === standIn.current) FOLLOW_STAND_IN.obj = null }
   }, [])
   useFrame((_, delta) => {
+    if (shortReach.current) undoReach(shortReach.current)
     const o = g.current
     if (!o) return
     const dt = tick(delta)
@@ -439,10 +444,12 @@ function OwnerWalkerImpl() {
       // (where the hand is when no job has it: at the tray's end as far as he's taken it up, else where it rests)
       const base = HOLD_BASE[h.upper ? 1 : 0]
       if (holds && o.parent) {
-        OWNER_HAND.set((h.upper ? 1 : -1) * OBON_HAND_X, 0, -0.02).applyAxisAngle(UP, trayTurn)
+        // (item 2012: out to a side of him on that hand, under its middle; the other off it: as the staff's)
+        const aside = (o.parent.userData.trayByHand as number | undefined) ?? 0, there = (h.upper ? 1 : -1) * (trayOff?.[0] ?? 0) > 0, off = there ? 0 : aside
+        OWNER_HAND.set((h.upper ? 1 : -1) * OBON_HAND_X * (there ? 1 - aside : 1), 0, -0.02).applyAxisAngle(UP, trayTurn)
           .add(HOLD_P.set(OBON_AT[0] + (trayOff?.[0] ?? 0), OBON_HAND_Y + trayLift, OBON_AT[2] + (trayOff?.[1] ?? 0)))
         base.copy(parent.worldToLocal(o.parent.localToWorld(OWNER_HAND))).sub(palm)
-        base.lerpVectors(h.at, base, carryK)
+        base.lerpVectors(h.at, base, carryK * (1 - off))
       } else base.copy(h.at)
       // (item 1851: down to a cat, his arm all the way out to his hand)
       // (item 1931: and to a drinks fridge's door and in to its shelves, both of them)
@@ -558,6 +565,11 @@ function OwnerWalkerImpl() {
     // (item 1406: his tray steady as he rocks, bobs and leans, as what's on it is (GuestBar3D lays it by where he is, not by his figure), as high
     // as a server's, lifted as theirs is, and put down on the bar beside a place as he clears it (trayLift, trayOff); item 1420: where theirs is
     // held (OBON_AT, the oblong one's middle), turned about it square to the counter as it's put down (trayTurn))
+    // (item 2012, last of all: his hands no further off than a short arm goes, his body after them)
+    if (hands.current && body.current) {
+      const [l, r] = hands.current, sr = (shortReach.current ??= newFigureReach(body.current, [l.node, r.node], [o.getObjectByName('BossUpperL'), o.getObjectByName('BossUpperR')]))
+      applyReach(sr, dt, o.parent?.userData.reachRoom ? (o.parent.userData.reachRoom as ReachRoom) : holdK > 0 || holdKL > 0 || !!washHands || scrub !== undefined || atK > 0 ? AT_WORK : posing || holds ? (pace.current > 0.5 ? CARRYING : WORKING) : POSED)
+    }
     const t = tray.current
     if (t?.visible) {
       o.updateMatrix()

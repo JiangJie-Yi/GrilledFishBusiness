@@ -31,7 +31,7 @@ const HOMEWORK = keep(import.meta.hot, 'HOMEWORK', new Map<number, Homework>())
 /** since when each customer's been done eating (the bar's clock), of the pupils and those who came with them */
 const DONE_AT = new Map<number, number>()
 /** what a pupil's had set down beside their plate this visit (still there till they're gone) */
-const HAD = new Map<number, { rice: boolean; dish: boolean }>()
+const HAD = new Map<number, { rice: boolean; dish: boolean; drink: boolean }>()
 /** the pastimes looked over this often (s), and how long before a spell's end the next is made up (longer than anything takes to put away) */
 const LOOK_EVERY = 0.4, AHEAD = 3
 let look = 0
@@ -66,7 +66,7 @@ const findShown = (l: readonly Shown[], id: number) => { for (const s of l) if (
 function beside(id: number, g: GuestView | undefined, st: Seat | undefined): 1 | -1 | 0 {
   if (!g || !st) return 0
   const c = GRILL_COUNTERS[st.counter], had = HAD.get(id), x = TO_MATE.copy(st.mid).sub(c.at).dot(c.along)
-  return roomBeside(g.plate ?? 'round', sauceSide(c, BAR_GATES[st.counter], x), !!had?.rice, !!had?.dish)
+  return roomBeside(g.plate ?? 'round', sauceSide(c, BAR_GATES[st.counter], x), !!had?.rice, !!had?.dish, !!had?.drink)
 }
 const saying = (id: number, nowMs: number) => (GUEST_SAYING.get(id)?.until ?? 0) > nowMs
 
@@ -105,8 +105,9 @@ export function passingFrame(shown: readonly Shown[], guests: readonly GuestView
     if (s.sipAt !== undefined || s.soupSipAt !== undefined) continue
     if (g?.state === 'eating') {
       let had = HAD.get(s.id)
-      if (!had) HAD.set(s.id, (had = { rice: false, dish: false }))
+      if (!had) HAD.set(s.id, (had = { rice: false, dish: false, drink: false }))
       had.rice ||= RICE_SEATS.has(s.seat)
+      had.drink ||= !!s.drink
       had.dish ||= (KITCHEN.seats.get(s.seat)?.length ?? 0) > 0
     }
     // (once they've eaten, their plate still there: folded over beside it)

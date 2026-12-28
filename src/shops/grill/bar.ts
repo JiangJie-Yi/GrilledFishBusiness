@@ -1,4 +1,5 @@
 import type { Station } from '@/data/kitchenDishes'
+import type { Lang } from '@/data/i18n'
 import type { PlateKind, PlateSpot } from '@/game/service/plateSize'
 import * as THREE from 'three'
 import type { TakeoutOrder } from '@/game/guests/takeout'
@@ -32,7 +33,7 @@ import { payWithSpare, spareStart, type Spare } from '@/game/money/spareCash'
 import { newSafeBox, type SafeBox } from '@/game/money/safeBox'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
 import { drinkPick, soldTo } from '@/game/guests/drinkPick'
-import type { CalmSide } from '@/game/guests/calmSide'
+import type { CalmSide, NoSide } from '@/game/guests/calmSide'
 import type { Dryer, Drain } from '@/game/service/plates'
 import { LOW_SET, noPlates, plateStore, RACK_SET } from '@/game/service/plateKinds'
 import { SETTING } from '@/game/service/placeSetting'
@@ -1587,9 +1588,12 @@ SAFE_TRIP.back ??= 0
  * downstairs meanwhile; rooms/dorm/OwnerVisit draws him up there), `t` how long since (s, the game's), `len` how long he means to stay; `leave`, his time's up or he's wanted, for
  * `left` s now; `gone`, down out of sight on its steps again (the room's, while it's looked at: `seen`); `done` the last of the day's visits he made; `asked`, the player's asked him
  * up there; `at`, when he set off (performance.now()), `last` the same by the clock (its minutes from day 0); the player looking in on them up there: `since` when, `eyes` last
- * (performance.now()); `talk`, two at odds up there he's asked up to sit down (the player's click on one of them: rooms/dorm/homeNow's sitDown) */
+ * (performance.now()); `talk`, two at odds up there he's asked up to sit down (the player's click on one of them: rooms/dorm/homeNow's sitDown); (item 2015) `errand`, the washing he's gone up for (null: to
+ * see them): to be hung out, or taken in (rooms/dorm/washNow), `late` how long he's been wanted down here with it not all in yet (s) */
 export const HOME_VISIT = keep(import.meta.hot, 'HOME_VISIT', { on: false, t: 0, len: 0, leave: false, left: 0, gone: false, seen: -1e9, done: '', asked: -1e9, at: -1e9, can: false, game: false, last: -1e9, eyes: -1e9, since: -1e9,
-  talk: null as readonly [string, string] | null })
+  talk: null as readonly [string, string] | null, errand: null as 'air' | 'bringIn' | null, late: 0 })
+// (a page kept over a hot reload from before `errand` was)
+HOME_VISIT.errand ??= null
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __homeVisit: HOME_VISIT })
 /** (item 1741) whether each of those living in could see the owner at the safe this frame, as the room upstairs draws them (rooms/DormRoom's
  * Resident, while it's drawn: `at`, performance.now()); rooms/safeWatch reckons it from the clock and the shop besides, the room or not */
@@ -1615,15 +1619,22 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * says where her hands go (the world's: `left`, `right`, as StaffFigure's handsAt) and how far she leans to it, `seen` when */
 export const TILL_PREP = keep(import.meta.hot, 'TILL_PREP', { on: false, t: 0, day: -1, at: -1, left: new THREE.Vector3(), right: new THREE.Vector3(), lean: 0, seen: -1 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __tillPrep?: typeof TILL_PREP }).__tillPrep = TILL_PREP
-/** the owner seeing to customers kept waiting (item 348, game/calm): asked from their label (GuestBar3D's CalmButton), done on the kitchen's
- * next beat (Roasting: their wait's start moved on, the owner's word and theirs); what each's been given */
+/** the shop seeing to customers kept waiting (item 348, game/calm): asked from their label, what each's been given (`used`) */
+// (item 2023, the owner's 「這邊給個回饋感不夠，如果送小菜會真的有人料理有人端去送。」: it was done on the kitchen's next beat, a line and their wait's start
+// moved on. How each's being seen to, a step at a time, is guestbar/calmRun's now, from the press on. `give`, Roasting's: so much of their patience
+// back there and then (their face with it), and their own word of it; the dish on the house in front of them (`dish`), theirs to eat)
 // (item 1293: `treats`, the children told to take a drink from the fridge on the house, not yet gone for it (Roasting puts them in, GuestBar3D
 // sends them off for it); `onTreat`, App's, as one's taken: its cost the shop's, the log told)
-// (item 1582: the small dish on the house one off tonight's menu (game/calmSide), App's both: `sideNow` the one that'd be given as the menu and
-// the stock stand (the button says which, what it's on the menu for and what it costs; none, greyed), `giveSide` given (a portion out of
-// stock, its cost the shop's, the log told; null: none to be had by now, nothing given). It was edamame at a flat NT$30, booked by `onDone`)
-export const CALM_ASK = keep(import.meta.hot, 'CALM_ASK', { q: [] as { id: number; kind: CalmKind }[], used: new Map<number, CalmKind[]>(),
-  sideNow: null as (() => CalmSide | null) | null, giveSide: null as ((guest: number) => CalmSide | null) | null,
+// (item 1582: the small dish on the house one off tonight's menu (game/calmSide), App's: `sideNow` the one that'd be given as the menu and
+// the stock stand (the button says which, what it's on the menu for and what it costs; none, greyed). It was edamame at a flat NT$30, booked by
+// `onDone`. Item 2023: `not` what they've ordered themselves, given only with nothing else to; `owed` those promised and not begun on yet; `sideWhy`, with
+// none, why (game/calmSide's NoSide: the button says so). `takeSide`,
+// as the cook takes up its food: that one, or another with none of it left by now (`only`: that one or none), a portion out of stock and its cost the
+// shop's (null: none to be had); `onSide`, before them: on their bill, at nothing)
+export const CALM_ASK = keep(import.meta.hot, 'CALM_ASK', { used: new Map<number, CalmKind[]>(),
+  give: null as ((guest: number, share: number, kind: CalmKind, said?: Record<Lang, readonly string[]>, dish?: boolean) => number) | null,
+  sideNow: null as ((not?: readonly string[], owed?: readonly string[]) => CalmSide | null) | null, sideWhy: null as ((not?: readonly string[]) => NoSide) | null,
+  takeSide: null as ((dish: string, not?: readonly string[], only?: boolean) => CalmSide | null) | null, onSide: null as ((guest: number, dish: string) => void) | null,
   treats: new Set<number>(), onTreat: null as ((guest: number, id: DrinkId) => void) | null })
 /** a customer's bill paid at the till, once: cash into the drawer, and the shop's books told (GuestBar3D: as the cash key's pressed, or
  * as they're by the till if a frame went past that moment; item 195: the register put it in the drawer only on the frame the key went
@@ -2179,7 +2190,8 @@ export const PREP_JOB = keep(import.meta.hot, 'PREP_JOB', { id: null as string |
 // (`at` on each wanted: when it was asked for (performance.now()), item 835: the third cook's jobs taken whichever's waited longest)
 // (item 1604: `again`, a second bowl of rice asked for (おかわり): their own bowl taken up off their place by a server, filled again at the
 // cooker and brought back)
-export const BOWLS = keep(import.meta.hot, 'BOWLS', { want: [] as { guest: number; rice: boolean; soup: boolean; at?: number; min?: number; again?: boolean }[], asked: new Set<number>(), got: new Set<string>(),
+// (item 2023: `treat`, a bowl of soup on the house for a customer kept waiting (guestbar/calmRun), none of what they've ordered (`asked`, `got`): filled ahead of the rest)
+export const BOWLS = keep(import.meta.hot, 'BOWLS', { want: [] as { guest: number; rice: boolean; soup: boolean; at?: number; min?: number; again?: boolean; treat?: boolean }[], asked: new Set<number>(), got: new Set<string>(),
   setAt: new Map<string, number>(), ver: 0 })
 /** (item 1604) those at the bar who've had the question of another bowl of rice put this visit (おかわり: game/guests/okawari), asked for
  * or not: once a visit. Its own keep, not one of BOWLS': a page kept through a hot update keeps the BOWLS it had, without it */
@@ -2194,13 +2206,15 @@ export const RICE_AGAIN = keep(import.meta.hot, 'RICE_AGAIN', new Set<number>())
 export const KITCHEN = keep(import.meta.hot, 'KITCHEN', {
   // (`at`: when it was asked for (performance.now()): one waited on long enough is made before the sake's poured (GuestBar3D's plater))
   // (item 1780: `takeout`, a takeaway's, its order's number for `guest`: packed in a pulp clamshell at the serving counter, not set out)
-  want: [] as { guest: number; id: string; at?: number; takeout?: boolean }[],
+  // (item 2023: `treat`, one on the house for a customer kept waiting (guestbar/calmRun): made and carried out as any other, ahead of them; none of
+  // what they've ordered (`asked`, `got`))
+  want: [] as { guest: number; id: string; at?: number; takeout?: boolean; treat?: boolean }[],
   asked: new Map<number, string[]>(),
   got: new Map<string, number>(),
   cooking: null as null | { id: string; station: Station; t: number; of: number },
   /** (item 1006) what's left at its station to cook by itself (the fryer's basket, the soup's pot: game/station's leftToCook), the third
    * cook back to it at its end: whose, how far along (`t` of `of`), and where it's to go on the serving counter */
-  left: [] as { guest: number; seat: number; id: string; station: Station; of: number; t: number; row: number; more: { guest: number; seat: number }[]; takeout?: boolean }[],
+  left: [] as { guest: number; seat: number; id: string; station: Station; of: number; t: number; row: number; more: { guest: number; seat: number; treat?: boolean }[]; takeout?: boolean; treat?: boolean }[],
   /** (item 1829) one of those he's on his way back to, no longer in `left`: cooking on till he's there (its basket came up out of the oil by itself as he
    * set off for it) */
   back: null as null | { id: string; station: Station; t: number; of: number },
@@ -2368,7 +2382,8 @@ export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, sta
   look: new THREE.Vector3(), looking: false, dabAt: new THREE.Vector3(), dabU: 0,
   /** (item 1866) where his palm's to be as he seasons (the world: out to the pot, over the food, back: roasting/handDabs), whether it's told, and how far he
    * leans to it; and what puts the brush, the spoon or the wedge in his hand once it's drawn */
-  dabHand: new THREE.Vector3(), dabHandOn: false, dabLean: 0.12, holdTool: null as null | (() => void) })
+  /** (item 2024) `dabHigh`: salting something from up high, for all to see (roasting/handDabs' SHOWN) */
+  dabHand: new THREE.Vector3(), dabHandOn: false, dabHigh: false, dabLean: 0.12, holdTool: null as null | (() => void) })
 /**
  * (item 1360, the owner's 「老闆偶爾也會自己烤魚試吃」) the owner grilling himself a fish to try, the shop shut (Roasting's runSelfGrill, when
  * and which as game/kitchen/selfGrill has it): `on` from the fish taken out of the stock till it's eaten or binned; meanwhile he's at his
@@ -2453,7 +2468,7 @@ export const TONGS_SIZE = { arm: 0.55, half: 0.006, off: 0.012, bite: 0.025 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __irons: IRONS, __coalRound: COAL_ROUND, __coalSticks: COAL_STICKS, __fireTongs: FIRE_TONGS })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __fireTend?: typeof FIRE_TEND }).__fireTend = FIRE_TEND
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __rice: RICE })
-export const WHOLE_FISH = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Hokke', 'Nodoguro'])
+export const WHOLE_FISH = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Hokke', 'Nodoguro', 'Kinki', 'OdoriAyu'])
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __plating: PLATING, __dryer: DRYER, __sinkBin: SINK_BIN })
 
 /**

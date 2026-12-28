@@ -3,9 +3,9 @@ import * as THREE from 'three'
 import { feature, scenario } from './bdd'
 import { DAB, DAB_DONE, DAB_S, DASH, DASH_DONE, DASH_S, dashBeat, dashesOf, dashOf, dashSeconds, newBeat, wasabiOf, type Condiment, type Dash } from '@/game/guests/condiments'
 import { GUEST_EAT_SECONDS } from '@/shops/grill/roasting/tuning'
-import { GRILL_COUNTERS, LIP_H, PLACE, seatAlong, sharedAlong } from '@/shops/grill/bar'
-import { RAIL } from '@/shops/grill/roasting/lipPlan'
-import { COND_AT, gripOf, newHeld, place, shelfOf, TRAY } from '@/shops/grill/guestbar/condiments'
+import { GRILL_COUNTERS, PLACE, seatAlong, sharedAlong } from '@/shops/grill/bar'
+import { SETTING, SETTING_R } from '@/game/service/placeSetting'
+import { COND_AT, gripOf, newHeld, place, shelfOf, TRAY, TRAY_AT } from '@/shops/grill/guestbar/condiments'
 
 // (item 1870, the owner's 「醬料感的吊架欠缺設計感，以及我沒甚麼看到有客人在使用。」; item 1967, his 「增加芥末選項，並優化美感，目前這樣看，很少有用掛的，即便掛也是短勾掛。」)
 const MEALS = [['Saury', 'Shishito'], ['Yakitori', 'PorkBelly'], ['Mackerel', 'Onigiri', 'MisoSoup'], ['Hiyayakko', 'Yakitori'], ['Eggplant', 'Potato'], ['Salmon']]
@@ -26,7 +26,7 @@ feature('客人會用吧台上共用的醬油與七味', () => {
     and('吃雞肉串、五花的撒七味，撒在盤子上', () => { for (const d of of(['Yakitori', 'PorkBelly'])) { expect(d.kind).toBe('spice'); expect(d.to).toBe('plate') } })
     and('吃烤飯糰、馬鈴薯的淋一點醬油在上面', () => { for (const d of of(['Onigiri', 'Potato'])) { expect(d.kind).toBe('soy'); expect(d.to).toBe('plate') } })
     but('烤地瓜、烤麻糬、蛋包飯什麼都不加', () => { expect(of(['SweetPotato', 'NetMochi', 'Omurice'])).toHaveLength(0) })
-    but('小朋友搆不到隔板上的醬料，不自己拿', () => { for (const o of ['Yakitori', 'Saury']) { expect(of([o], true)).toHaveLength(0); expect(Array.from({ length: 400 }, (_, i) => wasabiOf(i + 1, [o], true)).filter(Boolean)).toHaveLength(0) } })
+    but('小朋友不自己拿醬料', () => { for (const o of ['Yakitori', 'Saury']) { expect(of([o], true)).toHaveLength(0); expect(Array.from({ length: 400 }, (_, i) => wasabiOf(i + 1, [o], true)).filter(Boolean)).toHaveLength(0) } })
   })
 
   scenario('拿起來、倒、放回去，一氣呵成', ({ given, then, and }) => {
@@ -69,18 +69,22 @@ feature('山葵：吃魚、壽司、天婦羅的人會用（第 1967 項）', ()
   })
 })
 
-// (the tray's frame: +x the customer's left, -z toward them; the bar's top LIP_H under it, a place's food 0.24 before it, its soy dish 0.235 to their left)
-feature('醬料放在隔板上緣的小漆盤裡（第 1967 項）', () => {
-  scenario('小漆盤整個站在橫木上，三樣東西站在盤子裡，彼此不碰', ({ then, and }) => {
-    then('盤子比橫木窄', () => expect(TRAY.hz).toBeLessThan(RAIL.half - RAIL.round / 2))
+// (the tray's frame: +x the customer's left, -z toward them; the bar's top just under it, a place's food past it from them, its soy dish at the plate's end on their left.
+// 第 2012 項，店主附圖：「手臂短短的是本遊戲的風格取向」：盤子從隔板上緣搬到兩個座位中間、客人這一側，手短短的就拿得到)
+feature('醬料放在兩個座位中間的小漆盤裡（第 1967、2012 項）', () => {
+  scenario('小漆盤整個站在吧台上，三樣東西站在盤子裡，彼此不碰', ({ then, and }) => {
+    then('盤子不超出吧台邊，離兩邊的飲料 1 公分以上', () => {
+      expect(TRAY_AT.lay - TRAY.hz).toBeGreaterThan(-0.341 + 0.01)
+      expect(SETTING.drink[1] - SETTING_R.drink - (TRAY_AT.lay + TRAY.hz)).toBeGreaterThan(0.01)
+    })
     and('兩個座位中間放得下：不擠到旁邊座位正前方的東西', () => { for (const c of GRILL_COUNTERS) { const gap = Math.abs(seatAlong(c, 1) - seatAlong(c, 0)) / 2; expect(gap - TRAY.hx).toBeGreaterThan(0.2) } })
     and('每一樣的腳都在盤底上、在盤邊以內', () => { for (const k of KINDS) { const [x, y, z] = COND_AT[k]; expect(y).toBeCloseTo(0.0045, 6); expect(Math.abs(x) + 0.03).toBeLessThan(TRAY.hx - 0.003); expect(Math.abs(z)).toBeLessThan(0.006) } })
     and('相鄰兩樣中心隔 5.5 公分以上（最胖的兩樣半徑加起來 5.7，壺嘴與把手斜著放）', () => { expect(Math.abs(COND_AT.soy[0] - COND_AT.wasabi[0])).toBeGreaterThan(0.055); expect(Math.abs(COND_AT.spice[0] - COND_AT.wasabi[0])).toBeGreaterThan(0.055) })
   })
   scenario('東西跟著手走，倒在該倒的地方，不碰到別的東西', ({ then, and }) => {
-    const down = -LIP_H
+    const down = -TRAY_AT.up
     const runs = ([['soy', 'dish'], ['soy', 'plate'], ['spice', 'plate'], ['wasabi', 'dish'], ['wasabi', 'plate']] as const).flatMap(([kind, to]) => [-0.36, 0.36].map((x) => {
-      const at = to === 'dish' ? new THREE.Vector3(-x + 0.235, down + 0.012, 0.185 - RAIL.lay) : new THREE.Vector3(-x, down + 0.036, 0.0375 - RAIL.lay)
+      const at = to === 'dish' ? new THREE.Vector3(-x + SETTING.sauce[0], down + 0.012, SETTING.sauce[1] - TRAY_AT.lay) : new THREE.Vector3(-x, down + 0.036, SETTING.plate - TRAY_AT.lay)
       return { kind, to, x: -x, at, h: newHeld(1, 0, 0, { kind, to, at: 1 }, 0, at) }
     }))
     then('手一直貼在它旁邊，一格不會跳', () => {
@@ -91,7 +95,7 @@ feature('醬料放在隔板上緣的小漆盤裡（第 1967 項）', () => {
           const pos = new THREE.Vector3().setFromMatrixPosition(h.m)
           const mid = gripOf(kind, new THREE.Vector3()).applyMatrix4(h.m).distanceTo(h.hand)
           expect(mid, `${kind} ${k}`).toBeLessThan(kind === 'wasabi' ? 0.03 : 0.085)
-          if (was) expect(was.distanceTo(h.hand), `${kind} ${x} ${k}`).toBeLessThan(0.021)
+          if (was) expect(was.distanceTo(h.hand), `${kind} ${x} ${k}`).toBeLessThan(0.023)
           if (at) expect(at.distanceTo(pos), `${kind} ${x} ${k}`).toBeLessThan(0.026)
           was = h.hand.clone(); at = pos
         }
@@ -117,13 +121,13 @@ feature('醬料放在隔板上緣的小漆盤裡（第 1967 項）', () => {
         expect(h.hand.z).toBeLessThan(m.z - 0.01); expect(h.hand.y - down).toBeGreaterThan(0.07)
       }
     })
-    and('從隔板拿下來時，從自己與隔壁的飲料瓶上面過去', () => {
+    and('拿過去時，從自己與隔壁的飲料瓶旁邊或上面過去', () => {
       for (const { h, x, kind } of runs) for (let k = 0.2; k < 0.9; k += 0.002) {
         place(h, k)
         // (where the places' drinks stand, 0.262 to their right: the tallest, the 2 l of tea, 0.31 with its cap 0.014 about; the rest 0.25 at the most, 0.037 about; the hand
         // 0.055 about its middle)
         for (const seat of [x, x > 0 ? x - 0.72 : x + 0.72]) {
-          const off = Math.hypot(h.hand.x - (seat - 0.262), h.hand.z - (0.07 - RAIL.lay)) - 0.055
+          const off = Math.hypot(h.hand.x - (seat - SETTING.drink[0]), h.hand.z - (SETTING.drink[1] - TRAY_AT.lay)) - 0.055
           if (off < 0.015) expect(h.hand.y - down - 0.055, `${kind} ${seat} ${k}`).toBeGreaterThan(0.31)
           else if (off < 0.032) expect(h.hand.y - down - 0.055, `${kind} ${seat} ${k}`).toBeGreaterThan(0.25)
         }
@@ -131,17 +135,17 @@ feature('醬料放在隔板上緣的小漆盤裡（第 1967 項）', () => {
     })
   })
 
-  scenario('每兩位客人中間一盤，都伸手拿得到', ({ then, and }) => {
+  scenario('每兩位客人中間一盤，都不用趴過盤子去拿', ({ then, and }) => {
     // (item 1965: one in every gap, five places to a counter)
     then('每個座位用自己左手邊那一盤，最後一個座位跟旁邊那位共用', () => {
       let first = 0
       for (const c of GRILL_COUNTERS) { for (let n = 0; n < c.seats; n++) expect(shelfOf(first + n)).toBe(first + Math.min(n, c.seats - 2)); first += c.seats }
     })
-    and('從座位中間到盤子不超過 75 公分', () => {
+    and('從座位中間到盤子不超過 48 公分', () => {
       for (const c of GRILL_COUNTERS) sharedAlong(c).forEach((x, j) => {
         for (const n of [j, j + 1]) for (const at of Object.values(COND_AT)) {
-          const d = new THREE.Vector2(x + at[0] - seatAlong(c, n), RAIL.lay + at[2] - PLACE.chop).length()
-          expect(d, `${j} ${n}`).toBeLessThan(0.75)
+          const d = new THREE.Vector2(x + at[0] - seatAlong(c, n), TRAY_AT.lay + at[2] - PLACE.chop).length()
+          expect(d, `${j} ${n}`).toBeLessThan(0.48)
         }
       })
     })

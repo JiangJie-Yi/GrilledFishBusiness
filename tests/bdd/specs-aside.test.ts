@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { SPECS_FAR, SPECS_LIFT, SPECS_S, bareOf, specsFlight, type SpecsSay } from '@/game/staff/specsAside'
+import { SPECS_FAR, SPECS_LIFT, SPECS_S, bareOf, specsFlight, specsOnFloor, type SpecsSay } from '@/game/staff/specsAside'
 import { WAKE_SPECS, WAKE_STRETCH } from '@/game/staff/bossWake'
 
 feature('老闆睡覺時眼鏡放在枕頭旁邊（第 1675 項）', () => {
@@ -69,6 +69,17 @@ feature('戴著眼鏡一律是正常的眼睛，醒著沒戴才是「3」（第 
     given('他在二樓睡著，眼鏡在枕頭旁', () => { expect(bareOf(says)).toBe(true) })
     when('他不在那床被子上了（二樓不畫他）', () => { says[1] = null })
     then('他戴著眼鏡出現在樓下，眼睛是正常的', () => { expect(bareOf(says)).toBe(false) })
+  })
+
+  scenario('二樓兩個人睡一床，枕頭兩邊的墊被都躺著人：眼鏡放在自己那一側的地上（第 1674 項「在二樓也得一樣，員工也是套用老闆的那套標準」）', ({ then, and, but }) => {
+    // (a pair folded and stood up, in the room's metres: 11 cm from its front to its folded arms)
+    const deep = 0.112
+    then('地上寬的地方放在離墊被一個手掌遠，不會壓在頭底下', () => { expect(specsOnFloor(-0.82, -1, deep, [-1.407, 0.3, -2.12])).toBeCloseTo(0.2, 9); expect(specsOnFloor(-0.6, 1, deep, [0.3])).toBeCloseTo(0.2, 9) })
+    and('墊被跟牆壁之間只剩一點，就放在正中間，兩邊都不碰到', () => {
+      const gap = specsOnFloor(0.14, 1, deep, [0.3, -0.675])!
+      expect(gap).toBeGreaterThan(0.01); expect(gap + deep).toBeLessThan(0.16 - 0.01)
+    })
+    but('三床並排，旁邊就是小屏風，沒有地方放：收起來，不疊在屏風上', () => { expect(specsOnFloor(-0.48, -1, deep, [-0.4985, -0.675])).toBe(null) })
   })
 
   scenario('剛載入，誰都還沒說：正常的眼睛', ({ then }) => {

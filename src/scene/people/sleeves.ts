@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { aimSleeve, capShare, elbowOf, newAim, newElbow, SLEEVE, type BodyRound } from '@/game/staff/armReach'
+import { SLEEVE_MOST } from '@/game/staff/shortArm'
+import { SHORT_DEV } from './bodyReach'
 
 /*
  * (items 1692, 1699, 1700, 1706: the owner's; item 1729, the owner's 「其他角色也跟老闆一樣長出肩膀，就照老闆的版型去做」: every figure's) the
@@ -92,7 +94,9 @@ function solveArm(o: ArmBone) {
   let long = 1, bent = false
   if (far > 0) {
     // (item 1851: straight out to the wrist, its cuff on it)
-    const gone = Math.hypot(W_AT.x - tx, W_AT.y - ty, W_AT.z - tz), to = gone + ((hand.userData.armIn as number | undefined) ?? CUFF_IN)
+    // (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」: as far as a short arm goes and no further, whatever it's out at: the hand's a mitten off its end then)
+    const gone = Math.hypot(W_AT.x - tx, W_AT.y - ty, W_AT.z - tz), whole = gone + ((hand.userData.armIn as number | undefined) ?? CUFF_IN)
+    const to = import.meta.env?.DEV && SHORT_DEV.off ? whole : Math.min(whole, SLEEVE_ARM.len * SLEEVE_MOST)
     if (gone > 1e-4) {
       A.set((W_AT.x - tx) / gone, (W_AT.y - ty) / gone, (W_AT.z - tz) / gone)
       if (bend > 1e-3 && to > SLEEVE_ARM.len) {

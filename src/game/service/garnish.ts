@@ -30,6 +30,9 @@ export const GARNISHES = {
   shootLeaf: { size: [8.8, 4.2], full: [['Leaf', -0.4, -0.8, 18, 0.84], ['Ginger', 0.2, 0.7, 12, 0.8, 0.5]], left: [['Leaf', -0.4, -0.8, 18, 0.84], ['GingerRest', 1.6, 0.5, 22, 0.86, 0.5]] },
   shootDaikon: { size: [8.8, 4.8], full: [['Leaf', -0.9, -0.6, 22, 0.84], ['Daikon', -1.4, -0.5, 0, 0.88, 0.5], ['Ginger', 0.4, 1.5, 8, 0.8]],
     left: [['Leaf', -0.9, -0.6, 22, 0.84], ['Daikon', -1.9, -0.7, 60, 0.5, 0.5], ['GingerRest', 1.8, 1.3, 16, 0.86]] },
+  // (item 2024: the lobster's, as one's grilled in its shell: salt heaped on a leaf to dip in, its sudachi, a shoot along the front)
+  saltShoot: { size: [9, 4.8], full: [['Leaf', -1.5, -0.6, 24, 0.9], ['Salt', -1.8, -0.4, 0, 1.4, 0.5], ['Sudachi', 2.5, -0.9, 30], ['Ginger', 0.3, 1.5, 7, 0.8]],
+    left: [['Leaf', -1.5, -0.6, 24, 0.9], ['Salt', -1.9, -0.4, 0, 0.85, 0.5], ['Sudachi', 2.4, -0.8, 110, 0.96, 0, true], ['GingerRest', 1.8, 1.3, 14, 0.86]] },
   // where there's no room for more
   citrus: { size: [3.3, 3.2], full: [['Sudachi', 0, 0, 20]], left: [['Sudachi', 0, 0, 110, 0.96, 0, true]] },
   // an opened hokke: a great mound of daikon, a wedge of lemon
@@ -60,20 +63,22 @@ export const GARNISHES = {
 export type GarnishName = keyof typeof GARNISHES
 
 /** the whole fish and the squid, laid on a bamboo leaf (敷き笹): the leaf's place from the fish's own middle */
-export const ON_LEAF: ReadonlySet<string> = new Set(['Saury', 'Aji', 'Mackerel', 'ExtraFish', 'Nodoguro', 'Squid'])
+export const ON_LEAF: ReadonlySet<string> = new Set(['Saury', 'Aji', 'Mackerel', 'ExtraFish', 'Nodoguro', 'Squid', 'Kinki', 'OdoriAyu', 'IseEbi'])
 export const LEAF_AT: GarnishAt = ['Sasa', -2.6, 2.7, 7]
 
 /** which set each dish has */
 export const GARNISH_OF: Readonly<Record<string, GarnishName>> = {
   Saury: 'sanma', Aji: 'sudachi', Iwashi: 'sudachi', Shishamo: 'mayo', Mackerel: 'lemon', Salmon: 'lemon', ExtraFish: 'shoot', Nodoguro: 'shootDaikon', Buri: 'shootDaikon',
   Gindara: 'shootLeaf', Hokke: 'hokke', Squid: 'mayo', ShrimpSkewer: 'saltLemon', Scallop: 'leafSudachi',
+  // (item 2024: the kinki, a rich one, the great mound of daikon, its sudachi and a pickled shoot; the opened sardines their lemon and grated daikon; the rolls a leaf of what's in them, a sudachi)
+  IseEbi: 'saltShoot', Kinki: 'sanma', OdoriAyu: 'shoot', ToroIwashi: 'lemon', EbiMaki: 'leafSudachi',
   Yakitori: 'cabbage', PorkBelly: 'cabbageMustard', Sausage: 'lettuce', BloodCake: 'peanut',
   GrilledShiitake: 'daikonScallion', KingOyster: 'saltSudachi', GrilledCorn: 'butter', Eggplant: 'bonito', Negi: 'shichimiSalt', Onion: 'bonito', Carrot: 'butter', Gobo: 'sesame',
   Daikon: 'mustardScallion', Tomato: 'leafSudachi', Cucumber: 'mustardScallion', Okra: 'bonito', Shishito: 'saltSudachi', Piman: 'shichimiSalt', Paprika: 'saltSudachi', Asparagus: 'mayo',
   Onigiri: 'takuan', NetMochi: 'nori', Potato: 'parsley', SweetPotato: 'butterSesame',
 }
 /** the dishes a plate's set goes by, where there are several on it: the fish before what's off a stick, that before what's beside it */
-const FIRST: readonly string[] = ['Nodoguro', 'Mackerel', 'Saury', 'Aji', 'ExtraFish', 'Hokke', 'Buri', 'Gindara', 'Salmon', 'Squid', 'Iwashi', 'Shishamo', 'ShrimpSkewer', 'Scallop', 'Yakitori', 'PorkBelly',
+const FIRST: readonly string[] = ['IseEbi', 'Kinki', 'Nodoguro', 'Mackerel', 'Saury', 'Aji', 'ExtraFish', 'OdoriAyu', 'Hokke', 'Buri', 'Gindara', 'Salmon', 'Squid', 'ToroIwashi', 'Iwashi', 'Shishamo', 'ShrimpSkewer', 'EbiMaki', 'Scallop', 'Yakitori', 'PorkBelly',
   'Sausage', 'BloodCake']
 /** the set for what's on a plate (`ids`) */
 export function garnishFor(ids: readonly string[]): GarnishName | undefined {
