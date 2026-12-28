@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { CHEF_TALK } from '@/data/chefTalk'
+import { CHEF_TALK, chefChips } from '@/data/chefTalk'
 import type { Lang } from '@/data/i18n'
 import type { Dish } from '@/data/menu'
 import { findItem, MENU_MAX, MENU_MIN, partName, recipeKey, signature,
@@ -253,8 +253,8 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
                   </form>
                   {/* (things often said, one tap away; the cooking uses up the food) */}
                   <div className="nb-chef-acts">
-                    {/* (item 2024: and while any of the house's new dishes hasn't been tried, that first) */}
-                    {[...(houseLeft(notes).length ? [T.newChip] : []), ...T.chips].map((c) => <button key={c} type="button" onClick={() => send(c)}><Glyph id="chat" size={12} className="is-lead" />{c}</button>)}
+                    {/* (item 2024: and while any of the house's new dishes hasn't been tried, that next to a menu made up) */}
+                    {chefChips(T, houseLeft(notes).length > 0).map((c) => <button key={c} type="button" onClick={() => send(c)}><Glyph id="chat" size={12} className="is-lead" />{c}</button>)}
                   </div>
                 </>
               ) : (
