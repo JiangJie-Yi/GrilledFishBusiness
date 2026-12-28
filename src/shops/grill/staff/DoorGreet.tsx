@@ -8,7 +8,7 @@ import { memo, useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Lang } from '@/data/i18n'
-import { dayPart, doorGreets, DOOR_GREETED, DOOR_NEAR, type DoorAct, type Mate } from '@/game/staff/doorGreet'
+import { dayPart, doorGreets, DOOR_GREETED, DOOR_NEAR, metOn, type DoorAct, type Mate } from '@/game/staff/doorGreet'
 import { doorLines } from '@/data/doorGreetLines'
 import { pairKey, pairNow } from '@/game/staff/affinity'
 import { natureBy } from '@/game/staff/nature'
@@ -112,7 +112,8 @@ export const DoorGreet = memo(function DoorGreet() {
     if (!acts.length) return true
     LOG.push({ id: me, dir, acts, at: now, ...(import.meta.env?.DEV ? { p: [at.x, at.y, at.z].map((v) => Math.round(v * 100) / 100), shown: seen(me) } : {}) })
     if (LOG.length > 30) LOG.splice(0, 15)
-    for (const a of acts) if (a.who !== me) DOOR_GREETED.set(pairKey(me, a.who), now)
+    const met = metOn(businessDay(c.day, c.minute))
+    for (const a of acts) if (a.who !== me) { DOOR_GREETED.set(pairKey(me, a.who), now); met.add(pairKey(me, a.who)) }
     // (what the one at the door's saying first (to the owner) out before the rest begins: nobody talks over them)
     const lead = () => {
       const w = STAFF_TALK.find((x) => x.id === me && x.out > performance.now() - 200)

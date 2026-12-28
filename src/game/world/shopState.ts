@@ -204,7 +204,12 @@ export const DOOR_TV = keep(import.meta.hot, 'DOOR_TV', { on: false, x: 0, y: 0,
  * word with him then */
 export const OWNER_AT = keep(import.meta.hot, 'OWNER_AT', { x: 0, y: 0, z: 0, hereAt: -1e9, freeAt: -1e9,
   /** what he's at this frame (Boss's act: 'book', 'wipe', 'tongs'…), for the checks */
-  act: '' as string })
+  act: '' as string,
+  /** (item 2002) which way he faces (the world's) */
+  yaw: 0 })
+/** (item 2002) somebody come by him while he's at something (the supplier's driver): his head round to them (the world's x, z) from when till when (performance.now()), a nod with it; `k` how
+ * far round it's come (staff/CourierGreet sets it, Boss turns it) */
+export const OWNER_HEED = keep(import.meta.hot, 'OWNER_HEED', { x: 0, z: 0, at: -1e9, until: -1e9, nod: false, k: 0 })
 /** (item 1264) the one of his staff the owner's having a word with (their id), from when till when (performance.now()'s): he turns to them
  * as he's free to (Boss), his own mutterings (his phone, his book) not begun over it; `selfAt`, when he last said one of those (a word with
  * them not begun over it either). (item 1857: `who` 'tv', the TV over the way in, watched by himself: staff/tvIdle) */
