@@ -36,8 +36,10 @@ type Live = {
   other: boolean; heardTo: -1 | 0 | 1
   /** who's coming back through it soon, and has left it open for that (a delivery's boxes brought in one lot after another), and how long since they were at it (s) */
   back: THREE.Object3D | null; since: number
+  /** they aren't coming back after all: how much longer (s) it stands open for the next one through it to shut */
+  owed: number
 }
-const fresh = (id: DoorId): Live => ({ id, leaf: newLeaf(), kept: false, at: [], root: null, out: -1, frame: 0, held: false, alone: 0, other: false, heardTo: 0, back: null, since: 0 })
+const fresh = (id: DoorId): Live => ({ id, leaf: newLeaf(), kept: false, at: [], root: null, out: -1, frame: 0, held: false, alone: 0, other: false, heardTo: 0, back: null, since: 0, owed: 0 })
 export const LIVE = keep(import.meta.hot, 'DOORS_LIVE', Object.fromEntries((Object.keys(DOORS) as DoorId[]).map((id) => [id, fresh(id)])) as Record<DoorId, Live>)
 /** (in development: the doors as they are, and each time one's taken hold of or let go of, or shut by nobody) */
 export const DOOR_LOG = keep(import.meta.hot, 'DOOR_LOG', { on: false, rows: [] as { door: DoorId; what: string; k: number; at: number }[] })
@@ -47,6 +49,12 @@ const note = (door: DoorId, what: string, k: number) => { if (DOOR_LOG.on) DOOR_
 /** (s) left open for whoever's coming back through it as long as this; stood open by the player, or for them: it isn't shut after anyone */
 const BACK_S = 60
 const stays = (l: Live) => l.kept || (!!l.back && l.back.visible && l.since < BACK_S)
+/** `who` left it open to come back through it and isn't coming (the owner called to the fire with a lot still out there): the next one through it shuts it after them, and only with nobody by for as long
+ * as that does it run to by itself */
+export function notBack(id: DoorId, who: THREE.Object3D | null | undefined) {
+  const l = LIVE[id]
+  if (who && l.back === who) { l.back = null; l.owed = BACK_S }
+}
 /** how far open a door is as it's drawn (0..1); someone at it or in the way through it; stood open by the player */
 export const doorOpen = (id: DoorId) => leafShown(LIVE[id].leaf)
 export const doorBusy = (id: DoorId) => LIVE[id].at.length > 0
@@ -106,7 +114,8 @@ export function runDoor(l: Live, dt: number) {
   if (!l.held) leafRolls(l.leaf, dt)
   l.held = false
   l.since += dt
-  l.alone = l.leaf.k > 0.02 && !stays(l) && !l.at.length && l.leaf.to === null ? l.alone + dt : 0
+  l.owed = l.leaf.k > 0.02 && !l.at.length && l.owed > 0 ? l.owed - dt : 0
+  l.alone = l.leaf.k > 0.02 && !stays(l) && l.owed <= 0 && !l.at.length && l.leaf.to === null ? l.alone + dt : 0
   if (l.alone > ALONE_S) { l.alone = 0; leafLet(l.leaf, 0, 1); sounds(l, false, 0.8); note(l.id, 'shut by nobody', l.leaf.k) }
 }
 /** The shop's front door's own component's (guestbar/shopFront), each frame after everyone's had theirs: those going through it as at any door; the owner's own hand on it with a cat's plate in the other
@@ -423,6 +432,13 @@ export function doorYaw(w: DoorWalk | null | undefined, par: THREE.Object3D): nu
   par.worldToLocal(V.copy(w.face).add(O.setFromMatrixPosition(par.matrixWorld)))
   return Math.atan2(V.x, V.z)
 }
+/** (the middle of a hand whose bone isn't in it, found the once: every vertex of its figure's gone through for it) */
+const PALMS = new WeakMap<THREE.Object3D, THREE.Vector3>()
+function palmOf(o: THREE.Object3D, hand: THREE.Object3D, middleOf: (o: THREE.Object3D, hand: THREE.Object3D) => THREE.Vector3) {
+  let v = PALMS.get(hand)
+  if (!v) PALMS.set(hand, (v = middleOf(o, hand)))
+  return v
+}
 /** one of the staff's figures: their hand put on it (now, and last of all in their own frame: scene/people/pinnedHand), their body in it. `middleOf`: the middle of a hand whose bone isn't in it (the owner's, staff/Boss's drawnCentre) */
 export function doorHands(o: THREE.Object3D, w: DoorWalk | null | undefined, pin: Pin, middleOf?: (o: THREE.Object3D, hand: THREE.Object3D) => THREE.Vector3): boolean {
   const ud = o.userData as { pin?: Pin; act?: Said }
@@ -436,7 +452,7 @@ export function doorHands(o: THREE.Object3D, w: DoorWalk | null | undefined, pin
     pin.side = w.side > 0 ? -1 : 1; pin.k = w.grip; pin.at.copy(w.at); pin.into = w.into
     ud.pin = w.pin = pin
     const right = w.side > 0, hand = o.getObjectByName(right ? 'handL' : 'handR') ?? o.getObjectByName(right ? 'BossHandL' : 'BossHandR')
-    pin.palm = middleOf && hand ? middleOf(o, hand) : null
+    pin.palm = middleOf && hand ? palmOf(o, hand, middleOf) : null
     pinHand(hand, pin)
   } else if (ud.pin === pin) ud.pin = undefined
   return true

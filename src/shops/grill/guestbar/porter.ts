@@ -15,7 +15,7 @@ import { CARRIED, STORE_PASS, STORE_STATE } from '@/shops/grill/bar'
 import { boxDown } from '@/shops/grill/sounds/vanSound'
 import { COMMUTERS, turnToward } from '@/shops/grill/staff/commuteWalk'
 import { SHOP_ME } from '@/game/world/doorHands'
-import { leaveDoor, newPin, workingDoor, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
+import { leaveDoor, newPin, notBack, workingDoor, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 import { boxIn, goodsSaid, ON_ORDER } from '@/shops/grill/stock/onOrder'
 import { byFront, comersIn, comingOut, holdAt, newWalk, offHisFeet, stoodAt, stoodBy, walkedAll, walkOn, type Hold, type Walk } from './courierWalk'
 import { aisleTurn } from './aisleTurn'
@@ -129,6 +129,7 @@ const letGoOf = (T: PortTrip) => { if (T.load) DOOR.held.delete(T.load.key); T.l
 export function endPort(T: PortTrip, o?: THREE.Object3D | null) {
   letGoOf(T)
   leaveDoor(T.front); T.front = null
+  notBack('front', o)
   dropFloor(T.id)
   offHisFeet(T.id)
   if (DOOR.inside === T.id) DOOR.insideAt = -1e9

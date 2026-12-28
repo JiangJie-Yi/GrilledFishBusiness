@@ -5,6 +5,9 @@
   background: #fbf6ea; border: 3px solid #5a3d28; border-radius: 10px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); color: #2a1a10; font: 14px/1.3 var(--brush); white-space: nowrap;
   animation: mkt-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15);
 }
+/* (the office or the pantry docked at the right: beside it, not over it (docked-panels.css has where they stand)) */
+body:has(.office) .mkt-card { right: min(calc(103px + min(560px, 94vw)), calc(100vw - 350px)); }
+body:has(.stock-panel:not(.is-tucked)) .mkt-card { right: min(642px, calc(100vw - 350px)); }
 @keyframes mkt-in { from { opacity: 0; transform: translateX(26px); } }
 .mkt-card > header { display: flex; align-items: center; gap: 10px; padding: 5px 8px 5px 13px; background: var(--wood-bar); box-shadow: var(--wood-bar-lip); color: #f6e8cc; font-size: 16px; }
 .mkt-card > header > b { margin-right: auto; }

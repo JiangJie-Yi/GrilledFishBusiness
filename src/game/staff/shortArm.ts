@@ -101,8 +101,9 @@ export const AT_THE_LEAF: Room = { ...REACHING, top: 0.01, lean: 0.4, hop: 0, st
  * room for */
 export const AT_THE_SAFE: Room = { ...AT_THE_DOOR, lean: 0.25, turn: 0.9, tall: 0.15, toes: 0, step: 0.28 }
 /** at home upstairs: stood; sat at the low table, its top and its edge (game/staff/poseKit's TOP, EDGE) as near them as the bar's are to a guest, hardly shuffling on their cushion; sat with nothing before
- * them; lying, as they're posed (a comic past their head had them drawn out along the mat for it) */
-const AT_THE_TABLE: Room = { ...overEdge(0.298, 0.279), toes: 0.04, step: 0.05, back: 0.08, slow: 0 }
+ * them; lying, as they're posed (a comic past their head had them drawn out along the mat for it). At the table they come back as from anything else (`slow` 0, for not staying over it as at the bar, was a
+ * spring with no time to it: no number came out of it, and whoever had leant in for a cup was gone from the room with their hands till they got up) */
+const AT_THE_TABLE: Room = { ...overEdge(0.298, 0.279), toes: 0.04, step: 0.05, back: 0.08, slow: undefined }
 export const homeRoom = (stance: 'stand' | 'sit' | 'belly' | 'back', atTable: boolean): Room => (stance === 'stand' ? AT_HOME : stance !== 'sit' ? POSED : atTable ? AT_THE_TABLE : SAT)
 /** a hand put further off than this is at something where they aren't (gone home from their board, their hands left at it): it hangs at their side */
 export const LOST = 1.9
