@@ -6,12 +6,14 @@
 //   from where he stands across the fire (staff/Boss, OWNER_CALM);
 // - a small dish on the house (送小菜): in the kitchen's queue ahead of what's ordered (bar's KITCHEN.want, its `treat`), a ticket of its own on the rail. From there on it's a dish as any
 //   other: made at its station by whoever makes them, set on the serving counter, carried out on a tray and set before them, by the very code that does the rest; here it's only followed where
-//   it is (calmRound), its food out of stock as the cook takes it up (treatTake), and the rest of the patience theirs as it's set down (treatServed);
+//   it is (calmRound), its food out of stock as the cook takes it up (treatTake), and the rest of the patience theirs as it's set down (treatServed); the miso soup, with nothing else on the menu to
+//   give, a bowl among those to be filled (BOWLS.want), ladled and carried out as theirs are;
 // - a child's drink (給飲料): theirs to fetch from the fridge, as it was (item 1293).
 //
 // Roasting gives the patience back (CALM_ASK.give), App the dish and the line on the bill (takeSide, onSide), GuestBar3D says who and what is where (CALM_FLOOR).
 import { useSyncExternalStore } from 'react'
 import { CALM_GUEST, CALM_OWNER, CALM_SOLD_OUT, CALM_STAFF, calmPromise, calmSideLines } from '@/data/calmLines'
+import { KITCHEN_IDS } from '@/data/kitchenDishes'
 import type { CalmKind } from '@/game/guests/calm'
 import type { CalmSide } from '@/game/guests/calmSide'
 import {
@@ -22,10 +24,10 @@ import { hasteOf } from '@/game/staff/rushPace'
 import { keep } from '@/game/system/hotKeep'
 import { CREW_NOD } from '@/game/world/dormNow'
 import { CREW_ROLES, CREW_SPOTS, GAZE, HASTE, OWNER_AT, STAFF_GAZE, STAFF_SAY } from '@/game/world/shopState'
-import { getClock } from '@/ui/kit/clockStore'
+import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { ticketCross, ticketDown, ticketDraft, ticketSend } from '@/ui/kit/ticketStore'
 import { calmDoneSound, calmTapSound } from '@/ui/kit/uiSound'
-import { CALM_ASK, FUMING, KITCHEN, OWNER_GRILL, OWNER_OUT, SAY_SEATED, seatLabel } from '@/shops/grill/bar'
+import { BOWLS, CALM_ASK, FUMING, KITCHEN, OWNER_GRILL, OWNER_OUT, SAY_SEATED, seatLabel, type DrinkId } from '@/shops/grill/bar'
 import { TONGS_HAND } from '@/shops/grill/staff/bossTongs'
 
 type Pool = Parameters<typeof STAFF_SAY.say>[1]
@@ -46,6 +48,8 @@ const S = keep(import.meta.hot, 'CALM_RUNS', {
   lost: new Map<number, number>(),
   /** when one to be said sorry to was last off their seat */
   awayAt: new Map<number, number>(),
+  /** those who've had what the promise of a dish gives back: once a visit, whatever comes of it */
+  told: new Set<number>(),
   /** how many lines have been said (`says`) */
   said: 0,
 })
@@ -62,12 +66,15 @@ export function calmKind(id: number): CalmKind | null {
 }
 
 /** what GuestBar3D knows of the floor and the kitchen: a customer's place (-1: none), where they are (the world's), whether they're still at their visit (at their place, or off it at the toilet, the
- * fridge); whether one of the floor's or the one at the till has their hands free now, and whether any of the floor's could go over; whether somebody's on their way to `guest` to say sorry; where the
- * dish for them is, once it's out of the queue (being made, on the serving counter, in somebody's hands: whose; null, nowhere) */
+ * fridge); whether they've any of what they ordered before them yet, and whether a miso soup's among it; whether one of the floor's or the one at the till has their hands free now, and whether any of
+ * the floor's could go over; whether somebody's on their way to `guest` to say sorry; where the dish for them is, once it's out of the queue (being made, on the serving counter, in somebody's hands:
+ * whose; null, nowhere). `spot` is the one place, another customer's the next time it's asked: read, not kept */
 export const CALM_FLOOR = keep(import.meta.hot, 'CALM_FLOOR', {
   seat: (_id: number): number => -1,
   spot: (_id: number): { x: number; z: number } | null => null,
   here: (_id: number): boolean => false,
+  fed: (_id: number): boolean => false,
+  soup: (_id: number): boolean => false,
   free: (_id: string): boolean => false,
   anyFree: (): boolean => false,
   going: (_guest: number): boolean => false,
@@ -161,8 +168,17 @@ function ticketFor(guest: number, seat: number, dish: string, names: CalmSide['n
 }
 /** the dishes promised and not begun on yet */
 const owed = () => [...S.treats.values()].filter((t) => treatOn(t) && !t.taken).map((t) => t.dish)
-/** the small dish customer `id` would be given now (App's): none of what they've ordered themselves if there's another, what's promised others counted out */
-export const sideFor = (id: number) => CALM_ASK.sideNow?.(KITCHEN.asked.get(id), owed()) ?? null
+/** what customer `id`'s ordered themselves of what could be given them */
+const theirOwn = (id: number) => (CALM_FLOOR.soup(id) ? [...(KITCHEN.asked.get(id) ?? []), 'MisoSoup'] : KITCHEN.asked.get(id))
+/** the small dish customer `id` would be given now (App's): none of what they've ordered themselves if there's another, what's promised others counted out; and with none, why */
+export const sideFor = (id: number) => CALM_ASK.sideNow?.(theirOwn(id), owed()) ?? null
+export const noSideFor = (id: number) => CALM_ASK.sideWhy?.(theirOwn(id)) ?? 'stock'
+/** a dish on the house in the queue it's had from, ahead of what's ordered: the kitchen's, or (the miso soup) the bowls to be filled; and whether `guest`'s is in either */
+function queues(guest: number, dish: string, at: number) {
+  if (KITCHEN_IDS.has(dish)) queueTreat(KITCHEN.want, { guest, id: dish, at, treat: true })
+  else queueTreat(BOWLS.want, { guest, rice: false, soup: true, at, min: minutesNow(), treat: true })
+}
+const queued = (guest: number) => KITCHEN.want.some((x) => x.treat && x.guest === guest) || BOWLS.want.some((x) => x.treat && x.guest === guest)
 
 /** one of the ways pressed for customer `id`: begun there and then. Whether it was */
 export function pressCalm(id: number, kind: CalmKind): boolean {
@@ -189,28 +205,30 @@ export function pressCalm(id: number, kind: CalmKind): boolean {
   const dish = side!.entry.parts[0].id
   S.treats.set(id, newTreat(id, seat, dish))
   S.lost.delete(id)
-  queueTreat(KITCHEN.want, { guest: id, id: dish, at: now, treat: true })
+  queues(id, dish, now)
   ticketFor(id, seat, dish, side!.names, by)
   calls(id, by, calmPromise(side!.names), now)
-  r = put(r, gives(r, GIVEN.side.told, now))
+  // (promised one before, and sold out of it before it was begun on: the promise gives nothing twice)
+  if (!S.told.has(id)) { S.told.add(id); r = put(r, gives(r, GIVEN.side.told, now)) }
   answers(id, kind, CALM_GUEST.told, ANSWER_MS + 700, now)
   return true
 }
 
 /** the cook (`by`) takes up what's next in the queue, `w`: a dish on the house, its food out of stock and booked now, once (another's in its place with none of it left). False: nothing to make of it,
- * its customer's gone or there's none to be had */
+ * its customer's gone, there's none to be had, or what's in its place is had from the other queue (in that one now) */
 export function treatTake(w: { guest: number; id: string }, by: string, only = false): boolean {
   const t = S.treats.get(w.guest), r = S.runs.get(w.guest)
   if (!treatOn(t) || !r) return false
   if (!t.taken) {
-    const s = CALM_ASK.takeSide?.(t.dish, KITCHEN.asked.get(w.guest), only) ?? null
+    const s = CALM_ASK.takeSide?.(t.dish, theirOwn(w.guest), only) ?? null
     if (!s) { if (!only) soldOut(r, by); return false }
-    const dish = s.entry.parts[0].id
-    if (dish !== t.dish) {
+    const dish = s.entry.parts[0].id, was = t.dish
+    if (dish !== was) {
       t.dish = w.id = dish
       put(r, { names: s.names })
       ticketDown(ticketOf(w.guest))
       ticketFor(w.guest, t.seat, dish, s.names)
+      if (KITCHEN_IDS.has(dish) !== KITCHEN_IDS.has(was)) { takeUp(t, by); queues(w.guest, dish, performance.now()); return false }
     }
   }
   takeUp(t, by)
@@ -222,8 +240,14 @@ function soldOut(r: CalmRun, by: string) {
   CALM_ASK.used.set(r.id, (CALM_ASK.used.get(r.id) ?? []).filter((k) => k !== 'side'))
   letOff(r)
 }
-/** `by`, come up beside `guest` with a dish on the house for them, says what it is and that it's theirs (to their empty seat, nothing) */
-export function treatSaid(guest: number, by: string) { const n = S.runs.get(guest)?.names; if (n && !SAY_SEATED.away(guest)) says(by, calmSideLines(n)) }
+/** `by`, come up beside `guest` with a dish on the house for them, says what it is and that it's theirs (to their empty seat, nothing); `order`, what they ordered on the same tray, the one line for both.
+ * Whether there was anything to say */
+export function treatSaid(guest: number, by: string, order = false): boolean {
+  const n = S.runs.get(guest)?.names
+  if (!n || SAY_SEATED.away(guest)) return false
+  says(by, calmSideLines(n, order ? 'with' : CALM_FLOOR.fed(guest) ? 'after' : 'first'))
+  return true
+}
 /** a dish on the house set before `guest` by `by` */
 export function treatServed(guest: number, by: string | null) {
   const t = S.treats.get(guest), r = S.runs.get(guest), now = performance.now()
@@ -266,6 +290,7 @@ function letOff(r: CalmRun) {
   if (t) {
     letGo(t)
     KITCHEN.want = KITCHEN.want.filter((x) => !(x.treat && x.guest === r.id))
+    BOWLS.want = BOWLS.want.filter((x) => !(x.treat && x.guest === r.id))
     ticketDown(ticketOf(r.id))
   }
   CALM_ASK.treats.delete(r.id)
@@ -282,6 +307,8 @@ export function calmRound(now = performance.now()) {
     S.answers.splice(i, 1)
     if (CALM_FLOOR.here(a.id)) CALM_ASK.give?.(a.id, 0, a.kind, a.pool)
   }
+  // (their visit over: Roasting has let go of what they'd been given)
+  for (const id of S.told) if (!CALM_ASK.used.has(id)) S.told.delete(id)
   for (const r of S.runs.values()) {
     if (r.doneAt) { if (now - r.doneAt > DONE_MS) drop(r.id) }
     else if (!CALM_FLOOR.here(r.id)) letOff(r)
@@ -320,7 +347,7 @@ function sorryRound(r: CalmRun, now: number) {
 function sideRound(r: CalmRun, now: number) {
   const t = S.treats.get(r.id)
   if (!treatOn(t)) { drop(r.id); return }
-  if (KITCHEN.want.some((x) => x.treat && x.guest === r.id)) { if (t.stage !== 'asked') { t.stage = 'asked'; t.by = null } S.lost.delete(r.id) }
+  if (queued(r.id)) { if (t.stage !== 'asked') { t.stage = 'asked'; t.by = null } S.lost.delete(r.id) }
   else {
     const d = CALM_FLOOR.dish(r.id)
     if (d) { S.lost.delete(r.id); if (d.at !== 'made') setOut(t); if (d.at === 'out') carryOut(t, d.by ?? null) }
@@ -328,16 +355,18 @@ function sideRound(r: CalmRun, now: number) {
     else if (now - S.lost.get(r.id)! > LOST_MS) {
       S.lost.delete(r.id)
       backInQueue(t, false)
-      queueTreat(KITCHEN.want, { guest: r.id, id: t.dish, at: now, treat: true })
+      queues(r.id, t.dish, now)
     }
   }
   const step = treatStep(t.stage)
   if (step !== r.step || t.by !== r.by) put(r, { step, by: t.by, stepAt: step !== r.step ? now : r.stepAt })
 }
-/** a child told to take a drink has it out of the fridge; or there's none left of the children's as they'd be off for it (`had`) */
-export function calmGot(guest: number, had = true) {
+/** a child told to take a drink has it out of the fridge, `id`: on the house, not on their bill, its cost the shop's (App's onTreat). Or (null) there's none for them: none left of the children's as they'd be
+ * off for it, or the last of them in somebody else's hand as they got there: that's the end of it (it went on saying they were off to the fridge) */
+export function kidDrink(guest: number, id: DrinkId | null) {
   const r = S.runs.get(guest)
-  if (r?.kind === 'drink' && !r.doneAt) { if (had) ends(r, {}, performance.now()); else drop(guest) }
+  if (id) CALM_ASK.onTreat?.(guest, id)
+  if (r?.kind === 'drink' && !r.doneAt) { if (id) ends(r, {}, performance.now()); else drop(guest) }
 }
 
 /** the shop shut for the day: nothing more of any of it */
