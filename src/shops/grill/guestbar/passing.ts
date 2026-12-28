@@ -135,6 +135,7 @@ export function passingFrame(shown: readonly Shown[], guests: readonly GuestView
   answers(shown, nowMs, now)
   for (const id of HOMEWORK.keys()) if (!findShown(shown, id)) { HOMEWORK.delete(id); WORKS.delete(id); ASKED.delete(id); HAD.delete(id) }
   for (const id of DONE_AT.keys()) if (!findShown(shown, id)) DONE_AT.delete(id)
+  for (const id of MATES.keys()) if (!findShown(shown, id)) MATES.delete(id)
 }
 
 /** a question of a pupil's (by their id) being answered: what's said next (0 the answer, 1 what the child says to it), when, who by */
@@ -185,6 +186,12 @@ function pastimes(shown: readonly Shown[], clock: number) {
   for (const id of AT_IT.keys()) if (!findShown(shown, id)) AT_IT.delete(id)
 }
 
+/** (item 2037) who each of them came with, kept once the kitchen's let them off its list (that told who): waiting on a grandchild still, they'd nobody any more */
+const MATES = new Map<number, number>()
+const mateOf = (id: number, g: GuestView | undefined) => {
+  if (g?.partner !== undefined) MATES.set(id, g.partner)
+  return g ? g.partner : MATES.get(id)
+}
 /** since when the later of customer `id` and who they came with has been done eating (`clock`: not yet) */
 function doneSince(id: number, partner: number | undefined, clock: number) {
   const mine = DONE_AT.get(id) ?? clock
@@ -193,7 +200,7 @@ function doneSince(id: number, partner: number | undefined, clock: number) {
 /** whether customer `id`, done eating, stays on a while yet (`clock`): a pupil with homework left to do, or whoever they came with; not up and off with the book still on the bar */
 export function staysForHomework(id: number, clock: number, guests: readonly GuestView[], seats: readonly Seat[], room: boolean): boolean {
   if (!HOMEWORK.size) return false
-  const me = find(guests, id), mate = me?.partner, kid = HOMEWORK.has(id) ? id : mate !== undefined && HOMEWORK.has(mate) ? mate : undefined
+  const me = find(guests, id), mate = mateOf(id, me), kid = HOMEWORK.has(id) ? id : mate !== undefined && HOMEWORK.has(mate) ? mate : undefined
   if (kid === undefined) return false
   if (!DONE_AT.has(id)) DONE_AT.set(id, clock)
   const h = HOMEWORK.get(kid)!, child = kid === id ? me : find(guests, kid)

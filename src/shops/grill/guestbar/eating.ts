@@ -3,7 +3,7 @@
 // told those who draw them (LEFT: SideBowls, Stove), and where the next mouthful's to be taken up from, their figure (scene/people/tips); what's off the fire is
 // Roasting's (roasting/morsel). GuestBar3D calls it once a frame, after it's been round its customers.
 import * as THREE from 'three'
-import { CRUMBS, DRY, LEFT, MEALS, PICK_K, SUP_DRY, between, byHand, dishAt, drank, drinkFits, handDish, hushed, newMeal, nextOf, riceSeen, serve, sideSeen, soupSeen, stepMeal, supped, toEat, type Meal, type Table } from '@/game/guests/meal'
+import { CRUMBS, DRY, LEFT, MEALS, PICK_K, SUP_DRY, between, byHand, dishAt, drank, drinkFits, handDish, hushed, newMeal, nextOf, riceSeen, serve, sideSeen, soupSeen, stepMeal, supped, toEat, waitsDue, type Meal, type Table } from '@/game/guests/meal'
 import { CHOP_HOLDS, DRINK_DUE, chopsOut, chopsReady } from '@/game/guests/chopHold'
 import { gasshoOn } from '@/game/guests/pairTalk'
 import { SHOP } from '@/game/world/shopState'
@@ -59,7 +59,8 @@ export function eatingFrame(shown: readonly Shown[], dt: number, clock: number, 
     if (s.soupSipAt !== undefined && down >= 1 && m.supAt !== s.soupSipAt) { m.supAt = s.soupSipAt; supped(m) }
     // (their hands free of all else, and what they eat with in them; out of the hand, that hand itself: a rice ball went up to the mouth of one still at their phone)
     const free = sat && s.sipAt === undefined && s.soupSipAt === undefined && !s.wipeAt && !s.leaving && !DASHING.has(s.id) && !gasshoOn(s.gassho, clock * 1000)
-    TABLE.wait = hushed(m, !!tips?.talking, dt) || DRINK_DUE.has(s.id)
+    const hush = hushed(m, !!tips?.talking, dt), due = waitsDue(m, DRINK_DUE.has(s.id), dt)
+    TABLE.wait = hush || due
     TABLE.hurry = !!SHOP.hurry
     const act = m.of ?? nextOf(m, TABLE.hurry)
     // (their rice once the bowl's up in their other hand: gone for as it came up off the bar, the sticks went in through its foot)

@@ -10,7 +10,7 @@ import { layPlate, putKinds } from '@/game/service/plateKinds'
 import { BOWL_WIDE, bowlRest, TONG_S, TONG_TAKE_S, TRAY_WIDE, trayPlace } from '@/game/service/tray'
 import { CALM_ASK, CAT_FEED, CAT_MEAL, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SEEN, SELF_GRILL, PLATE_DISHES, seenLately } from './bar'
 import { SHELLED, TEETH, biteOnly } from './roasting/foodLook'
-import { clearLay, eatLaid, laidPositions, planLay, stepLay } from './roasting/plateLay'
+import { clearLay, eatLaid, laidPositions, layState, planLay, stepLay } from './roasting/plateLay'
 import { asModel, drawRod, fitRod, holdRod, rodClear, rodIn, toPierce, turnOnRod } from './roasting/rod'
 import { atHolder, pushInTurn, readyByThemselves, toTheBoard } from './roasting/boardHands'
 import { standAtFire, type Stand } from './roasting/standing'
@@ -98,8 +98,8 @@ import { charmMore, charmSold, dishesWith, hasMore, passesBy, PULL } from '@/gam
 import { hasDish, isDish, sideChance } from '@/game/kitchen/sides'
 import { foodLeftOf, okawariChance, thinksOfOkawari } from '@/game/guests/okawari'
 import { leftOf as riceLeftOf } from './kitchen/SideBowls'
-import { ateAll, atMeal, eatenAfter, gaveUpOnNext, holdsOn, overstayed, seenState, sideTill, theirsToEat } from '@/game/guests/stay'
-import { MEALS, sidesLeft } from '@/game/guests/meal'
+import { ateAll, atMeal, eatenAfter, gaveUpOnNext, holdsOn, overstayed, seenState, sideTill, stalls, theirsToEat, type Stall } from '@/game/guests/stay'
+import { MEALS, endPiece, sidesLeft } from '@/game/guests/meal'
 import { beginMeal, clearBones, dropMorsel, eatPiece, offPlate, putDown, sweepMorsels } from './roasting/morsel'
 import { eatsUp, leftOf, quartersOf, saysLeft } from '@/game/guests/leftovers'
 import { CHOP_HOLDS, chopsMoving } from '@/game/guests/chopHold'
@@ -2504,6 +2504,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const sakeAsked = useRef(new Map<number, number>())
   /** (item 1005's own, the Tester window's 877) each customer held for what's on its way, from when they'd have gone (the bar's clock) */
   const heldFrom = useRef(new Map<number, number>())
+  /** (item 2037) how much of what's begun on before each customer's gone, and since when (game/guests/stay's stalls); and the portions to be taken as had */
+  const stalled = useRef(new Map<number, Stall>()), hadAtOnce = useRef(new Set<Piece>())
   /** when the kitchen last said a bowl of rice or soup couldn't be had for want of it in stock (item 229) */
   const sideSaid = useRef<Partial<Record<'rice' | 'soup', number>>>({})
   // (item 1454: one with all they ordered before them told of as eating till it's eaten (`leftAt`), and told of again then)
@@ -3990,6 +3992,21 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const m = MEALS.get(g.id)
       g.sideUntil = sideTill(m && sidesLeft(m), g.sideAt, now, SIDE_EAT_S)
       if (g.sideUntil <= now) { g.sideAt = undefined; treated.current.delete(g.id) }
+    }
+    // (item 2037: what's begun on before them and not a bite of it gone in half an hour of the shop's, with them there: something's kept their hands from it for
+    // good; taken as had, and on. They sat before it till the shop broke up at half past six, their place gone all night)
+    for (const g of guests.current) {
+      if (g.takeout || g.cleared) continue
+      let sum = 0, any = false
+      for (const p of pieces.current) if (p.guest === g.id && p.eat > 0 && !p.eaten && !p.stickOnly && !p.quit) { any = true; sum += p.eat }
+      if (!any) { stalled.current.delete(g.id); continue }
+      if (!stalls(stalled.current, g.id, sum, now, SAY_SEATED.away(g.id))) continue
+      const m = MEALS.get(g.id)
+      if (import.meta.env?.DEV) console.warn('[item 2037] a meal that stood still', g.id, JSON.stringify({ meal: m, hold: CHOP_HOLDS.get(g.id), dash: DASHING.has(g.id),
+        lie: pieces.current.filter((p) => p.guest === g.id && p.eat > 0 && !p.eaten && !p.stickOnly && !p.quit).map((p) => [p.key, p.eat, layState(p), p.skewerAt !== undefined, p.pullAt !== undefined, p.mats.length]) }))
+      dropMorsel(g.id)
+      if (m) endPiece(m)
+      for (const p of pieces.current) if (p.guest === g.id && p.eat > 0 && !p.eaten && !p.stickOnly && !p.quit) hadAtOnce.current.add(p)
     }
     // someone who's finished (or walked out): once the last piece is eaten they get up and their plate is taken away
     // (GuestBar3D: it's told when they're done, after that last piece, and clears the plate a moment later), and
@@ -6351,10 +6368,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // taken once they're in the hand; item 1870: nor with the shared soy or seven spice in it)
         // (item 1947, the owner's 「明明是在喝飲品，但食物卻在減少」: a customer's by the mouthfuls they take of it (game/guests/meal), one portion after another, each
         // up off the plate in their tips and bitten there (roasting/morsel); it was all gone in eight seconds from its first moment, whatever their hands were at)
-        const meal = atBar && bar && space === 'open' && p.guest >= 0 ? MEALS.get(p.guest) : undefined
+        const had = hadAtOnce.current.size > 0 && hadAtOnce.current.delete(p)
+        const meal = !had && atBar && bar && space === 'open' && p.guest >= 0 ? MEALS.get(p.guest) : undefined
         if (meal && meal.piece !== p.key) beginMeal(p, meal)
         const theirs = !!meal && meal.piece === p.key
-        if (theirs) p.eat = eatPiece(p, p.guest, meal!)
+        if (had) p.eat = 1
+        else if (theirs) p.eat = eatPiece(p, p.guest, meal!)
         else if (!meal) p.eat = eatenAfter(p.eat, dt, atBar ? GUEST_EAT_SECONDS / (SHOP.hurry ? 4 : 1) : p.byBoss ? TASTE_S : EAT_SECONDS, atBar && p.guest >= 0 && (SAY_SEATED.away(p.guest) || chopsMoving(CHOP_HOLDS.get(p.guest)) || DASHING.has(p.guest)))
         // (item 1553) a customer who won't finish it: put down at the bite they stop at, what's left of it lying on the plate (game/guests/
         // leftovers) till they're up from their place (counted for it then, below)
