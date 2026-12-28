@@ -304,7 +304,7 @@
   :root:not([data-theme='light']) .office {
     color: var(--text);
   }
-  :root:not([data-theme='light']) .office *:not(button, input, .ofc-cash, .money, .rcp, .rcp *) {
+  :root:not([data-theme='light']) .office *:not(button, input, .ofc-cash, .money, .rcp, .rcp *, .chef-card, .chef-card *) {
     color: inherit;
   }
   :root:not([data-theme='light']) .office small,
@@ -340,7 +340,7 @@
     background: rgb(255 255 255 / 0.04);
     border-color: rgb(246 236 216 / 0.14);
   }
-  :root:not([data-theme='light']) .office button:not(.ofc-fire):not([aria-selected='true']):not(.nb-chat-form button) {
+  :root:not([data-theme='light']) .office button:not(.ofc-fire):not([aria-selected='true']):not(.nb-chat-form button, .chef-card button) {
     color: var(--text);
   }
   :root:not([data-theme='light']) .office .nb-chef-acts button {
@@ -361,8 +361,8 @@
 :root[data-theme='dark'] .office {
   color: var(--text);
 }
-/* (the recipe book's own colours by night are its own: recipes.css) */
-:root[data-theme='dark'] .office *:not(button, input, .ofc-cash, .money, .rcp, .rcp *) {
+/* (the recipe book's own colours by night are its own: recipes.css; the second cook's cards' too: chef-card.css) */
+:root[data-theme='dark'] .office *:not(button, input, .ofc-cash, .money, .rcp, .rcp *, .chef-card, .chef-card *) {
   color: inherit;
 }
 :root[data-theme='dark'] .office small,
@@ -398,7 +398,7 @@
   background: rgb(255 255 255 / 0.04);
   border-color: rgb(246 236 216 / 0.14);
 }
-:root[data-theme='dark'] .office button:not(.ofc-fire):not([aria-selected='true']):not(.nb-chat-form button) {
+:root[data-theme='dark'] .office button:not(.ofc-fire):not([aria-selected='true']):not(.nb-chat-form button, .chef-card button) {
   color: var(--text);
 }
 :root[data-theme='dark'] .office .nb-chef-acts button {
