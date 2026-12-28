@@ -18,6 +18,17 @@ export function specsFlight(t: number): { k: number; lift: number; done: boolean
   return { k: easeIO(u), lift: 4 * u * (1 - u), done: u >= 1 }
 }
 
+/**
+ * (item 1675 upstairs too, the owner's 「員工也是套用老闆的那套標準」) the glasses of one asleep up there, stood on the floor by their pillow: how far out from their mattress's `edge` (the room's x;
+ * `sd` which way out from it), for a pair `deep` from its front to its folded arms: in the middle of what floor there is, out from under their head where there's plenty; null with too little
+ * (put away for the night). `near`: where whatever else is there begins (a wall, the next futon, the little screens)
+ */
+export function specsOnFloor(edge: number, sd: 1 | -1, deep: number, near: readonly number[]): number | null {
+  let room = Infinity
+  for (const x of near) { const d = (x - edge) * sd; if (d >= 0 && d < room) room = d }
+  return room < deep + 0.012 ? null : Math.min(0.2, (room - deep) / 2)
+}
+
 /** (item 1773) what one of his figures that does his glasses (the shop's, the room upstairs') says of them as it's drawn: off his head
  * (`off`: by the pillow, or on their way there), or on their way back onto it and not on yet (`coming`) */
 export type SpecsSay = { off: boolean; coming: boolean }
