@@ -13114,8 +13114,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         go(path, 'toBowlPass')
         return true
       }
-      /** (item 2029, the owner's 「工讀生多半是打雜(打掃、洗碗、搬貨)，較全能一些」) a part-timer with a moment free, the doors open: off to what wants them first, from where they stand (guestbar/partTurn;
-       * the order's game/staff/partTime's, the jobs and the ways the floor's own); `atHome`, at their place: what lies about and the broom only from there. Whether they went */
       /** (item 1999) to what a van's put down by the front door, if there's any of it for them just now: out by the bar's gate nearest it */
       const boxesGo = () => {
         const id = servers[wi]?.id, o = waiterObjs.current[wi]
@@ -13123,8 +13121,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         go([...kitchenRoute(w.pos, home.way[1]), ...home.way.slice(2, -1).map((v) => v.clone()), boxesTo(id, o, home.at.y)], 'boxGo')
         return true
       }
+      /** (item 2029, the owner's 「工讀生多半是打雜(打掃、洗碗、搬貨)，較全能一些」) a part-timer with a moment free, the doors open: off to what wants them first, from where they stand (guestbar/partTurn;
+       * the order's game/staff/partTime's, the jobs and the ways the floor's own); `atHome`, at their place: what lies about and the broom only from there. Whether they went */
       const partGoes = (atHome: boolean) => {
         if (!open || SHOP.leaving || offToday(wi) || w.out) return false
+        // (item 2023: a dish on the house, no server free for it: out with it before all of this; nearly made, stood ready for it at their place, one of them)
+        if (treatOut() && STATION_OBJ.group && !waiters.current.some((_, k) => servesNow(k)) && takeBowls()) return true
+        if (!waiters.current.some((x, k) => k !== wi && isPart(k) && x.phase === 'idle' && (x.stood ?? 0) > 0) && (atHome ? standsReady() : standsFor(wi, true))) return atHome
         const now = minutesNow(), winds = winding(), left = winds ? [] : dirtyLeft(), k = readySlot()
         const box = takeoutWay && SERVE_COUNTER.out ? TAKEOUT.orders.filter(boxDue).sort((a, b) => (a.readyMin ?? now) - (b.readyMin ?? now))[0] : undefined
         const fills = fillsNow(), wares = addWares(WARE.sink, WARE.washer), urgent = wareUrgent(wares, WARE.cab), out = wareOut(wares, WARE.cab), inSink = staffSink(dirty.current, PILE.n)
