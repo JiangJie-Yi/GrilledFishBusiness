@@ -4,7 +4,9 @@
 // and what goes on once it's off the fire, out of the air as he took it up. What goes on what and when, and how it shows, is Roasting's.
 import * as THREE from 'three'
 import type { Seasoning } from '@/data/menu'
-import { askDab, dabS, legOf, mostFirst, newDabs, roundOf, stepDabs, type DabAt, type DabHow, type DabLot, type DabRound } from '@/game/staff/dabs'
+import { gapDeg, RING_AZ } from '@/game/kitchen/fireSlots'
+import { NEXT_TO } from '@/game/kitchen/handful'
+import { askDab, dabS, legOf, mostFirst, newDabs, roundOf, stepDabs, type Dab, type DabAt, type DabHow, type DabLot, type DabRound } from '@/game/staff/dabs'
 import { fireRush } from './rush'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { DAB_AT } from '@/scene/people/crewMotionStore'
@@ -94,16 +96,31 @@ const TURN = new THREE.Quaternion(), FREE = new THREE.Quaternion(), ONE = new TH
 /** the cook's side of a piece: how far off its middle a brush goes on it; how high over it a pinch, a tapped spoon, a wedge is held; how near he can have his hand
  * to himself, flat, before he's to lean, and how far off that he leans the most (radians) */
 const SKIN = 0.06, OVER = { pinch: 0.26, spoon: 0.15, lemon: 0.14 }, LEANS = { from: 1.25, by: 0.8, least: 0.12, most: 0.34 }
+/** (item 2025) those the one handful of salt goes over, as they stand round the fire from his left to his right: his hand goes along them */
+const ROW_ON: Piece[] = []
+const HIS = Math.atan2(HOME.z, HOME.x)
+const roundTo = (p: Piece) => (Math.atan2(p.node.position.z, p.node.position.x) - HIS + 4 * Math.PI) % (2 * Math.PI)
+const byRound = (a: Piece, b: Piece) => roundTo(a) - roundTo(b)
+function rowOf(one: Dab<Piece, Spice>) {
+  ROW_ON.length = 0
+  ROW_ON.push(one.on)
+  if (one.also) { for (const x of one.also) ROW_ON.push(x.on); ROW_ON.sort(byRound) }
+}
 /** the head's place over (or on) the food, `u` through what he does there, into P; where his hand's to be for it, into HAND */
 function overFood(p: Piece, kind: Spice, how: DabHow, u: number, L: number) {
-  // (along it: a brush up and down it twice; a pinch and a spoon once along; a wedge over its middle)
-  const k = how === 'brush' ? 0.22 + 0.6 * (0.5 - 0.5 * Math.cos(4 * Math.PI * u)) : kind === 'lemon' ? 0.55 : 0.2 + 0.6 * soft(u)
+  // (along it: a brush up and down it twice, once each further on along a row (item 1965); a pinch and a spoon once along; a wedge over its middle)
+  const k = how === 'brush' ? 0.22 + 0.6 * (0.5 - 0.5 * Math.cos((DABBING.row > 1 ? 2 : 4) * Math.PI * u)) : kind === 'lemon' ? 0.55 : 0.2 + 0.6 * soft(u)
   alongOf(p, k, P)
+  // (over a row of them, from the first to the last)
+  if (ROW_ON.length > 1) {
+    const x = soft((u - 0.12) / 0.76) * (ROW_ON.length - 1), i = Math.min(ROW_ON.length - 2, Math.floor(x))
+    dabTop(ROW_ON[i], P).lerp(dabTop(ROW_ON[i + 1], Q), x - i)
+  }
   OUT.copy(HOME).sub(P).setY(0)
   const far = OUT.length() || 1
   OUT.divideScalar(far)
   if (how === 'brush') P.addScaledVector(OUT, SKIN)
-  else P.y = Math.max(P.y, kind === 'lemon' ? P.y : dabTop(p, Q).y) + (kind === 'lemon' ? OVER.lemon : kind === 'salt' && SHOWN.has(p.id) ? HIGH : OVER[how])
+  else P.y = Math.max(P.y, kind === 'lemon' || ROW_ON.length > 1 ? P.y : dabTop(p, Q).y) + (kind === 'lemon' ? OVER.lemon : kind === 'salt' && SHOWN.has(p.id) ? HIGH : OVER[how])
   // (the handle back toward him, the flatter the further off it is)
   const flat = L > 0 ? THREE.MathUtils.clamp((far - LEANS.from) / 1.1, 0.42, 0.93) : 0
   HAND.copy(P).addScaledVector(OUT, flat * L)
@@ -150,6 +167,7 @@ function goRound(f: THREE.Object3D, tools: readonly RowTool[], held: RowTool | n
   // (turned to the pot as he reaches for it, to the food from the way over on)
   const pot = L.leg === 'reach' || L.leg === 'dip'
   if (pot) { f.localToWorld(G.dabAt.copy(t.home)); lookAt(f, t.home) }
+  else if (ROW_ON.length > 1) { lookAt(f, P); f.localToWorld(G.dabAt.copy(P)) }
   const far = Math.hypot(HAND.x - HOME.x, HAND.z - HOME.z)
   G.dabLean = LEANS.least + (LEANS.most - LEANS.least) * soft((far - LEANS.from) / LEANS.by)
 }
@@ -198,6 +216,9 @@ export function dabFrom(f: THREE.Object3D, out: THREE.Vector3) {
 
 /** whether he's at his fire (this frame) */
 let there = false
+/** (item 1965) one beside another: round the fire no further on than NEXT_TO (game/kitchen/handful), both on the net, or both on the tray by it */
+const ROW = { holds: () => false, near: (a: Piece, b: Piece) => a.collected === b.collected && (a.collected || (a.netSpot !== null && b.netSpot !== null) ||
+  (a.ringSlot !== undefined && b.ringSlot !== undefined && gapDeg(RING_AZ[a.ringSlot], RING_AZ[b.ringSlot]) <= NEXT_TO)) }
 function whereIs(p: Piece): DabAt {
   if (p.eaten || p.trash >= 0 || !p.wasPresent || p.stickOnly) return 'gone'
   if (!there) return 'itself'
@@ -215,9 +236,9 @@ export function handDabs(f: THREE.Object3D, dt: number, free: boolean, here: boo
   if (!D.now || D.t === 0) roundOf(busy, ROUND_NOW)
   mostFirst(D, far)
   const next = D.now ? undefined : D.line[0]
-  const begun = stepDabs(D, dt, free, dabS(busy) * (next?.kinds[0] === 'salt' && SHOWN.has(next.on.id) ? SHOWN_S : 1), whereIs, lot, DAB_AT, ROUND_NOW)
+  const begun = stepDabs(D, dt, free, dabS(busy) * (next?.kinds[0] === 'salt' && SHOWN.has(next.on.id) ? SHOWN_S : 1), whereIs, lot, DAB_AT, ROUND_NOW, ROW)
   if (!D.now) { if (was) { G.dabUntil = 0; G.dabHandOn = false; letGoOf() } return false }
-  if (begun) G.dab = D.now.how
+  if (begun) { G.dab = D.now.how; rowOf(D.now) }
   f.localToWorld(dabTop(D.now.on, G.dabAt))
   lookAt(f, alongOf(D.now.on, 0.5, V))
   goRound(f, tools, held)
