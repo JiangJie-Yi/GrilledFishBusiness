@@ -139,6 +139,12 @@ feature('搬貨的兩個人在走道上交會（第 1999 項的審查）', () =>
     then('誰也沒有碰到他', (w) => { expect(Math.min(...w.runs.map((x: { byGuest: number }) => x.byGuest))).toBeGreaterThan(BODY) })
     and('等一下就過去了，貨照樣全部搬完', (w) => { expect(w.runs.filter((x: { done: number }) => x.done < 0)).toEqual([]) })
   })
+  // (item 2029: found as a part-timer's carrying moved the times about: off out from the counter's end as a customer was a step from the door, he went by them, 0.21 to 0.27 apart; the times above
+  // are 2.5 s apart, and these were between them)
+  scenario('客人早一步走到門口：從櫃檯旁邊出來的人跟在他後面，不從旁邊擠過去', ({ when, then, and }) => {
+    when('要出去的人起步時，客人剛好走到門前', (w) => { w.runs = [34, 62.5, 70.5, 74.5].map((goes) => afternoon([18, 53, 72], 56, true, goes)) })
+    then('誰也沒有碰到他', (w) => { expect(Math.min(...w.runs.map((x: { byGuest: number }) => x.byGuest))).toBeGreaterThan(BODY) })
+  })
   scenario('客人一位接一位走上來：走上來的那位先進門，抱貨的在裡面讓一讓；再來輪到他，後面的客人在街上等', ({ when, then, and }) => {
     when('倉儲一個人搬，客人隔幾秒來一位', (w) => {
       w.runs = Array.from({ length: 24 }, (_, i) => afternoon([4, 8, 24], 0, true, Infinity, Array.from({ length: 9 }, (_, k) => 3 + (i % 8) * 0.9 + k * (4.5 + (i % 5) * 1.3))))
