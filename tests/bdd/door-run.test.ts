@@ -13,7 +13,7 @@ import { layHeadActing, layTrunkActing, motionOf } from '@/scene/people/crewMoti
 import { guestSheet } from '@/scene/people/guestMotionStore'
 import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 import { BALCONY_DOOR, atBalcony, newAtBalcony } from '@/shops/grill/rooms/dorm/balconyHand'
-import { DOOR_LOG, LIVE, doorHands, doorOnWay, doorPlace, doorYaw, newPin, runDoor, runFront, slideDoor, unbent, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
+import { DOOR_LOG, LIVE, doorHands, doorOnWay, doorPlace, doorYaw, newPin, notBack, runDoor, runFront, slideDoor, unbent, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 
 // (item 2026: the doors as the shop runs them (staff/doorRun), figures walked along their own way through each, whatever way the door's turned in the room; what's measured is what's drawn)
 const WALK = 1.05, BODY = 0.2, HANDS = { side: 0.31, up: 0.26 }
@@ -23,7 +23,7 @@ const V = new THREE.Vector3(), P = new THREE.Vector3(), Q = new THREE.Vector3()
 function world(id: DoorId): World {
   const room = new THREE.Group(), root = new THREE.Group(), l = LIVE[id]
   root.position.set(1.3, 0.2, -0.7); root.rotation.y = 0.9; room.add(root); room.updateMatrixWorld(true)
-  Object.assign(l, { root, out: -1, kept: false, frame: 0, held: false, alone: 0, back: null, since: 0 }); l.at.length = 0; Object.assign(l.leaf, { k: 0, v: 0, to: null, knock: 0, end: 0 })
+  Object.assign(l, { root, out: -1, kept: false, frame: 0, held: false, alone: 0, back: null, since: 0, owed: 0 }); l.at.length = 0; Object.assign(l.leaf, { k: 0, v: 0, to: null, knock: 0, end: 0 })
   DOOR_LOG.on = true; DOOR_LOG.rows.length = 0
   return { id, room, root, men: [], t: 0, off: 0, startOff: NaN, startGrip: NaN, squeezed: 0, near: 9, k: 0, most: 0, short: 0, tall: 0, head: 9 }
 }
@@ -245,6 +245,17 @@ feature('店裡的門真的照手走', () => {
       for (const { name, w } of all) { expect(w.k, name).toBe(0); expect(LIVE.stair.at.length, name).toBe(0) }
       const w = all.at(-1)!.w, b = comes(w, true, w.t); run(w, 9)
       expect(b.d).toBe(b.len); expect(LIVE.stair.leaf.k).toBe(0)
+    })
+  })
+  scenario('抱第一疊進門、門留著要再出去，卻被叫回火邊：門等下一個過門的人關，不在大家面前自己滑上', ({ given, when, then, and }) => {
+    given('老闆進門，外面還有一疊，門留著', (w) => { w.w = world('front'); w.m = comes(w.w, true, 0, { back: true }); run(w.w, 8); expect(w.m.d).toBe(w.m.len); expect(LIVE.front.leaf.k).toBeGreaterThan(0.9) })
+    when('他不出去了，過了十秒', (w) => { notBack('front', w.m.o); run(w.w, 10) })
+    then('門還開著', () => expect(LIVE.front.leaf.k).toBeGreaterThan(0.9))
+    and('下一個進來的客人用手帶上', (w) => { comes(w.w, true, w.w.t); run(w.w, 8); expect(LIVE.front.leaf.k).toBeLessThan(0.02); expect(log()).toEqual(['open in hand', 'open let go', 'shut in hand', 'shut let go']) })
+    and('一分鐘都沒有人經過，才自己拉上', (w) => {
+      const q = (w.w = world('front')), m = comes(q, true, 0, { back: true })
+      run(q, 8); notBack('front', m.o); run(q, 50); expect(LIVE.front.leaf.k).toBeGreaterThan(0.9)
+      run(q, 16); expect(LIVE.front.leaf.k).toBeLessThan(0.02)
     })
   })
   scenario('玩家自己點開的門：誰走過都不關，再點一次才關', ({ given, when, then, and }) => {
