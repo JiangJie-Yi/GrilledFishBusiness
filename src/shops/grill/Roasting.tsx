@@ -6263,7 +6263,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (raw to done its sides' own colour now, the shader's; past done the whole of it darkening as before)
       if (r < 1) tint.copy(DONE_TINT)
       else tint.copy(DONE_TINT).lerp(BURNT_TINT, charred * 0.6)
-      tint.multiplyScalar(underLamp(p.id, Math.hypot(p.node.position.x, p.node.position.z), HEARTH_LAMP.k))
+      tint.multiplyScalar(underLamp(p.id, Math.hypot(p.node.position.x, p.node.position.z), HEARTH_LAMP.k, HEARTH_LAMP.fire))
       const glow = hovered.current === p || (flashUntil.current.get(p.key) ?? 0) > performance.now()
       // potatoes keep their foil in the ash, and in the basket till they're clicked. (item 1831: and set on its plate for a customer, it's opened
       // there: they were served, and eaten, shut in it, a grey lump on a plate.) Opened, the sheet's folded back and stays cupped round its foot
