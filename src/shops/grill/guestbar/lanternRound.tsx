@@ -59,6 +59,8 @@ import type { OwnerPose } from './doorStand'
 import { along, facing, onFloor, runOf } from './ownerTrip'
 import { boxRound, clearForBoxes, dropBoxRound } from './boxRound'
 import { atStacks, byLantern } from './doorBoxes'
+import { ownerMayGo } from './ownerThrough'
+import { carrying } from './porter'
 import { dropFanRound, fanRound } from './fanRound'
 import { dropMarketRide, marketRide } from './marketRide'
 import { dropOwnerCare, ownerCare } from './ownerCare'
@@ -489,7 +491,7 @@ export const LanternRound = memo(function LanternRound() {
       const due = (dueNow && !!plan?.ok) || !!asked, late = overdue(c.minute) || !!asked
       // (free to go but for his fire: its window and his way out known, at his place, on nothing else)
       const canGo = STONE_CANDLE.win.ok && !!BOSS_BED.cat && !!BOSS_BED.frame && ownerFree('lantern') && OWNER_OUT.by === null && !bossAway()
-        && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600 && !HOOD_DUTY.wait && !byLantern()
+        && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600 && !HOOD_DUTY.wait && !byLantern() && (late || !carrying())
       // (item 1383: kept waiting too long with the doors open, his fire's let clear for him to go, nothing more put on it; never for longer
       // than HOLD_MS at a stretch, then let be a while)
       const hold = holdsFire({ open, closing, due, overdue: late, canGo, out: false }) && now >= holdRest.current
@@ -642,6 +644,8 @@ export const LanternRound = memo(function LanternRound() {
         if (!f.inside) hold = Math.min(hold, stop)
       }
       if (f?.inside || onAgain) { LANE_TAKEN.ownerAt = now; STORE_PASS.boss = now + 600 }
+      // (item 2029: at the bar's gate and by the front door, one way at a time with those carrying in what's been left there)
+      if (!f && r.phase !== 'toPet' && !ownerMayGo(o.getWorldPosition(W_AT), r.d, dt)) hold = Math.min(hold, r.d)
       // (item 1843: turned to his way first, and on along it as he comes round to it: how he's turned held to how fast anyone turns now (commuteWalk's
       // turnEase), and at full pace from the first frame he'd have set off backward)
       along(r.pts, r.cum, r.d, W_AT, W_GO)

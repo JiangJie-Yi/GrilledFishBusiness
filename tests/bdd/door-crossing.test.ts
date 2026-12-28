@@ -11,7 +11,7 @@ import { ON_WAY, SHOP } from '@/game/world/shopState'
 import { doorComing } from '@/game/world/slideDoor'
 import { FIGURES, STORE_PASS } from '@/shops/grill/bar'
 import { BEFORE, DOOR, drawDoor, IN_BY, signersNow, standMine } from '@/shops/grill/guestbar/doorBoxes'
-import { newPort, portStep, portWanted, type PortTrip } from '@/shops/grill/guestbar/porter'
+import { newPort, portStep, portWanted, roomOut, type PortTrip } from '@/shops/grill/guestbar/porter'
 import { DOOR_ASK, SIGNING, SIGNS, VAN_NOW } from '@/shops/grill/guestbar/vanNow'
 import { YARD_PLACE } from '@/shops/grill/guestbar/yardPlace'
 import { downBy, ON_ORDER, signBy } from '@/shops/grill/stock/onOrder'
@@ -47,8 +47,9 @@ function calling(g: Leaver, dt: number, others: readonly { x: number; z: number;
 
 /** one afternoon, the vans down at `down` (s) and the stock keeper there from `comes`: how near the two came, how much came in, and by when; `goes`, a customer off out then, and how near either came to them;
  * `calls`, customers coming in from then on (the stock keeper alone at it, the owner at his hearth), and how long each was kept out in the street for him, and at the door (`atDoor`);
- * `drives`, the driver on his way out from the till by the door then, three seconds of it: how long one with a stack was on the ground between (`met`, s) */
-function afternoon(down: readonly number[], comes: number, room: boolean, goes = Infinity, calls: readonly number[] = [], drives = Infinity) {
+ * `drives`, the driver on his way out from the till by the door then, three seconds of it: how long one with a stack was on the ground between (`met`, s); `part`, a part-timer in the stock keeper's
+ * place, in from the first and out by the bar's gate (item 2029) */
+function afternoon(down: readonly number[], comes: number, room: boolean, goes = Infinity, calls: readonly number[] = [], drives = Infinity, part = false) {
   const doc = globalThis as unknown as { document?: unknown }, had = doc.document, clock = performance.now, wasIn = ON_ORDER.stockIn
   let t = 1e6, near = 9, done = -1, asked = -1, waited = 0, boxes = 0, byGuest = 9
   const guest = new THREE.Group(), asks = DOOR_ASK.waits, upTo = DOOR_ASK.comes
@@ -66,12 +67,13 @@ function afternoon(down: readonly number[], comes: number, room: boolean, goes =
   ON_ORDER.orders = { next: 4, list: all }
   boxes = all.reduce((n, o) => n + o.boxes.length, 0)
   const trips: { owner?: PortTrip; stock?: PortTrip } = {}, fig = { owner: new THREE.Group(), stock: new THREE.Group() }
-  fig.owner.userData.staffId = 'the-owner'; fig.stock.userData.staffId = 'the-stock-keeper'; frame.add(fig.owner, fig.stock, guest); FIGURES.clear(); fig.stock.position.copy(HOME)
+  fig.owner.userData.staffId = 'the-owner'; fig.stock.userData.staffId = part ? 'the-part-timer' : 'the-stock-keeper'; frame.add(fig.owner, fig.stock, guest); FIGURES.clear(); fig.stock.position.copy(HOME)
   for (let i = 0; i < FPS * 300; i++) {
     t += 1000 / FPS
-    const s = i / FPS, dt = 1 / FPS, list = ON_ORDER.orders.list, o = list.find((x) => !x.signed), here = s > comes
+    const s = i / FPS, dt = 1 / FPS, list = ON_ORDER.orders.list, o = list.find((x) => !x.signed), here = !part && s > comes
     ON_ORDER.seenAt = DOOR.stockAt = DOOR.ownerAt = t
     DOOR.stock = { in: here, free: true }; DOOR.ownerFree = !calls.length
+    if (part) { DOOR.part = { in: true, free: true }; DOOR.partAt = t }
     // (the driver, as guestbar/delivery has him: all of it down once there's room, then a name asked for, and nobody's in the end)
     if (!o) { asked = -1; SIGNING.ask = null } else if (asked !== o.id) {
       const at = s > down[o.id - 1] && standMine('driver') ? placesFor(list, o) : null
@@ -100,9 +102,10 @@ function afternoon(down: readonly number[], comes: number, room: boolean, goes =
     if (!trips.owner && portWanted('owner')) trips.owner = newPort('owner', 'the-owner', P(IN_BY.x, IN_BY.z), 0, IN_BY.i, null)
     if (here) { STORE_PASS.at = t; STORE_PASS.clear = trips.stock ? trips.stock.at.z > -3.5 : true } else STORE_PASS.at = -1e9
     if (here && !trips.stock && portWanted('stock')) trips.stock = newPort('stock', 'the-stock-keeper', HOME.clone(), 0, 17.5, { p: HOME.clone(), i: 17.5 })
+    if (part && !trips.stock && portWanted('part') && roomOut(t, 'part')) trips.stock = newPort('part', 'the-part-timer', P(IN_BY.x, IN_BY.z), 0, IN_BY.i, null)
     for (const w of ['owner', 'stock'] as const) {
       const T = trips[w]
-      if (!T) { if (w === 'owner') FIGURES.delete(fig.owner); else if (here) { fig.stock.position.copy(HOME); fig.stock.updateWorldMatrix(true, false); FIGURES.set(fig.stock, 'other') } continue }
+      if (!T) { if (w === 'owner') FIGURES.delete(fig.owner); else if (here) { fig.stock.position.copy(HOME); fig.stock.updateWorldMatrix(true, false); FIGURES.set(fig.stock, 'other') } else FIGURES.delete(fig.stock); continue }
       if (!portStep(T, fig[w], dt, t)) { trips[w] = undefined; continue }
       fig[w].position.copy(T.at); fig[w].updateWorldMatrix(true, false); FIGURES.set(fig[w], w === 'owner' ? 'owner' : 'other')
     }
@@ -119,7 +122,7 @@ function afternoon(down: readonly number[], comes: number, room: boolean, goes =
   for (const o of all) for (const b of o.boxes) for (const [k, n] of Object.entries(b.goods)) if (!k.startsWith('drink:')) want[k] = (want[k] ?? 0) + n
   performance.now = clock; doc.document = had; ON_ORDER.stockIn = wasIn; DOOR_ASK.waits = asks; DOOR_ASK.comes = upTo; ON_WAY.door = VAN_NOW.outAt = VAN_NOW.turnAt = -1e9
   STORE_PASS.at = -1e9; STORE_PASS.until = 0; STORE_PASS.clear = false; DOOR.scene = null; DOOR.cargo = null; SIGNING.ask = null; DOOR.held.clear(); DOOR.slots.clear(); DOOR.floor.length = 0; FIGURES.clear()
-  DOOR.stepAt = DOOR.standAt = DOOR.insideAt = DOOR.comingAt = DOOR.ownerAt = DOOR.stockAt = -1e9; ON_ORDER.orders = { next: 1, list: [] }
+  DOOR.stepAt = DOOR.standAt = DOOR.insideAt = DOOR.comingAt = DOOR.ownerAt = DOOR.stockAt = DOOR.partAt = -1e9; DOOR.part = { in: false, free: false }; ON_ORDER.orders = { next: 1, list: [] }
   return { near, byGuest, kept, atDoor, met, done, boxes, asOrdered: Object.keys(want).every((k) => stock[k] === want[k]) }
 }
 
@@ -139,6 +142,12 @@ feature('搬貨的兩個人在走道上交會（第 1999 項的審查）', () =>
     then('誰也沒有碰到他', (w) => { expect(Math.min(...w.runs.map((x: { byGuest: number }) => x.byGuest))).toBeGreaterThan(BODY) })
     and('等一下就過去了，貨照樣全部搬完', (w) => { expect(w.runs.filter((x: { done: number }) => x.done < 0)).toEqual([]) })
   })
+  // (item 2029: found as a part-timer's carrying moved the times about: off out from the counter's end as a customer was a step from the door, he went by them, 0.21 to 0.27 apart; the times above
+  // are 2.5 s apart, and these were between them)
+  scenario('客人早一步走到門口：從櫃檯旁邊出來的人跟在他後面，不從旁邊擠過去', ({ when, then, and }) => {
+    when('要出去的人起步時，客人剛好走到門前', (w) => { w.runs = [34, 62.5, 70.5, 74.5].map((goes) => afternoon([18, 53, 72], 56, true, goes)) })
+    then('誰也沒有碰到他', (w) => { expect(Math.min(...w.runs.map((x: { byGuest: number }) => x.byGuest))).toBeGreaterThan(BODY) })
+  })
   scenario('客人一位接一位走上來：走上來的那位先進門，抱貨的在裡面讓一讓；再來輪到他，後面的客人在街上等', ({ when, then, and }) => {
     when('倉儲一個人搬，客人隔幾秒來一位', (w) => {
       w.runs = Array.from({ length: 24 }, (_, i) => afternoon([4, 8, 24], 0, true, Infinity, Array.from({ length: 9 }, (_, k) => 3 + (i % 8) * 0.9 + k * (4.5 + (i % 5) * 1.3))))
@@ -152,5 +161,16 @@ feature('搬貨的兩個人在走道上交會（第 1999 項的審查）', () =>
     when('他在不同的時候走出來', (w) => { w.runs = Array.from({ length: 24 }, (_, i) => afternoon([4, 8, 24], 0, true, Infinity, [], 8 + i * 1.7)) })
     then('沒有人抱著貨跟他在台階前迎面碰上', (w) => { expect(Math.max(...w.runs.map((x: { met: number }) => x.met))).toBe(0) })
     and('貨照樣全部搬完', (w) => { expect(w.runs.filter((x: { done: number }) => x.done < 0)).toEqual([]) })
+  })
+  scenario('沒有倉儲、工讀生抱貨（第 2029 項）：跟客人、送貨員照同一套輪流', ({ when, then, and }) => {
+    when('客人隔幾秒來一位', (w) => {
+      w.runs = Array.from({ length: 24 }, (_, i) => afternoon([4, 8, 24], 0, true, Infinity, Array.from({ length: 9 }, (_, k) => 3 + (i % 8) * 0.9 + k * (4.5 + (i % 5) * 1.3)), Infinity, true))
+    })
+    and('送貨員在不同的時候走出來', (w) => { w.drives = Array.from({ length: 24 }, (_, i) => afternoon([4, 8, 24], 0, true, Infinity, [], 8 + i * 1.7, true)) })
+    then('在門口誰也沒有碰到誰，也沒有抱著貨跟送貨員迎面碰上', (w) => {
+      expect(Math.min(...w.runs.map((x: { byGuest: number }) => x.byGuest))).toBeGreaterThan(BODY); expect(Math.max(...w.drives.map((x: { met: number }) => x.met))).toBe(0)
+    })
+    and('客人在門口、在街上都沒有久等', (w) => { expect(Math.max(...w.runs.map((x: { atDoor: number }) => x.atDoor))).toBeLessThan(5); expect(Math.max(...w.runs.map((x: { kept: number }) => x.kept))).toBeLessThan(12) })
+    and('貨全部搬完', (w) => { expect([...w.runs, ...w.drives].filter((x: { done: number }) => x.done < 0)).toEqual([]) })
   })
 })

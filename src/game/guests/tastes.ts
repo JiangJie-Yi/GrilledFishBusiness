@@ -31,7 +31,7 @@ export const TASTES: Partial<Record<GuestKind, Taste>> = {
   fireCorps: { likes: [[['Yakitori', 'PorkBelly', 'Edamame', 'Hiyayakko', 'Tsukemono', 'Squid'], 2.2]] },
   // (精進: what's grown, the tofu, the mochi; a fish or meat hardly ever, given to him rather than asked for)
   monk: { likes: [[[...GREENS, 'NetMochi', 'Onigiri'], 4], [[...MEAT, ...SEA, 'Omurice', 'Tamagoyaki', 'EggDropSoup', 'HandRoll'], 0.02]], pay: -0.1 },
-  cabinCrew: { likes: [[['Nodoguro', 'Gindara', 'Buri', 'Scallop', 'ShrimpSkewer', 'Tempura'], 2.5]], pay: 0.45 },
+  cabinCrew: { likes: [[['Nodoguro', 'Gindara', 'Buri', 'Scallop', 'ShrimpSkewer', 'Tempura', 'IseEbi', 'Kinki', 'OdoriAyu'], 2.5]], pay: 0.45 },
   florist: { likes: [[['Tomato', 'Asparagus', 'Paprika', 'GrilledShiitake', 'Tamagoyaki', 'HandRoll'], 2.2]] },
   ballPlayer: { likes: [[['PorkBelly', 'Yakitori', 'Fries', 'Edamame', 'Sausage', 'Onigiri'], 3]], pay: -0.3, more: 1 },
   wrestler: { likes: [[['Yakitori', 'PorkBelly', 'Onigiri', 'Omurice', 'BloodCake', 'Sausage', ...FISH], 2]], more: 2 },

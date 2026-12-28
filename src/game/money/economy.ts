@@ -11,7 +11,7 @@ import { jugRestock, JUG_LOW } from '@/game/stock/jugStock'
 import { cupRestock, CUPS_LOW } from '@/game/stock/cupStock'
 import { supplyRow } from '@/game/stock/supplyTable'
 import { DISHES, type Dish } from '@/data/menu'
-import { findItem, SEASON_COST, suggestPrice, type Entry, type Part, type Seasoning } from '@/data/recipes'
+import { besidesWay, findItem, SEASON_COST, suggestPrice, type Entry, type Part, type Seasoning } from '@/data/recipes'
 import { CHARCOAL, CHARCOAL_LOW, charcoalOrder, FRYOIL, GARNISH, GARNISH_GOODS, GARNISH_PAR, NORI, SEASON_GOODS, SEASON_PAR, seasonId, isSeasonId } from '@/game/stock/supplies'
 import { RICE_CAP, RICE_KEPT, RICE_SACK, SEWN_MOST } from '@/game/kitchen/riceBin'
 import { hasRice, RICE_STOCK, riceCostIn, riceExtra, riceGood, riceIn, sackCost, sackHolds, tidy, type RiceMix } from '@/game/kitchen/riceKinds'
@@ -67,6 +67,9 @@ export const warningsDue = (savings: number, said: readonly number[]) => BANKRUP
  * cash in hand, as before
  */
 export const stockBudget = (savings: number) => Math.max(0, savings - BANKRUPT_AT - 1)
+/** (item 2024) the shop's own money in what may be spent on its stock (`budget`, stockBudget's): without the suppliers' credit, under nought while it's buying on it; none in one without end
+ * (asked only what an order would come to) */
+export const ownMoney = (budget: number) => (Number.isFinite(budget) ? budget + BANKRUPT_AT + 1 : 0)
 /** the shop's savings: the money in hand and what's in the till's drawer not yet taken out (cashInHand leaves the drawer out till it's
  * taken: a shop with its takings in the drawer isn't broke for that) */
 export const savingsOf = (cash: number, b: Pick<CashBooks, 'tillIn' | 'till'>) => cash + Math.max(0, (b.tillIn ?? 0) - (b.till ?? 0))
@@ -113,6 +116,9 @@ export function coalCharge(placed: number, byHand = false) {
  */
 export const COST_SHARE: Record<string, number> = {
   ExtraFish: 0.36, Saury: 0.35, Mackerel: 0.36, Aji: 0.34, Iwashi: 0.3, Shishamo: 0.32, Salmon: 0.38, Hokke: 0.36,
+  // (item 2024: a live lobster of 700 g or so about ¥8,900, a kinki of a pound ¥6,000: the dearest of the market's, what's made of them no more than twice as much again.
+  // What's made of the shop's own ayu, sardines, prawns and pork has no share of its own (`madeOf`))
+  IseEbi: 0.45, Kinki: 0.42,
   Buri: 0.38, Gindara: 0.39, Nodoguro: 0.42, ShrimpSkewer: 0.39, Scallop: 0.41, Squid: 0.38, Yakitori: 0.3,
   PorkBelly: 0.32, Sausage: 0.29, BloodCake: 0.23, GrilledCorn: 0.21, GrilledShiitake: 0.23, Shishito: 0.19,
   KingOyster: 0.23, Asparagus: 0.24, Okra: 0.21, Potato: 0.17, SweetPotato: 0.17, Onigiri: 0.17, NetMochi: 0.18,
@@ -153,6 +159,15 @@ export const costOf = (x: { id?: string; price: number; cost?: number; madeOf?: 
 /** (item 1737) what one of a good costs to buy in, as the orders below are priced: costOf (the usual), or the day's market's (game/money/market's
  * pricesOn) where buying in is paid at the day's price */
 export type PriceOf = (x: { id?: string; price: number; cost?: number; madeOf?: Stock }) => number
+
+/**
+ * (item 2024) What's dear to buy in, for one customer in a hundred (the lobster ¥8,900, the kinki ¥6,000; the next dearest, the nodoguro, ¥1,180): bought one at a time and never by the way. The
+ * keeper and the auto-run have one in only while it's on the menu, with none left, and with ten times its cost in hand (`DEAR_HAND`: the shop's own money, not the suppliers' credit); the
+ * buttons that fill up everything at once leave it out, whatever's in stock: it's had by its own card, its price on it
+ */
+export const DEAR_COST = yen(3000)
+export const DEAR_HAND = 10
+export const isDear = (x: { id?: string; price: number; cost?: number; madeOf?: Stock }) => !x.madeOf && costOf(x) >= DEAR_COST
 
 const shopOf = (e: Entry) => DISHES.find((x) => x.id === e.shop)!
 /** what a dish on the menu is worth (item 210): its parts at their own prices (menuPrice), a set at all of them. (Item 2021) `rice`: what's in the pot */
@@ -278,6 +293,8 @@ export const takeStock = (e: Entry, stock: Stock): Stock | null => takeNeed(stoc
 /** everything a shop buys in (not its ready-made sets: those are made up from the rest; item 1362: nor what's made of the shop's own food,
  * the fries and the tempura) */
 export const goodsOf = (d: Dish) => [...d.bases.filter((b) => !b.includes), ...d.items.filter((it) => !it.madeOf)]
+/** (item 2024) and what of it is filled up with the rest: not the dear ones (isDear) */
+export const plainGoods = (d: Dish) => goodsOf(d).filter((g) => !isDear(g))
 
 /** (item 1362) what an older game kept that isn't bought any more, what each cost (as COST_SHARE had it: the frozen fries 0.18 of 80, the
  * pack of tempura's makings 0.32 of 220) */
@@ -317,7 +334,7 @@ export const inPacks = (id: string, n: number) => n <= 0 ? 0 : Math.ceil(n / pac
 export const keepsDry = (id: string) => id === 'Onigiri' || id === NORI || id === FRYOIL || id === 'Sake'
 
 /** what buying n of every good of a shop costs (what comes in packs, whole packs) */
-export const buyAllCost = (d: Dish, n: number) => goodsOf(d).reduce((t, g) => t + costOf(g) * inPacks(g.id, n), 0)
+export const buyAllCost = (d: Dish, n: number) => plainGoods(d).reduce((t, g) => t + costOf(g) * inPacks(g.id, n), 0)
 
 /**
  * The most portions of any one food the shop has room to keep (its freezer, its fridges, its shelves: the owner's, 2026-11-10: there was no
@@ -362,8 +379,13 @@ export const orderedLean = (id: string) => storageOf(id) !== 'frozen' && !(id in
  * Item 1952: the rice has a bin, and sacks stood by it to pour into it: two sacks' worth kept, a sack ordered once there's less (item 2021: four: some opened, some not) */
 export const SIDE_PAR: Record<string, number> = { Onigiri: RICE_KEPT, MisoSoup: 3 * SOUP_BOWLS }
 export const SIDE_LOW: Record<string, number> = { Onigiri: RICE_KEPT, MisoSoup: SOUP_BOWLS }
-/** a good's standard stock: PAR, or the sides' day's worth */
-export const parOf = (id: string) => Math.max(PAR, SIDE_PAR[id] ?? 0)
+/** (item 2024) how many of a dear one are kept: one */
+export const DEAR_PAR = 1
+const DEAR_IDS: ReadonlySet<string> = new Set(DISHES.flatMap((d) => d.items).filter(isDear).map((it) => it.id))
+/** (item 2024) whether a good's one of the dear ones, by its id */
+export const dearGood = (id: string) => DEAR_IDS.has(id)
+/** a good's standard stock: PAR, or the sides' day's worth (item 2024: of a dear one, one) */
+export const parOf = (id: string) => (dearGood(id) ? DEAR_PAR : Math.max(PAR, SIDE_PAR[id] ?? 0))
 /** how much off the suppliers' price a stock keeper gets: nothing for a beginner, up to 5% for a skilled one */
 export const supplierDiscount = (skill: number) => Math.max(0, Math.min(0.05, (skill - 60) / 800))
 
@@ -374,9 +396,10 @@ export type BuyPlan = { pace: Pace; phase: BuyPhase; hours: number; lead: number
  * What a stock keeper orders in for a shop: everything its menu uses that's running low, topped back up to PAR (more
  * for what a dish takes several of). Only what there's cash for is ordered, cheapest first left out last. (Item 1977) `plan`: what's ordered comes in a van later, so
  * it's ordered by how fast it goes (`stock` with what's coming in it); without it, in stock the moment it's ordered, as it was. (Item 2021) `rice`: RiceBuy.
+ * (Item 2024: a dear one (isDear) by the shop's own money, without the credit in `cash`)
  */
 export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number, skill: number, use?: Stock, price: PriceOf = costOf, plan?: BuyPlan, rice?: RiceBuy) {
-  const per: Stock = {}
+  const per: Stock = {}, own = ownMoney(cash)
   // (item 1362: what's cut, as the whole ones it's cut from: the tempura's slices ordered as sweet potatoes)
   for (const e of menu) for (const [k, q] of Object.entries(asBought(needOf(e)))) per[k] = Math.max(per[k] ?? 0, q)
   // (and the sides' rice and soup, whatever's on the menu, once there's a menu at all)
@@ -388,12 +411,21 @@ export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number,
   // (item 1977: with a plan, by how fast each goes. With the shop open, only once one of them won't last till a van's been, and then with it whatever won't last the
   // night; before it opens, or at closing time for tomorrow, what the night will take)
   const goes = (id: string, q: number, hours: number, margin?: number) => likely(plan!.pace[id] ?? PACE_NEW * q, hours, q, margin)
-  const wants = Object.entries(per).filter(([id]) => goods.has(id)), short = (id: string, q: number, hours: number) => (plan!.pace[id] ?? PACE_NEW * q) * hours - (stock[id] ?? 0)
+  // (item 2024: nor does a dear one gone call a van out by itself: the next comes with the next van)
+  const wants = Object.entries(per).filter(([id]) => goods.has(id) && !dearGood(id)), short = (id: string, q: number, hours: number) => (plan!.pace[id] ?? PACE_NEW * q) * hours - (stock[id] ?? 0)
   const waits = plan?.phase === 'night' && !(wants.some(([id, q]) => (stock[id] ?? 0) < goes(id, q, plan.lead, MARGIN_CALL))
     && wants.reduce((t, [id, q]) => t + Math.max(0, short(id, q, plan.lead + plan.hours)) / q, 0) >= WORTH_A_VAN)
   for (const [id, q] of waits ? [] : Object.entries(per)) {
     const g = goods.get(id)
     const have = stock[id] ?? 0
+    // (item 2024: a dear one: one, with none left, while there's ten times its cost in hand)
+    if (g && dearGood(id)) {
+      const c = Math.round(price(g) * off)
+      if (have > 0 || own < DEAR_HAND * price(g) || cost + c > cash) continue
+      buy[id] = 1
+      cost += c
+      continue
+    }
     // (a seasoning, counted in doses, is kept at its own usual stock: ordered once it's down to a third of it)
     const kept = isSeasonId(id) ? SEASON_PAR : GARNISH_PAR[id] ?? 0
     // (what goes off soon, a few portions' worth on hand, ordered again at its last (item 343))
@@ -477,11 +509,11 @@ export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number,
 }
 
 /** 一鍵補貨: everything the shop sells topped up to PAR portions, and every seasoning to its own usual stock (what's already over it is left as
- * it is) */
+ * it is; item 2024: the dear ones (isDear) not touched) */
 export function topUpOrder(d: Dish, stock: Stock, par = PAR, price: PriceOf = costOf, rice?: RiceBuy) {
   const buy: Stock = {}
   let cost = 0
-  for (const g of goodsOf(d)) {
+  for (const g of plainGoods(d)) {
     const have = stock[g.id] ?? 0
     const line = orderLine(g, Math.max(par === PAR ? parOf(g.id) : par, packOf(g.id)) - have, have, price, rice)
     if (!line) continue
@@ -511,7 +543,7 @@ export function autoOpeningOrder(d: Dish, menu: Entry[], stock: Stock, cash: num
   // the manager never opened)
   const buy: Stock = {}
   let cost = 0
-  for (const g of goodsOf(d)) {
+  for (const g of plainGoods(d)) {
     const have = stock[g.id] ?? 0
     const want = orderedLean(g.id) ? LEAN_PAR[storageOf(g.id) === 'ambient' ? 'ambient' : 'chilled'] : storageOf(g.id) === 'frozen' && !(g.id in SIDE_PAR) ? NEW_SHOP_FROZEN : parOf(g.id)
     if (have >= want) continue
@@ -526,9 +558,9 @@ export function autoOpeningOrder(d: Dish, menu: Entry[], stock: Stock, cash: num
  * (it went by the clock on the wall: at x2 one round in an hour and a half of the shop's, what was kept lean running out between) */
 export const keeperEvery = (speed: number, fatigue: number, gameSpeed: number) => ((45 - speed * 0.3) * (1 + fatigue / 100)) / Math.max(0.25, gameSpeed)
 
-/** 補到平均: every good below the average stock (over all of this shop's goods, rounded) is brought up to it; the rest left as they are */
+/** 補到平均: every good below the average stock (over all of this shop's goods, rounded) is brought up to it; the rest left as they are (item 2024: the dear ones neither counted nor bought) */
 export function averageOrder(d: Dish, stock: Stock, price: PriceOf = costOf, rice?: RiceBuy) {
-  const goods = goodsOf(d)
+  const goods = plainGoods(d)
   const avg = Math.round(goods.reduce((n, g) => n + (stock[g.id] ?? 0), 0) / Math.max(1, goods.length))
   const buy: Stock = {}
   let cost = 0
@@ -541,11 +573,11 @@ export function averageOrder(d: Dish, stock: Stock, price: PriceOf = costOf, ric
   return { buy, cost, avg }
 }
 
-/** 各補 n: n more of every good, as much of it as there's room for (none of what's full) */
+/** 各補 n: n more of every good, as much of it as there's room for (none of what's full; item 2024: nor of the dear ones) */
 export function eachOrder(d: Dish, n: number, stock: Stock = {}, price: PriceOf = costOf, rice?: RiceBuy) {
   const buy: Stock = {}
   let cost = 0
-  for (const g of goodsOf(d)) {
+  for (const g of plainGoods(d)) {
     const line = orderLine(g, n, stock[g.id] ?? 0, price, rice)
     if (!line) continue
     buy[line.id] = line.n
@@ -561,6 +593,9 @@ export const RICE_MARKUP = 2
 export const menuPrice = (d: Dish, p: Part, rice?: RiceMix) => {
   const it = findItem(d, p.id)
   if (!it?.price) return suggestPrice(partCost(d, p, rice))
+  // (item 2024: one named for how it's made has the salt in its price, and with nothing else on it that's what it sells for, as it's written)
+  const own = besidesWay(p.id, p.dabs)
+  if (own) return own.length ? onYenGrid(it.price + own.reduce((n, k) => n + SEASON_COST[k as Seasoning], 0) * 3) : it.price
   // (item 1738: on the menu's ¥10 grid, as an Osaka menu's prices are; it was NT$5)
   return onYenGrid(it.price + p.dabs.reduce((n, k) => n + SEASON_COST[k as Seasoning], 0) * 3 + riceMore(d, p.id, rice) * RICE_MARKUP)
 }
