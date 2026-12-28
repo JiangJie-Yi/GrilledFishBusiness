@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { HEAD_MID, roundHim } from '@/game/staff/handWay'
 import { armsLength, easeReach, edgeFor, facing, headDown, letGo, LOST, newReach, newReachEase, POSED, reachFor, REACH_KEYS, SHORT_ARM, tellsOf, topUnder, type BodyReach, type ReachEase, type Room } from '@/game/staff/shortArm'
+import { BROUGHT } from './pinnedHand'
 
 /*
  * (item 2012, the owner's 「人物手會伸長的BUG要修掉，手臂短短的是本遊戲的風格取向，如果遇到東西太高或太遠，看要不要拉長身子or跳躍來拿」) The last thing done to every figure in a
@@ -69,7 +70,7 @@ const wrist = (arm: Arm, hand: THREE.Object3D, out: THREE.Vector3) => { hand.upd
 /** the body after its hands, this frame, `dt` of the shop's seconds on; `room` how far it may go for them (its `top` under 0: by how high the hands are) */
 export function applyReach(f: FigureReach, dt: number, room: Room) {
   const { body, now, to } = f
-  for (let i = 0; i < 2; i++) (f.hands[i]?.userData.brought as THREE.Vector3 | undefined)?.set(0, 0, 0)
+  for (let i = 0; i < 2; i++) { const h = f.hands[i]; if (h) BROUGHT.get(h)?.set(0, 0, 0) }
   if (import.meta.env?.DEV && SHORT_DEV.off) return
   if (import.meta.env?.DEV) for (const a of f.arms) if (a) a.userData.gap = 0
   body.updateMatrix()
@@ -198,7 +199,7 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
   }
   // ---- and what's still past an arm's length back to it, and what it has with it
   // (item 2040: how far each hand's brought, in its own parent's frame, kept for whoever puts it on something once more after this: ./pinnedHand's pinAgain)
-  for (let i = 0; i < 2; i++) { const h = f.hands[i]; if (h) ((h.userData.brought as THREE.Vector3 | undefined) ??= h.userData.brought = new THREE.Vector3()).copy(h.position).negate() }
+  for (let i = 0; i < 2; i++) { const h = f.hands[i]; if (!h) continue; let by = BROUGHT.get(h); if (!by) BROUGHT.set(h, (by = new THREE.Vector3())); by.copy(h.position).negate() }
   for (let i = 0; i < 2; i++) {
     BACK[i].set(0, 0, 0)
     DOWN[i] = -duck * unit * (1 - f.far[i])
@@ -243,7 +244,7 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     BACK[i].y += DOWN[i]
     hand.position.applyMatrix4(M2).add(BACK[i]).applyMatrix4(M2.invert())
   }
-  for (let i = 0; i < 2; i++) { const h = f.hands[i]; if (h) (h.userData.brought as THREE.Vector3).add(h.position) }
+  for (let i = 0; i < 2; i++) { const h = f.hands[i]; if (h) BROUGHT.get(h)?.add(h.position) }
   if (BACK[0].lengthSq() + BACK[1].lengthSq() < 1e-10) return
   for (let i = 0; i < f.n; i++) {
     const k = f.kept[i], p = k.o.parent
