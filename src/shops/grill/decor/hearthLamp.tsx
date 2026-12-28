@@ -96,8 +96,9 @@ const MOUTH = new THREE.SpriteMaterial({ map: MOUTH_GLOW ?? GLOW, transparent: t
 /** (item 1620: as the hood's mouth is wide, 18% wider: 0.95 it was; item 1655, 15% again) */
 const MOUTH_W = 1.12 * DUCT_K
 
-/** where the lamp's bulb is in the world (app/Scene's warm spot hangs there, straight down), once it's hung; (item 2024) how bright it is just now, of what it is by night (1; Scene's too) */
-export const HEARTH_LAMP = { at: new THREE.Vector3(), set: false, k: 1 }
+/** where the lamp's bulb is in the world (app/Scene's warm spot hangs there, straight down), once it's hung; (item 2024) how bright it is just now, of what it is by night (1; Scene's too), and
+ * the fire's light under it, of a full fire's by night */
+export const HEARTH_LAMP = { at: new THREE.Vector3(), set: false, k: 1, fire: 0 }
 /** (item 1564) the hood's mouth in the world (its middle, at its rim's foot) and its radius there: the smoke over the fire narrows into it and
  * is gone inside it (scene/effects/Steam's `hood`), wherever the duct's moved to; (item 1655) as much as its fan draws (`pull`, 0 off .. 1
  * full on, eased as it spins up and down): off, the smoke spreads out under it into the room */

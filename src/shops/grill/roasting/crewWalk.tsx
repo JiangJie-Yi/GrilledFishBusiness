@@ -14,7 +14,7 @@ import { atStair, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairTurn, sta
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { STAIR_GAIT, newStairActs, stairActs } from '@/game/staff/stairWay'
 import { afterPhase, CHEF_PACE, prepDone, PUSH_S, TAKE_S } from '@/game/kitchen/chefFlow'
-import { freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE, FZ_TAKE_UP } from '@/game/kitchen/freezerTake'
+import { freezerGripUp, freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE, FZ_TAKE_UP } from '@/game/kitchen/freezerTake'
 import { AT_THE_FREEZER } from '@/game/staff/shortArm'
 import { CUBBY_TAKE, cubbyDoorAt, cubbyDoorHandAt, cubbyLeanAt, cubbyReachAt } from '@/game/kitchen/cubbyTake'
 import { minutesNow } from '@/ui/kit/clockStore'
@@ -561,7 +561,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
           const k = T.t, up = freezerLidAt(k, T.lidUp)
           // (his, from his hand's on its edge: the lid where his hand has it)
           if (up !== null && k >= FZ_TAKE.grip) { FREEZER_HELD.up = up; FREEZER_HELD.at = performance.now() }
-          if (up !== null) freezerGrip(lid, up, FZ_LID_HAND)
+          if (up !== null) freezerGrip(lid, freezerGripUp(up), FZ_LID_HAND)
           else freezerWay(lid, freezerReachAt(k, true), true, FZ_LID_HAND)
           freezerWay(lid, freezerReachAt(k, T.lidUp), false, FZ_REACH_HAND)
           // (out over the rim with it, in before him to carry it; the lid hand off the lid once it's down, in beside it: so he turns from it

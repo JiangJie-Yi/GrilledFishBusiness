@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { DOOR_IN, EACH, easeOff, newPassing, PASS, passStep, straightOn, type Passing } from '@/game/staff/passBy'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { BOSS_BED, FIGURES, FIRE_SHIFT, GRILL_COUNTERS, ROAST_OFFSET, GRILL_SCALE, inGenkan, toGrillScene } from '@/shops/grill/bar'
+import { goneRound, waitedFor } from '@/shops/grill/guestbar/scooterNow'
 import type { OnWay } from '@/shops/grill/guestbar/walking'
 
 /** a way as it lies in the world: each of its points (and as plain x, z) and how far along it is (the way's own measure); its measure in metres; its
@@ -58,6 +59,8 @@ function note(_role: unknown, o: THREE.Object3D) {
   // where the stock keeper had stopped for them, was taken to be going straight on by, and walked through, 0.08 off (the bar's))
   if (!alongTheirs(o, g)) straightOn(g.x, g.z, g.vx, g.vz, ABOUT.list)
 }
+/** ... and something stood there, or as good as */
+const thereToo = (x: number, z: number, vx = 0, vz = 0) => straightOn(x, z, vx, vz, ABOUT.list)
 /** one of those about seen on along the way they're on (walking's onWay, this frame's or the last's) at the pace they're going; whether they're on one */
 function alongTheirs(o: THREE.Object3D, g: Going) {
   const w = o.userData.onWay as OnWay | undefined, v = Math.hypot(g.vx, g.vz)
@@ -92,6 +95,8 @@ function aboutNow(skip: (id: string) => boolean) {
   if (t !== ABOUT.stamp) {
     ABOUT.stamp = t; ABOUT.f++; ABOUT.skip = skip; ABOUT.list.length = ABOUT.ids.length = 0
     FIGURES.forEach(note)
+    // (item 2032: and the owner's scooter outside, on its stand or with him, gone round as someone stood there is)
+    goneRound(thereToo)
     if ((ABOUT.f & 127) === 0) for (const [o, g] of GOING) if (g.f < ABOUT.f - 120) GOING.delete(o)
   }
   return ABOUT.list
@@ -122,7 +127,7 @@ export function floorAt(x: number, z: number) {
 }
 
 /** the way looked along (wayAt's) */
-const ON = { g: null as Ground | null, d: 0 }
+const ON = { g: null as Ground | null, d: 0 }, HERE = [0, 0, 1, 0]
 function wayAt(s: number, out: number[]) {
   const { xz, at, perM } = ON.g!, n = at.length, d = Math.min(at[n - 1], Math.max(0, ON.d + s / perM))
   let i = 1
@@ -137,6 +142,8 @@ function wayAt(s: number, out: number[]) {
  */
 export function goBy(g: Ground, d: number, end: number, speed: number, dt: number, skip: (id: string) => boolean, floor: (x: number, z: number) => boolean = floorAt, me?: string, too?: readonly number[]) {
   ON.g = g; ON.d = d
+  // (item 2032: the owner's scooter out there in his hands, across their way: waited for till it's off, not squeezed by)
+  if (g.pass.waited) { wayAt(0, HERE); g.pass.waited = waitedFor(g.pass.waited, HERE[0], HERE[1]) }
   const { x, z } = g.pass, k = passStep(g.pass, wayAt, (end - d) * g.perM, speed * g.perM, me ? restNow(skip, me, too) : aboutNow(skip), floor, dt)
   stepping(g, x, z, dt)
   return k

@@ -61,6 +61,20 @@
   text-indent: 0.16em;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
 }
+/* (item 2032: the day's special, over them all: its plaque and rule red, how many are left on a red slip under its price) */
+.rcp-section.is-special { --rcp-indigo: #b3261c; }
+.rcp-row.is-special .rcp-main { cursor: default; }
+.rcp-row.is-special .rcp-main:hover { background: transparent; }
+.rcp-row.is-special .rcp-pic svg { display: block; width: 92px; height: 69px; }
+.rcp-left {
+  padding: 2px 9px 3px;
+  border-radius: 2px;
+  background: #b3261c;
+  color: #fff6e6;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .rcp-section::after {
   content: '';
   flex: 1;

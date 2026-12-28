@@ -31,12 +31,12 @@ export function newFigureReach(body: THREE.Object3D, hands: Part[], arms: Part[]
   return { body, hands: hands.map((o) => o ?? null), arms: arms.map((o) => o ?? null), held, whole: whole.filter((o) => !!o).map((o) => ({ o: o!, p: new THREE.Vector3(), s: new THREE.Vector3(), q: new THREE.Quaternion() })),
     kept: [], n: 0, on: false, p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), to: newReach(), now: newReach(), ease: newReachEase(), room: { top: 0, lean: 0, tall: 0, squat: 0, toes: 0, hop: 0, turn: 0 }, far: [1, 1], loose: [0, 0], hung: [0, 0], into: null, own: [false, false], look: LOOK }
 }
-/** its body and hands as they were before the last frame's */
-export function undoReach(f: FigureReach) {
+/** its body and hands as they were before the last frame's (`hands` false: they've been put afresh since, by whatever poses them) */
+export function undoReach(f: FigureReach, hands = true) {
   if (!f.on) return
   f.on = false
   f.body.position.copy(f.p); f.body.quaternion.copy(f.q); f.body.scale.copy(f.s)
-  for (let i = 0; i < f.n; i++) {
+  if (hands) for (let i = 0; i < f.n; i++) {
     const k = f.kept[i]
     if (k.own) k.o.matrix.copy(k.m)
     else { k.o.position.copy(k.p); k.o.quaternion.copy(k.q); k.o.scale.copy(k.s) }

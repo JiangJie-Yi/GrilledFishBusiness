@@ -706,6 +706,8 @@ const RELAIDS: [string, string[]][] = [
   ['jgs-edit-relaid-1967', [0, 5].flatMap((s) => [0, 1, 2, 3].map((j) => `condiments${s}-${j}`))],
   // (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」: those trays down before the two places, the soy dishes at their plates' ends, a short arm away: what was kept for each where it was dropped once)
   ['jgs-edit-relaid-2012', [0, 5].flatMap((s) => [0, 1, 2, 3].map((j) => `condiments${s}-${j}`)).concat(Array.from({ length: 10 }, (_, n) => `soydish${n}`))],
+  // (and the chopsticks before their plates, from the back of the bar's top)
+  ['jgs-edit-relaid-2012-chops', ['chopsticks', 'chopstickpair', 'soydish'].flatMap((k) => Array.from({ length: 10 }, (_, n) => `${k}${n}`))],
   // (item 1964, the owner's 「元寶往左移，然後增加一疊menu，總共12份」: the ingot over by the money tree, the menus where it stood: what was kept for it there dropped once)
   ['jgs-edit-relaid-1964', ['till-ingot', 'till-menus']],
   // (item 2011, the owner's 「把側邊的紙箱與種菜區對調」: the cats' box out in the yard, the pots and the hose where it stood by the building's side: what was kept for each,
@@ -806,7 +808,9 @@ export const BASES: Record<string, V3> = {
   // bar's, the corner place's set went off the bar's end, its place 0.19 from it)
   // (and every place's set moved where the owner put one (item 282, the owner's, 2026-11-17: 「每組筷子跟筷架幫我移到這位置」, X -0.325, Z 0.325
   // from the long bar's 0.3125): across its place's middle, at the back of the bar's top before the cook's ledge, both bars alike)
-  ...Object.fromEntries(GRILL_SEATS.map((_, n) => [[`chopsticks${n}`, [-0.0125, 0, 0.325]], [`chopstickpair${n}`, [-0.0125, 0, 0.325]]]).flat()) as Record<string, V3>,
+  // (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」: back there they were a hand and a half further off than a short arm goes, a customer half over the bar for them; across the place's middle as he
+  // had them, and before the plate, where a set's laid: placeSetting's `chop`. His own place for them again: 0.325 for the 0)
+  ...Object.fromEntries(GRILL_SEATS.map((_, n) => [[`chopsticks${n}`, [-0.0125, 0, 0]], [`chopstickpair${n}`, [-0.0125, 0, 0]]]).flat()) as Record<string, V3>,
   // (the helmet's stand and the helmet on it moved along the wall from beside the staff's door to under the round window's left half, just
   // left of the lucky cats' red stand, 4 cm clear of it (item 92, the owner's, 2026-11-14, its arrow's end): 2.83 m along the wall, measured;
   // both their parents count two to one)
@@ -982,7 +986,7 @@ export const pivotOf = (id: string): V3 => state.pivots[id] ?? [0, 0, 0]
  * sat half way up each piece; a chair's, a counter's, a fridge's, a vase's, a sack's at the middle of its base, as Maya's are set): turned
  * about it, it turns where it stands; sized about it, it grows up from where it stands and doesn't sink into it. A new piece that hangs goes on here.
  */
-export const HANGS = /^(barlamp|sidelamp|hearthlamp$|hoodcord$|fishlantern|roundlantern$|noren$|storenoren$|facade$|menutags$|outingphoto$|wallfan$|wallsigns$|catclock$|digiclock$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|cork-|poster-|doorcam$|binflood$|storetv$|doortv$|clothhooks$|till-keyring$|elecmeter$|gasmeter$|cuptube$|jugrack$)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
+export const HANGS = /^(barlamp|sidelamp|hearthlamp$|hoodcord$|fishlantern|roundlantern$|noren$|storenoren$|facade$|menutags$|outingphoto$|wallfan$|wallsigns$|catclock$|digiclock$|specialstrip$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|cork-|poster-|doorcam$|binflood$|storetv$|doortv$|clothhooks$|till-keyring$|elecmeter$|gasmeter$|cuptube$|jugrack$)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
 // (each piece and each group whose pivot has been brought down to its foot, once: what was saved for it made up for then, so nothing moved)
 const KEY_FOOT = 'jgs-edit-foot-1'
 const KEY_GFOOT = 'jgs-edit-group-foot-2'

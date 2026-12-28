@@ -7,6 +7,7 @@ import { feltBy, natureBy } from '@/game/staff/nature'
 import { nerveBy, strainPace } from '@/game/staff/nerve'
 import { hastePace, rushPace } from '@/game/staff/rushPace'
 import { nudgePace } from '@/game/staff/dozeNudge'
+import { mealPace } from '@/game/staff/mealBeats'
 import { SCOLD_NOW, stungPace } from '@/game/staff/scold'
 import { musicBuffs } from '@/game/world/music'
 import { blessBuffs, type BlessSpan } from '@/game/play/blessing'
@@ -169,6 +170,8 @@ const ownPace = (id: string | null | undefined) =>
     * rushPace(SHOP_BUSY.value)
     // (item 1613: over waking a colleague asleep at theirs, and on the way back, theirs waits too)
     * nudgePace(id)
+    // (item 2032: at the bar over a rare fish of the owner's, theirs waits)
+    * mealPace(id)
     // (item 1694: just told off by the owner, they mind their work a while)
     * (SCOLD_NOW.size ? stungPace(SCOLD_NOW.get(id)?.at, typeof performance === 'undefined' ? 0 : performance.now()) : 1)
 /** (item 2023) those with something on their hands that won't wait, how far into their haste each is (0..1, game/staff/rushPace's hasteOf; guestbar/calmRun's hastens) */

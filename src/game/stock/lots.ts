@@ -17,8 +17,8 @@ const live = (lots: Lot[]) => lots.filter((l) => l.n > 0)
 /** portions in all the lots */
 export const lotsTotal = (lots: Lot[] = []) => lots.reduce((s, l) => s + Math.max(0, l.n), 0)
 
-/** n new portions bought: a lot of their own, at 100 */
-export const addLot = (lots: Lot[] = [], n: number, day = 0): Lot[] => n > 0 ? [...live(lots), { n, fresh: 100, day }] : live(lots)
+/** n new portions bought: a lot of their own, at 100 (item 2032: those the owner's brought from the market himself, over it: so much longer till they go off; as good as fresh meanwhile) */
+export const addLot = (lots: Lot[] = [], n: number, day = 0, fresh = 100): Lot[] => n > 0 ? [...live(lots), { n, fresh, day }] : live(lots)
 
 /** n portions used: from the stalest lot first. What's left, and the freshness of what was used (the mean of the portions taken; 100 if none) */
 export function takeLots(lots: Lot[] = [], n: number): { lots: Lot[]; fresh: number } {
@@ -32,7 +32,7 @@ export function takeLots(lots: Lot[] = [], n: number): { lots: Lot[]; fresh: num
     got += t
     sum += t * l.fresh
   }
-  return { lots: live(left), fresh: got > 0 ? sum / got : 100 }
+  return { lots: live(left), fresh: got > 0 ? Math.min(100, sum / got) : 100 }
 }
 
 /** every lot gone off by what `age` does to a freshness */
@@ -40,9 +40,9 @@ export const ageLots = (lots: Lot[] = [], age: (fresh: number) => number): Lot[]
 
 /** the lots brought to `have` portions: more bought as a new lot, fewer taken from the stalest (the stock's count is the truth). What was
  * used, if any, and how fresh */
-export function settleLots(lots: Lot[] = [], have: number, day = 0): { lots: Lot[]; used: number; fresh: number } {
+export function settleLots(lots: Lot[] = [], have: number, day = 0, fresh = 100): { lots: Lot[]; used: number; fresh: number } {
   const now = lotsTotal(lots)
-  if (have > now) return { lots: addLot(lots, have - now, day), used: 0, fresh: 100 }
+  if (have > now) return { lots: addLot(lots, have - now, day, fresh), used: 0, fresh: 100 }
   if (have < now) { const t = takeLots(lots, now - have); return { lots: t.lots, used: now - have, fresh: t.fresh } }
   return { lots: live(lots), used: 0, fresh: 100 }
 }
@@ -55,7 +55,7 @@ export function tossSpoiled(lots: Lot[] = []): { lots: Lot[]; n: number } {
 }
 
 /** the freshness shown: the stalest lot's (it's the one to use up first); 100 with nothing in */
-export const stalest = (lots: Lot[] = []) => { const l = live(lots); return l.length ? Math.min(...l.map((x) => x.fresh)) : 100 }
+export const stalest = (lots: Lot[] = []) => { const l = live(lots); return l.length ? Math.min(100, ...l.map((x) => x.fresh)) : 100 }
 
 /** how many portions there are at each grade */
 export function lotGrades(lots: Lot[] = []) {

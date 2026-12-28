@@ -64,6 +64,8 @@ import { atStacks, byLantern } from './doorBoxes'
 import { ownerMayGo } from './ownerThrough'
 import { carrying } from './porter'
 import { dropFanRound, fanRound } from './fanRound'
+import { dropOwnerMeal, ownerMeal } from './ownerMeal'
+import { dropMarketRide, marketRide } from './marketRide'
 import { dropOwnerCare, ownerCare } from './ownerCare'
 import { OwnerWalker, type StoopShape } from './ownerWalker'
 import { STAFF_SCALE } from './fixedSizes'
@@ -350,7 +352,9 @@ export const LanternRound = memo(function LanternRound() {
     return () => queueMicrotask(() => { if (ROUND.mounts === mine) letGoAll() })
   }, [])
   const letGoAll = () => {
+    dropOwnerMeal()
     dropFanRound()
+    dropMarketRide()
     dropBoxRound()
     dropOwnerCare()
     leaveDoor(ROUND.current?.front)
@@ -445,6 +449,10 @@ export const LanternRound = memo(function LanternRound() {
     if (ROUND.current) STONE_CANDLE.roundFrame = STONE_CANDLE.frames
     if (getEdit().on) return
     let r = ROUND.current
+    // (item 2032: a rare fish off his fire carried round to the bar, and had there)
+    if (!r && ownerMeal(o, par, dt, now, scene, shade.current)) return
+    // (item 2032: off to the market on his scooter, and home again: this figure of him, none of the rest meanwhile)
+    if (!r && marketRide(o, par, dt, now, scene, shade.current)) return
     // (item 1884: his round to the wall fan, this figure of him out for it: none to the lantern meanwhile)
     if (!r && fanRound(o, par, dt, now, scene, shade.current)) return
     // (item 1999: and out to what a van's brought, to sign for it and carry it in)

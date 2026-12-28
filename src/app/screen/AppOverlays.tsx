@@ -33,6 +33,10 @@ import { CANDIDATES, wageOf } from '@/game/staff/hiring'
 import { ROLES } from '@/data/staff'
 import { worksNow } from '@/app/core/worksNow'
 import { ownerCard, staffCard } from './staffCard'
+import { specialNames } from '@/game/kitchen/daySpecial'
+import { MarketCards } from '@/shops/grill/stock/MarketCards'
+import { IceBoxCard } from '@/shops/grill/stock/IceBoxCard'
+import { useSpecial } from '@/shops/grill/stock/specialNow'
 import { StaffPop } from '@/ui/panels/StaffPop'
 import { personName } from '@/data/people'
 import { urgeWait } from '@/game/staff/urge'
@@ -78,12 +82,13 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
   const { tillOpen } = viewCore
   const { cash, dayStart, ledger } = moneyCore
   const { ai, hired, hiredOf, hoursToday } = shopCore
-  const { dish } = kitchenCore
+  const { dish, stock } = kitchenCore
   const { editOn } = panelsPart
   const { guide, guideDone, tipLater, tipPut, tipsSeen } = guidePart
   const { dayLog, daySum } = dayLogPart
   const { clockDay, closing, dayDone, leaving } = shopDayPart
   const { bossFatigue, closeStaffPop, payOf, staffPop } = staffPart
+  const vigor = useSpecial((s) => s.kept.vigor)
   const { closeOutfit, closeTill, outfitOpen, owner, tillAll, tillDrawer, tillLedger, tillLocked, tillTake, tillTakings } = ownerTillPart
   const { menuByRef } = menuPart
   const { tipGo } = navigationPart
@@ -97,7 +102,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
 <Bgm />
       {bust && <ClosedDown lang={lang} day={bust.day} savings={bust.savings} why={bust.why} takings={ledger.revenue} spent={CAPITAL + ledger.revenue - bust.savings} onRestart={startOver} />}
       {daySum && <Suspense fallback={null}><DaySummary s={daySum.s} day={daySum.day} hours={[daySum.from, daySum.to]} goal={daySum.goal} goalMade={daySum.made} streak={daySum.streak} broke={daySum.broke} lang={lang} onClose={dayDone}
-        nameOf={(key) => { const e = Object.values(menuByRef.current).flat().find((x) => x.key === key); return e ? nameIn(lang, e) : key }}
+        nameOf={(key) => { const e = Object.values(menuByRef.current).flat().find((x) => x.key === key); return e ? nameIn(lang, e) : specialNames(key)?.[lang] ?? key }}
         whoOf={(id) => { const w = Object.values(CANDIDATES).flat().find((x) => x.id === id); return w ? personName(w, lang) : id }} /></Suspense>}
       <HoverTip hidden={editOn} />
       {/* (the speaker's own card: the music's switch, the songs, how loud (item 1682)) */}
@@ -119,6 +124,9 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
       <SackCard lang={lang} />
       <TreasureBox lang={lang} />
       <SafeBox lang={lang} />
+      {/* (item 2032: the scooter's card and the picture from the market; the ice box's, and the book of fish rubbings) */}
+      <MarketCards lang={lang} stock={stock} />
+      <IceBoxCard lang={lang} />
       <TreasureFound lang={lang} />
       {/* (item 2034: something new hung by the way in) */}
       <WallCard lang={lang} />
@@ -148,7 +156,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
             : why === 'busy' ? tl(lang, '老闆今晚已經跟別人約好了', '今夜はもう先約がある', 'The owner’s evening is already spoken for')
             : why === 'bond' ? tl(lang, `再熟一點才行（好感 ${act.minBond} 以上）`, `もう少し打ち解けてから（好感度 ${act.minBond} 以上）`, `Once closer (bond ${act.minBond} or more)`) : null })) : null
         const bossName = ownerName(owner, lang)
-        const who = boss ? ownerCard(lang, bossName, bossFatigue, dayLog, ai ? dayStart.current : null)
+        const who = boss ? ownerCard(lang, bossName, bossFatigue, vigor, dayLog, ai ? dayStart.current : null)
           : w && r ? staffCard(lang, w, r, ROLES[dish.id]?.find((x) => x.role === w.role), { hour: payOf(dish.id, w), market: wageOf(w.role, w) },
             ai ? worksNow({ [w.id]: r }, dayStart.current).get(w.id) ?? null : null, ON_DUTY.out.has(w.id) && !resting, resting) : null
         return (

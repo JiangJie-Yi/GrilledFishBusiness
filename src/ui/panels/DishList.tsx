@@ -6,13 +6,17 @@ import type { Dish } from '@/data/menu'
 import { findItem, MENU_MAX, partName, recipeKey, SEASON_NAME, suggestPrice, type Entry, type Part } from '@/data/recipes'
 import { dishBlurb } from '@/data/dishBlurb'
 import { kitchenDish } from '@/data/kitchenDishes'
-import { stockNameOf } from '@/data/storage'
+import { stockNameOf, storageOf } from '@/data/storage'
 import { starsOf } from '@/game/kitchen/taste'
 import { idealSteps, recipeSteps, timingTips } from '@/game/kitchen/research'
 import { byKind, menuKindName, menuKindOf, offMenu, type MenuKind } from '@/game/kitchen/menuMix'
 import { GARNISH, SHISO } from '@/game/stock/supplies'
 import { Glyph, Stars } from '@/ui/art/GameIcons'
 import { DishArt } from '@/ui/art/DishArt'
+import { FoodArt } from '@/ui/art/FoodArt'
+import { marketCards } from '@/data/marketText'
+import { SPECIAL_FISH } from '@/data/specialFish'
+import type { DaySpecial } from '@/game/kitchen/daySpecial'
 import { FitLine } from '@/ui/kit/FitLine'
 import { panelSound, stampSound } from '@/ui/kit/uiSound'
 import { donenessWord, fromShown, PriceBox, shown, UnlistButton, type Recipe } from './Notebook'
@@ -49,6 +53,8 @@ type Props = {
   onReprice: (key: string, price: number) => void
   /** (item 1917) the shop open: prices to look at, nothing to press */
   open: boolean
+  /** (item 2032) the day's special, over the menu's own: not one of its forty, its price the fish's, taken down by itself at closing */
+  special?: DaySpecial | null
 }
 
 const t = (lang: Lang, zh: string, ja: string, en: string) => (lang === 'ja' ? ja : lang === 'en' ? en : zh)
@@ -75,7 +81,7 @@ const PREP: Record<string, [string, string, string]> = {
 }
 const pick = (lang: Lang, x: [string, string, string]) => x[lang === 'ja' ? 1 : lang === 'en' ? 2 : 0]
 
-export function DishList({ dish, lang, shelf, recipes, entries, partCost, putAt, onPublish, onUnpublish, onReprice, open: shopOpen }: Props) {
+export function DishList({ dish, lang, shelf, recipes, entries, partCost, putAt, onPublish, onUnpublish, onReprice, open: shopOpen, special = null }: Props) {
   // (the row open to how it's made: one at a time)
   const [openKey, setOpenKey] = useState('')
   // (item 1917) the price being typed over, one dish's at a time, the menu's only once it's confirmed; and the dish just put to its new one, its box lit a moment
@@ -166,6 +172,20 @@ export function DishList({ dish, lang, shelf, recipes, entries, partCost, putAt,
     last = k
   }
   if (shelf === 'on') {
+    if (special) {
+      const f = SPECIAL_FISH[special.id], cards = marketCards(lang)
+      rows.push(<li key="sec-special" className="rcp-section is-special"><b>{cards.use.special}</b></li>,
+        <li key="special" className="rcp-row is-special">
+          <div className="rcp-main">
+            <span className="rcp-pic"><FoodArt id={special.id} store={storageOf(special.id)} band /></span>
+            <span className="rcp-text">
+              <span className="rcp-head"><FitLine className="rcp-name">{f.dish[lang]}</FitLine></span>
+              <span className="rcp-say">{f.about[lang]}</span>
+            </span>
+          </div>
+          <div className="nb-publish rcp-side"><b className="rcp-price">{money(special.price)}</b><span className="rcp-left">{special.left ? cards.left(special.left) : cards.out}</span></div>
+        </li>)
+    }
     for (const e of byKind(entries, (x) => x.parts[0]?.id ?? '')) {
       const p = e.parts[0]
       if (!p) continue

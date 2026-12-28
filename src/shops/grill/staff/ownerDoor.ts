@@ -2,10 +2,11 @@
 // after it, as his own figure (./Boss) and his walker's (guestbar/ownerWalker) have them.
 import type * as THREE from 'three'
 import { AT_THE_DOOR } from '@/game/staff/shortArm'
-import { applyReach, newFigureReach, type FigureReach } from '@/scene/people/bodyReach'
+import { applyReach, type FigureReach } from '@/scene/people/bodyReach'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 import { reachArm } from '@/scene/people/sleeves'
 import { drawnCentre } from './Boss'
+import { shortArms } from './bossArms'
 
 /** his model, its hands and what its body does after them; which of them is on a door now, and how long (s) his body's still coming back from it */
 export type OwnerHands = { m: THREE.Object3D | null; l: THREE.Object3D | null; r: THREE.Object3D | null; reach: FigureReach | null; on: THREE.Object3D | null; left: number }
@@ -25,7 +26,7 @@ export function ownerAtDoor(s: OwnerHands, m: THREE.Object3D, pin: Pin | null | 
   if (s.on && s.on !== on) reachArm(s.on, 0)
   s.on = on
   if (on) { pin!.palm = middleOf(m, on); pinHand(on, pin!); s.left = BACK_S } else if ((s.left -= dt) <= 0) return
-  const r = (s.reach ??= newFigureReach(m, [s.l, s.r], [m.getObjectByName('BossUpperL'), m.getObjectByName('BossUpperR')]))
+  const r = (s.reach ??= shortArms(m))
   r.into = on ? pin!.into ?? null : null
   applyReach(r, dt, AT_THE_DOOR)
 }

@@ -10,13 +10,16 @@ import { OWNER_AT_HOME, UP_S, askScene, askToGame, backSoon, callAway, canTalk, 
 import { STAIR_TOP, footOver, lengthOfWay, onStair as stairAt, stepAlong, type Pt } from '@/game/staff/dormPlaces'
 import type { HandLie } from '@/game/staff/dormPoses'
 import { visitSeat } from '@/game/staff/ownerVisit'
+import { CARRYING, POSED } from '@/game/staff/shortArm'
 import { DORM_SAT } from '@/game/world/dormNow'
 import type { CrewFace } from '@/scene/people/faceSheet'
+import { applyReach, undoReach, type FigureReach } from '@/scene/people/bodyReach'
 import { FigureHit } from '@/scene/people/FigureHit'
 import { HOME_HINT } from '@/scene/people/StaffFigure'
 import { makeEmote, type Emote } from '@/scene/people/crewEmote'
 import { toDorm } from '@/scene/props/floors'
 import { BossModel, HAND_HANG_L, HAND_HANG_R, drawnCentre, langNow } from '@/shops/grill/staff/Boss'
+import { shortArms } from '@/shops/grill/staff/bossArms'
 import { HOME_VISIT } from '@/shops/grill/bar'
 import { newOwnerHands, ownerAtDoor } from '@/shops/grill/staff/ownerDoor'
 import { atBalcony, newAtBalcony } from './balconyHand'
@@ -46,6 +49,7 @@ function handTo(o: THREE.Object3D | undefined, h: HandLie, hang: THREE.Vector3, 
   o.position.copy(P).sub(HANG.copy(hang).applyEuler(o.rotation))
 }
 
+const atMouth = (h: HandLie) => h.k > 0.5 && h.y > 0.55 && Math.abs(h.x) < 0.2
 /** (item 2031) his name over him and what he's at, as the others have theirs: what's behind him isn't pointed at through him */
 const hisName = () => AT_HOME.nameOf?.(ID) ?? ''
 const hisHint = () => { const act = AT_HOME.h.who.get(ID)?.act, l = langNow(); return act ? HOME_HINT[act === 'tv' ? 'watch' : act][l === 'ja' ? 1 : l === 'en' ? 2 : 0] : '' }
@@ -59,7 +63,7 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
   const glass = useMemo(() => newAtBalcony(), []), slides = useRef<Acting | null>(null), hands = useMemo(() => newOwnerHands(), [])
   const acting = useMemo(() => () => (glass.w?.act ? (slides.current = bathActing(glass.w, slides.current)) : job.home?.a ?? null), [job, glass]), faceOf = useMemo(() => () => job.face as CrewFace | undefined, [job])
   const st = useRef({ mode: 'gone' as 'gone' | 'climb' | 'home' | 'down', t: 0, clock: 0, wait: 0, ph: 0, yaw: 0, way: [] as Pt[], len: 0, most: Infinity, stance: 'stand' as HomePerson['stance'], low: 0,
-    hands: null as { r?: THREE.Object3D; l?: THREE.Object3D } | null, mark: null as Emote | null })
+    hands: null as { r?: THREE.Object3D; l?: THREE.Object3D } | null, mark: null as Emote | null, short: null as FigureReach | null })
   useEffect(() => {
     AT_HOME.jobs.set(ID, job)
     return () => { if (AT_HOME.jobs.get(ID) === job) AT_HOME.jobs.delete(ID); leaveHome(AT_HOME.h, ID); DORM_SAT.delete(ID) }
@@ -67,6 +71,8 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
   useFrame((_, dt) => {
     const o = g.current, m = body.current?.children[0], s = st.current, V = HOME_VISIT, H = AT_HOME.h, floor = top.y
     if (!o || !m) return
+    // (his figure's own frame, just before this, has put his hands afresh)
+    if (s.short) undoReach(s.short, false)
     if (!V.on || V.gone) {
       if (s.mode !== 'gone') { s.mode = 'gone'; leaveHome(H, ID); DORM_SAT.delete(ID); H.forHim = null }
       if (o.visible) o.visible = false
@@ -157,6 +163,10 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
     if (pose && pose.mark !== 'none' && !s.mark) { s.mark = makeEmote(HEAD_TOP, HEAD_TOP * 0.36); m.add(s.mark.g); toDorm(s.mark.g) }
     s.mark?.update((s.clock += dt), pose?.mark ?? 'none', pose?.level ?? 0)
     held.draw(person, pose, m, living)
+    // (item 2012: his arms no longer than they are, his body after them; a cup at his mouth goes with that)
+    const sr = (s.short ??= shortArms(body.current!))
+    sr.own[0] = !!pose && atMouth(pose.l); sr.own[1] = !!pose && atMouth(pose.r)
+    applyReach(sr, dt, moving ? CARRYING : (pose && job.homeRoom) || POSED)
     if (person && canTalk(person)) { if (!DORM_SAT.has(ID)) DORM_SAT.set(ID, performance.now()) } else DORM_SAT.delete(ID)
   })
   return (

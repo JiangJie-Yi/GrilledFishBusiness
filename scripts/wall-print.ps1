@@ -45,19 +45,18 @@ function Add-Column([string]$text, [int]$n, [string]$face, [double]$size, [doubl
   }
 }
 $serif = 'Noto Serif TC'; $black = 'Noto Serif TC Black'; $semi = 'Noto Serif TC SemiBold'; $sans = 'Noto Sans TC Black'; $mid = 'Noto Sans TC Medium'
-$one = '　　傍晚四點半，巷子裡的燈籠一亮，隔壁的貓就先到了。老闆聞野不急著招呼，他蹲在爐前挑炭，一根一根疊，像在整理別人寄放的心事。店裡只有八張椅子，吧檯就在火邊。鯖魚下爐前只抹一把海鹽，皮先朝下，等油滴進炭裡「嘶」的一聲，才翻第一次面。'
+$one = '　　傍晚四點半，巷子裡的燈籠一亮，隔壁的貓就先到了。老闆聞野不急著招呼，他蹲在爐前挑炭，一根一根疊，像在整理別人寄放的心事。店裡只有十張椅子，吧檯就在火邊。鯖魚下爐前只抹一把海鹽，皮先朝下，等油滴進炭裡「嘶」的一聲，才翻第一次面。'
 $two = '「魚會自己說好了沒，我只是負責聽。」他說完，自己先笑了。晚來的人得等，但沒有人抱怨。三十分鐘，剛好喝完一杯冰啤酒，聽隔壁講完一段失戀。魚上桌，皮脆得會響，擠兩滴酸橘，再扒一口白飯，忽然就懂了什麼叫回家。'
 New-Mask 'page-black' 130 170 {
   Add-Run '巷食' $black 5 7 3 0.4
   Add-Run 'XIANGSHI' $mid 2.3 19.5 5.2 0.35
-  Add-Run '2026 SEP.' $mid 2.3 108 5.2 0.2
   Add-Run '火鉢居酒屋' $black 8.2 7 84 0.3
   Add-Run 'HIBACHI IZAKAYA' $mid 2.5 52 90.4 0.5
   Add-Column $one 12 $serif 2.95 7 98 4.5
   Add-Column $two 12 $serif 2.95 47 98 4.5
   Add-Run '鹽烤鯖魚　每日限量' $mid 2.1 87 127.6 0.1
   Add-Run '16:30 開爐' $semi 4.2 87 135.5 0.1
-  Add-Run '八席，不接受訂位' $serif 2.9 87 142.5 0.1
+  Add-Run '十席，不接受訂位' $serif 2.9 87 142.5 0.1
   Add-Run '34' $mid 2.8 118.5 162.6 0.2
 }
 New-Mask 'page-white' 130 170 {
@@ -83,7 +82,7 @@ function Add-Right([string]$text, [string]$face, [double]$size, [double]$x, [dou
 }
 function Add-Slip([string[]]$t) {
   Add-Middle $t[0] $sans 6 37 6.2 0.4
-  Add-Middle '2026/10/05 21:40' $mid 3.9 36 14.4 0.15
+  Add-Middle '21:40' $mid 3.9 36 14.4 0.15
   Add-Run $t[1] $mid 4.1 9 20.4; Add-Right $t[2] $mid 4.1 63 20.4
   foreach ($y in 27.4, 53) { for ($x = 9.0; $x -lt 62; $x += 2.4) { $g.FillRectangle([System.Drawing.Brushes]::White, [single]($x * $K), [single]($y * $K), [single](1.5 * $K), [single](0.42 * $K)) } }
   Add-Run $t[3] $mid 5.2 9 34; Add-Right $t[4] $mid 5.2 63 34

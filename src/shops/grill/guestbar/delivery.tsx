@@ -52,6 +52,7 @@ import { DOOR_BOUND } from './shopFront'
 import { STOCKER_FIG } from './stocker'
 import { STOOLS_HELD } from './stoolsHeld'
 import { BOX, CLOTH, layRoad, paintOf, shownAt, VAN_URL, vanModel } from './vanModel'
+import { alongScooter, SCOOTER } from './scooterNow'
 import { COURIER, courierId, customersFirst, DOOR_ASK, SIGNING, SIGNS, VAN_NOW } from './vanNow'
 import { VAN_WAY } from './vanWay'
 import { LANE_TAKEN, ownerInLane, wayOf } from './walking'
@@ -165,6 +166,11 @@ function onRoad(role: unknown, o: THREE.Object3D) {
   // (before the steps, or on them: only one on their way out to the street)
   const w = wayOf(o), end = w && (w.back ? w.path[0] : w.path[w.path.length - 1])
   if (end && ROAD_FOLK.c && barToFloor(ROAD_FOLK.c, end)[1] > ROAD_FOLK.z) ROAD_FOLK.cross = true
+}
+/** (item 2032: and the owner's scooter as he has it out there, its front wheel down on the road already with him still at the curb: the shop's own, no horn at it) */
+function scooterOn(x: number, z: number) {
+  const b = (ROAD_FOLK.out[ROAD_FOLK.n++] ??= { x, z, stood: false, ours: true })
+  b.x = x; b.z = z; b.stood = false; b.ours = true
 }
 
 export const Delivery = memo(function Delivery({ counters }: { counters: Counter[] }) {
@@ -458,7 +464,9 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
       const nose = d.x + TRUCK.nose
       ROAD_FOLK.cross = false; ROAD_FOLK.road = v.road; ROAD_FOLK.z = v.z; ROAD_FOLK.c = c0; ROAD_FOLK.dt = dt; ROAD_FOLK.n = 0
       FIGURES.forEach(onRoad)
+      alongScooter(scooterOn)
       let stood = Infinity, going = Infinity, ours = Infinity, most = Infinity
+      if (VAN_WAY.bike) VAN_WAY.bike = VAN_WAY.toots = 0
       VAN_WAY.n = ROAD_FOLK.n
       for (let i = 0; i < ROAD_FOLK.n; i++) {
         const b = ROAD_FOLK.out[i], f = (VAN_WAY.folk[i] ??= { x: 0, z: 0 })
@@ -470,7 +478,8 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
       if (toot) honk(v, toot, now)
       VAN_WAY.seen = now; VAN_WAY.nose = nose; VAN_WAY.tail = d.x - TRUCK.tail; VAN_WAY.z = v.z; VAN_WAY.rain = RAIN_NOW.k > 0.1
       VAN_WAY.cab.copy(soundAt(d.x + CAB.z, v.z - CAB.x, 0.75))
-      return comesTo(d, stood, Math.min(going, ours), most, v.driver.creeps)
+      // (item 2032: nor off from its place while the owner's riding in along the road toward it)
+      return SCOOTER.coming && d.v < 0.06 && !v.driver.creeps ? d.x : comesTo(d, stood, Math.min(going, ours), most, v.driver.creeps)
     }
     /** a step of his way (the last `square` of it faced to the back wall, or `to`); true at its end */
     const walk = (square = 0, to = Math.PI) => {

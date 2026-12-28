@@ -160,6 +160,41 @@
   opacity: 0.7;
 }
 
+/* (item 2032) the day's special, before them all: washi in a red frame, as its strip on the wall, its plaque red; how many are left on a red slip at its foot, 完售 across it
+   with the last one sold */
+.strip-head-special {
+  color: #fff6e6;
+  background: linear-gradient(90deg, #8f1d14, #b3261c 22%, #b3261c 78%, #8f1d14);
+}
+
+.menu .strip-special,
+.menu.is-locked .strip-special:not([aria-pressed='true']):not(.is-filling) {
+  --wood: #fdf6e6;
+  --wood-dark: #f3e6c8;
+  box-shadow:
+    inset 0 0 0 2px #b3261c,
+    inset 0 0 0 4px #fdf6e6,
+    inset 0 0 0 5px rgb(179 38 28 / 0.55),
+    0 6px 14px -8px rgb(59 42 32 / 0.5);
+  filter: none;
+}
+
+.strip-left {
+  order: 3;
+  align-self: stretch;
+  margin: 0 5px -0.35em;
+  padding: 0.15em 0 0.2em;
+  border-radius: 2px;
+  background: #b3261c;
+  color: #fff6e6;
+  font: 700 max(10px, calc(var(--tag-font) * 0.58)) / 1.2 var(--brush);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.strip-special.is-sold > :not(.strip-left) { opacity: 0.42; }
+.strip-special.is-sold .strip-name { text-decoration: line-through 2px #b3261c; }
+
 /* only one base: nothing to choose, so it doesn't lift on hover */
 .strip-fixed {
   cursor: default;

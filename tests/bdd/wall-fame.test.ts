@@ -144,10 +144,12 @@ feature('門口的簽名牆一件一件來（第 2034 項）', () => {
       expect(w['sign-pouch']?.day).toBe(6)
       expect(caughtUp({ day: 120, stars: null, trip: false })['sign-card3']?.day).toBe(100)
     })
-    and('評價低的店，雜誌與電視先沒有；剛開的店什麼都沒有', () => {
-      expect('sign-page' in caughtUp({ day: 42, stars: 3.5, trip: false })).toBe(false)
-      expect(caughtUp({ day: 0, stars: null, trip: false })).toEqual({})
+    and('評價低的店，寄來的雜誌與電視貼紙先沒有；當面簽的都還在，不會因為評價低就被拿下來', () => {
+      const w = caughtUp({ day: 42, stars: 2.1, trip: false }), gone = WALL_FAME.filter((f) => !f.once && f.from <= 42 && !(f.id in w)).map((f) => f.id)
+      expect(gone).toEqual(['sign-page', 'sign-sticker'])
+      expect(w['sign-card1']?.up).toBe(true)
     })
+    and('剛開的店什麼都沒有', () => { expect(caughtUp({ day: 0, stars: null, trip: false })).toEqual({}) })
     and('補完接著開，還會慢慢來新的', () => {
       const w = caughtUp({ day: 20, stars: 4.4, trip: false })
       expect(waited('sign', w, night(21))).toBeLessThan(0)

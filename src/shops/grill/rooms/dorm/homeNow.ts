@@ -26,6 +26,7 @@ import { CREW_PHONE, dealFit, newPack } from '@/game/staff/idleActs'
 import { TOP, blendPose, copyPose, homePose, newPose, type HomeFace, type HomePose, type PoseIn } from '@/game/staff/dormPoses'
 import { WASH_ALL, facing, type Pt } from '@/game/staff/dormPlaces'
 import { rested } from '@/game/staff/dormRest'
+import { homeRoom, type Room } from '@/game/staff/shortArm'
 import { SPIN, deed, lean, passTime, roomDue, roomSeason, type Deed, type RoomWord } from '@/game/staff/dormThings'
 import { keep } from '@/game/system/hotKeep'
 import { REST_UP, TIES_NOW } from '@/game/world/dormNow'
@@ -39,7 +40,8 @@ import { WASH, washHours } from './washNow'
 /** what a figure up here is told (its group's userData, StaffFigure's job): how they hold themselves, their face; and their body, told back, for what's in their hands */
 export type HomeJob = { home: HomePose | null; homeBody?: THREE.Object3D; face?: HomeFace
   /** (item 2026) at the bathroom's door: what they do with it, their hand on its pull */
-  act?: Said; pin?: Pin }
+  act?: Said; pin?: Pin
+  /** (item 2012) how far their body may go after their hands, as they're stood, sat or lying (game/staff/shortArm) */ homeRoom?: Room }
 /** a pose as it's drawn: eased from the one before (`from`) as what they're at changes (`key`) */
 type Drawn = { pose: HomePose; from: HomePose; to: HomePose; key: string; at: number }
 
@@ -286,7 +288,7 @@ export function stepAtHome(dt: number, nowS: number, all: readonly SitsUp[], fol
     const job = A.jobs.get(p.id)
     if (!job) continue
     const d = poseOf(h, p, dt, now)
-    job.home = d.pose
+    job.home = d.pose; job.homeRoom = homeRoom(p.stance, p.seat >= 0 && p.seat < 3 && A.table)
     if (d.pose.face === 'laugh' && job.face !== 'laugh' && p.act === 'manga') A.laughed?.(p.id)
     job.face = d.pose.face ?? undefined
   }

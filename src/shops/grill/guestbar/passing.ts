@@ -21,7 +21,7 @@ import { keep } from '@/game/system/hotKeep'
 import { dateOfDay } from '@/game/world/doorTv'
 import { GUEST_SAYING, echoAfter, guestBreath, guestPace } from '@/game/world/speechPace'
 import { WORKS } from '@/scene/people/homeworkPose'
-import { BAR_GATES, GRILL_BAR_TOP, GRILL_COUNTERS, KITCHEN, RICE_SEATS, sauceSide, type Seat } from '@/shops/grill/bar'
+import { BAR_GATES, GRILL_BAR_TOP, GRILL_COUNTERS, KITCHEN, RICE_SEATS, SOUP_SEATS, sauceSide, type Seat } from '@/shops/grill/bar'
 import { menuToHand, menusInHand } from './barMenus'
 import type { Shown } from './seats'
 import { holdTray } from './seatTrays'
@@ -108,7 +108,8 @@ export function passingFrame(shown: readonly Shown[], guests: readonly GuestView
       if (!had) HAD.set(s.id, (had = { rice: false, dish: false, drink: false }))
       had.rice ||= RICE_SEATS.has(s.seat)
       had.drink ||= !!s.drink
-      had.dish ||= (KITCHEN.seats.get(s.seat)?.length ?? 0) > 0
+      // (item 2012: their soup, by the plate's near corner now, in the book's way as a dish is)
+      had.dish ||= (KITCHEN.seats.get(s.seat)?.length ?? 0) > 0 || SOUP_SEATS.has(s.seat)
     }
     // (once they've eaten, their plate still there: folded over beside it)
     if (h.at === 'in') h.side = done ? beside(s.id, g, seats[s.seat]) : 0

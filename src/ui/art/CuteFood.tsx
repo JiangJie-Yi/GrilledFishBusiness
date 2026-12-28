@@ -8,11 +8,13 @@
  * 88), as long as a card's band: see `PFin` and on.
  */
 import type { ReactNode } from 'react'
+import { SPECIAL_IDS } from '@/data/specialFish'
+import { RareFishArt } from './RareFishArt'
 
 /** an ellipse as a path */
 const ell = (cx: number, cy: number, rx: number, ry: number) => `M${cx - rx} ${cy} a${rx} ${ry} 0 1 0 ${2 * rx} 0 a${rx} ${ry} 0 1 0 ${-2 * rx} 0 Z`
 
-type Ctx = { u: string; n: number }
+export type Ctx = { u: string; n: number }
 /** a line drawn, in a colour and a width */
 const line = (d: string, color: string, w: number, key?: string | number) => <path key={key} d={d} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
 
@@ -1004,7 +1006,7 @@ function TempuraArt({ c }: { c: Ctx }) {
  * paddy, a farm's net) or a cutting board. Their shapes from a few helpers: `along` (a long form along a bowed line: a pepper, a carrot, a
  * sausage), `lump` (a round one: a potato, a piece of chicken), `PForm` (one printed)
  */
-type Along = { at: (t: number) => number[]; nrm: (t: number) => number[]; ts: number[]; side: (k: number) => number[][]; hw: (t: number) => number }
+export type Along = { at: (t: number) => number[]; nrm: (t: number) => number[]; ts: number[]; side: (k: number) => number[][]; hw: (t: number) => number }
 /** a long form along a line from (x0, y0) to (x1, y1) bowed `bow` off it at its middle (to the right of the way: down, going right), `hw(t)`
  * its half-width a way along it (0 to 1); its points closer toward the ends, where it rounds */
 function along(x0: number, y0: number, x1: number, y1: number, bow: number, hw: (t: number) => number, n = 24): Along {
@@ -2159,6 +2161,8 @@ const PRINTS: Record<string, (p: { c: Ctx }) => ReactNode> = {
   GrilledCorn: CornArt, Onigiri: OnigiriArt, Potato: PotatoArt, SweetPotato: SweetPotatoArt, Onion: OnionArt, Gobo: GoboArt,
   Tomato: TomatoArt, Cucumber: CucumberArt, Eggplant: EggplantArt, Piman: PimanArt, Paprika: PaprikaArt, Sake: SakeArt, Nori: NoriArt,
   FryOil: FryOilArt, Shiso: ShisoArt, Batter: BatterArt, Edamame: EdamameArt, Hiyayakko: HiyayakkoArt, Tsukemono: TsukemonoArt,
+  // (item 2032: the market's rare fish)
+  ...Object.fromEntries(SPECIAL_IDS.map((id) => [id, ({ c }: { c: Ctx }) => <RareFishArt id={id} c={c} />])),
 }
 /** what each food looks like (null: not drawn) */
 function draw(id: string, c: Ctx): ReactNode {
@@ -2182,10 +2186,13 @@ export const HABITAT: Record<string, 'deep' | 'fresh' | 'farmed' | 'board' | 'fi
   GrilledShiitake: 'forest', KingOyster: 'forest', Onigiri: 'paddy', Nori: 'farmed', Sausage: 'board', Yakitori: 'board',
   PorkBelly: 'board', BloodCake: 'board', NetMochi: 'board', MisoSoup: 'board', Tamagoyaki: 'board', Omurice: 'board', HandRoll: 'board',
   EggDropSoup: 'board', Egg: 'board', Sake: 'board', FryOil: 'board', Shiso: 'field', Batter: 'board', Edamame: 'field', Hiyayakko: 'board',
-  Tsukemono: 'board' }
+  Tsukemono: 'board',
+  Threadfin: 'farmed', Tachiuo: 'deep', Karasumi: 'board', Sakuradai: 'deep', Amadai: 'deep', TunaKama: 'board', Unagi: 'fresh', Kue: 'deep' }
 /** (items 1286, 1290, 1305) the foods printed (all of them now), and the view of them on a card's band (long and the band wide: each filling it) */
 export const PRINTED = new Set(Object.keys(PRINTS))
 export const PRINT_VIEW = '3 31 122 60'
+// (what the rare fish are drawn with too, RareFishArt)
+export { acrossD, alongD, closed, combRays, dots, dotted, fanRays, FW, line, longD, netLines, onA, OW, PAPER, PBody, PEye, PFin, PForm, PI, pp, Rim, strew, strewOn, underD }
 /** a food's cute picture, on the 128 square (`u`: the ids of its gradients, unique to this picture) */
 export function CuteFood({ id, u }: { id: string; u: string }) {
   return <g>{draw(id, { u, n: 0 })}</g>

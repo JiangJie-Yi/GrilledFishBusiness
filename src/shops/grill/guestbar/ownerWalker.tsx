@@ -191,7 +191,8 @@ function OwnerWalkerImpl() {
   const brollyModel = useCallback(() => {
     const m = body.current?.children[0] ?? null, w = brollyOn.current
     if (m !== w.model) { w.model = m; w.hands[0] = m?.getObjectByName('BossHandL') ?? null; w.hands[1] = m?.getObjectByName('BossHandR') ?? null }
-    return m
+    // (item 2032: at his scooter his helmet's what keeps it off him)
+    return g.current?.parent?.userData.noBrolly ? null : m
   }, [])
   const brollyHands = useCallback(() => brollyOn.current.hands, [])
   const brolly = useMemo<Carrier>(() => ({ on: brollyModel, hands: brollyHands }), [brollyModel, brollyHands])
@@ -229,7 +230,8 @@ function OwnerWalkerImpl() {
     if (o.parent && !o.parent.visible) { last.current = null; pace.current = 0; falls.current.last = null }
     else {
       const at = o.getWorldPosition(OWNER_AT)
-      const moved = last.current ? Math.hypot(at.x - last.current.x, at.z - last.current.z) : 0
+      // (item 2032: riding his scooter, he's carried: none of his steps)
+      const moved = last.current && !o.parent?.userData.riding ? Math.hypot(at.x - last.current.x, at.z - last.current.z) : 0
       const sp = moved / Math.max(dt, 1e-3)
       ;(last.current ??= new THREE.Vector3()).copy(at)
       pace.current += (Math.min(1, sp / 0.6) - pace.current) * Math.min(1, dt * 8)
@@ -368,7 +370,8 @@ function OwnerWalkerImpl() {
     // (item 1832: or at a job with its own acting, as far as it has him: bent at his waist, his heels gone back as a server's do (StaffFigure's))
     const acts = o.parent?.userData.act as { id: CrewMotionId; t: number; amp: number; free: number } | undefined
     const leant = trayOff || acts ? (o.parent?.userData.lean as number | undefined) ?? 0 : OWNER_BEND * 0.35
-    o.rotation.x += ((stooped ? 0 : scrub !== undefined || washHands || acts ? leant : LEAN * k * (1 - onSteps)) - o.rotation.x) * 0.2
+    // (item 2032: and as far as his round has him leant to what he's at (`leanBy`))
+    o.rotation.x += ((stooped ? 0 : scrub !== undefined || washHands || acts ? leant : LEAN * k * (1 - onSteps)) + ((o.parent?.userData.leanBy as number | undefined) ?? 0) - o.rotation.x) * 0.2
     atWaist.current = Math.min(1, Math.max(0, atWaist.current + (acts ? dt : -dt) / OWNER_HOLD_S))
     if (atWaist.current > 0) o.position.z -= LEAN_WAIST * OWNER_IN_STAFF * Math.sin(o.rotation.x) * atWaist.current
     // (item 1457: as he's leant, rocked and squashed about his feet, and as big as he's drawn in his group's parent's frame (his group's scale, his body's in
@@ -565,6 +568,9 @@ function OwnerWalkerImpl() {
     // (item 1832: and the hand that's on the fire irons still on them, last of all)
     const pin = o.parent?.userData.pin as Pin | undefined
     if (pin && hands.current) pinHand(hands.current[pin.side > 0 ? 1 : 0].node, pin)
+    // (item 2032: what his round has to lay on him over all that: his helmet's fit, a look about (`after`, guestbar/ownerRides))
+    const drawn = body.current?.children[0]
+    if (drawn) (o.parent?.userData.after as ((model: THREE.Object3D) => void) | undefined)?.(drawn)
     // (item 1406: his tray steady as he rocks, bobs and leans, as what's on it is (GuestBar3D lays it by where he is, not by his figure), as high
     // as a server's, lifted as theirs is, and put down on the bar beside a place as he clears it (trayLift, trayOff); item 1420: where theirs is
     // held (OBON_AT, the oblong one's middle), turned about it square to the counter as it's put down (trayTurn))

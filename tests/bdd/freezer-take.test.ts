@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { FZ_SHOW, FZ_TAKE, freezerGrabS, freezerHoldAt, freezerLidAt, freezerLidHandAt, freezerReachAt, freezerTakeS } from '@/game/kitchen/freezerTake'
+import { FZ_LETS_GO, FZ_SHOW, FZ_TAKE, freezerGrabS, freezerGripUp, freezerHoldAt, freezerLidAt, freezerLidHandAt, freezerReachAt, freezerTakeS } from '@/game/kitchen/freezerTake'
 
 // (item 1212, the owner's 「二廚開完冰箱後，冰箱沒能馬上關」「就是要順的意思」)
 const times = (to: number) => Array.from({ length: Math.round(to / 0.01) + 1 }, (_, i) => i * 0.01)
@@ -42,7 +42,17 @@ feature('二廚從冷凍櫃取料：開、拿、關一氣呵成', () => {
     then('拿完的那一刻，兩手都已經收在身前（蓋子本來關著、本來開著都一樣）', () => {
       for (const up of [false, true]) { expect(freezerHoldAt(freezerTakeS(up), up)).toBe(1); expect(freezerLidHandAt(freezerTakeS(up), up)).toBe(1) }
     })
-    and('蓋子關上以前，扶蓋子的手不離開蓋子', () => { for (const t of times(freezerTakeS(false))) if (t < FZ_TAKE.shut) expect(freezerLidHandAt(t, false)).toBe(0) })
+    // (item 2012: the lid up on its stays over his head, his short arm's not: his hand's on the rim it shuts on)
+    and('蓋子關上以前，開蓋子的手不收回來：掀開一點就放手扶著櫃緣，蓋子自己撐著；放下來時手再接住，按到關好', () => {
+      let most = 0, last = 0
+      for (const t of times(freezerTakeS(false))) { if (t >= FZ_TAKE.shut) break
+        expect(freezerLidHandAt(t, false)).toBe(0)
+        const up = freezerLidAt(t, false)!, hand = freezerGripUp(up)
+        expect(hand).toBeLessThanOrEqual(up); expect(Math.abs(hand - last)).toBeLessThan(0.03); last = hand; most = Math.max(most, hand)
+        if (up <= FZ_LETS_GO) expect(hand).toBe(up)
+      }
+      expect(most).toBeGreaterThan(FZ_LETS_GO * 0.9); expect(freezerGripUp(FZ_TAKE.hold)).toBe(0)
+    })
     and('拿東西的手從櫃子裡出來以後，才往身前收', () => {
       for (const up of [false, true]) for (const t of times(freezerTakeS(up))) if (freezerReachAt(t, up) > 0) expect(freezerHoldAt(t, up)).toBe(0)
     })
