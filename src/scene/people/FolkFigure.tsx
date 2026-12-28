@@ -92,6 +92,7 @@ import { COTTON, DOWN, WEAVE_FN, feelOf, weaveNo, wornFeel, type ClothFeel } fro
 import { boxReach, endOf, keepOut, offFront, sideOf } from '@/game/guests/shoeHands'
 import { hoodFit, type HoodFit } from '@/game/guests/hoodFit'
 import { DOOR_HAND_UP } from '@/game/world/slideDoor'
+import { offShelf } from '@/game/guests/fridgeHands'
 import { PAY_ARM_MOST, PAY_AT_X, PAY_COUNTER, PAY_STEP, PAY_TWIST, payNearer } from '@/game/world/payStep'
 import { COAT_SHOULDER, GEAR_SHOWN, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFader, headOut, hoodShapes, kasaUp, poseHood, rainMats, useKasa, useRaincoat, type GearAt } from './rainGear3D'
 import { HANDS_DUE } from '@/game/guests/uncap'
@@ -986,7 +987,7 @@ function hoodRim(v: THREE.Vector3, side: 1 | -1, up: number, fit: HoodFit, q: TH
 }
 /** (item 1931) at a drinks fridge: the hand's place in their frame; where their hands meet to pass a drink across; how high their eyes are */
 const FETCH_V = new THREE.Vector3(), FETCH_MEET = new THREE.Vector3(0, 0.4, 0.31), FETCH_EYES = 0.82
-const TAKEN_AT = new THREE.Vector3(), TAKEN_M = new THREE.Matrix4()
+const TAKEN_AT = new THREE.Vector3(), TAKEN_M = new THREE.Matrix4(), TAKEN_BY = { out: 0, down: 0 }
 const GEAR_V = new THREE.Vector3(), HOOK_V = new THREE.Vector3(), HOOK_Q = new THREE.Quaternion(), BODY_Q = new THREE.Quaternion()
 const COAT_FACING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)
 // (item 1686) a typhoon's gust pulling the umbrella: the hand holding it pulled up (BLOW_UP) and the way the wind goes (BLOW_OUT), shaken as its
@@ -3866,7 +3867,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     applyReach(reaching, dt, reachBy.current)
     // (item 1931: what they've taken at the fridge, in the hand that took it till it's across to their right)
     if (heldRef.current && L && Rh && (got || fetchHeld.current)) {
-      if (gotIn && fig.body) { fig.body.updateMatrix(); TAKEN_AT.applyMatrix4(TAKEN_M.copy(fig.body.matrix).invert()).sub(gotIn.position).multiplyScalar(THREE.MathUtils.smoothstep(got!.take, 0.8, 1)) } else TAKEN_AT.set(0, 0, 0)
+      if (gotIn && fig.body) { fig.body.updateMatrix(); TAKEN_AT.applyMatrix4(TAKEN_M.copy(fig.body.matrix).invert()).sub(gotIn.position); const { out, down } = offShelf(TAKEN_AT.length(), got!.take, TAKEN_BY); TAKEN_AT.set(TAKEN_AT.x * out, TAKEN_AT.y * down, TAKEN_AT.z * out) } else TAKEN_AT.set(0, 0, 0)
       const across = got && !got.left ? THREE.MathUtils.smoothstep(got.pass, 0.42, 0.58) : 1
       holdTaken(heldRef.current, L, Rh, across, FETCH_V.set(heldBy * heldSide.current * across, HELD_Y, 0.03), TAKEN_AT)
       fetchHeld.current = !!got

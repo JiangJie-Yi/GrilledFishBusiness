@@ -136,3 +136,13 @@ export function onLeaf(leaf: Leaf, k: number, [x, z]: [number, number]): [number
   const a = (k * Math.PI) / 2, s = leaf === 0 ? 1 : -1
   return [s * (-HINGE_X + x * Math.cos(a) - z * Math.sin(a)), HINGE_Z + x * Math.sin(a) + z * Math.cos(a)]
 }
+
+/** (item 2040, the owner's 「跳躍的部份先取消」) how much of the way from its place on the shelf to the hand that's had it a drink has still to go, `out` over its shelf's edge and `down` (1..0), that hand on its way
+ * out with `take` (1..0) of it still to come: one in reach comes along right behind the hand; one over their reach (`far`, how far off the hand is, in their own measure) slides out over its edge first, then
+ * drops into it as things fall, quicker and quicker. All of it had gone in the first tenth of a second: off the top shelf it was simply in their hand */
+export function offShelf(far: number, take: number, o: { out: number; down: number }) {
+  const gone = 1 - take, near = 1 - ease(gone / 0.2), k = ease((far - 0.18) / 0.14), fell = Math.min(1, Math.max(0, (gone - 0.1) / 0.62))
+  o.out = near + (1 - ease(gone / 0.32) - near) * k
+  o.down = near + (1 - fell * fell - near) * k
+  return o
+}
