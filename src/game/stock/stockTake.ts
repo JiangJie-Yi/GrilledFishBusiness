@@ -85,6 +85,9 @@ export const goesThrough = (a: Asked, now: number, s: { seen: boolean; open: boo
   (a.call === null && !s.seen && (s.open || s.nobody)) || now >= (s.seen ? a.at + TAKE_MOST : throughAt(a))
 /** as long as it may be, by the clock's next tick if not by this one (`step`, the minutes it goes on at a time: two at x2): put through at this one, so it's never any longer */
 export const timeUp = (a: Asked, now: number, step = 1) => now + step > a.at + TAKE_MOST
+/** whether it was rung in, as it goes through: somebody on the phone with it, or the time they'd have done it in skipped over (`skipped`). If not it's only been sent over, their hands full to the
+ * end of it: nothing's said of a call nobody saw them make */
+export const wasRung = (a: Asked, skipped = false) => skipped || a.call !== null
 /** hung up at `now`: what was handed over ordered of its suppliers (`how` as deliveries' place has it; as by day, it was asked for with the shop shut), its vans no later for the time it took,
  * and what's to be paid for it; nothing, none was */
 export function rungIn(orders: Orders, now: number, how: { wanted?: number; worth?: (id: string) => number } = {}): { orders: Orders; placed: Order[]; cost: number; fuel: number } {

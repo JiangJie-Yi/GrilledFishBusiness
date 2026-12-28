@@ -14,7 +14,7 @@ import {
   boxesDown, carryIn, drinkGoods, drinkIn, goodsOfOrder, nextOf, noOrders, ordersText, overdue, place, readOrders, skippedTo, stageOf, toCome, vanOf, withComing, type Asked, type Goods, type Order, type Orders, type Signer, type Stage, type Van,
 } from '@/game/stock/deliveries'
 import { setDown, signFor, skippedToDay } from '@/game/stock/doorStack'
-import { goesThrough, handOver, ringing, rungIn, takenBy, takenOver, throughAt, timeUp, type OwnerNow } from '@/game/stock/stockTake'
+import { goesThrough, handOver, ringing, rungIn, takenBy, takenOver, throughAt, timeUp, wasRung, type OwnerNow } from '@/game/stock/stockTake'
 import { CASE_SIZE, caseCost, unitCost } from '@/game/stock/drinkStock'
 import { GARNISH_GOODS, SEASON_GOODS, supplyName } from '@/game/stock/supplies'
 import { supplyRow } from '@/game/stock/supplyTable'
@@ -41,8 +41,8 @@ export const ON_ORDER = keep(import.meta.hot, 'ON_ORDER', {
   stockIn: (goods: Goods) => { void goods }, have: ((): number => Infinity) as (id: string) => number, came: (van: Van, goods: Goods) => { void van; void goods },
   /** (item 1999) an order put down by the front door and signed for, by whom (its log line: app/domains/supply) */
   signed: (() => {}) as (van: Van, n: number, who: Signer) => void,
-  /** (its second stage) what's ordered paid for, in the books (the app's too): `cost` in all, `fuel` of it charcoal; and what was handed over rung in, by whom, its first van due when (its log line) */
-  pay: (cost: number, fuel: number) => { void cost; void fuel }, rung: (() => {}) as (by: Asked['by'], goods: Goods, cost: number, due: number) => void,
+  /** (its second stage) what's ordered paid for, in the books (the app's too): `cost` in all, `fuel` of it charcoal; and what was handed over rung in (`rang`; else only sent over), by whom, its first van due when (its log line) */
+  pay: (cost: number, fuel: number) => { void cost; void fuel }, rung: (() => {}) as (by: Asked['by'], goods: Goods, cost: number, due: number, rang: boolean) => void,
   /** the last order in, for whoever's in to say a word about (`n` counts them) */
   last: { n: 0, van: 'food' as Van, goods: {} as Goods, signed: undefined as Signer | undefined },
   /** the last frame the van's place was drawn (ms): while it is, it's the driver who carries the boxes in; whose van's stood at the door there (an order's id; null: none's) */
@@ -161,15 +161,15 @@ export function ringUp() {
   ON_ORDER.orders = r
   tell()
 }
-/** and has hung up: ordered, paid for, its vans on their way */
-export function hangUp(at = minutesNow()): Order[] {
+/** and has hung up: ordered, paid for, its vans on their way (`skipped`: the time it was done in passed over) */
+export function hangUp(at = minutesNow(), skipped = false): Order[] {
   const a = ON_ORDER.orders.asked, r = rungIn(ON_ORDER.orders, at, { wanted: wantedFrom(at), worth: worthOf })
   if (!a || r.orders === ON_ORDER.orders) return []
   ON_ORDER.orders = r.orders
   ON_ORDER.pay(r.cost, r.fuel)
   spendSound()
   tell()
-  if (r.placed.length) ON_ORDER.rung(a.by, a.goods, r.cost, Math.min(...r.placed.map((o) => o.due)))
+  if (r.placed.length) ON_ORDER.rung(a.by, a.goods, r.cost, Math.min(...r.placed.map((o) => o.due)), wasRung(a, skipped))
   return r.placed
 }
 /** what's been handed over and is still to be paid for: held back from what may be spent on stock with `savings` (game/money/economy's stockBudget), as it's drawn, and there and then */
@@ -270,7 +270,7 @@ const off = onClock(() => {
     return
   }
   // (item 1977: what was handed over rung in as it would have been, and its vans been too if there was time for them)
-  if (ON_ORDER.orders.asked) hangUp(Math.min(now, throughAt(ON_ORDER.orders.asked)))
+  if (ON_ORDER.orders.asked) hangUp(Math.min(now, throughAt(ON_ORDER.orders.asked)), true)
   settled(skippedToDay(ON_ORDER.orders, now, needed))
 })
 replaces(import.meta.hot, off)

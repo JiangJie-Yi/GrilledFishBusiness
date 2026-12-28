@@ -34,7 +34,7 @@ export function useSupply(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
   books.current = book
   useEffect(() => {
     ON_ORDER.pay = (cost, fuel) => { if (cost > fuel) books.current('bought', cost - fuel); if (fuel > 0) books.current('fuel', fuel) }
-    ON_ORDER.rung = (by, goods, cost, due) => { const { lang, talk } = now.current; talk('stock', deliverySays(lang).rung(by, goodsSaid(goods, lang, 3), money(cost), dueSaid(due, lang))) }
+    ON_ORDER.rung = (by, goods, cost, due, rang) => { const { lang, talk } = now.current; talk('stock', deliverySays(lang)[rang ? 'rung' : 'sent'](by, goodsSaid(goods, lang, 3), money(cost), dueSaid(due, lang))) }
     return () => { ON_ORDER.pay = () => {}; ON_ORDER.rung = () => {} }
   }, [])
   // (what's gone since the last look, a second ago; those thrown out aren't used (chef's tossFood puts them down in `tossed`))

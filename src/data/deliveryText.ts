@@ -127,8 +127,9 @@ export const deliverySays = (lang: Lang) => {
     signed: (van: 'food' | 'drinks' | 'goods', n: number, who: 'manager' | 'owner' | 'stock' | 'driver') => (who === 'driver'
       ? t(`${VAN_NAME[van][0]}送到門口：${n} 箱，單子夾在箱子上`, `${VAN_NAME[van][1]}が店先に届きました：${n}箱、伝票は箱に`, `${VAN_NAME[van][2]} left ${boxesEn(n)} by the front door, the slip with ${n === 1 ? 'it' : 'them'}`)
       : t(`${VAN_NAME[van][0]}送到門口：${n} 箱，${SIGNED_BY[who][0]}簽收`, `${VAN_NAME[van][1]}が店先に届きました：${n}箱、${SIGNED_BY[who][1]}が受け取り`, `${VAN_NAME[van][2]} brought ${boxesEn(n)} to the front door, signed for by ${SIGNED_BY[who][2]}`)),
-    /** (its second stage) what was handed over, rung in: by whom, what it came to, when the first of it's at the door */
+    /** (its second stage) what was handed over, rung in: by whom, what it came to, when the first of it's at the door; or sent over as it was, them with no hand free for the phone in all that time */
     rung: (by: 'manager' | 'owner', what: string, sum: string, when: string) => t(`${SIGNED_BY[by][0]}打電話訂好了：${what}，${sum}，${when}`, `${SIGNED_BY[by][1]}が電話で注文しました：${what}、${sum}、${when}`, `Rung in by ${SIGNED_BY[by][2]}: ${what}, ${sum}. ${when}`),
+    sent: (by: 'manager' | 'owner', what: string, sum: string, when: string) => t(`${SIGNED_BY[by][0]}沒空打電話，單子直接傳過去了：${what}，${sum}，${when}`, `${SIGNED_BY[by][1]}の手が空かず、注文書を送りました：${what}、${sum}、${when}`, `Sent to the suppliers, as ${SIGNED_BY[by][2]} had no time to ring: ${what}, ${sum}. ${when}`),
     came: (van: 'food' | 'drinks' | 'goods', what: string) => t(`${VAN_NAME[van][0]}的貨進倉庫了：${what}`, `${VAN_NAME[van][1]}の荷物が倉庫に入りました：${what}`, `${VAN_NAME[van][2]}'s delivery is in the stock room: ${what}`),
     /** said by the auto-run after what it ordered */
     due: (when: string) => t(`，${when}`, `（${when}）`, `, ${when.charAt(0).toLowerCase()}${when.slice(1)}`),

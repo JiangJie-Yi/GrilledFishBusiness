@@ -3,8 +3,8 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { coming, drinkGoods, noOrders, ordersText, place, readOrders, skippedTo, withComing, type Orders } from '@/game/stock/deliveries'
 import { skippedToDay } from '@/game/stock/doorStack'
-import { callS, goesThrough, handOver, hungUpAt, orderCall, partOf, ringing, rungIn, stopsOf, TAKE_MOST, takenBy, takenOver, throughAt, timeFor, timeUp, toldOf, vansOf } from '@/game/stock/stockTake'
-import { orderWords, VAN_NAME } from '@/data/deliveryText'
+import { callS, goesThrough, handOver, hungUpAt, orderCall, partOf, ringing, rungIn, stopsOf, TAKE_MOST, takenBy, takenOver, throughAt, timeFor, timeUp, toldOf, vansOf, wasRung } from '@/game/stock/stockTake'
+import { deliverySays, orderWords, VAN_NAME } from '@/data/deliveryText'
 import { RICE_STOCK, riceGood, sackHolds } from '@/game/kitchen/riceKinds'
 import { CHARCOAL } from '@/game/stock/supplies'
 import { JUG } from '@/game/stock/jugStock'
@@ -59,6 +59,17 @@ feature('白天補貨先交辦掌櫃：點貨、打電話，掛掉才付錢、�
       expect(goesThrough(w.o.asked, at(3, 14, 31), { ...unseen, nobody: true })).toBe(true)
       expect(goesThrough(w.o.asked, at(3, 14, 31), { ...unseen, open: true })).toBe(true)
     })
+    and('日誌照實說：打了的寫他打電話訂好，一直沒空的寫單子直接傳過去，不說他打了', (w) => {
+      expect(wasRung(w.c.asked)).toBe(true)
+      expect(wasRung(w.o.asked)).toBe(false)
+      for (const lang of ['zh', 'ja', 'en'] as const) {
+        const say = deliverySays(lang), rung = say.rung('owner', 'A', 'B', 'C'), sent = say.sent('owner', 'A', 'B', 'C')
+        expect(sent).not.toBe(rung)
+        for (const said of [rung, sent]) for (const x of ['A', 'B', 'C']) expect(said).toContain(x)
+      }
+      expect(deliverySays('zh').sent('owner', '炭', 'NT$1', '17:00 到')).toContain('沒空打電話')
+    })
+    and('跳過那段時間的，算他打完了', (w) => { expect(wasRung(w.o.asked, true)).toBe(true) })
     and('掌櫃點到一半店開了：讓他點完打完', () => {
       const m = handOver(later(), { Salmon: 3 }, 300, 0, 'manager', at(3, 16, 28))
       expect(goesThrough(m.asked!, at(3, 16, 31), { seen: true, open: true, nobody: false })).toBe(false)
