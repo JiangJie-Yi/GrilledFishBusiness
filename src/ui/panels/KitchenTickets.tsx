@@ -12,7 +12,7 @@ import { useEsc } from '@/ui/kit/useEsc'
 
 /** whose, under its big head: the place's word, the kind of customer, or the delivery app in its own colours */
 function whose(t: Ticket, lang: Lang) {
-  if (t.kind === 'seat') return <span className="kt-who">{tl(lang, '號座', '番席', 'Seat')}</span>
+  if (t.kind === 'seat' || t.kind === 'treat') return <span className="kt-who">{tl(lang, '號座', '番席', 'Seat')}</span>
   if (t.kind === 'app') {
     const p = platformOf(t.id)
     return <span className="kt-who is-app" style={{ '--app': p.colour, '--app-ink': p.ink } as CSSProperties}><FitLine>{p.name}</FitLine></span>

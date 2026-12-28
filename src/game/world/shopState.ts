@@ -5,7 +5,7 @@ import { urgePace } from '@/game/staff/urge'
 import { dozePace } from '@/game/staff/doze'
 import { feltBy, natureBy } from '@/game/staff/nature'
 import { nerveBy, strainPace } from '@/game/staff/nerve'
-import { rushPace } from '@/game/staff/rushPace'
+import { hastePace, rushPace } from '@/game/staff/rushPace'
 import { nudgePace } from '@/game/staff/dozeNudge'
 import { SCOLD_NOW, stungPace } from '@/game/staff/scold'
 import { musicBuffs } from '@/game/world/music'
@@ -155,7 +155,7 @@ export const URGED = keep(import.meta.hot, 'URGED', new Map<string, number>())
 export const SHOP_BUSY = keep(import.meta.hot, 'SHOP_BUSY', { value: 0 })
 /** (item 1858) those the auto-run's sent home early tonight (game/staff/earlyOff), and which business day it was: off the list till the next */
 export const SENT_HOME = keep(import.meta.hot, 'SENT_HOME', new Map<string, number>())
-export const paceOfStaff = (id: string | null | undefined) =>
+const ownPace = (id: string | null | undefined) =>
   !id ? 1 : paceOf(STAFF_TIRED.has(id) ? TIRED_AT : 0, paceBoost({ skills: STAFF_SKILLS.get(id) }, LATE.on)) * (STAFF_BOND.get(id) ?? 1) * ATMOS.pace
     * musicBuffs(MUSIC.on).pace
     // (item 2027: lighter on their feet with the blessing on the shop)
@@ -171,6 +171,9 @@ export const paceOfStaff = (id: string | null | undefined) =>
     * nudgePace(id)
     // (item 1694: just told off by the owner, they mind their work a while)
     * (SCOLD_NOW.size ? stungPace(SCOLD_NOW.get(id)?.at, typeof performance === 'undefined' ? 0 : performance.now()) : 1)
+/** (item 2023) those with something on their hands that won't wait, how far into their haste each is (0..1, game/staff/rushPace's hasteOf; guestbar/calmRun's hastens) */
+export const HASTE = keep(import.meta.hot, 'HASTE', new Map<string, number>())
+export const paceOfStaff = (id: string | null | undefined) => (id && HASTE.has(id) ? hastePace(ownPace(id), HASTE.get(id)!) : ownPace(id))
 /** a customer looking at something in the room a while (item 348: the shrine, the round window, the fridge, the lucky cat, as they say a word
  * of it): where (the world's x, z), till when (performance.now()); FolkFigure turns their head to it */
 // (item 1133: `from` when it began and `nod`: a little nod of thanks half way through it (to a server setting their food down before them))
