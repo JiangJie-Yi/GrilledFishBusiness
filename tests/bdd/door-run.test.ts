@@ -8,7 +8,7 @@ import { actAt, type Acting } from '@/game/staff/acting'
 import { enterHome, newDay, newHome, setAct, stepHome, type HomeCtx } from '@/game/staff/dormHome'
 import { DOORWAY, WASH_ALL } from '@/game/staff/dormPlaces'
 import { washDay } from '@/game/staff/dormWash'
-import { AT_THE_DOOR, armsLength, facing, movedBy, newReach, reachFor, type Room } from '@/game/staff/shortArm'
+import { AT_THE_DOOR, armsLength, facing, movedBy, newReach, reachFor, TALLER, type Room } from '@/game/staff/shortArm'
 import { layHeadActing, layTrunkActing, motionOf } from '@/scene/people/crewMotionStore'
 import { guestSheet } from '@/scene/people/guestMotionStore'
 import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
@@ -134,7 +134,7 @@ feature('店裡的門真的照手走', () => {
     and('手已經在門把上（抱箱的是箱子頂上去）', () => { for (const { name, w, full } of all) if (!full) expect(w.startGrip, name).toBeGreaterThan(0.99) })
     and('手扣著門的時候，畫出來的手離門把不到一公分', () => { for (const { name, w } of all) expect(w.off, name).toBeLessThan(0.02) })
     // (item 2012: the arm no longer than it is, the rest their body's: a step, a stretch)
-    and('手臂還是短短的，一直搆得到：身體站近、跟著門轉過去，不用拉得長長的', () => { for (const { name, w, full } of all) if (!full) { expect(w.short, name).toBeLessThan(0.02); expect(w.tall, name).toBeLessThan(name.endsWith('有東西') ? 0.27 : 0.2) } })
+    and('手臂還是短短的，一直搆得到：身體站近、跟著門轉過去，不用拉得長長的', () => { for (const { name, w, full } of all) if (!full) { expect(w.short, name).toBeLessThan(0.01); expect(w.tall, name).toBeLessThan(TALLER + 1e-6) } })
     and('人從門裡過的時候，門板已經讓開', () => { for (const { name, w } of all) { expect(w.most, name).toBeGreaterThan(0.99); expect(w.squeezed, name).toBe(0) } })
     and('走過去以後是他自己拉上的，沒有一扇是「沒有人碰就關」', () => { for (const { name, w, rows } of all) { expect(rows, name).toEqual(['open in hand', 'open let go', 'shut in hand', 'shut let go']); expect(LIVE[w.id].at.length, name).toBe(0); expect(w.k, name).toBe(0) } })
     and('一路上沒有一格瞬移', () => { for (const { name, m } of all) { expect(m.d, name).toBe(m.len); expect(m.quick, name).toBeLessThan(2.2) } })
@@ -142,7 +142,7 @@ feature('店裡的門真的照手走', () => {
   scenario('小朋友：站得更近、手掌按在門把下面推開，手不會離開手臂飛到門把上', ({ given, then, and }) => {
     const all: { name: string; w: World; m: Man; rows: string[] }[] = []
     given('個子只有大人八成的小學生，自己開每一扇客人會走的門', () => { for (const id of ['wcM', 'wcF', 'front'] as DoorId[]) for (const inward of [true, false]) { const w = world(id), m = comes(w, inward, 0, { hands: 'free', size: 0.78, open: guestSheet('slideOpen'), shut: guestSheet('slideShut') }); run(w, 10); all.push({ name: `${DOORS[id].zh} ${inward ? '進' : '出'}`, w, m, rows: log() }) } })
-    then('以他自己的身材來說，手臂跟大人一樣短，頭也在門板外面', () => { for (const { name, w } of all) { expect(w.short, name).toBeLessThan(0.02); expect(w.tall, name).toBeLessThan(0.2); expect(w.head, name).toBeGreaterThan(0.286); expect(w.head, name).toBeLessThan(0.6) } })
+    then('以他自己的身材來說，手臂跟大人一樣短，頭也在門板外面', () => { for (const { name, w } of all) { expect(w.short, name).toBeLessThan(0.01); expect(w.tall, name).toBeLessThan(TALLER + 1e-6); expect(w.head, name).toBeGreaterThan(0.286); expect(w.head, name).toBeLessThan(0.6) } })
     and('手一直在門板上，門是他開的、也是他關的，過得去', () => { for (const { name, w, m, rows } of all) { expect(w.off, name).toBeLessThan(0.02); expect(w.startGrip, name).toBeGreaterThan(0.99); expect(w.squeezed, name).toBe(0); expect(rows, name).toEqual(['open in hand', 'open let go', 'shut in hand', 'shut let go']); expect(m.d, name).toBe(m.len) } })
   })
   scenario('兩三個人一起到門口：一個一個過，站開的不會疊在一起，最後一個人關', ({ given, when, then, and }) => {

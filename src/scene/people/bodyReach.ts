@@ -110,7 +110,7 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
   if (any) {
     low /= lows
     Object.assign(f.room, room)
-    f.room.edge = edgeFor(room, low); f.room.slow = room.slow; f.room.step = room.step; f.room.back = room.back; f.room.rise = room.rise; f.room.flat = room.flat
+    f.room.edge = edgeFor(room, low); f.room.slow = room.slow; f.room.step = room.step; f.room.back = room.back; f.room.flat = room.flat; f.room.limit = room.limit; f.room.within = room.within
     f.room.round = 0
     if (room.flat && f.into && body.parent) { V.copy(f.into).applyQuaternion(body.parent.getWorldQuaternion(Q).invert()); f.room.round = Math.atan2(V.x, V.z) }
     f.room.top = room.top > 0 ? room.top : topUnder(low)

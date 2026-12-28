@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import * as THREE from 'three'
 import { feature, scenario } from './bdd'
-import { armsLength, AT_A_FRONT, AT_THE_DOOR, AT_THE_FIRE, AT_THE_FREEZER, AT_THE_POT, atTill, AT_WORK, BY_THE_BAR, byTheBar, CARRYING, easeReach, edgeFor, facing, FETCHING, headDown, inBelly, JUMP, LEAN, letGo, LIFTING, LOST, movedBy, NEAR_ENOUGH, newReach, newReachEase, overEdge, OVER_THE_LEDGE, POSED, reachFor, REACHING, SAT, trayPast, SHORT_ARM, topUnder, UPRIGHT, WORKING, type BodyReach, type Placed, type Room } from '@/game/staff/shortArm'
+import { armsLength, AT_A_FRONT, AT_THE_DOOR, AT_THE_FIRE, AT_THE_FREEZER, AT_THE_POT, atTill, AT_WORK, BY_THE_BAR, byTheBar, CARRYING, easeReach, edgeFor, facing, FETCHING, headDown, HIS_NOTCH, inBelly, JUMP, LEAN, letGo, LIFTING, LOST, movedBy, NEAR_ENOUGH, newReach, newReachEase, overEdge, OVER_THE_LEDGE, POSED, reachFor, REACHING, SAT, trayPast, SHORT_ARM, topUnder, UPRIGHT, WORKING, type BodyReach, type Placed, type Room } from '@/game/staff/shortArm'
 import { applyReach, holdTaken, newFigureReach, undoReach } from '@/scene/people/bodyReach'
 import { FZ_TAKE } from '@/game/kitchen/freezerTake'
 
@@ -47,7 +47,7 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
     and('是那邊的肩膀往前、往前彎，腳沒有離地', (w) => { expect(w.got.q.turn).toBeGreaterThan(0.3); expect(w.got.q.lz).toBeGreaterThan(0.1); expect(w.got.q.air).toBe(0); expect(offFloor(w.got.q)).toBeLessThanOrEqual(REACHING.toes) })
   })
   scenario('東西高一點，踮腳把身子拉長；再高就跳起來', ({ given, when, then, and }) => {
-    given('一樣在頭旁邊的架上，一樣在更高的地方', (w) => { w.shelf = p(0.32, 0.88, 0.2); w.high = p(0.3, 1.2, 0.2) })
+    given('一樣在頭旁邊的架上，一樣在更高的地方', (w) => { w.shelf = p(0.32, 0.84, 0.2); w.high = p(0.3, 1.2, 0.2) })
     when('各去拿一次', (w) => { w.a = after(null, w.shelf, REACHING); w.b = after(null, w.high, REACHING) })
     then('架上的拿得到，身子拉長了，沒有跳', (w) => { expect(w.a.short).toBe(0); expect(w.a.q.tall).toBeGreaterThan(0.05); expect(w.a.q.air).toBe(0); expect(w.a.q.up).toBeLessThanOrEqual(REACHING.toes) })
     and('更高的要離地才拿得到', (w) => { expect(w.b.short).toBe(0); expect(w.b.q.air).toBeGreaterThan(0.05); expect(offFloor(w.b.q)).toBeLessThanOrEqual(REACHING.toes); expect(w.b.arm).toBeLessThanOrEqual(SHORT_ARM.most + 0.005) })
@@ -60,7 +60,7 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
   scenario('兩手對稱的時候，不會歪一邊', ({ given, when, then }) => {
     given('兩手一起伸到檯面後面', (w) => { w.l = p(-0.12, 0.62, 0.5); w.r = p(0.12, 0.62, 0.5) })
     when('去拿', (w) => { w.got = after(w.l, w.r, REACHING) })
-    then('只往前，左右不歪', (w) => { expect(Math.abs(w.got.q.lx)).toBeLessThan(0.02); expect(w.got.q.lz).toBeGreaterThan(0.2) })
+    then('只往前，左右不歪', (w) => { expect(Math.abs(w.got.q.lx)).toBeLessThan(0.02); expect(w.got.q.lz).toBeGreaterThan(0.1) })
   })
   scenario('坐著的、正在做事的不會跳，擺姿勢的身子不跟著跑', ({ given, when, then, and }) => {
     given('一樣很高的東西', (w) => { w.at = p(0.3, 1.2, 0.2) })
@@ -68,30 +68,50 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
     then('坐著和做事的腳沒有離開', (w) => { for (const [g, r] of [[w.sat, SAT], [w.work, WORKING]]) { expect(g.q.air).toBe(0); expect(offFloor(g.q)).toBeLessThanOrEqual(r.toes) } })
     and('舉手的幾乎不動', (w) => { expect(w.pose.lean).toBeLessThanOrEqual(POSED.lean + 1e-6); expect(w.pose.q.tall).toBeLessThanOrEqual(POSED.tall + 1e-6) })
   })
-  // 第二輪，外場收盤子整個人趴平在吧台上、腳離地：前傾最多 45 度，腳踩在地上
-  scenario('不管拿什麼，身子前傾最多 45 度，腳踩在地上；要離地只有跳一下', ({ given, when, then, and, but }) => {
-    given('廚房、吧台邊、收銀台、牆邊的人，有的本來就彎著身子，東西在身前遠遠近近、高高低低', (w) => {
-      const tilt = (a: number): Placed => [1, 0, 0, 0, 0, Math.cos(a), Math.sin(a), 0, 0, -Math.sin(a), Math.cos(a), 0, 0, 0, 0, 1]
+  // 老闆在灶台往右邊料理台拿東西，整個人像保齡球瓶倒下去、腳離地；外場收盤子趴平在吧台上
+  scenario('身子傾斜不超過上限（老闆在火前 25 度，其他人 30 度），最多拉長一成半，腳不離地（跳的時候除外）', ({ given, when, then, and, but }) => {
+    given('火前的老闆，廚房、吧台邊、收銀台、牆邊的人，有的本來就往前彎、往旁邊歪，東西在身前身旁遠遠近近、高高低低', (w) => {
+      const tilt = (a: number, o: number): Placed => new THREE.Matrix4().makeRotationZ(-o).multiply(new THREE.Matrix4().makeRotationX(a)).elements
       w.cases = []
-      for (const room of [AT_WORK, WORKING, { ...byTheBar(0.42, WORKING) }, { ...byTheBar(0.74, WORKING) }, atTill(0.6, 0.29), atTill(0.76, 0.3), REACHING, OVER_THE_LEDGE]) for (const a of [0, 0.15, 0.3])
-        for (const y of [0.45, 0.7, 0.95, 1.2]) for (const z of [0.4, 0.6, 0.8, 1]) for (const x of [-0.3, 0, 0.3]) for (const one of [true, false]) w.cases.push({ room, b: tilt(a), a, l: one ? null : p(x - 0.12, y, z), r: p(x + 0.12, y, z) })
+      for (const room of [AT_THE_FIRE, OVER_THE_LEDGE, AT_WORK, WORKING, { ...byTheBar(0.42, WORKING) }, { ...byTheBar(0.74, WORKING) }, atTill(0.6, 0.29), atTill(0.76, 0.3), overEdge(0.29, 0.29), REACHING]) for (const [a, o] of [[0, 0], [0.15, 0], [0.3, 0], [0.2, 0.2], [0.1, -0.3]])
+        for (const y of [0.45, 0.7, 0.95, 1.2]) for (const z of [0.1, 0.4, 0.7, 1]) for (const x of [-0.8, -0.3, 0, 0.3, 0.8]) for (const one of [true, false]) w.cases.push({ room, b: tilt(a, o), o, l: one ? null : p(x - 0.12, y, z), r: p(x + 0.12, y, z) })
     })
     when('各去拿一次', (w) => { w.got = w.cases.map((c: { l: P | null; r: P; room: Room; b: Placed }) => after(c.l, c.r, c.room, c.b)) })
-    then('連本來彎的一起算，前傾不超過 45 度，跳起來也一樣', (w) => w.got.forEach((g: ReturnType<typeof after>, i: number) => {
-      for (const q of [g.q, atTop(g.q)]) { const up = movedBy({ ...q, up: 0, on: 0, by: 0 }, w.cases[i].b, 1, 0, 1, 0, p(0, 0, 0)); expect(Math.acos(up.y / Math.hypot(up.x, up.y, up.z))).toBeLessThanOrEqual(LEAN.most + 1e-6) }
-    }))
+    then('連本來彎的一起算，往哪一邊都不超過上限，跳起來也一樣', (w) => {
+      expect(LEAN.most * 57.2958).toBeCloseTo(30, 1); expect(LEAN.hearth * 57.2958).toBeCloseTo(25, 1)
+      const over = w.got.map((g: ReturnType<typeof after>, i: number) => Math.max(...[g.q, atTop(g.q)].map((q) => { const up = movedBy({ ...q, up: 0, on: 0, by: 0 }, w.cases[i].b, 1, 0, 1, 0, p(0, 0, 0)); return Math.acos(up.y / Math.hypot(up.x, up.y, up.z)) - (w.cases[i].room.limit ?? LEAN.most) })))
+      expect(Math.max(...over)).toBeLessThan(0.02)
+    })
+    and('拉長不超過一成半', (w) => { expect(Math.max(...w.got.map((g: ReturnType<typeof after>) => g.q.tall))).toBeLessThanOrEqual(0.15 + 1e-6) })
     and('腳底前緣踩在地上，最多踮起來那麼高', (w) => w.got.forEach((g: ReturnType<typeof after>, i: number) => { expect(offFloor(g.q)).toBeLessThanOrEqual(w.cases[i].room.toes + 1e-6) }))
-    and('身體沒有埋進檯子裡（彎下去的時候腳往後退一步）', (w) => w.got.forEach((g: ReturnType<typeof after>, i: number) => { if (g.edge !== undefined && g.q.on + 1e-6 > -(w.cases[i].room.back ?? 0)) expect(into(g.q, g.top, g.edge, w.cases[i].b)).toBeLessThan(Math.max(PRESSED, into(newReach(), g.top, g.edge, w.cases[i].b) + 1e-6)) }))
-    but('兩手都在忙的、站在吧台邊的不跳', (w) => w.got.forEach((g: ReturnType<typeof after>, i: number) => { if (!w.cases[i].room.hop) expect(g.q.air).toBe(0) }))
+    and('身體沒有埋進檯子裡（彎下去的時候腳往後退一步）', (w) => w.got.forEach((g: ReturnType<typeof after>, i: number) => { if (g.edge !== undefined && !w.cases[i].o && g.q.on + 1e-6 > -(w.cases[i].room.back ?? 0)) expect(into(g.q, g.top, g.edge, w.cases[i].b)).toBeLessThan(Math.max(PRESSED, into(newReach(), g.top, g.edge, w.cases[i].b) + 0.01)) }))
+    but('火前的老闆、兩手都在忙的、站在吧台邊的不跳', (w) => w.got.forEach((g: ReturnType<typeof after>, i: number) => { if (!w.cases[i].room.hop) expect(g.q.air).toBe(0) }))
   })
-  scenario('檯面上的東西太遠，先站近到檯邊、把身子拉長，再往前傾；剩下的一手去拿就跳一下', ({ given, when, then, and }) => {
+  scenario('老闆在火前搆不到旁邊的東西：在凹槽裡橫移到離它最近的地方，不會走進料理台，剩下的由夾子去', ({ given, when, then, and }) => {
+    given('右手邊、左手邊各一樣東西；他站在凹槽中間、或已經靠在右邊，面向火或轉過去一半', (w) => {
+      w.cases = []
+      for (const x of [0, -0.12, -0.19]) for (const yaw of [0, 0.7, -0.7]) for (const to of [-0.9, -0.5, 0.5, 0.9]) w.cases.push({ x, yaw, to })
+    })
+    when('去拿', (w) => {
+      w.got = w.cases.map(({ x, yaw, to }: { x: number; yaw: number; to: number }) => {
+        Object.assign(HIS_NOTCH, { x, z: 0, yaw })
+        const c = Math.cos(yaw), s = Math.sin(yaw), dx = to - x, dz = 0.5, g = after(null, p(dx * c - dz * s, 0.8, dx * s + dz * c), AT_THE_FIRE)
+        return { ...g, at: x + g.q.by * c + g.q.on * s, in: g.q.on * c - g.q.by * s }
+      })
+      Object.assign(HIS_NOTCH, { x: 0, z: 0, yaw: 0 })
+    })
+    then('沒有走出凹槽的兩邊，也沒有鑽進前面的檯子', (w) => { for (const g of w.got) { expect(Math.abs(g.at)).toBeLessThanOrEqual(HIS_NOTCH.side + 1e-6); expect(g.in).toBeLessThanOrEqual(HIS_NOTCH.fore + 1e-6) } })
+    and('東西在哪一邊就往哪一邊移', (w) => w.got.forEach((g: { at: number }, i: number) => { const { x, yaw, to } = w.cases[i]; if (!yaw && Math.abs(to) > 0.6) expect(Math.sign(to) * (g.at - x)).toBeGreaterThanOrEqual(-1e-6) }))
+    and('面向火、站在中間的，真的有移過去', (w) => { const g = w.got.filter((_: unknown, i: number) => !w.cases[i].x && !w.cases[i].yaw); expect(Math.min(...g.map((q: { at: number }) => Math.abs(q.at)))).toBeGreaterThan(0.1) })
+  })
+  scenario('檯面上的東西太遠，先站近到檯邊、把身子拉長一點；再遠的只到盤子近的那一邊，不趴上去', ({ given, when, then, and }) => {
     given('料理台上一塊砧板、水槽裡一只盤子，兩手都要到；客人留在吧台深處的盤子，一手去拿', (w) => {
       w.at = [[p(-0.1, 0.71, 0.66), p(0.09, 0.71, 0.66)], [p(-0.25, 0.68, 0.62), p(0.25, 0.68, 0.62)], [null, p(0.06, 0.72, 0.85)]]
     })
     when('廚師、外場去拿', (w) => { w.got = w.at.map(([l, r]: (P | null)[]) => after(l, r, r && !l ? AT_WORK : WORKING)) })
-    then('都碰得到（差不到一個手掌，盤子近的那一邊）', (w) => { for (const g of w.got) { expect(g.short).toBeLessThan(NEAR_ENOUGH); expect(g.arm).toBeLessThanOrEqual(SHORT_ARM.most + NEAR_ENOUGH) } })
-    and('貼著檯邊、身子拉長了，是往前傾，不是往後倒', (w) => { for (const g of w.got) { expect(into(g.q, g.top, g.edge)).toBeGreaterThan(0); expect(g.q.tall).toBeGreaterThan(0.3); expect(g.q.lz).toBeGreaterThan(0.1) } })
-    and('只有一手去拿的那一個跳起來', (w) => { expect(w.got.map((g: ReturnType<typeof after>) => g.q.air > 0)).toEqual([false, false, true]) })
+    then('砧板、水槽碰得到；深處的盤子到近的那一邊', (w) => { expect(w.got.map((g: ReturnType<typeof after>) => g.short < NEAR_ENOUGH)).toEqual([true, true, false]); expect(w.got[2].short).toBeLessThan(0.16) })
+    and('貼著檯邊、身子拉長了，沒有往後倒', (w) => { for (const g of w.got) { expect(into(g.q, g.top, g.edge)).toBeGreaterThan(0); expect(g.q.tall).toBeGreaterThan(0.1); expect(g.q.lz).toBeGreaterThanOrEqual(0) } })
+    and('跳起來也搆不到多少的，不跳', (w) => { for (const g of w.got) expect(g.q.air).toBe(0) })
   })
   scenario('手邊一點點遠的，站到檯邊踮個腳就好，不會浮在半空', ({ given, when, then }) => {
     given('砧板上近處的東西，只差一點點', (w) => { w.at = [0.45, 0.5, 0.55].map((z) => [p(-0.1, 0.71, z), p(0.1, 0.71, z)]) })
@@ -120,18 +140,18 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
   scenario('坐在吧台的客人拿自己的醬油、湯、飲料，身子過去，手短短的', ({ given, when, then, and }) => {
     given('吧台高 0.29、邊在身前 0.29', (w) => { w.room = overEdge(0.29, 0.29); w.at = [p(0.45, 0.42, 0.28), p(-0.33, 0.45, 0.35), p(0.33, 0.45, 0.72)] })
     when('各去拿一次', (w) => { w.got = w.at.map((h: P) => (h.x > 0 ? after(null, h, w.room) : after(h, null, w.room))) })
-    then('都拿得到', (w) => { for (const g of w.got) { expect(g.short).toBeLessThan(0.02); expect(g.arm).toBeLessThanOrEqual(SHORT_ARM.most + 0.02) } })
-    and('近的只轉一點身，遠的才傾過去；最遠的屁股離開椅子一點，半站著，不是跳', (w) => {
+    then('都拿得到', (w) => { for (const g of w.got) { expect(g.short).toBeLessThan(NEAR_ENOUGH); expect(g.arm).toBeLessThanOrEqual(SHORT_ARM.most + NEAR_ENOUGH) } })
+    and('近的只轉一點身，遠的才傾過去；再遠也不離開椅子，只抬一點屁股', (w) => {
       expect(w.got[0].lean).toBeLessThan(w.got[2].lean)
       const far = after(null, p(0.2, 0.48, 0.95), w.room)
-      expect(far.short).toBeLessThan(NEAR_ENOUGH); expect(far.q.air).toBe(0); expect(offFloor(far.q)).toBeGreaterThan(w.room.toes); expect(offFloor(far.q)).toBeLessThanOrEqual(w.room.toes + w.room.rise)
+      expect(far.q.air).toBe(0); expect(far.q.up).toBeLessThanOrEqual(w.room.toes + 1e-6); expect(far.lean).toBeLessThanOrEqual(LEAN.most + 1e-6)
     })
   })
   scenario('湯碗在盤子旁邊，兩手一起去端：先把身子轉過去', ({ given, when, then, and }) => {
     given('坐在吧台，湯碗在右手邊的盤子外側（實際量到的距離）', (w) => { w.l = p(-0.39, 0.39, 0.68); w.r = p(-0.19, 0.35, 0.69) })
     when('兩手去端', (w) => { w.got = after(w.l, w.r, overEdge(0.29, 0.29)) })
     then('胸口轉向碗那一邊', (w) => { expect(w.got.q.turn).toBeLessThan(-0.15) })
-    and('兩隻手都碰得到碗（差不到半個手掌寬），橫過身前的那一隻也是', (w) => { expect(w.got.short).toBeLessThan(0.055) })
+    and('身子只傾 30 度，兩隻手到碗的近邊', (w) => { expect(w.got.lean).toBeLessThanOrEqual(LEAN.most + 1e-6); expect(w.got.short).toBeLessThan(0.15) })
   })
   scenario('抽風罩的燈繩在頭上：站直拉長身子去拉，不趴到火上', ({ given, when, then, and }) => {
     given('燈繩的頭，跟老闆的頭一樣高、在爐子上方', (w) => { w.at = p(-0.27, 1.02, 0.36) })
@@ -151,7 +171,7 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
       w.edge = [0.77 + 0.74 * Math.sin(h), hinge - 0.74 * Math.cos(h)]; w.hinge = [0.77, hinge]
     })
     when('兩手一起', (w) => { w.got = after(w.lid, w.inside, AT_THE_FREEZER); w.over = after(w.lid, w.inside, AT_WORK) })
-    then('兩手都到，手臂還是短短的，腳尖沒有離地', (w) => { expect(w.got.short).toBeLessThan(0.05); expect(w.got.arm).toBeLessThan(SHORT_ARM.most + 0.05); expect(w.got.q.up).toBeLessThanOrEqual(AT_THE_FREEZER.toes + 0.02) })
+    then('伸進去的手到了，扶蓋子的手到蓋子下面，手臂還是短短的，腳尖沒有離地', (w) => { expect(after(null, w.inside, AT_THE_FREEZER).short).toBeLessThan(0.1); expect(w.got.short).toBeLessThan(0.25); expect(w.got.q.up).toBeLessThanOrEqual(AT_THE_FREEZER.toes + 0.02) })
     and('身子拉長變細了，往前的手照樣伸滿一條手臂，不會提早停在半路', (w) => {
       const body = new THREE.Group(), hands = [new THREE.Group(), new THREE.Group()], arms = [new THREE.Group(), new THREE.Group()]
       new THREE.Group().add(body)
@@ -160,7 +180,7 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
       for (let i = 0; i < 90; i++) { undoReach(reach); applyReach(reach, 1 / 60, AT_THE_FREEZER) }
       body.updateMatrix()
       const off = hands.map((h, i) => { const to = i ? w.inside : w.lid; return h.position.clone().applyMatrix4(body.matrix).distanceTo(new THREE.Vector3(to.x, to.y, to.z)) })
-      expect(Math.max(...off)).toBeLessThan(0.06)
+      expect(Math.max(...off)).toBeLessThan(0.28)
     })
     and('頭在蓋子外面，不會從蓋子穿出去', (w) => {
       const q = w.got.q, neck = p(0, 0, 0); movedBy(q, UPRIGHT, 1, 0, 0.63, 0, neck)
@@ -186,9 +206,9 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
       }
     })
     then('頭在鍋子的上面或前面，沒有陷進去', (w) => {
-      for (const { face, pot } of w.jobs) expect(Math.hypot(Math.max(0, Math.hypot(face.x, face.z - pot.z) - pot.r), Math.max(0, face.y - pot.top))).toBeGreaterThan(0.2)
+      for (const { face, pot } of w.jobs) expect(Math.hypot(Math.max(0, Math.hypot(face.x, face.z - pot.z) - pot.r), Math.max(0, face.y - pot.top))).toBeGreaterThan(0.18)
     })
-    and('舀湯的兩隻手都碰得到湯杓和碗', (w) => { for (const job of w.jobs) if (job.had) expect(job.off).toBeLessThan(0.08) })
+    and('舀湯的那一下跳起來，湯杓和碗都碰得到', (w) => { for (const job of w.jobs) if (job.had) { const g = after(job.at[0], job.at[1], AT_WORK); expect(g.q.air).toBeGreaterThan(0.05); expect(g.short).toBeLessThan(0.08) } })
   })
   scenario('托盤舉過水槽的檯面：身子跟著拉長', ({ given, when, then }) => {
     given('兩手把托盤端到眼睛那麼高', (w) => { w.l = p(-0.2, 0.86, 0.3); w.r = p(0.2, 0.86, 0.3) })
@@ -232,8 +252,8 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
       w.left = reachFor(s, hands, UPRIGHT, 1, AT_THE_POT, w.q)
       movedBy(w.q, UPRIGHT, 1, 0, 0.5, 0, w.head)
     })
-    then('兩隻手都搆得到，差不到兩公分半', (w) => { expect(w.left).toBeLessThan(0.03) })
-    and('身子拉長、踮著腳，幾乎不往前彎', (w) => { expect(w.q.tall).toBeGreaterThan(0.4); expect(w.q.up).toBeGreaterThan(0.05); expect(w.q.up).toBeLessThan(0.11); expect(w.q.lz).toBeLessThan(0.15) })
+    then('兩隻手到鍋緣下面、勺柄低一點的地方，差不到一個手掌', (w) => { expect(w.left).toBeLessThan(0.14) })
+    and('身子拉長、踮著腳，幾乎不往前彎', (w) => { expect(w.q.tall).toBeGreaterThan(0.1); expect(w.q.up).toBeGreaterThan(0.05); expect(w.q.up).toBeLessThan(0.11); expect(w.q.lz).toBeLessThan(0.15) })
     and('在鍋緣的高度，臉還在鍋緣外面', (w) => { expect(w.head.z + Math.sqrt(0.27 ** 2 - (w.head.y + 0.29 - 0.957) ** 2)).toBeLessThan(0.34) })
   })
 
@@ -308,7 +328,7 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
         return { moved, held, off, back }
       }
     })
-    when('一次剛好搆得到，一次遠得離譜', (w) => { w.near = w.play([-0.2, 0.05, 0.4], [0.2, 0.05, 0.4]); w.wild = w.play([-0.2, 0.6, 1.4], [0.2, 0.6, 1.4]) })
+    when('一次剛好搆得到，一次遠得離譜', (w) => { w.near = w.play([-0.2, 0.12, 0.4], [0.2, 0.12, 0.4]); w.wild = w.play([-0.2, 0.6, 1.4], [0.2, 0.6, 1.4]) })
     then('搆得到的：手和托盤都沒有離開原位', (w) => { expect(w.near.moved).toBeLessThan(0.01); expect(w.near.held).toBeLessThan(0.004) })
     and('離譜的：手停在一條手臂長，托盤跟著手回來', (w) => { expect(w.wild.off).toBeLessThan(SHORT_ARM.ahead + 0.06); expect(w.wild.held).toBeGreaterThan(0.3) })
     and('身體自己的姿勢每一幀都還原', (w) => { expect(Math.max(w.near.back, w.wild.back)).toBeLessThan(1e-9) })
