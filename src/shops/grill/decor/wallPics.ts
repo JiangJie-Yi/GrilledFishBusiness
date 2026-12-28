@@ -10,9 +10,9 @@ import * as THREE from 'three'
 import { whenDrawn } from '@/scene/render/flatGate'
 
 type Rect = readonly [number, number, number, number]
-/** each file (public/textures/wall): the outing's picture, frame and mount and all; the rest of them on one sheet; what's come to hang by them (item 1925);
- * the cork board's notes, in Chinese, in Japanese */
-type WallFile = 'outing' | 'pieces' | 'visitors' | 'notes' | 'notesJa'
+/** each file (public/textures/wall): the outing's picture, frame and mount and all; the opening day's, framed as it is (item 2034); the rest of them on one
+ * sheet; what's come to hang by them (item 1925); the cork board's notes, in Chinese, in Japanese */
+export type WallFile = 'outing' | 'opening' | 'pieces' | 'visitors' | 'notes' | 'notesJa'
 /** where each is on pieces.webp (pixels; blender/wallpieces.py's AT, and it prints them): two a millimetre, those of the signed board's as they go on
  * its canvas (WALL_SIGNS at SIGNS_PX) */
 export const WALL_PICS = {
@@ -75,4 +75,14 @@ export function paintOuting(g: CanvasRenderingContext2D, w: number, h: number, z
   g.drawImage(got.outing, 0, 0, w, h)
   const k = w / OUTING_PX[0], [x, y, bw, bh] = OUTING_BOARD
   if (!zh) drawWallPic(g, 'outingJa', x * k, y * k, bw * k, bh * k)
+}
+/** (item 2034, the owner's 「剛開業時是在門口拍張照」) the big frame's picture: the owner at his door on the opening day, till the first trip's photograph takes its
+ * place; its little print in the meantime, enlarged, while its file isn't in */
+export function paintBigFrame(g: CanvasRenderingContext2D, w: number, h: number, zh: boolean, trip: boolean) {
+  if (trip) { paintOuting(g, w, h, zh); return }
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.fillStyle = '#3a2416'; g.fillRect(0, 0, w, h)
+  g.imageSmoothingQuality = 'high'
+  if (got.opening) g.drawImage(got.opening, 0, 0, w, h)
+  else drawWallPic(g, 'opening', 0, 0, w, h)
 }
