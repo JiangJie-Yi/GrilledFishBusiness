@@ -98,7 +98,7 @@ export const OwnerScooter = memo(function OwnerScooter() {
     bike.paint.color.copy(DARKER[skyAt(getClock().minute)])
     SCOOTER.own = { bike, floor: floor.current!, stand: stand.current!, marks, door: door.lane, ways: waysNow, lay, wall: () => now.current.wall }
     if (import.meta.env.DEV) Object.assign(window, { __scooter: { bike, now: SCOOTER, marks, ways: waysNow, floor, stand } })
-    return () => { leave(); dropMarketRide(); SCOOTER.own = null; SCOOTER.stood = false; SCOOTER.at = SCOOTER.him = null; SCOOTER.by.length = 0 }
+    return () => { leave(); dropMarketRide(); SCOOTER.own = null; SCOOTER.stood = false; SCOOTER.at = SCOOTER.him = null; SCOOTER.coming = false; SCOOTER.by.length = 0 }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bike])
 

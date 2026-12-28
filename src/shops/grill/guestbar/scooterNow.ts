@@ -21,6 +21,8 @@ export const SCOOTER = keep(import.meta.hot, 'SCOOTER', {
   click: null as (() => void) | null, tip: null as ((lang: Lang) => string) | null,
   /** on its stand before the shop; where it is as he has it out there (null: stood, or away), the room floor's */
   stood: true, at: null as Pose | null,
+  /** he's riding in along the road just now */
+  coming: false,
   /** him on his feet out there (null: not), the room floor's: stood beside it, or on his way to it or from it at (`vx`, `vz`) a second */
   him: null as Readonly<{ x: number; z: number; vx?: number; vz?: number }> | null,
   /** its component's own of it, while it's there; its key off its ring by the till: with him */

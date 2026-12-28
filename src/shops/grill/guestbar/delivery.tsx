@@ -48,7 +48,7 @@ import { STOCKER_FIG } from './stocker'
 import { STOOLS_HELD } from './stoolsHeld'
 import { BOX, CLOTH, layRoad, paintOf, shownAt, VAN_URL, vanModel } from './vanModel'
 import { courierId, DOOR_ASK, SIGNING, SIGNS, VAN_NOW } from './vanNow'
-import { alongScooter } from './scooterNow'
+import { alongScooter, SCOOTER } from './scooterNow'
 import { LANE_TAKEN, ownerInLane, wayOf } from './walking'
 import { BACK_LEAF, backDoorAlong, barToFloor, floorToBar, floorYaw, YARD_PLACE } from './yardPlace'
 
@@ -420,7 +420,8 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
       FIGURES.forEach(onRoad)
       alongScooter(scooterOn)
       if (d.v < 0.06) v.held += dt
-      return v.held > WAITS.road ? Infinity : Math.max(d.x, shortOf(ROAD_FOLK.near))
+      // (item 2032: nor off from its place while he's riding in along the road toward it)
+      return v.held > WAITS.road ? Infinity : SCOOTER.coming && d.v < 0.06 ? d.x : Math.max(d.x, shortOf(ROAD_FOLK.near))
     }
     /** a step of his way (the last `square` of it faced to the back wall, or `to`); true at its end */
     const walk = (square = 0, to = Math.PI) => {

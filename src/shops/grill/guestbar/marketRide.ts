@@ -103,6 +103,7 @@ export function dropMarketRide(o?: THREE.Object3D) {
   // (its box stays where he's put it down; the rest of it's back on the scooter)
   if (r.step !== 'back') { putAway(r.own.bike); SCOOTER.boxAt = null }
   SCOOTER.at = SCOOTER.him = null
+  SCOOTER.coming = false
   SCOOTER.keyOut = MARKET.trip.phase !== 'home' && MARKET.trip.phase !== 'leaving'
   ownerAway('market', false)
 }
@@ -115,14 +116,17 @@ function letGo(o: THREE.Object3D) {
 }
 
 // ---- who's in his way
-const VAN = { x: NaN, at: -1e9 }
-/** a van on the move there (the last moments) */
-function vanMoves() {
+const VAN = { x: NaN, at: -1e9, least: 0.05 }
+/** a van on the move there (gone on by `least` in the last moments: not one that's come up a hair after him, waiting for him), or stood on the road for whoever's crossing before it, its nose past `past` along it */
+function vanOn(past: number) {
   const on = VAN_NOW.on, now = performance.now()
   if (!on) VAN.x = NaN
-  else { if (Math.abs(on[0] - VAN.x) > 1e-4) VAN.at = now; VAN.x = on[0] }
-  return now - VAN.at < 400
+  else if (!(Math.abs(on[0] - VAN.x) < VAN.least)) { VAN.at = now; VAN.x = on[0] }
+  return now - VAN.at < 400 || (!!on && on[2] > past)
 }
+/** ... in his way: any that isn't at its own place; with him out at the curb already, one that's past him there (it waits for him with its nose short of that) */
+const vanThere = (m: Moves) => vanOn(AT_CURB.has(m.step) ? m.ways.off.x + 0.5 : (YARD_PLACE.park?.truck[2] ?? Infinity) + 0.1)
+const AT_CURB: ReadonlySet<RideStep> = new Set(['mount', 'start', 'look', 'ride'])
 const shown = (o: THREE.Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return false; return true }
 /** how near someone may be to the way it goes, how far short of them it stops; the street before the shop's front (the floor's z), and no higher than this: upstairs */
 const NEAR = 0.5, SHORT = 1.1, STREET = 4.15, HIGH = 0.6
@@ -139,7 +143,7 @@ function letsIt(o: THREE.Object3D, x: number, z: number) {
 function clearTo(m: Moves, way: 'ride' | 'home', env: RideEnv, near?: number): number {
   const w = m.ways, [from, path, hold] = way === 'ride' ? [w.off, w.ride, w.hold] : [w.from, w.home, w.homeHold], { s, v } = m.roll, door = SCOOTER.own?.door ?? 0
   // (a van coming, or backing in, along the road: that first)
-  let far = v < 0.05 && vanMoves() && s < hold ? Math.max(s, way === 'ride' ? 0 : hold) : Infinity
+  let far = v < 0.05 && vanThere(m) && s < hold ? Math.max(s, way === 'ride' ? 0 : hold) : Infinity
   for (const o of FIGURES.keys()) {
     if (o === env.o || !shown(o)) continue
     env.floor.worldToLocal(o.getWorldPosition(P))
@@ -173,7 +177,7 @@ function envOf(o: THREE.Object3D, par: THREE.Object3D, own: ScooterOwn): RideEnv
   const { floor, stand } = own, at = floor.position
   const top = (x: number, z: number) => Math.max(groundTop(x + at.x, z + at.z), YARD_PLACE.park && z > YARD_PLACE.park.road ? ROAD_Y : -9)
   const env: RideEnv = {
-    o, par, floor, stand, size: STAFF_SCALE, head: o.getObjectByName('BossHeadBone') ?? null, top, busy: vanMoves, passing: (m) => passing(m, env), clear: (m, way, near) => clearTo(m, way, env, near),
+    o, par, floor, stand, size: STAFF_SCALE, head: o.getObjectByName('BossHeadBone') ?? null, top, busy: vanThere, passing: (m) => passing(m, env), clear: (m, way, near) => clearTo(m, way, env, near),
     stands: (x, z) => {
       let y = top(x, z) - soleUp(0)
       for (const d of [0.04, 0.08, 0.12]) { const u = soleUp(d); y = Math.max(y, top(x + d, z) - u, top(x - d, z) - u, top(x, z + d) - u, top(x, z - d) - u) }
@@ -457,8 +461,8 @@ export function marketRide(o: THREE.Object3D, par: THREE.Object3D, dt: number, n
   ud.trayDown = true
   ud.noBrolly = atIt(r.step)
   ud.onSteps = 0
-  o.visible = !away
-  bike.root.visible = !away
+  // (nor is there anything of him to be seen as he's first heard, out past the ground's end; nor minded there by a van on its way out)
+  o.visible = bike.root.visible = !away && r.step !== 'heard'
   if (atIt(r.step)) {
     // ---- at the scooter
     const next = moveOn(m, env, dt)
@@ -507,6 +511,7 @@ function out(r: Ride) {
   const { m, own } = r
   SCOOTER.at = hasIt(r.step) ? m.at : null
   SCOOTER.him = m.him.sat ? null : m.him
+  SCOOTER.coming = r.step === 'come'
   // (its tracks behind it as he wheels it off; all of them there, taken up on it further on)
   if (SCOOTER.at && partOf(r.step) === 'leaving') {
     if (!r.done.has('laid')) { r.done.add('laid'); own.lay() }
