@@ -22,6 +22,8 @@
 .fish-emblem .fe-glow { fill: none; stroke: #ffa04a; stroke-width: 0.7px; stroke-linecap: round; stroke-linejoin: round; }
 .fish-emblem .fe-end { fill: #2e2a27; stroke: #9b948b; stroke-width: 0.6px; }
 .fish-emblem .fe-end.fe-hotend { fill: #f07c34; stroke: #ffb067; }
+.fish-emblem .fe-bore { fill: #050403; stroke: #0b0908; stroke-width: 0.5px; }
+.fish-emblem .fe-bore.fe-hotbore { fill: #ffc46a; }
 .fish-emblem .fe-t1 { fill-opacity: clamp(0, (var(--done, 0) - 0.1) / 0.3, 1); stroke-opacity: clamp(0, (var(--done, 0) - 0.1) / 0.3, 1); }
 .fish-emblem .fe-t2 { fill-opacity: clamp(0, (var(--done, 0) - 0.35) / 0.3, 1); stroke-opacity: clamp(0, (var(--done, 0) - 0.35) / 0.3, 1); }
 .fish-emblem .fe-t3 { fill-opacity: clamp(0, (var(--done, 0) - 0.6) / 0.3, 1); stroke-opacity: clamp(0, (var(--done, 0) - 0.6) / 0.3, 1); }

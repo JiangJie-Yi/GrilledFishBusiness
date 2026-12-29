@@ -24,6 +24,13 @@ function CharcoalIcon() {
     <svg className="season-icon" viewBox="0 0 32 32" aria-hidden="true">
       <ellipse cx="16" cy="29.2" rx="11" ry="1.6" fill="#1d2a36" opacity="0.2" />
       {[9.5, 12.5, 15.5, 18.5, 21.5].map((x, i) => <rect key={i} x={x} y={4 + (i % 2) * 2} width="2.6" height="12" rx="1" fill="#2a2a2e" stroke="#111" strokeWidth="0.6" />)}
+      {/* (item 2043: each one's end, and the hole through it) */}
+      {[9.5, 12.5, 15.5, 18.5, 21.5].map((x, i) => (
+        <g key={i}>
+          <ellipse cx={x + 1.3} cy={4.2 + (i % 2) * 2} rx="1.45" ry="1.1" fill="#6b6b73" stroke="#111" strokeWidth="0.45" />
+          <ellipse cx={x + 1.3} cy={4.2 + (i % 2) * 2} rx="0.65" ry="0.48" fill="#08080a" />
+        </g>
+      ))}
       <path d="M6 13 C6 11 26 11 26 13 L25 25 C24.6 28 22 28.5 16 28.5 C10 28.5 7.4 28 7 25 Z" fill="#b89766" stroke="#4a3520" strokeWidth="1.2" />
       <path d="M6 13 C10 15.5 22 15.5 26 13" stroke="#7a5a34" strokeWidth="1.4" fill="none" />
       <path d="M9 18 h14 M8.6 21.5 h14.8 M9 25 h14" stroke="#9c7c4c" strokeWidth="0.8" opacity="0.7" />
