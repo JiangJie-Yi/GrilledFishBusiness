@@ -77,6 +77,8 @@ export const HEARTH_HEAT = new THREE.Vector2(0, 0)
 export const TOWER = { top: 0 }
 
 const num = (v: number) => v.toFixed(4)
+/** (item 2043) from here across in the picture on is what lines the hole (blender/binchotan.py's SPLIT) */
+const BORE_U = 394 / 512
 /** (tuned beside the frames of the owner's video) */
 const BURN = /* glsl */`
 vec3 bark = sqrt(texture2D(emissiveMap, vEmissiveMapUv).rgb), facing = normalize(vPitN);
@@ -98,6 +100,8 @@ float hot = ramp(-0.05, 0.12, by) * ramp(0.03, 0.22, lit) * ramp(0.46, 0.90, snu
 float film = ramp(0.62, 0.36, snug + 0.10 * (bark.g - 0.30)) * ramp(0.30, 0.70, lit) * ramp(0.02, 0.24, spent + 0.16 * (bark.b - 0.5) + 0.08 * (own - 0.5)) * mix(0.52 + 0.5 * spent, 1.0, ramp(0.16, 0.40, bark.b));
 film = max(film, old * (0.18 + 0.82 * ramp(0.24, 0.56, bark.b + 0.12 * (own - 0.5))));
 hot *= 1.0 - film;
+// (item 2043, the owner's 「木炭都要有孔洞」: down the hole through it brighter the deeper, a dull red at its mouth: a hole, not a red end)
+hot *= mix(1.0, 0.45 + 0.62 * ramp(0.0, 0.30, ${num(1 / END_AT)} - abs(vUpIt)), vDeep.z);
 // (item 1943: ahead of the glow, the edge of what's catching: a dark red down its seams)
 hot = max(hot, ramp(0.05, 0.24, lit) * ramp(0.86, 0.50, lit) * (0.12 + 0.46 * ramp(0.30, 0.72, bark.g)) * (1.0 - old) * breath);
 // (item 1883: laid on or in the irons, not caught yet: as it is in the crate (binchotanModel's COLD), going black as it's lit)
@@ -124,15 +128,16 @@ const put = (src: string, at: string, to: string) => {
 function instanced<M extends THREE.Material>(m: M, burns = false): M {
   m.alphaHash = true
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = put(put(sh.vertexShader, '#include <common>', `#include <common>\nattribute vec4 instGlow;\nvarying vec4 vGlow;${burns ? '\nattribute vec3 instWas, instLit;\nvarying vec3 vPit, vPitN, vLit;\nvarying vec2 vDeep;\nvarying float vUpIt;' : ''}`),
+    sh.vertexShader = put(put(sh.vertexShader, '#include <common>', `#include <common>\nattribute vec4 instGlow;\nvarying vec4 vGlow;${burns ? '\nattribute vec3 instWas, instLit;\nvarying vec3 vPit, vPitN, vLit, vDeep;\nvarying float vUpIt;' : ''}`),
       '#include <begin_vertex>', `#include <begin_vertex>\nvGlow = instGlow;${burns ? `
 { mat3 at = mat3(instanceMatrix); vPit = (instanceMatrix * vec4(position, 1.0)).xyz + instWas; vPitN = at * (objectNormal / vec3(dot(at[0], at[0]), dot(at[1], at[1]), dot(at[2], at[2]))); }
 { vec2 net = vec2(${num(EMBERS_AT.x)}, ${num(EMBERS_AT.z)}), mid = instanceMatrix[3].xz + instWas.xz, in_ = (distance(mid, net) < 0.24 ? net : vec2(0.0)) - mid;
-  vDeep = vec2(dot((mat3(instanceMatrix) * vec3(position.x, 0.0, position.z)).xz, in_ / max(length(in_), 0.06)) / (${num(MODEL_R)} * length(instanceMatrix[0].xyz)), 1.0 - smoothstep(0.36, 0.70, length(position.xz) / ${num(MODEL_R)})); }
+  // (item 2043: its hole's walls told from its ends by which part of the picture is on them (binchotan.py): the glow is down the hole, not spread over the end round it)
+  float end = step(vEmissiveMapUv.y, ${num(COLD.ends)}), bore = step(${num(BORE_U)}, vEmissiveMapUv.x) * (1.0 - end);
+  vDeep = vec3(dot((mat3(instanceMatrix) * vec3(position.x, 0.0, position.z)).xz, in_ / max(length(in_), 0.06)) / (${num(MODEL_R)} * length(instanceMatrix[0].xyz)), max(bore, 0.42 * (1.0 - smoothstep(0.36, 0.70, length(position.xz) / ${num(MODEL_R)}))), bore); }
 vLit = instLit; vUpIt = position.y * ${num(2 / (MODEL_LEN * END_AT))};` : ''}`)
     let f = put(sh.fragmentShader, '#include <common>', `#include <common>\nvarying vec4 vGlow;${burns ? `
-varying vec3 vPit, vPitN, vLit;
-varying vec2 vDeep;
+varying vec3 vPit, vPitN, vLit, vDeep;
 varying float vUpIt;
 uniform vec2 bedHeat;
 float ramp(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }` : ''}`)

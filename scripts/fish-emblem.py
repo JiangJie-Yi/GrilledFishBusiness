@@ -315,17 +315,18 @@ class Row:
     def __init__(self, far=False, beat=0.0):
         self.far, self.beat = far, beat
         self.body, self.under = [], []
-        self.edge = self.groove = self.ash = self.crack = self.end = ''
-        self.glow, self.hotend = {}, {}
+        self.edge = self.groove = self.ash = self.crack = self.end = self.bore = ''
+        self.glow, self.hotend, self.hotbore = {}, {}, {}
 
     def svg(self):
         over = (''.join(f'<path class="fe-glow{tier(k)}" d="{d}"/>' for k, d in sorted(self.glow.items()))
-                + ''.join(f'<path class="fe-end fe-hotend{tier(k)}" d="{d}"/>' for k, d in sorted(self.hotend.items())))
+                + ''.join(f'<path class="fe-end fe-hotend{tier(k)}" d="{d}"/>' for k, d in sorted(self.hotend.items()))
+                + ''.join(f'<path class="fe-bore fe-hotbore{tier(k)}" d="{d}"/>' for k, d in sorted(self.hotbore.items())))
         breathe = lambda s: f'<g class="fe-breathe" style="animation-delay:{-self.beat:.2f}s">{s}</g>' if s else ''
         part = lambda cls, d: f'<path class="{cls}" d="{d}"/>' if d else ''
         return (''.join(self.body) + breathe(''.join(self.under)) + part('fe-rim' if self.far else 'fe-sheen', self.edge)
                 + part('fe-groove', self.groove) + part('fe-ash', self.ash) + part('fe-crack', self.crack)
-                + part('fe-end', self.end) + breathe(over))
+                + part('fe-end', self.end) + part('fe-bore', self.bore) + breathe(over))
 
 
 def rod(row, cx, cy, ln, th, ang, hot=None):
@@ -372,6 +373,16 @@ def rod(row, cx, cy, ln, th, ang, hot=None):
     row.end += face
     if hot is not None and hot < 2 and not row.far:
         row.hotend[hot + 1] = row.hotend.get(hot + 1, '') + face
+    # (item 2043, the owner's 「木炭都要有孔洞」: the hole through it, a slit as its end's seen nearly edge on; not on the back row's, too small)
+    if not row.far:
+        hole(row, oval(ex, ey, 0.55, h1 * 0.28, ang), hot + 1 if hot is not None and hot < 2 else None)
+
+
+def hole(row, d, hot=None):
+    """(item 2043) the hole through a stick, `d` its outline: black, the heat down it from tier `hot` on (None: never)"""
+    row.bore += d
+    if hot is not None:
+        row.hotbore[hot] = row.hotbore.get(hot, '') + d
 
 
 def hull(P):
@@ -392,8 +403,8 @@ def hull(P):
 
 def butt(row, cx, cy, r, hot=None):
     """a stick seen end on, going back into the heap up to its left (looked at from a little over it): its broken face a little out of
-    round, ash crusted along its upper rim, three cracks split out from near its middle; from tier `hot` the heat along its underside and in
-    its cracks, as a length's"""
+    round, ash crusted along its upper rim, three cracks split out from near its middle; from tier `hot` the heat along its underside and
+    down its hole"""
     ry = r * 0.9
     ring = lambda x, y, a, b: [(x + math.cos(t) * a, y + math.sin(t) * b) for t in (i / 14 * 2 * math.pi for i in range(14))]
     side = hull(ring(cx, cy, r, ry) + ring(cx - r * 0.45, cy - r * 0.95, r * 0.72, ry * 0.72))
@@ -410,8 +421,8 @@ def butt(row, cx, cy, r, hot=None):
         Q = [(cx + (rnd() - 0.5) * r * 0.25, cy + (rnd() - 0.5) * ry * 0.25)] + [
             (cx + math.cos(a + (rnd() - 0.5) * 0.3) * r * f, cy + math.sin(a + (rnd() - 0.5) * 0.3) * ry * f) for f in (0.45, 0.88 if i == 0 else 0.6 + 0.2 * rnd())]
         row.crack += 'M' + poly(Q)
-        if hot is not None:
-            row.glow[hot] = row.glow.get(hot, '') + 'M' + poly(Q)
+    # (item 2043: what glows of it is the hole alone: with its three cracks lit as well it was a badge)
+    hole(row, oval(cx, cy, r * 0.36, ry * 0.36), hot)
 
 
 # (back to front, each row over the ones before: its top `off` under the crest, its sticks leaning `follow` as much as the heap's side does;
@@ -633,6 +644,8 @@ CSS = """.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -1
 .fish-emblem .fe-glow { fill: none; stroke: #ffa04a; stroke-width: 0.7px; stroke-linecap: round; stroke-linejoin: round; }
 .fish-emblem .fe-end { fill: #2e2a27; stroke: #9b948b; stroke-width: 0.6px; }
 .fish-emblem .fe-end.fe-hotend { fill: #f07c34; stroke: #ffb067; }
+.fish-emblem .fe-bore { fill: #050403; stroke: #0b0908; stroke-width: 0.5px; }
+.fish-emblem .fe-bore.fe-hotbore { fill: #ffc46a; }
 .fish-emblem .fe-t1 { fill-opacity: clamp(0, (var(--done, 0) - 0.1) / 0.3, 1); stroke-opacity: clamp(0, (var(--done, 0) - 0.1) / 0.3, 1); }
 .fish-emblem .fe-t2 { fill-opacity: clamp(0, (var(--done, 0) - 0.35) / 0.3, 1); stroke-opacity: clamp(0, (var(--done, 0) - 0.35) / 0.3, 1); }
 .fish-emblem .fe-t3 { fill-opacity: clamp(0, (var(--done, 0) - 0.6) / 0.3, 1); stroke-opacity: clamp(0, (var(--done, 0) - 0.6) / 0.3, 1); }

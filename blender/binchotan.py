@@ -42,6 +42,8 @@ BARK_W, BARK_H = 388, 356
 SPLIT = (398, 508)
 ENDS = [(66, 438), (206, 438), (346, 438)]
 END_R = 62
+# (item 2043) the hole through each, of half its side (0.32 till then: at the crate's size a dot)
+HOLE = 0.42
 
 
 def crack_field(w, h, lines, wrap):
@@ -151,6 +153,10 @@ s_seam = np.clip(s_core + s_craze * 0.35 + s_halo * 0.2 + (1 - smooth(0.12, 0.34
 s_ash = np.clip((0.6 + 0.4 * smooth(0.2, 0.7, s_broad)) * (1 - 0.9 * s_core) * (1 - 0.5 * s_craze) - 0.2 * (1 - grain) - 0.6 * s_edge, 0, 1)
 s_late = np.clip(smooth(0.0, 0.4, s_tip) * 0.6 + (s_broad - 0.5) * 0.5 + 0.1 - s_edge * 0.4, 0, 1)
 s_high = 0.6 - s_core * 0.5 + (grain - 0.5) * 0.4
+# (item 2043, the owner's 「木炭都要有孔洞」: every one of them had its hole, lined in the very grey of its end, and read as solid: lined black now, a little grey left at its lip, no ash in it)
+s_lip = 1 - smooth(0.0, 0.03, s_tip)
+s_face = s_face * (0.1 + 0.32 * s_lip)[..., None]
+s_ash = s_ash * 0.3 * s_lip
 
 
 def put(x0, y0, w, h, f, hi, se, a, l):
@@ -212,6 +218,9 @@ for e, (cx, cy) in enumerate(ENDS):
         se = np.clip(edge * 0.8 + 0.7 * smooth(0.86, 1.0, rr) + 0.12 * (1 - shell), 0, 1)
         a = np.clip((0.45 + 0.4 * tone) * (1 - 0.8 * edge) - 0.7 * smooth(0.82, 1.0, rr), 0, 1)
         la = np.clip(0.3 * (1 - rr) + 0.25 * tone - 0.2 * edge, 0, 1)
+    # (item 2043) round the hole's mouth a dark edge, which glows as it burns
+    lip = 1 - smooth(0.0, 0.035, np.abs(rr - HOLE * 60.5 / 1.3 / END_R))
+    f, a, se = mix(f, (0.04, 0.04, 0.04), lip * 0.8), a * (1 - 0.8 * lip), np.clip(se + 0.45 * lip, 0, 1)
     put(x0, y0, S, S, f, hi, se, a, la)
 
 face_tex = image("binFace", face)
@@ -230,7 +239,7 @@ MAT = pbr("Binchotan", (1, 1, 1), tex=face_tex, nrm=nrm_tex, nrm_strength=1.0, r
 LEN, RAD = 0.3, 0.032
 
 
-def piece(name, L, R, rng, NL=2, jag=0.02, slant=(0.0, 0.0), ends=(0, 1), flip=(False, False), hole=0.32):
+def piece(name, L, R, rng, NL=2, jag=0.02, slant=(0.0, 0.0), ends=(0, 1), flip=(False, False), hole=HOLE):
     """a stick (or a piece of one) along z, of the pressed charcoal the video's shop burns (item 2025, the owner's 「整個照影片改」; the split and round
     limb wood of items 1784 and 1835 before it): square, R half its side, its four edges taken off, a round hole right through it (`hole`, of R).
     Never quite true: each corner a hair off, by turns. Each end cut across (`ends` 0 or 1: which of the sawn pictures) or snapped (2), wandering
