@@ -47,8 +47,8 @@ const newLife = (): Life => ({ at: new THREE.Vector3(), turn: new THREE.Quaterni
 
 const AT = new THREE.Vector3(), TURN = new THREE.Quaternion(), HEARD = new THREE.Vector3(), OPENS = newSackOpen(), FLAT = new THREE.PlaneGeometry(1, 1)
 const part = (x: number, a: number, b: number) => Math.min(1, Math.max(0, (x - a) / (b - a)))
-/** how high over the pile a new one's let go of; how long two take to change places (s), one's slid over the mat */
-const DROPS = 0.3, TRADES_S = 0.95, SLIDES_S = 0.6
+/** how long two take to change places (s), one's slid over the mat */
+const TRADES_S = 0.95, SLIDES_S = 0.6
 /** the sack's soft: how stiffly what it's pressed down by is given back (a second, squared), and how soon that dies away */
 const STIFF = 300, DAMP = 21
 const goesOf = (b: Bag) => part(b.t / (b.by ? OPEN_CREW_S : OPEN_S), OPEN_AT.up, OPEN_AT.there)
@@ -108,7 +108,11 @@ export const RiceSacks = memo(function RiceSacks({ c }: { c: Counter }) {
     // (still on the one that's just now being taken from under it)
     if (held) return
     liesAt(c, b.place, sizes.current.are, AT, TURN)
-    if (!L.was) { L.at.copy(AT); L.turn.copy(TURN); L.up = 0; L.shape.over = b.place > 0 ? 1 : 0; if (b.comes) { L.at.y += DROPS; L.up = -0.3 } }
+    if (!L.was) {
+      L.at.copy(AT); L.turn.copy(TURN); L.up = 0; L.shape.over = b.place > 0 ? 1 : 0
+      // (just laid there by whoever's brought it: it and those under it give with its weight)
+      if (b.comes) { says(b, 'set'); L.gives = 11; for (const under of RICE_BIN.pile) { const l = lives.current.get(under.id); if (l && under.place < b.place) { l.gives += 3.5; l.still = false } } }
+    }
     else if (b.place < L.place && knocked >= 0) L.up = SACK_HOP.up + SACK_HOP.more * knocked
     b.comes = false
     L.was = 'pile'; L.place = b.place

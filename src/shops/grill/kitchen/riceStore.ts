@@ -13,7 +13,7 @@ import { keptText } from '@/ui/kit/saveStore'
 import { RICE_PLAIN, type RiceId } from '@/data/rice'
 import { RICE_FULL, setOn, type Kama } from '@/game/kitchen/rice'
 import {
-  asKept, asNext, BIN_MOST, CRUMBS, heldNow, inBin, inBinPouring, LYING_MOST, nextOpen, nextSewn, OPEN_MOST, oneOpen, onMat, opened, openIn, pouredIn, pourOf, readUsual, RICE_KEY, riceText, sacksCame, sewnIn, tippedOut, wantsPour,
+  asKept, asNext, bareFor, BIN_MOST, CRUMBS, heldNow, inBin, inBinPouring, LYING_MOST, nextOpen, nextSewn, OPEN_MOST, oneOpen, onMat, onMore, opened, openIn, pouredIn, pourOf, readUsual, RICE_KEY, riceText, sacksCame, sewnIn, tippedOut, wantsPour,
   type RiceHeld,
 } from '@/game/kitchen/riceBin'
 import { pure, riceIn, RICE_LEAST, RICE_STOCK, sackHolds, tidy, type RiceMix } from '@/game/kitchen/riceKinds'
@@ -61,8 +61,9 @@ export const RICE_BIN = keep(import.meta.hot, 'RICE_BIN', {
   mat: -1,
   /** (item 2021) those seen: lying, from the bottom up; at the front, as they were opened (`held.open`, one for one); the one in somebody's arms, till it's put by */
   pile: [] as Bag[], front: [] as Bag[], arms: null as Bag | null, next: 1,
-  /** those there as the page opened have been seen to: any more come in since, and are seen to */
-  shown: false,
+  /** (item 2021) one on its way over from the stock room in somebody's arms (guestbar/sackRound); when they last said they were seeing to it; how long there's been none by the bin to pour and
+   * nobody bringing one (s) */
+  brought: null as Bag | null, brings: -1e9, lacks: 0,
   /** (item 2021) the opened one somebody's set out to pour, till it's empty or stood back; the one that lies there the player's clicked meanwhile, opened once that's done */
   claimed: null as Bag | null, wants: null as Bag | null,
   /** measured out of the bin and not in the cooker yet (portions): the washing bowl's; how much there'll be, once it's all out; and what it is */
@@ -131,6 +132,22 @@ export function sacksIn(kinds: readonly RiceId[], stock: number) {
   RICE_BIN.held = sacksCame(RICE_BIN.held ?? heldNow(null, stock, riceOut()), kinds)
   tell()
 }
+/** (item 2021) whether there's one in the stock room yet, and room for it by the bin */
+export const sackWaits = () => RICE_BIN.mat >= 0 && !!RICE_BIN.bin && sacksElsewhere() > 0 && sacksBy() < LYING_MOST
+/** the next of them taken up there, in somebody's arms till it's laid on the pile (null: none) */
+export function bringsSack(): Bag | null {
+  if (!sackWaits()) return null
+  if (!RICE_BIN.brought) { RICE_BIN.brought = bagOf(kindElsewhere(), 'arms', 0, false); tell() }
+  return RICE_BIN.brought
+}
+/** it's laid on those there; or (`down` false) let go of on the way, and in the stock room as it was */
+export function laysSack(down = true) {
+  const B = RICE_BIN, b = B.brought
+  if (!b) return
+  B.brought = null
+  if (down && sackWaits() && kindElsewhere() === b.kind) { b.at = 'pile'; b.place = B.pile.length; b.comes = true; B.mat = onMore(sacksBy(), sacksSewn(), LYING_MOST); B.pile = [...B.pile, b] }
+  tell()
+}
 /** the rice to be bought in as a rule from now on */
 export function setUsual(kind: RiceId) { RICE_BIN.usual = kind; tell() }
 
@@ -150,9 +167,9 @@ function matched(had: readonly Bag[], kinds: readonly RiceId[], make: (kind: Ric
 function seesTo(h: RiceHeld): boolean {
   const B = RICE_BIN, by = sacksBy(), S = AGREED
   if (S.held === h && S.by === by && S.pile === B.pile && S.front === B.front && S.arms === B.arms && S.pouring === B.pouring) return false
-  const lying = sewnIn(h).slice(0, by), open = openIn(h), first = !B.shown
+  const lying = sewnIn(h).slice(0, by), open = openIn(h)
   let news = false
-  if (B.pile.length !== lying.length || B.pile.some((b, i) => b.kind !== lying[i])) { news = true; B.pile = matched(B.pile, lying, (kind) => bagOf(kind, 'pile', 0, !first)) }
+  if (B.pile.length !== lying.length || B.pile.some((b, i) => b.kind !== lying[i])) { news = true; B.pile = matched(B.pile, lying, (kind) => bagOf(kind, 'pile', 0, false)) }
   B.pile.forEach((b, i) => { b.at = 'pile'; b.place = i; b.full = 1 })
   if (B.front.length !== open.length || B.front.some((b, i) => b.kind !== open[i].kind)) { news = true; B.front = matched(B.front, open.map((s) => s.kind), (kind) => bagOf(kind, 'front', -1, false)) }
   B.front.forEach((b, i) => {
@@ -164,7 +181,6 @@ function seesTo(h: RiceHeld): boolean {
   if (B.front.length > 1) B.front.forEach((b, k) => { b.place = k === i ? 0 : 1 })
   else if (B.front.length && B.front[0].place < 0) B.front[0].place = 1
   S.held = h; S.by = by; S.pile = B.pile; S.front = B.front; S.arms = B.arms; S.pouring = B.pouring
-  B.shown = true
   return news
 }
 /** what they were as they last agreed */
@@ -192,9 +208,10 @@ export function foretells(b: Bag): { amount: number; left: boolean; alone: boole
 }
 /** all of them, for whoever draws them */
 export function eachBag(f: (b: Bag) => void) {
-  const { pile, front, arms } = RICE_BIN
+  const { pile, front, arms, brought } = RICE_BIN
   for (const b of pile) f(b)
   for (const b of front) f(b)
+  if (brought) f(brought)
   if (arms && !front.includes(arms)) f(arms)
 }
 export const bagBy = (id: number): Bag | null => { let at: Bag | null = null; eachBag((b) => { if (b.id === id) at = b }); return at }
@@ -363,7 +380,10 @@ export function riceTick(dt: number) {
   if (RICE_BIN.pouring) { SEEN.stock = NaN; TOLD.stale = true }
   else if (!was || stock !== SEEN.stock || out !== SEEN.out) { SEEN.stock = stock; SEEN.out = out; TOLD.stale = true; const h = heldNow(was, stock, out); RICE_BIN.held = was ? h : oneOpen(h) }
   const sewn = sacksSewn()
-  RICE_BIN.mat = onMat(RICE_BIN.mat, SEEN.sacks, sewn, !SHOP.open, LYING_MOST)
+  // (item 2021: those come in since are somebody's to bring; the bin in want meanwhile, none by it, and nobody bringing one: there after a while all the same)
+  const h = RICE_BIN.held!, bare = sewn > 0 && RICE_BIN.mat === 0 && !openIn(h).length && wantsPour(h, out) && !(RICE_BIN.clock - RICE_BIN.brings < 1)
+  RICE_BIN.lacks = bare ? (RICE_BIN.lacks || 0) + dt : 0
+  RICE_BIN.mat = onMat(RICE_BIN.mat, SEEN.sacks, sewn, bare && RICE_BIN.lacks > bareFor(SHOP.open, getClock().minute), LYING_MOST)
   SEEN.sacks = sewn
   if (seesTo(RICE_BIN.held!)) tell()
   else if (TOLD.stale && RICE_BIN.clock - TOLD.at >= TELLS_S) tellLeft()

@@ -67,11 +67,11 @@ import { dropFanRound, fanRound } from './fanRound'
 import { dropOwnerMeal, ownerMeal } from './ownerMeal'
 import { dropMarketRide, marketRide } from './marketRide'
 import { dropOwnerCare, ownerCare } from './ownerCare'
+import { dropSackRound, sackRound, STORE, storeFree } from './sackRound'
 import { dropWallRound, wallRound } from './wallRound'
 import { OwnerWalker, type StoopShape } from './ownerWalker'
 import { STAFF_SCALE } from './fixedSizes'
 import { LANE_TAKEN, SPEED } from './walking'
-import { vanInLane } from './vanNow'
 import { CANDLE, candleShape, sizeCandle } from './candleWax'
 // (item 1782: the player's hand at it first, his round watched and let go of)
 import { CANDLE_RECALL } from '@/data/candleLines'
@@ -114,13 +114,6 @@ const TAKE = { s: 2, to: [0.08, 0.34], has: 0.44, back: [0.5, 0.72], turn: [0.66
 const TAKE_BOW: StoopShape = { bend: 0.24, squat: 0, back: 0, nod: 0.2 }
 /** (item 1811) from how far through the swap the stub's all in his hand (stoneCandle's swapParts: out of the window by then) */
 const STUB_OUT = 0.32
-/**
- * (item 1811, the way in's frame: the bar's units) the stock room's doorway: he waits this far short of it (`back`: just out of the side counter's gate,
- * clear of the stock keeper's way out of it) while the keeper's by it or one of the floor's staff is in the lane, no longer than `most` (game seconds);
- * asks the keeper to stay in at his place from this near it (`near`); has the noren aside within `noren` of it; his hands before him from `hands` short of
- * the spot before it, till as far past that on his way out; the lane his till `clear` past it
- */
-const STORE = { back: 1.15, most: 24, near: 3, noren: 0.32, hands: 0.3, clear: 0.45 } as const
 /** (the world's) the match, a long one: how long its stick is, how far up from straight in at the window it points (level: turned up more,
  * his mitt behind it is down in the window's sill; turned down, up in its top), how far it's drawn straight back out of the window (its
  * head out past the window's frame: put in and taken out so, it's never through the sill as it's turned); the box (how far its middle is
@@ -293,10 +286,6 @@ function spareBy(r: Round, par: THREE.Object3D, me: THREE.Vector3) {
 }
 /** (item 1811) how far through a stretch [from, till] a share of the whole is, eased */
 const part = (k: number, [a, b]: readonly [number, number]) => ease((k - a) / (b - a))
-/** (item 1811) whether the stock room's doorway's free for him: the stock keeper in at his own place, or out past his spot on the aisle, or not about; none
- * of the floor's staff in its lane */
-// (item 1977: nor with a supplier's driver in it with his boxes)
-const storeFree = (now: number) => (now - STORE_PASS.at > 400 || STORE_PASS.stay) && !LANE_TAKEN.staff && !vanInLane()
 
 /** the matchbox (red card), shared, and the match (candleParts'): each held in his hand as his figure's own while it's out */
 const BOX_GEO = new THREE.BoxGeometry(0.3, 0.028, 0.075).translate(MATCH.boxIn, 0, 0)
@@ -359,6 +348,7 @@ export const LanternRound = memo(function LanternRound() {
     dropBoxRound()
     dropOwnerCare()
     dropWallRound()
+    dropSackRound()
     leaveDoor(ROUND.current?.front)
     if (ROUND.current) { ownerAway('lantern', false); STONE_CANDLE.beatT = -1; STONE_CANDLE.fresh = false; STONE_CANDLE.beats = LIGHT_BEATS; CAT_PET.coming = false }
     COMMUTERS.delete(WALKER_ID)
@@ -463,6 +453,8 @@ export const LanternRound = memo(function LanternRound() {
     if (!r && ownerCare(o, par, dt, now, scene, shade.current)) return
     // (item 2034: and to the wall by the way in with what's come for it, the shop shut)
     if (!r && wallRound(o, par, dt, now, scene, shade.current)) return
+    // (item 2021: and to the stock room for the rice that's come, each sack of it carried over to the bin's corner)
+    if (!r && sackRound(o, par, dt, now, scene, shade.current)) return
     // (item 1782: let go of from outside it (the lantern found nothing of it going): dropped where it is)
     if (r && r.gen !== STONE_CANDLE.letGo) { dropRound(o); r = null }
     if (r) {

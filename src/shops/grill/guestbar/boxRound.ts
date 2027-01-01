@@ -218,7 +218,7 @@ export function boxRound(o: THREE.Object3D, par: THREE.Object3D, dt: number, now
 }
 const HL = new THREE.Vector3(), HR = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3()
 /** how far round the floor's frame is in `par`'s (a way it faces in the one, that much more in the other) */
-function turnOf(par: THREE.Object3D, fl: THREE.Object3D) {
+export function turnOf(par: THREE.Object3D, fl: THREE.Object3D) {
   fl.localToWorld(A.set(0, 0, 0)); fl.localToWorld(B.set(0, 0, 1))
   par.worldToLocal(A); par.worldToLocal(B)
   return Math.atan2(B.x - A.x, B.z - A.z)

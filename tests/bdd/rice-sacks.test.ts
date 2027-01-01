@@ -9,9 +9,7 @@ import { boxesLeft, carryIn, coming, place, withComing, type Orders } from '@/ga
 import { ONIGIRI_TRAY, RICE, SUPPLIES } from '@/shops/grill/bar'
 import { heightOn, lowOf, riceDown, SACK } from '@/shops/grill/dining/riceSackShape'
 import { ballInCase, ballsFromCase, dishUp, riceDoes, riceWord } from '@/shops/grill/kitchen/riceServed'
-import {
-  bagHas, binMix, claimsSack, leavesBin, nextBag, opensSack, potIn, potOn, measured, pourRuns, RICE_BIN, riceInBin, riceNow, riceTick, riceWhere, sackBusy, sackDown, sackIn, sacksIn, sackToOpen, setUsual, sackNext, slidesSack, takesBin, takesSack,
-} from '@/shops/grill/kitchen/riceStore'
+import { bagHas, binMix, claimsSack, leavesBin, nextBag, opensSack, potIn, potOn, measured, pourRuns, RICE_BIN, riceInBin, riceNow, riceTick, riceWhere, sackBusy, sackDown, sackIn, sacksIn, sackToOpen, setUsual, sackNext, slidesSack, takesBin, takesSack, bringsSack, laysSack, sackWaits } from '@/shops/grill/kitchen/riceStore'
 
 const at = (day: number, h: number, m = 0) => day * 1440 + h * 60 + m
 const through = (f: (k: number, o: SackOpen) => void, n = 400) => { for (let i = 0; i <= n; i++) f(i / n, sackOpenAt(i / n)) }
@@ -134,12 +132,17 @@ feature('草蓆上的每一袋（第 2021 項）', () => {
     when('他走了', () => { leavesBin('stock'); riceTick(0.016) })
     then('越光打開，接著用它', (w) => { expect(RICE_BIN.front).toContain(w.koshi); expect(nextBag()).toBe(w.koshi); expect(w.koshi.place).toBe(0) })
   })
-  scenario('剛開的店第一次送米來，看得到袋子落到草蓆上', ({ given, when, then, and }) => {
-    const opens = () => { Object.assign(RICE_BIN, { shown: false, pile: [], front: [], next: 1 }); riceTick(0.016) }
-    given('一粒米都沒有的新店', () => { begin([], 0); opens(); expect(RICE_BIN.pile).toEqual([]) })
-    when('第一批米搬進來，兩袋', () => { comes(['hino', 'koshi']) })
-    then('兩袋都是剛放下的，不是憑空出現', () => { expect(RICE_BIN.pile.map((b) => b.comes)).toEqual([true, true]) })
-    and('下次打開遊戲，本來就在那裡的不再落一次', () => { opens(); expect(RICE_BIN.pile.map((b) => [b.kind, b.comes])).toEqual([['hino', false], ['koshi', false]]) })
+  scenario('剛開的店第一次送米來：等人從儲藏室一袋一袋抱過來疊上草蓆，不是憑空掉下來', ({ given, when, then, and, but }) => {
+    const opens = () => { Object.assign(RICE_BIN, { mat: -1, pile: [], front: [], next: 1 }); riceTick(0.016) }
+    given('一粒米都沒有的新店', () => { begin([], 0); opens(); RICE_BIN.bin = {} as never; expect(RICE_BIN.pile).toEqual([]) })
+    when('第一批米搬進儲藏室，兩袋', () => { comes(['hino', 'koshi']); riceTick(0.016) })
+    then('草蓆上還是空的', () => { expect(RICE_BIN.pile).toEqual([]); expect(sackWaits()).toBe(true) })
+    when('老闆抱起一袋', (w) => { w.first = bringsSack(); riceTick(0.016) })
+    then('這一袋在他手上，還不在草蓆上；沒有第二個人會抱到同一袋', (w) => { expect(w.first.kind).toBe('hino'); expect(w.first.at).toBe('arms'); expect(RICE_BIN.pile).toEqual([]); expect(bringsSack()).toBe(w.first) })
+    when('他疊上去，再去抱第二袋', () => { laysSack(); riceTick(0.016); bringsSack(); laysSack(); riceTick(0.016) })
+    then('草蓆上就是他抱來的那兩袋，照抱來的順序', (w) => { expect(RICE_BIN.pile.map((b) => b.kind)).toEqual(['hino', 'koshi']); expect(RICE_BIN.pile[0]).toBe(w.first); expect(sackWaits()).toBe(false) })
+    but('走到一半被叫走：那一袋還在儲藏室，沒有不見', () => { begin([], 0); opens(); RICE_BIN.bin = {} as never; comes(['hino']); riceTick(0.016); bringsSack(); laysSack(false); riceTick(0.016); expect(RICE_BIN.pile).toEqual([]); expect(sackWaits()).toBe(true) })
+    and('下次打開遊戲，米已經在草蓆上', () => { opens(); expect(RICE_BIN.pile.map((b) => [b.kind, b.comes])).toEqual([['hino', false]]) })
   })
   scenario('新送來的疊在後面，超過三袋的收進櫃子', ({ given, then }) => {
     given('四袋', () => { begin(['hino', 'hino', 'koshi', 'koshi'], 10) })
