@@ -206,7 +206,7 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
   const atWater = s.phase === 'wcIn' && s.wc?.who === 'water'
   const waterHeld = atWater || (s.phase === 'wcBack' && keepCup) || (sat && water && !s.drink)
   const inHand = waterHeld ? (
-    <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(s.id).size)}><group position-y={-0.022}>{atWater ? <PulledCup turn={() => cupTurnOf(s)} full={() => cupFullOf(s, -1)} /> : <HeldCup full={() => cupFullOf(s, sipK())} />}</group></group>
+    <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(s.id).size)}><group position-y={-0.022}>{atWater ? <PulledCup id={s.id} level={() => (beat === 'pour' || beat === 'dry' ? s.cupK ?? 0 : 0)} turn={() => cupTurnOf(s)} full={() => cupFullOf(s, -1)} /> : <HeldCup full={() => cupFullOf(s, sipK())} />}</group></group>
   ) : s.wc && s.wc.who !== 'drink' && !sat ? undefined : fetched || (s.drink && (s.phase === 'wcBack' || sat || refill)) ? (
     <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(s.id).size)}>
       <group position-y={cup && sat ? (s.drink === 'beer' ? -0.04 : -0.012) : -0.07}>{cup && sat ? <DrinkCup id={s.drink!} level={0.8} /> : <DrinkBottle id={fetched ?? (s.drink as DrinkId)} wet level={fetched ? 1 : 1 - (s.drunk ?? 0)}

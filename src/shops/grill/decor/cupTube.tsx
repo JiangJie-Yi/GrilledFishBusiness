@@ -16,7 +16,7 @@ import { stackDrop } from '@/game/guests/waterErrand'
 import { binBagSound, cupTossSound, sleeveFeedSound, stackDropSound } from '@/shops/grill/sounds/paperCupSound'
 import { LOOSE } from './looseCupState'
 import { useModel } from './meters'
-import { PAPER_CUPS, setPaperCups } from './paperCupState'
+import { HELD_CUP, PAPER_CUPS, setPaperCups } from './paperCupState'
 import { JUG_BACK, JUG_FRONT, JUG_INK } from './waterJugLook'
 import { WATER_PIC_MAT } from './waterPic'
 import { CUP_SCALE, useJugShapes } from './waterDispenser'
@@ -448,7 +448,10 @@ export const HeldCup = memo(function HeldCup({ full }: { full: () => number }) {
 })
 /** the cup just pulled out of the tube, in the hand: turned over from mouth down (as it came out) to mouth up, about its middle, as `turn`
  * says (0 down .. 1 up); then as much water in it as `full` says */
-export const PulledCup = memo(function PulledCup({ turn, full }: { turn: () => number; full: () => number }) {
+const CUP_UP = new THREE.Vector3(0, 1, 0), CUP_TO = new THREE.Vector3(), CUP_Q = new THREE.Quaternion(), CUP_ON = new THREE.Quaternion()
+export const PulledCup = memo(function PulledCup({ id, turn, full, level }: { id?: number; turn: () => number; full: () => number
+  /** (item 2045) stood straight up in the hand, however the hand's turned (0 .. 1): held under a tap */
+  level?: () => number }) {
   const looks = useCupLooks()
   const o = useRef<THREE.Group>(null)
   useFrame(() => {
@@ -456,10 +459,15 @@ export const PulledCup = memo(function PulledCup({ turn, full }: { turn: () => n
     if (!g) return
     const a = Math.PI * (1 - Math.min(1, Math.max(0, turn())))
     if (g.rotation.x !== a) g.rotation.x = a
+    const all = id === undefined ? undefined : HELD_CUP.get(id), k = all?.parent ? level?.() ?? 0 : 0
+    if (all && (k > 0 || all.quaternion.w !== 1)) {
+      if (k > 0) all.quaternion.identity().slerp(CUP_ON.setFromUnitVectors(CUP_UP, CUP_TO.copy(CUP_UP).applyQuaternion(all.parent!.getWorldQuaternion(CUP_Q).invert())), k)
+      else all.quaternion.identity()
+    }
   })
   if (!looks) return null
   return (
-    <group scale={CUP_SCALE}>
+    <group scale={CUP_SCALE} ref={(g) => { if (!g || id === undefined) return; HELD_CUP.set(id, g); return () => { if (HELD_CUP.get(id) === g) HELD_CUP.delete(id) } }}>
       <group position-y={CUP_H / 2}><group ref={o}><group position-y={-CUP_H / 2}><mesh ref={inkCup} geometry={looks.cup} material={PAPER_MAT} raycast={noHit} /><CupWater full={full} /></group></group></group>
     </group>
   )

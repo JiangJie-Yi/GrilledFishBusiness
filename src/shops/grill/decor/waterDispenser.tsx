@@ -528,6 +528,8 @@ export function WaterDispenser() {
       <group name="water-front" position={[DISP_STAND_X, 0, FRONT + DISP_STAND]} userData={{ marker: true }} />
       <group name="water-from" position={[DISP_STAND_X, 0, FRONT + DISP_FROM]} userData={{ marker: true }} />
       <group name="water-face" position={[TAP_X / 2, 0, FRONT]} userData={{ marker: true }} />
+      {/* (item 2045: where a customer's cup's held under each, its foot on the tray) */}
+      {SERVE_TAPS.map((t) => <group key={t} name={`water-tap-${t}`} position={[TAPS[t], TRAY_Y + 0.002, NOZZLE_Z]} userData={{ marker: true }} />)}
     </group>
   )
 }

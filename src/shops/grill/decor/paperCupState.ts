@@ -48,3 +48,6 @@ export const onPaperCups = (f: () => void) => { cupSubs.add(f); return () => { c
 /** how many are in the tube and the bin now: a cup pulled or dropped in, a sleeve fed, the bin emptied */
 export function setPaperCups(c: PaperCups) { PAPER_CUPS.cups = c; cupSubs.forEach((f) => f()) }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __cups: PAPER_CUPS })
+
+/** (item 2045) the cups customers have in their hands at the dispenser, by who: where each is as it's drawn (its foot) */
+export const HELD_CUP = new Map<number, THREE.Object3D>()
