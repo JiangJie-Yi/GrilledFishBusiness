@@ -236,7 +236,7 @@ import { RICE_GO_AFTER_MS, SCOOP_S, SHAPE_EACH, WASH_S, emptyKama, kamaTick, ric
 import { businessDay, dryAhead, weatherOf } from '@/game/world/weather'
 import { MAKE_S, SOUP_BOWLS, potTick, setSoup, soupGoes, soupReady, takeBowl, topUpGoes } from '@/game/kitchen/soup'
 import { SoupHand, type SoupFor, type SoupHandProps } from './guestbar/soupHand'
-import { LADLE_CUP, SeatBowls, fillRice, fillSoup, ladleRest, leftOf, riceFillPose, soupFillPose, useSideProps, type FillAt, type FillPose, type WareAt } from '@/shops/grill/kitchen/SideBowls'
+import { LADLE_CUP, STIR_SIDE, SeatBowls, fillRice, fillSoup, ladleRest, leftOf, riceFillPose, soupFillPose, useSideProps, type FillAt, type FillPose, type WareAt } from '@/shops/grill/kitchen/SideBowls'
 import { addWares, bowlCount, canFill, layPlace, leftAdded, noWares, takeForFill, wareCount, wareIntoWasher, wareOut, wareTrip, wareUrgent, wareWashNow, type Wares } from '@/game/service/ware'
 import { canTip, coatSound, umbrellaSound } from '@/shops/grill/sounds/restroomSound'
 import { bottleClink, lightSwitchSound, plateClink, plateDownSound, scrubSound, landSound, stoolSound, washSplash } from '@/shops/grill/sounds/restroomSound'
@@ -3386,7 +3386,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const sz = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3())
       r = Math.min(sz.x, sz.z) / 2 / f.getWorldScale(new THREE.Vector3()).x
     }
-    return { top, face, right: new THREE.Vector3(-face.z, 0, face.x), r, low: foot.y, stand }
+    return { top, face, right: new THREE.Vector3(-face.z, 0, face.x), r, low: foot.y, stand, ground: inBar('cooker-front', new THREE.Vector3()).y }
   }
   /** the soup pot: its rim's middle, how wide it is inside, its floor, its soup's face; how wide it is over all (its lid too) (the pot's own
    * model: the steam over it isn't the pot (its box with the steam had the rim up in the air, and the ladle there)) */
@@ -3498,9 +3498,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // place is from the cooker, it stood in the counter: the pot's further in))
     const stand = frontOf(p.top, c.stand, c.top)
     // (the counter's top the one it stands in: the cooker's (one counter, the two joined))
-    return { top: p.top, face: c.face, right: c.right, r: p.r, surface: p.surface, floor: p.floor, rimR: p.rimR, rimTop: p.rimTop, stand, low: c.low, open: p.open,
+    return { top: p.top, face: c.face, right: c.right, r: p.r, surface: p.surface, floor: p.floor, rimR: p.rimR, rimTop: p.rimTop, stand, low: c.low, ground: c.ground, open: p.open,
       put: besideOf(p.top, p.outer, c.right, c.face, c.low, c.top, c.r) }
   }
+  // (in development, `__fillAt(rice)`: where a bowl of rice, or of soup, is filled, in the bar's frame (item 2044))
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __fillAt: (rice: boolean) => (rice ? riceFillAt() : soupFillAt()) })
   /** (item 1882) what the player's own bowl of soup asks of the bar (guestbar/soupHand), made once, read as it is when it's asked: the pot; whether one of the staff's
    * at it; whose place a bowl's held by and whether they've asked for the soup and nobody's begun theirs (the staff's own list: BOWLS.want); it set before them
    * as a server sets one, their asking done with; the pot run low said, as the third cook would */
@@ -10934,13 +10936,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const W = (pl.stirAt ??= soupFillAt()), fr = frame.current
             // (item 2012: his hand no further in than its near rim, the dipper's handle on over it: out over the pot, his head came after it)
             const nearR = W.rimR ? W.rimR(W.face.clone().negate()) : W.r
-            const over = W.top.clone().addScaledVector(W.face, -nearR).setY((W.rimTop ?? W.top.y) + 0.06)
+            // (item 2044: before his right shoulder, over the half the lid's off, and the other on the rim to the left of it: it was to the right, his arms crossed)
+            const over = W.top.clone().addScaledVector(W.face, -nearR).addScaledVector(W.right, STIR_SIDE).setY((W.rimTop ?? W.top.y) + 0.045)
             const turn = new THREE.Vector3(Math.sin(pl.t * 5) * 0.04, 0, Math.cos(pl.t * 5) * 0.04)
             at = over.clone().addScaledVector(W.face, 0.06).add(turn).add(new THREE.Vector3(0, -0.04, 0))
             tip = 0.6
             if (fr) {
               fr.localToWorld(STIR_HANDS.right.copy(over).add(turn))
-              fr.localToWorld(STIR_HANDS.left.copy(W.top).addScaledVector(W.face, -(nearR + 0.05)).addScaledVector(W.right, 0.12).setY((W.rimTop ?? W.top.y) + 0.01))
+              fr.localToWorld(STIR_HANDS.left.copy(W.top).addScaledVector(W.face, -(nearR + 0.05)).addScaledVector(W.right, -STIR_SIDE).setY((W.rimTop ?? W.top.y) + 0.01))
               STIR_HANDS_ON.v = true
             }
           }

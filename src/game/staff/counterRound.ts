@@ -45,7 +45,7 @@ const fry = (t: number, x: number, y: number, z: number, rx = 0): Row => at(t, F
 export const POT = { x: -2.2467, y: 1.41, z: 0.02, lid: 1.494, slid: 0.1764 } as const
 /** the ladle in the pot by day, its handle out over the rim toward whoever fills a bowl (kitchen/SideBowls' ladleRest, measured in the room); laid along the counter's front edge while the pot's
  * lid is seen to */
-const LADLE_IN = [-1.825, 1.7387, 0.2615, 0, -0.52, 0.6203] as const, LAID_BY = [-1.349, 1.0065, 0.43, 0, 0, -0.531] as const
+const LADLE_IN = [-1.9505, 1.579, 0.3414, 0, -1.234, 0.2203] as const, LAID_BY = [-1.349, 1.0065, 0.43, 0, 0, -0.531] as const
 
 /** (item 2003, the owner's 「瓦斯開關要牽線移到櫃子下面，且能手動開關。」) the left door of the soup's cupboard, hung on its left; and the gas cock in it (blender/soupburner.py's TapLever: its spindle), its handle
  * down along the pipe, open, or a quarter turn round to his right, shut */
