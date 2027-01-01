@@ -100,3 +100,17 @@ export function stackDrop(s: number): number {
   if (s >= 0.4) return 0
   return Math.exp(-s / 0.035) * Math.cos((2 * Math.PI * s) / 0.1)
 }
+
+/** (item 2045) their cup held under a tap: with their arms as short as they are (item 2040) it was at their side, and the water ran past it into the tray. How far from where they stand
+ * the cup in their hand is (to their right, and before them: a grown-up's, the bar's frame; out far enough that their face and hat keep clear of the taps' hood); how long the hand's on its way in under the tap, and out again (s) */
+export const CUP_HAND = { side: 0.145, out: 0.32 } as const, UNDER_S = 0.35
+type Flat = { x: number; z: number }
+/** where one `size` of a grown-up stands for that (`at`), and what they face there (`face`), for a tap at `tap`, out from the dispenser along `out` (its length 1): straight before it, turned to
+ * their left by as much as their hand's out to their right */
+export function tapStand(tap: Flat, out: Flat, size: number, at: Flat, face: Flat) {
+  const far = Math.hypot(CUP_HAND.side, CUP_HAND.out) * size, yaw = Math.atan2(-out.x, -out.z) + Math.atan2(CUP_HAND.side, CUP_HAND.out)
+  at.x = tap.x + out.x * far; at.z = tap.z + out.z * far
+  face.x = at.x + Math.sin(yaw); face.z = at.z + Math.cos(yaw)
+}
+/** how far on its way under the tap the hand is, `t` into `len` of it (0 .. 1) */
+export const underTap = (t: number, len: number) => smooth(Math.min(t, len - t) / UNDER_S)

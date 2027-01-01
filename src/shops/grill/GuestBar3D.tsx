@@ -28,10 +28,10 @@ import { strayHomeOf, strayMutters, strayPair, strayReady } from '@/game/service
 import { drinkWhere, sipWater, tapFor } from '@/game/service/waterCups'
 import { drawCup } from '@/game/service/waterJug'
 import { binRoom, pullCup, tossCup } from '@/game/service/paperCups'
-import { GROPE_DOWN, GROPE_LOOK, GROPE_SAY, PULL_REACH, PULL_TUG, TOSS_LET, TOSS_S as CUP_TOSS_S, beatStart, errandLength, gapHand, gapInto, pullSlide, waterBeat } from '@/game/guests/waterErrand'
+import { GROPE_DOWN, GROPE_LOOK, GROPE_SAY, PULL_REACH, PULL_TUG, TOSS_LET, TOSS_S as CUP_TOSS_S, beatStart, errandLength, gapHand, gapInto, pullSlide, tapStand, underTap, waterBeat } from '@/game/guests/waterErrand'
 import { NO_CUPS, WATER_DRY } from '@/data/waterLines'
 import { WATER_JUG, setJug } from './decor/waterJugState'
-import { PAPER_CUPS, setPaperCups } from './decor/paperCupState'
+import { HELD_CUP, PAPER_CUPS, setPaperCups } from './decor/paperCupState'
 import { tapDrySound, tapPourSound } from './sounds/waterJugSound'
 import { HELD_CUP_R, HeldCup } from './decor/cupTube'
 import { WATER_SERVE, useServed } from './decor/waterServeState'
@@ -8474,7 +8474,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (where they stand to the tube, the taps and the bin, and what they face at each, worked out as they come to it: the bar's frame)
           if (!w.spots || was <= 0) {
             const tube = w.path[w.path.length - 1].clone()
-            w.spots = { tube, taps: inBar('water-front', tube).setY(tube.y), bin: inBar('bin-front', tube).setY(tube.y),
+            w.spots = { tube, taps: inBar('water-front', tube).setY(tube.y), tapTurn: inBar('water-face', tube), bin: inBar('bin-front', tube).setY(tube.y),
               face: inBar('water-face', tube), tubeTurn: inBar('cup-turn', tube), binTurn: inBar('bin-turn', tube) }
             // (item 1808: turned half aside to it, the right hand in to the tube: their head turned to it (FolkFigure's GAZE, in the page's time))
             const lipAt = markOf('cup-lip')
@@ -8485,6 +8485,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             run.cup = PAPER_CUPS.cups.tube > 0
             // (item 1877: a cup of the player's standing under the tap they're after: another)
             w.tap = tapFree(w.tap ?? 'cold', tapsTaken())
+            // (item 2045: before that one, turned so that the cup in their hand comes right under it)
+            const under = markOf(`water-tap-${w.tap}`) && inBar(`water-tap-${w.tap}`, tube), out = inBar('water-from', tube).sub(w.spots.taps).setY(0)
+            if (under && out.lengthSq() > 1e-6) tapStand(under, out.normalize(), folkSpec(s.id).size, w.spots.taps, w.spots.tapTurn)
             // (found empty: not tried again till a sleeve's been fed in after this (one fed while they feel for a cup counts))
             if (!run.cup) s.noCupAt = PAPER_CUPS.feeds
             w.beat = undefined
@@ -8511,7 +8514,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
           g.position.copy(P)
           const f = b.beat === 'pull' || b.beat === 'grope' ? sp.tubeTurn : b.beat === 'toBin' || b.beat === 'toss' ? sp.binTurn
-            : b.beat === 'turn' ? w.path[w.path.length - 2] : sp.face
+            : b.beat === 'turn' ? w.path[w.path.length - 2] : b.beat === 'toTaps' || b.beat === 'pour' || b.beat === 'dry' ? sp.tapTurn : sp.face
           g.rotation.y = turnToward(g.rotation.y, Math.atan2(f.x - P.x, f.z - P.z), dt * (b.beat === 'toTaps' || b.beat === 'toBin' ? 3 : 4))
           s.still = b.beat !== 'toTaps' && b.beat !== 'toBin' && !(b.beat === 'drink' && s.t - b.at < SIP_BACK_S)
           s.cupK = 0
@@ -8572,6 +8575,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               setPaperCups(tossCup(PAPER_CUPS.cups))
               if (!run.dry) WATER_DISP.drunk++
               redraw()
+            }
+          } else if (b.beat === 'pour' || b.beat === 'dry') {
+            // (item 2045: the cup under the tap's water, its foot on the tray: the hand out to there, and on by as much as the cup in it, as it's drawn, is off it)
+            const under = markOf(`water-tap-${w.tap ?? 'cold'}`), cup = HELD_CUP.get(s.id), off = (s.cupOff ??= new THREE.Vector3())
+            if (was < b.at) off.set(0, 0, 0)
+            s.cupK = under ? underTap(s.t - b.at, b.beat === 'dry' ? WATER_DRY_PUT : b.len) : 0
+            if (under) {
+              under.getWorldPosition(cupAt)
+              // (their eyes on the water going in, not down on the cup's foot: a hat's brim went into the hood)
+              if (was < b.at) GAZE.set(s.id, { x: cupAt.x, y: cupAt.y + 0.2, z: cupAt.z, until: performance.now() + (b.len * 1000) / Math.max(0.25, GAME_SPEED.value) })
+              if (cup && s.cupK > 0.6) off.addScaledVector(WATER_Q.copy(cupAt).sub(cup.getWorldPosition(DRY_AT)), Math.min(1, dt * 14)).clampLength(0, 0.4)
+              cupAt.add(off)
             }
           }
           // (at the taps: the cup's water out of the tank under them, the tank filled again at once from the bottle on top (its glug, item
@@ -9387,7 +9402,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1495: nor one held at the step in their shoes waiting for the till (STEP_WAIT): stepping aside they went against the shoe cupboard, hands in it)
         // (item 1931: nor one before a drinks fridge, its door in their hand: stepping aside for one going by behind them they went a head's half into it)
         // (item 1951: nor one over by the wall on their phone, out of the way there)
-        addFolk(c, x.id, g.position.x, g.position.z, x.phase !== 'sit' && paying?.s.id !== x.id && !STEP_WAIT.has(x.id) && !(AT_FRIDGE.on && AT_FRIDGE.key === x.id) && !(x.phase === 'wcIn' && x.wc?.who === 'call'), step, wayOf(g)).busy = !!x.shoeKeep
+        // (item 2045: nor one at the water dispenser: stepping aside for one going by, their cup went in through its back, 0.15 off the tap; drinking it, off there, they do)
+        addFolk(c, x.id, g.position.x, g.position.z, x.phase !== 'sit' && paying?.s.id !== x.id && !STEP_WAIT.has(x.id) && !(AT_FRIDGE.on && AT_FRIDGE.key === x.id) && !(x.phase === 'wcIn' && (x.wc?.who === 'call' || (x.wc?.who === 'water' && !!x.wc.beat && x.wc.beat !== 'drink'))), step, wayOf(g)).busy = !!x.shoeKeep
         x.shoeKeep = false
       }
       // (item 1931: a leaf of a drinks fridge stood open in someone's hand: gone round as they are)

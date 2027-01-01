@@ -104,7 +104,7 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   noCupAt?: number
   /** (item 1792) at the dispenser, the hand that takes the cup (their right) put out to the tube's foot, the taps or the bin's mouth: how far
    * (0..1) and where to (the world's) */
-  cupK?: number; cupAt?: THREE.Vector3
+  cupK?: number; cupAt?: THREE.Vector3; cupOff?: THREE.Vector3
   /** their drink, sipped now and then as they sit (the bar's clock): when this sip began (none under way: undefined), when the next is
    * due; how much of it's gone (0 to 1) */
   sipAt?: number; sipNext?: number; drunk?: number
@@ -253,7 +253,7 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   fan?: GuestFanRun }
 /** (item 1792) where a customer up for water stands to the paper cups' tube, the dispenser's taps and the cups' bin, and what they face: the
  * tube's foot (`lip`), the taps (`face`), the bin's mouth (the bar's frame) */
-export type WaterSpots = { tube: THREE.Vector3; taps: THREE.Vector3; bin: THREE.Vector3; face: THREE.Vector3; tubeTurn: THREE.Vector3; binTurn: THREE.Vector3 }
+export type WaterSpots = { tube: THREE.Vector3; taps: THREE.Vector3; tapTurn: THREE.Vector3; bin: THREE.Vector3; face: THREE.Vector3; tubeTurn: THREE.Vector3; binTurn: THREE.Vector3 }
 /** how long they stand at the genkan's step changing their shoes */
 // (item 1106: 1.2 while they stood at the step and the door swung open by itself; now they go to it, open it, shut it and come back)
 export const SHOES_S = 2.6
