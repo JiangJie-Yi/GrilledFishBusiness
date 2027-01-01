@@ -61,8 +61,8 @@ const ENTRIES: Entry[] = [
   { key: 'manager-m', zh: '掌櫃（男）', ja: '番頭（男）', en: 'Manager (m)', group: 'staff', role: 'manager', female: false },
   { key: 'manager-f', zh: '掌櫃（女）', ja: '番頭（女）', en: 'Manager (f)', group: 'staff', role: 'manager', female: true },
   // (item 2029: and the part-timers)
-  { key: 'part-m', zh: '工讀生（男）', ja: 'アルバイト（男）', en: 'Part-Timer (m)', group: 'staff', role: 'part', female: false },
-  { key: 'part-f', zh: '工讀生（女）', ja: 'アルバイト（女）', en: 'Part-Timer (f)', group: 'staff', role: 'part', female: true },
+  { key: 'part-m', zh: '工讀生（男）', ja: 'バイト（男）', en: 'Part-Timer (m)', group: 'staff', role: 'part', female: false },
+  { key: 'part-f', zh: '工讀生（女）', ja: 'バイト（女）', en: 'Part-Timer (f)', group: 'staff', role: 'part', female: true },
   ...KINDS.map((k) => ({ key: `guest-${k.kind}`, zh: k.zh, ja: k.ja, en: k.en, group: 'guest' as const, kind: k.kind })),
   // (item 1865: the shop's animals: the street's cats, one of each coat, and the pests)
   { key: 'cat-chatora', zh: '茶虎貓', ja: '茶トラ', en: 'Ginger Cat', group: 'cat', beast: { cat: 'chatora' } },

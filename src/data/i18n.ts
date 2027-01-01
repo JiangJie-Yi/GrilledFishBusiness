@@ -286,7 +286,7 @@ export const UI = {
     heatWords: ['Off', 'Low', 'Medium', 'High'],
     fire: 'Fire',
     fireWords: ['Dying', 'Low', 'Medium', 'Roaring', 'Out'],
-    tapCoals: 'Tap the coals to add charcoal', addCharcoal: 'Add charcoal',
+    tapCoals: 'Tap coals to refuel', addCharcoal: 'Add charcoal',
     fullness: 'Full',
     notCooked: 'Not cooked yet, give it a moment',
     offTable: "The plate isn't on the counter: food can't go in it",
