@@ -52,3 +52,38 @@
   7%, 82% { opacity: 1; }
   100% { opacity: 0; }
 }
+
+/* ---- (item 2045, ui/hud/TabNotice) the same shop open in another tab too, which has the save: in the same smoked glass, at the top's middle, clear of the money's chips, under
+   the editor's own pause tag, till the save's taken back here ---- */
+.tab-notice {
+  position: fixed;
+  z-index: 12;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  padding: 0 6px 0 16px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgb(46 38 30 / 0.78), rgb(22 18 14 / 0.7));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 6px 18px -8px rgb(0 0 0 / 0.5);
+  color: #f6ecda;
+  font: 700 14px/1 var(--brush);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.tab-notice button {
+  height: 26px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 13px;
+  background: #ffd36a;
+  color: #3a2512;
+  font: inherit;
+  letter-spacing: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tab-notice button:hover { background: #ffdf8f; }
