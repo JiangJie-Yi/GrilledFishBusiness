@@ -282,7 +282,7 @@ export function portStep(T: PortTrip, o: THREE.Object3D, dt: number, now: number
     case 'walk': {
       const q = T.walk!, l = T.load
       aisleTurn(q, T.id, sc.frame, dt)
-      DOOR_HOW.hands = l?.up ? 'full' : 'free'
+      DOOR_HOW.hands = l?.up ? 'full' : 'free'; DOOR_HOW.broad = T.who === 'owner'
       DOOR_HOW.load = l?.up ? (ARM[T.who].out + BOX[l.kinds[0]].d / 2) / SHOP_ME : undefined
       // (out for one, or in with one and another left out there for him: he's back through it soon)
       DOOR_HOW.back = T.aim === 'stack' || T.aim === 'meet' || (T.aim === 'store' && leftOut() > 0 && carriers().includes(T.who))

@@ -138,7 +138,7 @@ const ROUND = keep(import.meta.hot, 'lanternRound', { current: null as Round | n
 const TURN_CROSS: Crossing = { gate: -1, to: 0, side: 0 }, TURN_WS = new THREE.Vector3()
 
 /** (item 2026) the front door on his way: how he comes to it, what holds his hand on it */
-const FRONT = ['front'] as const, DOOR_HOW: How = { hands: 'free' }, DOOR_PIN = newPin()
+const FRONT = ['front'] as const, DOOR_HOW: How = { hands: 'free', broad: true }, DOOR_PIN = newPin()
 type Round = {
   /** (item 2026) how far off his way he's stood at the second gate, drawing it open */
   off?: OffWay

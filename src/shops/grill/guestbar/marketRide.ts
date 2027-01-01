@@ -78,7 +78,7 @@ const HEARD_OFF = 2.8, OFF_FAST = 2.6
 type Walk = { pts: THREE.Vector3[]; cum: number[]; d: number; key: number; /** how he's going by those about out there (game/staff/passBy; the world's) */ pass: Passing
   /** (item 2026) him at the front door, opening it and shutting it after him; how far off his way he's stood by the bar's gate, drawing it open */ front?: DoorWalk | null; off?: OffWay }
 /** (item 2026) the front door by his own hand, there and back; the box of fish against it, his arms round that: how deep it is from its middle (the world's) */
-const FRONT_DOOR = ['front'] as const, DOOR_HOW: How = { hands: 'free' }, DOOR_PIN = newPin(), BOX_DEEP = 0.09
+const FRONT_DOOR = ['front'] as const, DOOR_HOW: How = { hands: 'free', broad: true }, DOOR_PIN = newPin(), BOX_DEEP = 0.09
 type Ride = {
   step: RideStep; t: number; yaw: number; m: Moves; env: RideEnv; own: ScooterOwn; way: Walk | null
   /** which way he faces at his fire; how long he's been turning back to it; where his box is put down (the way in's frame), which way he's turned to it, and to the ice; where he's stood to put it

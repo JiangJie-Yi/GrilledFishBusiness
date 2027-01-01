@@ -1004,7 +1004,7 @@ const DAB_REACH = 0.95, DAB_OVER = { pinch: 0.14, brush: -0.16, spoon: 0.1 } as 
 const FEEDS: Said = { id: 'feed', t: NaN, amp: 0.6, free: 0 }, CALLS: Said = { id: 'call', t: NaN, free: 0 }, SWIPES: Said = { id: 'swipe', t: NaN, free: 0 }, HIS_TREADS = newStairActs()
 const DAB_V = new THREE.Vector3(), HEAD_SUM = restPose(), ACTS_NOW: FireNow = { him: null!, duty: false, tongs: false, feels: false, fanning: false, clock: 0 }
 /** (item 2026) how he comes to the stair's door this frame, and his hand on it; and scratch */
-const DOOR_HOW: How = { hands: 'free' }, DOOR_PIN: Pin = { side: 1, at: new THREE.Vector3(), k: 0, palm: null, arm: true }
+const DOOR_HOW: How = { hands: 'free', broad: true }, DOOR_PIN: Pin = { side: 1, at: new THREE.Vector3(), k: 0, palm: null, arm: true }
 const DOOR_ON = new THREE.Vector3(), DOOR_AT = new THREE.Vector3()
 /** scratch for carrying him (item 635): the pointer on the screen, its ray, the floor's plane, where it meets */
 const RAY_NDC = new THREE.Vector2(), CARRY_RAY = new THREE.Raycaster(), CARRY_PLANE = new THREE.Plane(), CARRY_AT = new THREE.Vector3(), CARRY_OVER = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)

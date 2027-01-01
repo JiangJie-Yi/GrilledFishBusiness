@@ -155,7 +155,9 @@ export function useDoorRun(id: DoorId, root: RefObject<THREE.Object3D | null>, d
  * own way of it (data/motions; none: the staff's); `size`: how much of a grown-up they are (a child) */
 export type How = { hands: Hands; load?: number; on?: THREE.Vector3 | null; left?: number; open?: Motion; shut?: Motion; size?: number
   /** something in the one hand: the other (1: their right) does it, whichever side it's on; and they're coming back through it soon, and leave it open for that */
-  free?: 1 | -1; back?: boolean }
+  free?: 1 | -1; back?: boolean
+  /** (item 2045) a broader head than theirs (the owner's): gone through with the leaf right open, as with one's arms full; his brow was in the end of it as it ran past him */
+  broad?: boolean }
 const PLAIN: How = { hands: 'free' }
 export type DoorWalk = AtDoor & {
   door: DoorId
@@ -262,7 +264,7 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
   const s = w.sees, leaf = l.leaf
   handOn(d, !inward, leaf.k, HAND)
   s.toSide = w.there && p.step === 'wait' ? Math.abs((load ? 0 : standFor(d, !inward, 'open', HAND.along, full ? undefined : how.free)) - w.slide) : 0
-  s.toStop = w.toStop; s.toPast = w.toPast; s.open = leaf.k; s.shutting = leaf.to === 0; s.kept = stays(l); s.wide = load > 0
+  s.toStop = w.toStop; s.toPast = w.toPast; s.open = leaf.k; s.shutting = leaf.to === 0; s.kept = stays(l); s.wide = load > 0 || !!how.broad
   const had = p.has, working = p.step === 'open' || p.step === 'shut'
   const r = passStep(p, s, open, shut, working ? dt / d.weight : dt, w.does)
   if (r.at !== null) {
@@ -391,7 +393,7 @@ export function doorOnWay(was: DoorWalk | null | undefined, doors: readonly Door
     if (!meets(l, path, par, d - DOOR_FROM / per)) continue
     const to = (MET.at - d) * per + ahead
     if (Math.abs(to) > DOOR_FROM) continue
-    ON_HOW.hands = how.hands; ON_HOW.load = how.load; ON_HOW.left = how.left; ON_HOW.open = how.open; ON_HOW.shut = how.shut; ON_HOW.free = how.free; ON_HOW.back = how.back; ON_HOW.size = how.size
+    ON_HOW.hands = how.hands; ON_HOW.load = how.load; ON_HOW.left = how.left; ON_HOW.open = how.open; ON_HOW.shut = how.shut; ON_HOW.free = how.free; ON_HOW.back = how.back; ON_HOW.size = how.size; ON_HOW.broad = how.broad
     ON_HOW.on = how.on ?? WAY_ON
     const w = goThrough(was, id, MET.inward, who, to, dt, ON_HOW)
     w.per = per
@@ -459,9 +461,11 @@ export function doorHands(o: THREE.Object3D, w: DoorWalk | null | undefined, pin
 }
 /** both of them done with their hands on something: a pin of one's own */
 export const newPin = (): Pin => ({ side: 1, at: new THREE.Vector3(), k: 0, palm: null, arm: true })
-/** what the owner does at a door (`id`), its numbers changed in place: never bent to it. His head's bigger than theirs: his brow was in the leaf as he had hold of its pull */
+/** what the owner does at a door (`id`), its numbers changed in place: never bent to it. His head's bigger than theirs: his brow was in the leaf as he had hold of its pull; (item 2045) upright it still was,
+ * a little: where the others bow to it he leans back from it as far, his chin up (`BACK`: so much of their bow; no further than `UP`) */
 export function unbent(id: CrewMotionId | undefined, a: Acting): Acting {
-  if (id === 'slideOpen' || id === 'slideShut') { a.nod = Math.min(0, a.nod); a.hn = Math.min(0, a.hn) }
+  if (id === 'slideOpen' || id === 'slideShut') { if (a.nod > 0) a.nod *= -BACK.nod; if (a.hn > 0) a.hn = -Math.min(UP, a.hn * BACK.hn) }
   return a
 }
+const BACK = { nod: 1.3, hn: 2.2 } as const, UP = 0.14
 export type DoorMotion = Extract<CrewMotionId, 'slideOpen' | 'slideShut' | 'shoveDoor'>
