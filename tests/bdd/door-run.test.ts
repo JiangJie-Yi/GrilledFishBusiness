@@ -4,7 +4,7 @@ import { feature, scenario } from './bdd'
 import { DOORS, SHOP_ME, type DoorId } from '@/game/world/doorHands'
 import { MOTIONS } from '@/data/motions'
 import { addMotion, clearMix, newMix } from '@/game/guests/motion'
-import { actAt, type Acting } from '@/game/staff/acting'
+import { actAt, stillActing, type Acting } from '@/game/staff/acting'
 import { backSoon, enterHome, newDay, newHome, setAct, stepHome, type Home, type HomeCtx } from '@/game/staff/dormHome'
 import { DOORWAY, STAIR_TOP, WASH_ALL } from '@/game/staff/dormPlaces'
 import { washDay } from '@/game/staff/dormWash'
@@ -176,10 +176,15 @@ feature('店裡的門真的照手走', () => {
     then('以他自己的身材來說，手臂跟大人一樣短，頭也在門板外面', () => { for (const { name, w } of all) { expect(w.short, name).toBeLessThan(PALM); expect(w.tall, name).toBeLessThan(TALLER + 1e-6); expect(w.head, name).toBeGreaterThan(0.286); expect(w.head, name).toBeLessThan(0.6) } })
     and('手一直在門板上，門是他開的、也是他關的，過得去', () => { for (const { name, w, m, rows } of all) { expect(w.off, name).toBeLessThan(0.02); expect(w.startGrip, name).toBeGreaterThan(0.99); expect(w.squeezed, name).toBe(0); expect(rows, name).toEqual(['open in hand', 'open let go', 'shut in hand', 'shut let go']); expect(m.d, name).toBe(m.len) } })
   })
-  scenario('老闆的頭比大家大一點：在門前不低頭、不彎向門板，額頭不碰到，手還是搆得到門把', ({ given, then, and }) => {
-    const all: { name: string; w: World }[] = []
-    given('老闆會過的每一扇，進去、出來各一次', () => { for (const id of IDS) if (DOORS[id].by.includes('owner')) for (const inward of [true, false]) { const w = world(id); comes(w, inward).him = true; run(w, 14); all.push({ name: `${DOORS[id].zh} ${inward ? '進' : '出'}`, w }) } })
-    then('頭心離門板比大家（0.286）再遠一點', () => { for (const { name, w } of all) expect(w.head, name).toBeGreaterThan(0.302) })
+  scenario('老闆的頭比大家大一點：在門前微微抬頭、往後站直，額頭不碰到，手還是搆得到門把', ({ given, then, and }) => {
+    const all: { name: string; w: World; at: number }[] = []
+    given('老闆會過的每一扇，進去、出來各一次', () => { for (const id of IDS) if (DOORS[id].by.includes('owner')) for (const inward of [true, false]) { const w = world(id), m = comes(w, inward, 0, { hands: 'free', broad: true }); m.him = true
+      let at = -1
+      for (let k = 0; k < 14 * 60; k++) { run(w, 1 / 60); if (at < 0 && m.w?.pass.step === 'through') at = LIVE[id].leaf.k }
+      all.push({ name: `${DOORS[id].zh} ${inward ? '進' : '出'}`, w, at }) } })
+    then('頭心離門板比大家（0.286）再遠一點', () => { for (const { name, w } of all) expect(w.head, name).toBeGreaterThan(0.311) })
+    and('別人低頭看門把的時候，他抬著頭、不往門板彎，抬得不誇張', () => { for (const id of ['slideOpen', 'slideShut'] as const) for (let t = 0; t <= 1.5; t += 0.05) { const a = actAt(motionOf(id), t, stillActing()), low = a.hn, him = unbent(id, { ...a }); expect(him.nod).toBeLessThanOrEqual(0); expect(him.hn).toBeLessThanOrEqual(0); expect(him.hn).toBeGreaterThan(-0.15); if (low > 0.03) expect(him.hn).toBeLessThan(-0.06) } })
+    and('門全開了才往前走，頭不會擦過還在滑的門板', () => { for (const { name, at } of all) expect(at, name).toBeGreaterThan(0.97) })
     and('手臂還是短短的，手在門把上', () => { for (const { name, w } of all) { expect(w.short, name).toBeLessThan(PALM); expect(w.tall, name).toBeLessThan(TALLER + 1e-6); expect(w.off, name).toBeLessThan(0.02) } })
   })
   scenario('兩三個人一起到門口：一個一個過，站開的不會疊在一起，最後一個人關', ({ given, when, then, and }) => {
