@@ -42,14 +42,17 @@ export const storeFree = (now: number) => (now - STORE_PASS.at > 400 || STORE_PA
 const TRY_MS = 500, LONGEST = 200, NO_MORE = 130, HOME_TURN = 1.2, BIN_WAIT = 14, BEFORE_OPEN = 25
 /** one taken up, and one laid (s): when in it the sack leaves the floor and is in his arms; when he draws back with it, lets it go, and it lies there */
 const TAKE_S = 1.3, UP = [0.3, 0.84] as const, LAY_S = 1.35, LAY = { back: 0.24, go: 0.39, there: 0.68 } as const
-/** where it stood on the stock room's floor before him, how far off (his own units); how high it's tossed onto the pile (the bar's: over the bin's rim and the heads of those that stand open before it); how wide his hands are off its cloth, how high on it and how near him */
-const FLOOR_OUT = 0.5, TOSS = 0.5, PALM = 0.012, HOLD = { up: -0.02, near: 0.075 } as const
+/** where it stood on the stock room's floor before him, how far off (his own units); how high it's tossed onto the pile (the bar's: over the bin's rim and the heads of those that stand open before it), and when in that it's off over there, and over it; how wide his hands are off its cloth, how high on it and how near him */
+const FLOOR_OUT = 0.5, TOSS = 0.5, OFF = [0.12, 0.86] as const, PALM = 0.012, HOLD = { up: -0.02, near: 0.075 } as const
 /** down to the floor with it, and bent to the pile (ownerWalker's StoopShape) */
 const TO_FLOOR = { bend: 0.5, squat: 0.5, back: 0.14, nod: 0.16 }, TO_PILE = { bend: 0.34, squat: 0.16, back: 0.06, nod: 0.14 }
 
-/** which way he's turned with it in the corner, it clear of the bin, and to the pile as it's tossed (degrees, as RICE_SPOTS.crew's): stood in between the bin and the barrel; or, with one open right
- * before him there, from a step short of that */
-const LAYS = { in: { held: 36, tossed: 50 }, short: { held: 46, tossed: 46 } } as const
+/** his way into the corner with it (from the bin's middle, as RICE_SPOTS.crew's), which way he's turned at the end of that, it clear of the bin, and to the pile as it's tossed (degrees): stood in
+ * between the bin and the barrel; or, with one open right before him there, out on the floor, over its head (come to it turned to the pile already: turned there, he'd have had it in the barrel) */
+const IN = RICE_SPOTS.crew, LAYS = {
+  in: { by: [IN.withIt[1], IN.withIt[0], IN.at.by], held: 36, tossed: 50 },
+  out: { by: [[-0.27, 0.91], [-0.14, 0.755]], held: 50, tossed: 50 },
+} as const
 
 const OF_HIM = 1 / STAFF_SCALE, D = Math.PI / 180, C0 = GRILL_COUNTERS[0]
 type Trip = {
@@ -85,9 +88,9 @@ const legOf = (pts: THREE.Vector3[], yaw: number): Leg => ({ pts, cum: runOf(pts
 function corner(par: THREE.Object3D): { atW: THREE.Vector3; on: THREE.Vector3[]; held: number; tossed: number } | null {
   const bar = DOOR.scene?.frame.parent, place = bar ? binPlace(bar) : null
   if (!bar || !place) return null
-  const c = RICE_SPOTS.crew, off = ([along, lay]: readonly [number, number]) => par.worldToLocal(bar.localToWorld(place.bin.clone().addScaledVector(C0.along, along).addScaledVector(C0.lay, lay)))
-  const short = RICE_BIN.front.some((b) => b.place === 0), lay = short ? LAYS.short : LAYS.in, turn = alongYaw(C0) + turnOf(par, bar)
-  return { atW: bar.localToWorld(place.at.clone()), on: [off(c.withIt[1]), off(c.withIt[0]), ...(short ? [] : [off(c.at.by)])], held: turn + lay.held * D, tossed: turn + lay.tossed * D }
+  const off = ([along, lay]: readonly [number, number]) => par.worldToLocal(bar.localToWorld(place.bin.clone().addScaledVector(C0.along, along).addScaledVector(C0.lay, lay)))
+  const lay = RICE_BIN.front.some((b) => b.place === 0) ? LAYS.out : LAYS.in, turn = alongYaw(C0) + turnOf(par, bar)
+  return { atW: bar.localToWorld(place.at.clone()), on: lay.by.map(off), held: turn + lay.held * D, tossed: turn + lay.tossed * D }
 }
 const mineOf = (par: THREE.Object3D, fr: THREE.Object3D) => (p: THREE.Vector3) => par.worldToLocal(fr.localToWorld(p.clone()))
 /** where along `way` he leaves it for the corner, or comes onto it from there: its nearest to `p`. (Not its end, where anyone at the bin stands: turned to the bin there, he'd have had the sack in it) */
@@ -261,7 +264,7 @@ export function sackRound(o: THREE.Object3D, par: THREE.Object3D, dt: number, no
     if (!r.put && (!all || !sackWaits())) { laysSack(false); r.put = true; clear(o) }
     if (!r.put && all && r.bag) {
       if (go <= 0) { inArms(r, o, 1, ease(k / LAY.back)); r.from.copy(all.position); r.fromTurn.copy(all.quaternion) } else {
-        const z = sackSize(r.bag.kind), n = RICE_BIN.pile.length, e = go * go * (3 - 2 * go)
+        const z = sackSize(r.bag.kind), n = RICE_BIN.pile.length, e = ease((go - OFF[0]) / (OFF[1] - OFF[0]))
         liesAt(C0, n, [...RICE_BIN.pile.map((b) => sackSize(b.kind)), z], AT, TURN)
         // (up first, over there and turned over in the air, down onto the others at the last)
         all.position.lerpVectors(r.from, AT, e).y = r.from.y + (AT.y - r.from.y) * go + 4 * TOSS * go * (1 - go)
