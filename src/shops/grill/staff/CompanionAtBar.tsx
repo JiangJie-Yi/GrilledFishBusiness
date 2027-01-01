@@ -23,6 +23,7 @@ import { CANDIDATES } from '@/game/staff/hiring'
 import { alongPath, BOSS_BED, FIGURES, pathLength, SEAT_PULL, STOOL_REST, STOOL_TUCK, UP_WITH, type Seat } from '@/shops/grill/bar'
 import { HourOnBar, HourWarm } from './hourTogether'
 import { SEAT_MARKS, STOOL_OUT, STOOL_STAND, backOf } from '@/shops/grill/guestbar/seats'
+import { SIT_Y } from '@/shops/grill/guestbar/barSeat'
 import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 import { SPEED } from '@/shops/grill/guestbar/walking'
 import type { CrewFace } from '@/scene/people/faceSheet'
@@ -31,9 +32,9 @@ import type { CrewFace } from '@/scene/people/faceSheet'
 const DOWN_FROM = 11 * 60 + 5, UP_AT = 16 * 60 + 20
 /** (item 1117) on the day's shift, gone up this long (the game's minutes) before her time to come in to its getting ready (PREP_CREW) */
 const UP_EARLY = 10
-/** her stool's seat (the bar's frame: the stool's top, its cushion on it), and her hands' height over it in her own frame: round a cup on the
- * low bar */
-const SIT_Y = 0.41, HANDS = 0.09
+/** her hands' height over her stool's seat in her own frame: round a cup on the low bar (the seat's barSeat's SIT_Y, as all the rest's there; item 2044: her own was left where it
+ * was as the stools were lowered (item 1085), and she sat in the air over hers) */
+const HANDS = 0.09
 /** pulling the stool out, stepping up onto it, sliding in with it (s); and going, the same the other way */
 const PULL_S = 0.25, STEP_S = 0.35, SLIDE_S = 0.4
 /** her pace across the room (a little slower than a customer's: no hurry) */

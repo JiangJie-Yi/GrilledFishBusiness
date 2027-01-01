@@ -11,11 +11,12 @@ import { SIGN_FONT } from '@/scene/props/signFont'
 import { CASE_SIZE } from '@/game/stock/drinkStock'
 import { CARTON_CASES, cartonStack } from '@/game/stock/cartonStack'
 import { cartonMaterials } from '@/shops/grill/stock/drinkCartons'
-import { askPantry, SUPPLIES, DRINK_BACK, DRINKS, FRIDGE_UNITS, handOver, setDrinkPanel } from '@/shops/grill/bar'
+import { askPantry, SUPPLIES, DRINK_BACK, FRIDGE_UNITS, handOver, setDrinkPanel } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
 import { drawGlyph } from '@/ui/art/glyphs'
 import { canvasTex } from './base'
+import { drinkName } from './drinkKinds'
 
 /**
  * The milk crates of cold drinks (item 437, the owner's, 2026-11-21: 「新整另一種籃子風格，裡面也是用來裝冷飲類」, after a pink milk crate):
@@ -122,8 +123,6 @@ function CrateModel() {
  * The bottle crates (P箱) by the fridges, the brewer's red plastic, two stacked (blender/bottlecrate.py: ribbed sides, a hand-hold cut
  * through each, a grid of cells inside), its brown beer bottles standing in the cells, their necks and caps up out of it
  */
-/** the drinks' names, for the back stock's tag */
-export const drinkLabel = (id: string) => DRINKS.find((d) => d.id === id)?.zh ?? id
 /** the drinks that live in the fridges, the lowest in the back first */
 export const lowestBack = () => [...new Set(FRIDGE_UNITS.flatMap((u) => u.shelves.flatMap((sh) => sh.ids)))]
   .sort((a, b) => (DRINK_BACK.back[a] ?? 0) / (CASE_SIZE[a] ?? 24) - (DRINK_BACK.back[b] ?? 0) / (CASE_SIZE[b] ?? 24))
@@ -236,7 +235,7 @@ const SAKE_HIT: [number, number, number] = [0.93, 0.99, 0.8]
  * the pointer on the shop's side: StoreRoom's sheets.) Unseen itself, not drawn.
  */
 export function StockHit({ goods }: { goods: () => THREE.Object3D | null }) {
-  const hint = () => `後場最少：${lowestBack().slice(0, 3).map((id) => `${drinkLabel(id)} ${DRINK_BACK.back[id] ?? 0}`).join('、')}｜點一下打開飲料庫存`
+  const hint = () => `後場最少：${lowestBack().slice(0, 3).map((id) => `${drinkName(id)} ${DRINK_BACK.back[id] ?? 0}`).join('、')}｜點一下打開飲料庫存`
   const raycast = useMemo(() => {
     const found: THREE.Intersection[] = []
     return function (this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
