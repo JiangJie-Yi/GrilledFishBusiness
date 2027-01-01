@@ -114,10 +114,10 @@ export function onMat(was: number, before: number, sacks: number, bare: boolean,
 }
 /** (item 2021) one carried over and laid on those there */
 export const onMore = (was: number, sacks: number, most = SACKS_MOST) => Math.min(sacks, most, was + 1)
-/** (item 2021) how long the bin may be wanting a sack with none by it and nobody bringing one (s of the game) till they're there after all: not at all with the shop open; a little as the evening's
+/** (item 2021) how long the bin may be wanting a sack with none by it and nobody bringing one (s of the game) till they're there after all: not at all with the shop open (till the stock keeper (`keeper`: there tonight) has had time to come with one); a little as the evening's
  * got ready; else there's most of the day for it */
-export const bareFor = (open: boolean, minute: number) => (open ? 0 : minute >= BARE.ready && minute < BARE.opens ? BARE.short : BARE.long)
-const BARE = { ready: 15.5 * 60, opens: 16.5 * 60, short: 10, long: 120 } as const
+export const bareFor = (open: boolean, minute: number, keeper = false) => (open ? (keeper ? BARE.keeper : 0) : minute >= BARE.ready && minute < BARE.opens ? BARE.short : BARE.long)
+const BARE = { ready: 15.5 * 60, opens: 16.5 * 60, short: 10, long: 120, keeper: 45 } as const
 
 /** what's in the bin (portions); with the next sack being poured in, `ran` of it (0..1) so far, `n` portions of it in all */
 export const inBin = (h: RiceHeld, out: number) => inBinPouring(h, out, 0, 0)
