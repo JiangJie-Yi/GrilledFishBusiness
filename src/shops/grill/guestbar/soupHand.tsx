@@ -8,7 +8,7 @@
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
-import { bowlHeat, bowlState, dipLadle, freshBowl, giveTo, pourBack, pourInto, ranLow, takesMore, type SelfBowl } from '@/game/kitchen/soupSelf'
+import { bowlHeat, bowlState, dipLadle, freshBowl, giveTo, lidBetween, lidCrest, overLid, pourBack, pourInto, ranLow, takesMore, type LidAt, type SelfBowl } from '@/game/kitchen/soupSelf'
 import { addWares, noWares } from '@/game/service/ware'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
@@ -62,7 +62,7 @@ export const SoupHand = memo(function SoupHand({ fillAt, staffAt, near, give, lo
   const carry = useRef<Carry | null>(null)
   const off = useRef<(() => void) | null>(null)
   const places = useRef<{ at: number; W: FillAt | null; bowl: THREE.Vector3; stack: THREE.Vector3; rest: ReturnType<typeof ladleRest> | null }>({ at: -1e9, W: null, bowl: new THREE.Vector3(), stack: new THREE.Vector3(), rest: null })
-  const S = useMemo(() => ({ plane: new THREE.Plane(), ray: new THREE.Ray(), m: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Vector3(), w: new THREE.Vector3(), lip: new THREE.Vector3(), into: new THREE.Vector3() }), [])
+  const S = useMemo(() => ({ plane: new THREE.Plane(), ray: new THREE.Ray(), m: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Vector3(), w: new THREE.Vector3(), into: new THREE.Vector3() }), [])
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __soupPlaces: places })
   const over = useRef<'ladle' | 'bowl' | 'stack' | null>(null)
   const cleared = useRef(SOUP_HAND.clear)
@@ -93,6 +93,15 @@ export const SoupHand = memo(function SoupHand({ fillAt, staffAt, near, give, lo
     return S.ray.copy(raycaster.ray).applyMatrix4(S.m.copy(g.matrixWorld).invert())
   }
   /** where that ray meets the level `h` */
+  /** (item 2045) the pot's lid as it leans between the pot and the bowl, in the bar's frame; null while it isn't off */
+  const leant = useRef<LidAt>({ x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, r: 0 })
+  const lidOff = () => {
+    const o = SOUP_LID.obj, g = root.current, l = leant.current
+    if (!o || !g || !SOUP_LID.open) return null
+    const e = S.m.copy(g.matrixWorld).invert().multiply(o.matrixWorld).elements, tall = Math.hypot(e[4], e[5], e[6])
+    l.x = e[12]; l.y = e[13]; l.z = e[14]; l.nx = e[4] / tall; l.ny = e[5] / tall; l.nz = e[6] / tall; l.r = (SOUP_LID.r ?? 0) * Math.hypot(e[0], e[1], e[2])
+    return Math.hypot(l.nx, l.nz) > 0.05 ? l : null
+  }
   const onLevel = (x: number, y: number, h: number, out: THREE.Vector3) => { rayAt(x, y); return S.ray.intersectPlane(S.plane.set(UP, -h), S.q) ? out.copy(S.q) : null }
   const world = (p: THREE.Vector3) => root.current!.localToWorld(S.w.copy(p))
   const listen = (move: (x: number, y: number) => void, up: (x: number, y: number) => void) => {
@@ -272,13 +281,13 @@ export const SoupHand = memo(function SoupHand({ fillAt, staffAt, near, give, lo
       const wants = !!B && !B.gone && takesMore(B.b, now), can = wants && B.hop >= 1
       // (by itself: down into the soup, over to the bowl, till it's full)
       if (L.auto) { L.on = L.load > 0 && B ? 'bowl' : 'pot'; L.want.copy(L.on === 'bowl' ? B!.pos : dip.above); if (!L.load && !L.pour && (!wants || SOUP.pot.state !== 'hot')) { L.auto = false; L.up = true } }
-      const inPot = L.on === 'pot', byBowl = L.on === 'bowl' && !!B
+      const inPot = L.on === 'pot', byBowl = L.on === 'bowl' && !!B, inside = r(L.cup.x, L.cup.z) < W.r * 1.05
       const to = S.p
       let tip = 0
       if (L.home > 0 || (L.up && L.pour <= 0 && !(byBowl && can && L.load > 0))) {
         // (let go of: what's in it back in the pot, over the mouth of it and down to where it lies)
         L.home += dt
-        if (L.home < 0.32 && L.cup.distanceTo(dip.above) > 0.03 && L.home + dt < 1.2) { to.copy(dip.above) } else {
+        if (L.home < (inside ? 0.32 : 1.6) && L.cup.distanceTo(dip.above) > 0.03) { to.copy(dip.above) } else {
           if (L.load > 0) { const p = pourBack({ pot: SOUP.pot, left: SOUP.left }, L.load); SOUP.pot = p.pot; SOUP.left = p.left; L.load = 0 }
           to.copy(P.rest.cup)
         }
@@ -289,7 +298,7 @@ export const SoupHand = memo(function SoupHand({ fillAt, staffAt, near, give, lo
           if (L.pour === 0) { L.from = L.load; tapPourSound(world(L.cup).clone(), 'hot', POUR_S * 0.7) }
           const was = L.pour
           L.pour += dt / POUR_S
-          tip = 1.75 * ease(L.pour / 0.35) * (1 - ease((L.pour - 0.75) / 0.25))
+          tip = 2.05 * ease(L.pour / 0.35) * (1 - ease((L.pour - 0.75) / 0.25))
           const run = (k: number) => ease((k - 0.18) / 0.55), gone = (run(L.pour) - run(was)) * L.from
           if (gone > 0 && B) { const p = pourInto(B.b, Math.min(gone, L.load), now); L.load = Math.max(0, L.load - Math.min(gone, L.load) + p.over); B.b = p.bowl }
           if (L.pour >= 1) {
@@ -319,18 +328,21 @@ export const SoupHand = memo(function SoupHand({ fillAt, staffAt, near, give, lo
         } else to.y = rim
       } else { to.copy(L.want).setY(rim); L.dip = 0 }
       // (up out of the pot before it's off across the counter, and across before it's down in it: never through its wall)
-      const inside = r(L.cup.x, L.cup.z) < W.r * 1.05, far = Math.hypot(to.x - L.cup.x, to.z - L.cup.z) > 0.03
+      const far = Math.hypot(to.x - L.cup.x, to.z - L.cup.z) > 0.03
       const leaving = inside && r(to.x, to.z) > W.r * 0.98 && L.cup.y < rim - 0.02, coming = !inside && r(to.x, to.z) < W.r * 1.05 && far
       const k = 1 - Math.exp(-dt * (L.home > 0 ? 9 : 15))
-      if (!leaving) { L.cup.x += (to.x - L.cup.x) * k; L.cup.z += (to.z - L.cup.z) * k }
-      L.cup.y += ((leaving || (coming && to.y < rim) ? rim : to.y) - L.cup.y) * k
-      const rest = L.home > 0 ? ease(1 - (L.cup.y - P.rest.cup.y) / Math.max(0.05, rim - P.rest.cup.y)) : 0
-      const pose = heldLadle(W, L.cup, -tip, rest)
+      // (and up over the lid where it leans, its handle with it: item 2045, straight across it went through it)
+      const lid = lidOff(), nx = L.cup.x + (to.x - L.cup.x) * k, nz = L.cup.z + (to.z - L.cup.z) * k, fx = -W.face.x, fz = -W.face.z
+      const need = lid ? Math.max(overLid(lid, nx, nz, fx, fz), overLid(lid, L.cup.x, L.cup.z, fx, fz), lidBetween(lid, L.cup.x, L.cup.z, to.x, to.z) ? lidCrest(lid) : -Infinity) : -Infinity
+      if (!leaving && !(lid && overLid(lid, nx, nz, fx, fz) > L.cup.y + 0.015)) { L.cup.x = nx; L.cup.z = nz }
+      L.cup.y += (Math.max(leaving || (coming && to.y < rim) ? rim : to.y, need) - L.cup.y) * k
+      const rest = L.home > 0 && inside ? ease(1 - (L.cup.y - P.rest.cup.y) / Math.max(0.05, rim - P.rest.cup.y)) : 0
+      const beside = B && !B.gone ? 1 - ease((Math.hypot(L.cup.x - B.pos.x, L.cup.z - B.pos.z) - 0.03) / 0.12) : 0
+      const pose = heldLadle(W, L.cup, -tip, rest, beside)
       // (the soup running out of its lip into the bowl)
       let stream: [THREE.Vector3, THREE.Vector3] | null = null
       if (L.pour > 0.2 && L.pour < 0.75 && B) {
-        S.lip.copy(L.cup).addScaledVector(W.right, -0.022)
-        stream = [S.lip, S.into.copy(B.pos).setY(B.pos.y + 0.014 + 0.032 * B.b.fill)]
+        stream = [pose.lip, S.into.copy(pose.lip).setY(B.pos.y + 0.014 + 0.032 * B.b.fill)]
       }
       SOUP_HAND.ladle = { grip: pose.grip, q: pose.q, load: Math.min(1, L.load / 0.5), stream }
       if (L.home > 0 && L.cup.distanceTo(P.rest.cup) < 0.006) { ladle.current = null; SOUP_HAND.ladle = null; SOUP_HAND.busy = false }

@@ -3,7 +3,7 @@
 // Decor's MisoPot draws the pot; the ladle's the one GuestBar3D draws, where SOUP_HAND has it.
 import * as THREE from 'three'
 import { careSoupLeft, careThing, POT, restOf } from '@/game/staff/counterRound'
-import { PREP_TRAY, SOUP_HAND } from '@/shops/grill/bar'
+import { PREP_TRAY, SOUP_HAND, SOUP_LID } from '@/shops/grill/bar'
 import { endNow, newEnd, potIsShut } from './counterStore'
 
 /** what the pot, and its ladle, say while somebody's at it */
@@ -20,6 +20,9 @@ export function potEnd(root: THREE.Object3D, lid: THREE.Object3D | null, scale: 
   // (that group in the counter's frame: a quarter turn round, its ears fore and aft)
   const inC = new THREE.Matrix4().makeRotationY(Math.PI / 2).scale(new THREE.Vector3(scale, scale, scale)).setPosition(POT.x, POT.y - ears * scale, POT.z), back = inC.clone().invert()
   const home = new THREE.Matrix4().makeTranslation(-POT.x, -POT.y, -POT.z).multiply(inC), laid = { grip: new THREE.Vector3(), q: new THREE.Quaternion() }
+  const disc = (lid && ((lid as THREE.Mesh).geometry ? lid : lid.children.find((c) => (c as THREE.Mesh).geometry))) as THREE.Mesh | null | undefined
+  if (disc && !disc.geometry.boundingBox) disc.geometry.computeBoundingBox()
+  const wide = disc?.geometry.boundingBox?.max.x ?? 0
   const it = {
     /** as by day (0), shut for the night (1), somebody at it (between) */
     how: 0 as 0 | 0.5 | 1,
@@ -35,6 +38,7 @@ export function potEnd(root: THREE.Object3D, lid: THREE.Object3D | null, scale: 
     },
     /** all of it where it is this frame: in the pot's own turn, and as whoever's at it has been put where they are (counterWork: CARE.poses), so that what's in their hands is in them */
     pose() {
+      SOUP_LID.obj = lid; SOUP_LID.r = wide
       it.how = endNow(end, 'pot', potIsShut())
       const p = it.how === 0.5 ? end.plan : null, night = it.how === 1
       it.shut = night ? 1 : 0; it.tips = 0; it.left = 1
@@ -52,7 +56,7 @@ export function potEnd(root: THREE.Object3D, lid: THREE.Object3D | null, scale: 
       SOUP_HAND.laid = laid
       if (!SOUP_HAND.ladle) { o.position.copy(laid.grip); o.quaternion.copy(laid.q); o.updateWorldMatrix(true, false) }
     },
-    letGo() { SOUP_HAND.laid = null },
+    letGo() { SOUP_HAND.laid = null; SOUP_LID.obj = null },
   }
   return it
 }

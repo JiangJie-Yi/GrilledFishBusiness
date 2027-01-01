@@ -2287,7 +2287,7 @@ export const SOUP: { pot: SoupPot; left: number; served: number; heat: Heat; bat
 export const SOUP_SEATS = keep(import.meta.hot, 'SOUP_SEATS', new Set<number>())
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __soup: SOUP })
 /** (item 1882) its lid off (Decor's MisoPot draws it): a click on the pot, or the player's hand on the ladle */
-export const SOUP_LID = keep(import.meta.hot, 'SOUP_LID', { open: false })
+export const SOUP_LID: { open: boolean; /** the lid as it's drawn, and how wide from its middle in its own units (kitchen/potEnd) */ obj?: THREE.Object3D | null; r?: number } = keep(import.meta.hot, 'SOUP_LID', { open: false })
 /**
  * (item 1882) the ladle in the player's hand (guestbar/soupHand): where it is and how it's turned (the bar's frame), what's in it, the soup running out of it;
  * null, it lies in the pot or one of the staff has it (GuestBar3D draws it by this). `busy`: the player has it, so none of the staff fills a bowl from it just
