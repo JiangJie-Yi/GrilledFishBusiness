@@ -33,6 +33,8 @@ const ID = OWNER_AT_HOME
 const HEAD_TOP = 1.09
 /** the longest he's waited for to put by what he has (s); how quick his steps are, how far they lift him and rock him */
 const PUT_BY_S = 11, STEPS_S = 0.8 / 0.28, BOB = 0.035, ROCK = 0.09
+/** how far he leans into his walk (radians) */
+const WALK_LEAN = 0.09
 const UNDO = new THREE.Matrix4(), P = new THREE.Vector3(), P2 = new THREE.Vector3(), HANG = new THREE.Vector3()
 const STEP: Pt & { yaw: number } = { x: 0, z: 0, yaw: 0 }
 /** (item 2015) called for downstairs with the washing not all in yet: so many times everybody's pace at the rest of it */
@@ -62,7 +64,7 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
   /** (item 2026) the balcony's glass door, slid open and shut by his own hand as it is by theirs: him at it, what his body does with it, and after his hand */
   const glass = useMemo(() => newAtBalcony(), []), slides = useRef<Acting | null>(null), hands = useMemo(() => newOwnerHands(), [])
   const acting = useMemo(() => () => (glass.w?.act ? (slides.current = bathActing(glass.w, slides.current)) : job.home?.a ?? null), [job, glass]), faceOf = useMemo(() => () => job.face as CrewFace | undefined, [job])
-  const st = useRef({ mode: 'gone' as 'gone' | 'climb' | 'home' | 'down', t: 0, clock: 0, wait: 0, ph: 0, yaw: 0, way: [] as Pt[], len: 0, most: Infinity, stance: 'stand' as HomePerson['stance'], low: 0,
+  const st = useRef({ mode: 'gone' as 'gone' | 'climb' | 'home' | 'down', t: 0, clock: 0, wait: 0, ph: 0, lean: 0, yaw: 0, way: [] as Pt[], len: 0, most: Infinity, stance: 'stand' as HomePerson['stance'], low: 0,
     hands: null as { r?: THREE.Object3D; l?: THREE.Object3D } | null, mark: null as Emote | null, short: null as FigureReach | null })
   useEffect(() => {
     AT_HOME.jobs.set(ID, job)
@@ -148,7 +150,11 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
     // (his figure put back as it stands and what he's at laid on it, its own frame just before this: his step over that, then his hands)
     s.ph = moving ? s.ph + dt * STEPS_S * (person?.pace ?? 1) : 0
     const step = Math.sin(s.ph * Math.PI)
-    if (moving) { m.position.y += Math.abs(step) * BOB; m.rotation.x += 0.09; m.rotation.z += step * ROCK }
+    // (leant into his walk; upright by the time he's at the balcony's door, and for his first step from it: his brow was in the glass)
+    const atGlass = !!glass.w && (glass.w.hold / glass.w.per < 0.35 || (glass.w.pin?.k ?? 0) > 0)
+    s.lean += ((moving && !atGlass ? WALK_LEAN : 0) - s.lean) * Math.min(1, dt * 7)
+    m.rotation.x += s.lean
+    if (moving) { m.position.y += Math.abs(step) * BOB; m.rotation.z += step * ROCK }
     const hs = s.hands ??= { r: m.getObjectByName('BossHandR'), l: m.getObjectByName('BossHandL') }, pose = job.home
     if (moving) { hs.r?.position.set(0, 0, step * 0.03); hs.l?.position.set(0, 0, -step * 0.03) }
     m.updateMatrix()
