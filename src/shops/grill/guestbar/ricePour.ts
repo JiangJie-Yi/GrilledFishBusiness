@@ -25,7 +25,7 @@ const OF_THEM = 1 / STAFF_SCALE, D = Math.PI / 180
 /** whoever's at the bin stands so far from its middle, on the side its lid's stood (the bar's units) */
 export const BIN_STAND = 0.57
 /** the sack stood up in his arms (his own units): how far off the floor its foot is, how far out before his middle its near side; beside the bin, how far to his left its neck comes there */
-const HUG = { off: 0.1, out: 0.284, left: 0.084 } as const
+export const HUG = { off: 0.1, out: 0.284, left: 0.084 } as const
 /** over the bin's rim (the bar's units): its turned-down neck let down on that, so far over it (more, with its mouth down in the bin), its mouth so far in past there; the rim's near edge from the bin's middle, the sack stood up
  * beside it and tipped over it, and from what tip on; no nearer his face than this (his own) */
 const RIM = { over: 0.012, more: 0.024, in: 0.06, stood: -0.262, tipped: -0.213, by: 52 * D, face: 0.32 } as const
@@ -195,7 +195,7 @@ const AT_HIP = new THREE.Quaternion().setFromAxisAngle(Y, -HIP.round).multiply(n
 const set = (v: THREE.Vector3, p: readonly number[]) => v.set(p[0], p[1], p[2])
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
 /** a thing drawn under `part`'s parent put where it is in his frame (`at`, `turn`) */
-function placed(part: THREE.Object3D, o: THREE.Object3D, at: THREE.Vector3, turn: THREE.Quaternion) {
+export function placed(part: THREE.Object3D, o: THREE.Object3D, at: THREE.Vector3, turn: THREE.Quaternion) {
   const p = part.parent
   if (!p) return
   p.updateWorldMatrix(true, false)

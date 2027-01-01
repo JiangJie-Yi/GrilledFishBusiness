@@ -106,12 +106,18 @@ export const nextOpen = (h: RiceHeld) => (openIn(h).length ? Math.min(h.chosen ?
 /** (item 2021) the player's word: this one next */
 export const asNext = (h: RiceHeld, i: number): RiceHeld => heldOf(h.stock, sewnIn(h), openIn(h), h.mix, i)
 
-/** how many of the `sacks` stand on the mat by the bin, `was` of the `before` till now (`was` less than 0: not known). One's brought out of the cupboard as more come, with the shop shut
- * (`quiet`), or with none left there to pour: none stood there all at once where he's just taken one from, his back to it */
-export function onMat(was: number, before: number, sacks: number, quiet: boolean, most = SACKS_MOST): number {
-  const left = was < 0 || quiet || sacks > before ? most : was - Math.max(0, before - sacks)
-  return Math.min(sacks, left > 0 ? left : most)
+/** how many of the `sacks` lie on the mat by the bin, `was` of the `before` till now (`was` less than 0: not known). (Item 2021) Those that come in are in the stock room till somebody's carried them
+ * over (`onMore`; guestbar/sackRound): they'd dropped onto it out of the air. None left there to pour, and nobody to bring any (`bare`, by `bareFor`): there they are after all */
+export function onMat(was: number, before: number, sacks: number, bare: boolean, most = SACKS_MOST): number {
+  const left = was < 0 ? most : Math.max(0, was - Math.max(0, before - sacks))
+  return Math.min(sacks, left === 0 && bare ? most : left)
 }
+/** (item 2021) one carried over and laid on those there */
+export const onMore = (was: number, sacks: number, most = SACKS_MOST) => Math.min(sacks, most, was + 1)
+/** (item 2021) how long the bin may be wanting a sack with none by it and nobody bringing one (s of the game) till they're there after all: not at all with the shop open; a little as the evening's
+ * got ready; else there's most of the day for it */
+export const bareFor = (open: boolean, minute: number) => (open ? 0 : minute >= BARE.ready && minute < BARE.opens ? BARE.short : BARE.long)
+const BARE = { ready: 15.5 * 60, opens: 16.5 * 60, short: 10, long: 120 } as const
 
 /** what's in the bin (portions); with the next sack being poured in, `ran` of it (0..1) so far, `n` portions of it in all */
 export const inBin = (h: RiceHeld, out: number) => inBinPouring(h, out, 0, 0)
