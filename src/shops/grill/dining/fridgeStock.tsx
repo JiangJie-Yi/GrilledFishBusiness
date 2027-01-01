@@ -25,6 +25,9 @@ function drawnOf(n: number) {
   FRIDGE_STOCK.out.forEach((o, i) => { if (o.unit === n) s += `${i}:${o.uid ?? ''}:${o.id};` })
   return s
 }
+const FACING = new THREE.Vector3()
+/** (item 2045) whether the pointer comes in by the fridge's front: from behind it (the yard, or up over the wall) its drinks said their names through the wall and its back */
+const byFront = (fridge: THREE.Object3D | null, ray?: THREE.Ray) => !fridge || !ray || FACING.set(0, 0, 1).transformDirection(fridge.matrixWorld).dot(ray.direction) < 0
 /**
  * A fridge's drinks, each in its place on its shelf (FRIDGE_STOCK): one tidy row to a shelf, every label to the door.
  * Customers empty places as they take their drinks, the shop puts one back every so often, and any drink can be dragged,
@@ -274,7 +277,7 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
     // (edit mode is for the scene alone)
     if (getEdit().on) return
     // (a drink in the fridge only with its door open: the glass is in the way otherwise)
-    if (from.kind === 'slot' && !doorOpen()) return
+    if (from.kind === 'slot' && (!doorOpen() || !byFront(root.current, ev.ray))) return
     // (items 1299, 1303: one the floor's staff have gone for to put back is theirs)
     const entry = from.kind === 'out' ? FRIDGE_STOCK.out[from.i] : undefined
     if (from.kind === 'out' && (!entry || entry.by !== undefined)) return
@@ -504,7 +507,7 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
       {FRIDGE_STOCK.units[n].map((row, r) => row.map((id, k) => id && (
         <group key={`${r}-${k}`} ref={reg(`${r}-${k}`)} name={`drink-${n}-${r}-${k}`}
           position={slotAt(r, k).toArray()} onPointerDown={(ev) => begin({ kind: 'slot', r, k }, ev)}
-          onPointerOver={(ev) => { ev.stopPropagation(); if (doorOpen()) { document.body.style.cursor = 'pointer'; setHover(`${r}-${k}`); setRaised(`${r}-${k}`) } aimTip(ev); setTip({ title: drinkName(id), hint: doorOpen() ? '拖出來，放到桌上或客人面前' : '先點櫃門打開' }) }}
+          onPointerOver={(ev) => { if (!byFront(root.current, ev.ray)) return; ev.stopPropagation(); if (doorOpen()) { document.body.style.cursor = 'pointer'; setHover(`${r}-${k}`); setRaised(`${r}-${k}`) } aimTip(ev); setTip({ title: drinkName(id), hint: doorOpen() ? '拖出來，放到桌上或客人面前' : '先點櫃門打開' }) }}
           onPointerOut={() => { document.body.style.cursor = ''; setHover((h) => (h === `${r}-${k}` ? null : h)); setTip(null) }}>
           {/* (what the pointer finds: the bottle's size, unseen) */}
           <mesh position-y={shelfTall(id) / 2} visible={false}><boxGeometry args={[shelfSize(shelves[r].ids[k])[0] + shelfLayout(n, r).gap * 0.9, shelfTall(id) + 0.02, 0.06]} /></mesh>
