@@ -403,6 +403,14 @@ const CUST_HELD = { note: -1, change: -1, noteTray: new THREE.Vector3(), changeT
 const FOLLOW_H = new THREE.Vector3()
 /** (item 1953) from the middle of their hand to their note's, held out before it by its near end: over the tray's middle with their hand short of that (PAY_SHORT) */
 const NOTE_OFF = new THREE.Vector3(PAY_SHORT.note[0], -0.02, PAY_SHORT.note[1])
+/** (item 2044) a note let go of on its way to the tray, `k` of it gone (`at`: in their hand, and where it is then): up over the edge of the wood the tray's on first, then slid
+ * over to it, low over the tray's rim and in. Their arms are short of the tray by a hand, a child's by two: lifted across, it flew over there by itself */
+const SLID = { up: 0.4, along: 0.2, in: 0.86, over: 0.012 } as const
+function slideNote(at: THREE.Vector3, tray: THREE.Vector3, k: number) {
+  const y = at.y
+  at.lerp(tray, smooth(SLID.along, 1, k))
+  at.y = THREE.MathUtils.lerp(y, tray.y + SLID.over, smooth(0, SLID.up, k)) - SLID.over * smooth(SLID.in, 1, k)
+}
 function followHand(hand: THREE.Vector3) {
   const h = CUST_HELD
   if (!h.root || (h.note < 0 && h.change < 0 && h.slip < 0 && !h.thing)) return
@@ -410,8 +418,7 @@ function followHand(hand: THREE.Vector3) {
   if (h.thing) h.thing.position.copy(FOLLOW_H).add(h.thingOff)
   if (h.slip >= 0 && h.ig) slipUp(h.ig, FOLLOW_H)
   if (h.note >= 0 && h.tg) {
-    h.tg.position.copy(FOLLOW_H).add(NOTE_OFF).lerp(h.noteTray, h.note)
-    h.tg.position.y += Math.sin(Math.PI * h.note) * 0.03
+    slideNote(h.tg.position.copy(FOLLOW_H).add(NOTE_OFF), h.noteTray, h.note)
   }
   if (h.change >= 0 && h.cg) {
     h.cg.position.copy(h.changeTray).lerp(FOLLOW_H, h.change)
@@ -1086,8 +1093,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         tg.quaternion.copy(MONEY_Q)
         if (k < 0.46) {
           const drop = smooth(0.4, 0.46, k)
-          tg.position.copy(PAY_H).add(NOTE_OFF).lerp(TV_S, drop)
-          tg.position.y += Math.sin(Math.PI * drop) * 0.03
+          slideNote(tg.position.copy(PAY_H).add(NOTE_OFF), TV_S, drop)
           if (theirs) { CUST_HELD.note = drop; CUST_HELD.noteTray.copy(TV_S) }
         } else if (held === 'note') {
           tg.position.copy(CASH_A).setY(CASH_A.y - PREP_UNDER - tenderH)
