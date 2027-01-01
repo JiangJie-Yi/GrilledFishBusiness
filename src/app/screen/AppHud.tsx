@@ -15,6 +15,7 @@ import { DayGoal } from '@/ui/hud/DayGoal'
 import { CrowdChip } from '@/ui/hud/CrowdChip'
 import { HearthNow } from './HearthNow'
 import { AutoSaveTag } from '@/ui/hud/AutoSaveTag'
+import { TabNotice } from '@/ui/hud/TabNotice'
 import { foodWait } from '@/shops/grill/stock/onOrder'
 import { marketSays } from '@/data/marketText'
 import { atMarket, callBack } from '@/shops/grill/stock/marketNow'
@@ -159,6 +160,8 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
       {/* (item 1671, the owner's 「左上角LOGO下方會轉圈提示，icon+自動存儲中..」: the save point's tag under the sign as a day's end is saved,
           up a moment (ui/kit/saveStore shows it; it reads its own store, nothing here drawn again for it)) */}
       <AutoSaveTag lang={lang} />
+      {/* (item 2045: open in two tabs, one of them has the save; the editor's own page isn't one of them) */}
+      {!TOOL_PAGE && <TabNotice lang={lang} />}
       <button type="button" className={`speed-toggle${speed > 1 ? ' is-on' : ''}`} onClick={() => setSpeed((v) => (v > 1 ? 1 : 2))}
         aria-pressed={speed > 1} title={tl(lang, '快速 ×2', '早送り ×2', 'Fast ×2')}>
         {/* (item 1610: its ▶▶ there on too, over the ×2, as the shop's lantern over its word) */}

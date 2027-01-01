@@ -8,6 +8,7 @@ import { keep } from '@/game/system/hotKeep'
 import { resumeFrom } from '@/game/system/resume'
 import { commitSave, partOf, partsNow, SAVE_TAG_FADE_MS, SAVE_TAG_MS, type SaveWhy, type Shelf } from '@/game/system/savePoint'
 import { replaces } from '@/scene/kit/hot'
+import { savedElsewhere, saveWritten } from '@/ui/kit/tabStore'
 
 /** the game as it was the moment its 3D view was lost, kept for the page brought back (this tab only, read once) */
 export const RESUME_KEY = 'jgs-resume-1'
@@ -48,7 +49,8 @@ export const SAVE_OFF = keep(import.meta.hot, 'SAVE_OFF', { off: false })
 /** the save point: every part's text now, written together into the browser (all or none: game/system/savePoint's commitSave); a day's end's
  * shows its tag under the sign. Whether it was kept */
 export function saveProgress(why: SaveWhy): boolean {
-  if (SAVE_OFF.off) return false
+  // (item 2045: nor while the same shop's open in another tab, whose save it is)
+  if (SAVE_OFF.off || savedElsewhere()) return false
   const kept = shelf('localStorage')
   if (!kept) return false
   let ok = false
@@ -59,6 +61,7 @@ export function saveProgress(why: SaveWhy): boolean {
   }
   // (kept now: newer than what this tab brought back from a lost 3D view, read by whatever's loaded later)
   TAB_RESUME.parts = null
+  saveWritten()
   if (why === 'close') showTag()
   return true
 }
