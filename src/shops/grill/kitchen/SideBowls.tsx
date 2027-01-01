@@ -35,8 +35,13 @@ const CUP = new THREE.Vector3().copy(LADLE_CUP).multiplyScalar(LADLE_SCALE)
 const HANDLE = ([[0.028, 0.02], [0.06, 0.06], [0.17, 0.11], [0.185, 0.106]] as const).map(([x, y]) => [x * LADLE_SCALE, y * LADLE_SCALE] as const)
 const CUP_R = 0.028 * LADLE_SCALE, CUP_H = 0.022 * LADLE_SCALE, HANDLE_T = 0.003 * LADLE_SCALE
 const HANDLE_LIFT = Math.atan2(0.106, 0.185)
-/** how far round from the pot's open half's middle toward the one filling its handle lies as it rests in the pot (rad: past the lid's edge) */
-const LADLE_TURN = 0.52
+/** (item 2044, what was left of the owner's 「手臂還是會伸長」) how far round from the pot's open half's middle, away from the one filling, the ladle's cup is, dipped and at rest (rad):
+ * against the near side its handle had no way out but up, its grip over their head and before their eyes; from there it runs out low over the near rim, to where a short arm has it */
+const LADLE_FAR = 0.87
+/** how high over the pot's rim the ladle's cup goes in and out */
+const OVER_RIM = 0.016
+/** (item 2044) the soup stirred: how far to either side of the pot's middle the hands are, the right one's on the dipper over its near rim, the left on the rim */
+export const STIR_SIDE = 0.1
 /** the paddle as made (blender/sidebowls.py): grip to its blade's tip, at the size it's drawn */
 const PADDLE_LEN = 0.094 * PADDLE_SCALE
 /** how much of its length it's drawn up along itself to come clear of the cooker's holder (item 618: blender/denkinabe.py's pocket has its
@@ -194,6 +199,8 @@ export type FillAt = { top: THREE.Vector3; face: THREE.Vector3; right: THREE.Vec
   /** the counter's top it stands on, and where the one filling stands: the bowl's set down on the counter in front of it and filled
    * there, steadied by the left hand (the counters come up to the staff's chins: held up over it, it was at their faces) */
   low: number; stand: THREE.Vector3
+  /** (item 2044) how high the floor is there, where the one filling stands */
+  ground?: number
   /** where on the counter the bowl's set down to be filled: beside it, on the side away from its neighbour (the cooker's front is up
    * against the counter's edge: no room there) */
   put: THREE.Vector3
@@ -209,7 +216,18 @@ export type FillAt = { top: THREE.Vector3; face: THREE.Vector3; right: THREE.Vec
    * and how it's turned */
   paddle?: { grip: THREE.Vector3; q: THREE.Quaternion } }
 /** where a bowl's carried in front of one walking (GuestBar3D's: their hands out in front at a tray's height), from where they stand */
-const carryAt = (W: FillAt) => W.stand.clone().addScaledVector(W.face, 0.315).setY(W.stand.y + 0.3)
+// (item 2044: over the floor they stand on, not the room's, a step lower: the hands began and ended down by their knees, and went down on the floor for a bowl)
+const carryAt = (W: FillAt) => W.stand.clone().addScaledVector(W.face, 0.315).setY(W.stand.y + (W.ground ?? 0) + 0.3)
+/** (item 2044) where a bowl's held in the left hand as it's filled, from where they stand (to their left, up off their floor, on toward the counter): up before their chest, clear of the pot and the
+ * cooker. It stood on the counter beside them (`put`) with that hand on it: held down to one side by it, their other never got to the ladle, nor the paddle */
+export const BOWL_HELD = { left: 0.2, up: 0.53, on: 0.27 }
+/** (item 2044) how flat the paddle goes into the rice, its handle back toward them (on for each down: stood up in the cooker, its grip was up at their eyes) */
+const PADDLE_FLAT = 1.4
+const heldAt = (W: FillAt) => W.stand.clone().addScaledVector(W.right, -BOWL_HELD.left).addScaledVector(W.face, BOWL_HELD.on).setY(W.stand.y + (W.ground ?? 0) + BOWL_HELD.up)
+/** and where it is off the hand it's in */
+const offHand = (W: FillAt, hand: THREE.Vector3) => hand.clone().addScaledVector(UP, -0.05).addScaledVector(W.right, 0.05)
+/** how far under the counter's top the shelf is that the bowls are taken up from */
+const SHELF = 0.15
 /** a filling's pose at a moment: where each hand's to be, the bowl (shown or not, and how full), the tool's grip and how it's turned, what's
  * on it, the cooker's lid lifted (rice), the soup's stream (from where, to where) */
 export type FillPose = { beat: string; left: THREE.Vector3; right: THREE.Vector3; bowl: THREE.Vector3 | null; fill: number
@@ -254,8 +272,13 @@ export function paddleRest(W: FillAt) {
 }
 /** which way the ladle's handle runs as it's held (level): back toward the one filling, a little to their right */
 const ladleBack = (W: FillAt) => W.face.clone().negate().addScaledVector(W.right, 0.35).normalize()
-/** where the ladle's cup goes in and out of the pot: in its open half, its cup clear of the wall and past the lid's edge (item 253) */
-const mouthOf = (W: FillAt) => { const d = W.open ?? W.right; return W.top.clone().addScaledVector(d, rimOf(W, d) - CUP_R - 0.012) }
+/** where the ladle's cup goes in and out of the pot: in its open half, across it from the one filling (LADLE_FAR), its cup clear of the wall and past the lid's edge (item 253) */
+function mouthOf(W: FillAt) {
+  const open = W.open ?? W.right, far = new THREE.Vector3(-open.z, 0, open.x)
+  if (far.dot(W.face) < 0) far.negate()
+  const d = open.clone().multiplyScalar(Math.cos(LADLE_FAR)).addScaledVector(far, Math.sin(LADLE_FAR)).normalize()
+  return W.top.clone().addScaledVector(d, rimOf(W, d) - CUP_R - 0.012)
+}
 /** how far the pot's inside wall is from its middle the way `dir` points (its oval's; round, `r`) */
 const rimOf = (W: FillAt, dir: THREE.Vector3) => W.rimR?.(dir) ?? W.r
 /** how high the ladle's handle is (over its cup's bottom) where it's `D` out from its cup, its handle's line rising `lift`; the lowest of
@@ -297,15 +320,12 @@ function clearLift(W: FillAt, cup: THREE.Vector3, back: THREE.Vector3, min: numb
   return 1.55
 }
 /** where the ladle rests (item 253, the owner's 「這個?」: it was set from a height worked out with the lid and the pot's own ladle in the
- * pot's box, and hung in the air over the lid): in the soup on the pot's floor in its open half, its handle out over the rim toward the one
+ * pot's box, and hung in the air over the lid): in the soup on the pot's floor where it's dipped (mouthOf), its handle out over the rim toward the one
  * filling, lying on it, tipped up just so far as that; its grip and how it's turned, where its cup is, which way its handle runs, how steeply */
 export function ladleRest(W: FillAt) {
-  const open = W.open ?? W.right, toward = W.face.clone().negate()
-  const across = new THREE.Vector3(-open.z, 0, open.x)
-  if (across.dot(toward) < 0) across.negate()
-  const back = open.clone().multiplyScalar(Math.cos(LADLE_TURN)).addScaledVector(across, Math.sin(LADLE_TURN)).normalize()
+  const back = ladleBack(W)
   // (its cup a little up off the floor: tipped as it lies, its far edge goes down)
-  const cup = W.top.clone().addScaledVector(back, rimOf(W, back) - CUP_R - 0.012).setY((W.floor ?? W.top.y - 0.15) + 0.016)
+  const cup = mouthOf(W).setY((W.floor ?? W.top.y - 0.15) + 0.016)
   const lift = clearLift(W, cup, back, HANDLE_LIFT - 0.3)
   return { ...ladleAt(W, cup, lift, 0, back), cup, lift, back }
 }
@@ -338,25 +358,22 @@ export function ladleDip(W: FillAt) {
 /** a bowl of rice filled at the cooker, at a time `t` through RICE_BEATS (item 206): the lid lifted off by its knob and held back, a bowl
  * taken up from the shelf under the counter into the left hand, the paddle off its hook, two scoops lifted out and tipped into the bowl, the
  * heap patted round, the paddle hung back, the lid down on */
-/** (item 1035) how far past the cooker's (or the pot's) round, before where a bowl's set down, the hand comes with it from the shelf before
- * it goes in; and how high over the counter's top it's brought up first, straight up from the shelf (from the shelf straight to where it's
- * set it went through the cooker's side, 23 cm; to just before that place, still 9) */
-const RIM_FRONT = 0.1, SHELF_UP = 0.08
-/** the left hand with a bowl: down to the shelf under the counter for one, straight up out of it over the counter's top, round before the
- * cooker or the pot to before where it's set, and in to it */
+/** (item 1035) how high over the counter's top a bowl's brought up first, straight up from the shelf (from the shelf straight to beside the cooker it went through its side, 23 cm) */
+const SHELF_UP = 0.08
+/** the left hand with a bowl: down to the shelf under the counter for one, straight up out of it over the counter's top, and back to where it's held */
 const bowlFromShelf = (W: FillAt, k: number, restL: THREE.Vector3, shelf: THREE.Vector3, rim: THREE.Vector3) =>
-  keyed(k, [[0, restL], [0.32, shelf], [0.46, shelf.clone().setY(W.low + SHELF_UP)],
-    [0.66, rim.clone().addScaledVector(W.face, -(W.r + RIM_FRONT)).setY(W.low + SHELF_UP)], [0.85, rim], [1, rim]])
+  keyed(k, [[0, restL], [0.32, shelf], [0.5, shelf.clone().setY(W.low + SHELF_UP)], [0.85, rim], [1, rim]])
 /** (item 1604: `own`, a customer's own bowl brought back in the server's hands to be filled again (おかわり): held in the left hand as the
  * lid comes off, and set down before the cooker from there: not one taken up from the shelf) */
 export function riceFillPose(W: FillAt, t: number, own = false): FillPose {
   const { beat, k, n } = beatAt(RICE_BEATS, t)
   const C = W.top, f = W.face, r = W.right
   const at = (dr: number, df: number, du: number) => C.clone().addScaledVector(r, dr).addScaledVector(f, df).addScaledVector(UP, du)
-  const B = W.put.clone()
-  const rim = B.clone().addScaledVector(f, -0.05).addScaledVector(UP, 0.05)
-  const shelf = carryAt(W).addScaledVector(r, -0.08).setY(W.low - 0.32)
-  const knob = (lid: number) => at(0, -0.035 * lid, 0.085 + 0.06 * lid)
+  const B = heldAt(W)
+  const rim = B.clone().addScaledVector(r, -0.05).addScaledVector(UP, 0.05)
+  const shelf = carryAt(W).addScaledVector(r, -0.08).setY(W.low - SHELF)
+  // (item 2044: the lid had by its edge, before them, not by its knob over the cooker's middle; up as far as they have it, and round its side: GuestBar3D has it where its edge really is)
+  const knob = (lid: number) => at(W.r * 0.8 * lid, -W.r * (1 - 0.4 * lid), 0.02 + 0.06 * lid)
   const restL = carryAt(W).addScaledVector(r, -0.08), restR = carryAt(W).addScaledVector(r, 0.1)
   const hang = paddleRest(W)
   const held = { grip: hang.grip.clone(), q: hang.q.clone(), held: false }
@@ -372,8 +389,8 @@ export function riceFillPose(W: FillAt, t: number, own = false): FillPose {
   }
   const hold = (blade: THREE.Vector3, dir: THREE.Vector3, face: THREE.Vector3, roll = 0) => holdQ(blade, along(dir, face, roll))
   // (item 1556: over the bowl, and patting the heap, 1.4 cm higher than before: the rice heaped that much higher (blender/sidebowls.py))
-  const inPot = at(0.005, 0.0, -0.025), outPot = at(0.0, -0.02, 0.1), overBowl = B.clone().addScaledVector(UP, 0.114)
-  const down = UP.clone().negate().addScaledVector(f, 0.45), level = f.clone().multiplyScalar(0.6).addScaledVector(r, -0.55).addScaledVector(UP, 0.15)
+  const inPot = at(0.005, 0.0, -0.025), outPot = at(0.0, -0.02, 0.07), overBowl = B.clone().addScaledVector(UP, 0.114)
+  const down = UP.clone().negate().addScaledVector(f, PADDLE_FLAT), level = f.clone().multiplyScalar(0.3).addScaledVector(r, -0.85).addScaledVector(UP, 0.15)
   switch (beat) {
     case 'lid': {
       lid = sm((k - 0.35) / 0.65)
@@ -382,19 +399,15 @@ export function riceFillPose(W: FillAt, t: number, own = false): FillPose {
       const upFront = restR.clone().setY(W.low + 0.12), overFront = at(0, -W.r - 0.05, 0.14)
       right = keyed(k, [[0, restR], [0.12, upFront], [0.25, overFront], [0.35, knob(0)], [1, knob(1)]])
       onKnob = k >= 0.35
-      bowl = own ? restL.clone().addScaledVector(UP, -0.05).addScaledVector(r, 0.05) : null
+      bowl = own ? offHand(W, restL) : null
       break
     }
     case 'bowl':
       right = at(W.r * 0.7, -W.r - 0.06, 0).setY(W.low + 0.1)
-      // (down to the shelf under the counter for one, up and set down on the counter before the cooker: up in front of where it's set first,
-      // over the counter's top, then in to it (item 1035, the Tester window's 889: from the shelf straight to it, the left hand went 23 cm
-      // through the cooker's side))
-      // (item 1604: their own bowl in the left hand already: straight up from where it's held to over the counter's top, round before the
-      // cooker as one from the shelf comes (item 1035), and in to where it's set; not down to the shelf)
-      left = own ? keyed(k, [[0, restL], [0.4, restL.clone().setY(W.low + SHELF_UP)], [0.66, rim.clone().addScaledVector(f, -(W.r + RIM_FRONT)).setY(W.low + SHELF_UP)], [0.85, rim], [1, rim]])
-        : bowlFromShelf(W, k, restL, shelf, rim)
-      bowl = (own || k >= 0.4) && k < 0.85 ? left.clone().addScaledVector(UP, -0.05).addScaledVector(r, 0.05) : k < 0.4 ? null : B.clone()
+      // (down to the shelf under the counter for one, and up before their chest with it)
+      // (item 1604: their own bowl in the left hand already: up from where it's carried to where it's held; not down to the shelf)
+      left = own ? keyed(k, [[0, restL], [0.85, rim], [1, rim]]) : bowlFromShelf(W, k, restL, shelf, rim)
+      bowl = own || k >= 0.4 ? offHand(W, left) : null
       break
     case 'paddle':
       left = rim
@@ -426,7 +439,7 @@ export function riceFillPose(W: FillAt, t: number, own = false): FillPose {
       else if (u < SWEEP_TO) {
         const e = sm((u - SWEEP_FROM) / (SWEEP_TO - SWEEP_FROM)), o = 1 - e
         // (straight up out of the rice first (the second point over where it cut), let down onto the bowl last (the third over it))
-        const p1 = cut.clone().setY(outPot.y + 0.05), p2 = overBowl.clone().addScaledVector(UP, 0.05)
+        const p1 = cut.clone().setY(outPot.y + 0.04), p2 = overBowl.clone().addScaledVector(UP, 0.05)
         blade = cut.clone().multiplyScalar(o * o * o).addScaledVector(p1, 3 * o * o * e).addScaledVector(p2, 3 * o * e * e).addScaledVector(overBowl, e * e * e)
       } else blade = overBowl.clone()
       const dir = u < 0.44 ? down.clone().lerp(level, sm((u - 0.22) / 0.22)) : u <= 1 ? level : level.clone().lerp(down, sm((k - back) / (1 - back)))
@@ -454,9 +467,9 @@ export function riceFillPose(W: FillAt, t: number, own = false): FillPose {
       } else right = hang.grip.clone()
       break
     case 'lidOn':
-      // (the bowl taken up off the counter as the lid goes on, into their hands to carry)
+      // (the bowl down as the lid goes on, into their hands to carry)
       left = keyed(k, [[0, rim], [0.45, rim], [1, carryAt(W).addScaledVector(r, -0.03)]])
-      bowl = k < 0.45 ? B.clone() : left.clone().addScaledVector(UP, -0.05).addScaledVector(r, 0.05)
+      bowl = offHand(W, left)
       lid = 1 - sm((k - 0.3) / 0.7)
       right = keyed(k, [[0, hang.grip], [0.3, knob(1)], [1, knob(0)]])
       onKnob = k >= 0.3
@@ -471,9 +484,9 @@ export function riceFillPose(W: FillAt, t: number, own = false): FillPose {
 export function soupFillPose(W: FillAt, t: number): FillPose {
   const { beat, k } = beatAt(SOUP_BEATS, t)
   const Q = W.top, f = W.face, r = W.right
-  const B = W.put.clone()
-  const rim = B.clone().addScaledVector(f, -0.05).addScaledVector(UP, 0.05)
-  const shelf = carryAt(W).addScaledVector(r, -0.08).setY(W.low - 0.32)
+  const B = heldAt(W)
+  const rim = B.clone().addScaledVector(r, -0.05).addScaledVector(UP, 0.05)
+  const shelf = carryAt(W).addScaledVector(r, -0.08).setY(W.low - SHELF)
   const restL = carryAt(W).addScaledVector(r, -0.08), restR = carryAt(W).addScaledVector(r, 0.1)
   const surf = (W.surface ?? Q.y - 0.04) - Q.y
   const rest = ladleRest(W), BACK = ladleBack(W)
@@ -488,13 +501,12 @@ export function soupFillPose(W: FillAt, t: number): FillPose {
   }
   // (in and out through the pot's open half, past its lid's edge; dipped till the soup's over its cup (on the floor when there's little):
   // its surface where it is now (item 253: it was the soup's own origin, the pot's floor))
-  const mouth = mouthOf(W), above = mouth.clone().setY(Q.y + 0.09)
+  const mouth = mouthOf(W), above = mouth.clone().setY((W.rimTop ?? Q.y) + OVER_RIM)
   const inSoup = mouth.clone().setY(Math.max((W.floor ?? Q.y - 0.15) + 0.016, Q.y + surf - CUP_H * 0.9)), overBowl = B.clone().addScaledVector(UP, 0.085)
   switch (beat) {
     case 'bowl':
-      // (up in front of where it's set, over the counter's top, then in to it: round the pot, item 1035)
       left = bowlFromShelf(W, k, restL, shelf, rim)
-      bowl = k < 0.4 ? null : k < 0.85 ? left.clone().addScaledVector(UP, -0.05).addScaledVector(r, 0.05) : B.clone()
+      bowl = k < 0.4 ? null : offHand(W, left)
       break
     case 'ladle':
       left = rim
@@ -516,18 +528,25 @@ export function soupFillPose(W: FillAt, t: number): FillPose {
       // (over to the bowl, tipped and poured, and up level again back over the pot's mouth, where the next dip or the putting back begins
       // (item 242: it ended over the bowl, tipped, and the next beat began over the pot: the ladle jumped a pot's width in one frame))
       const tip = 1.75 * sm((k - 0.25) / 0.3) * (1 - sm((k - 0.72) / 0.24))
-      hold(keyed(k, [[0, above], [0.25, overBowl], [0.72, overBowl], [1, above]]), 0.35, -tip)
+      // (item 2044: over and back round before the pot, over its near rim, its handle swung out to their right as it goes by: straight across, the cup went through the pot's lid and its side)
+      const over = k < 0.5 ? sm(k / 0.25) : 1 - sm((k - 0.72) / 0.28)
+      const front = Q.clone().addScaledVector(f, -(rimOf(W, f.clone().negate()) + CUP_R + 0.02)).addScaledVector(r, -0.04).setY(above.y)
+      const bend = front.clone().multiplyScalar(2).addScaledVector(above, -0.5).addScaledVector(overBowl, -0.5), o = 1 - over
+      const cup = above.clone().multiplyScalar(o * o).addScaledVector(bend, 2 * o * over).addScaledVector(overBowl, over * over)
+      // (and kept so over the bowl, held before their chest: back toward them, its grip was in it)
+      const aside = BACK.clone().lerp(r.clone().multiplyScalar(0.95).addScaledVector(f, -0.3).normalize(), sm(over * 2)).normalize()
+      hold(cup, 0.35 - 0.2 * sm(over * 2), -tip, aside)
       load = 1 - sm((k - 0.32) / 0.33)
       if (k > 0.34 && k < 0.68) {
-        const lip = overBowl.clone().addScaledVector(r, -0.022)
+        const lip = overBowl.clone().addScaledVector(r, 0.022 * aside.dot(f)).addScaledVector(f, -0.022 * aside.dot(r))
         stream = [lip, B.clone().addScaledVector(UP, 0.02 + 0.03 * fillAt(SOUP_BEATS, 'pour', t))]
       }
       break
     }
     case 'ladleBack':
-      // (the bowl taken up off the counter as the ladle goes back, into their hands to carry)
+      // (the bowl down as the ladle goes back, into their hands to carry)
       left = keyed(k, [[0, rim], [0.4, rim], [1, carryAt(W).addScaledVector(r, -0.03)]])
-      bowl = k < 0.4 ? B.clone() : left.clone().addScaledVector(UP, -0.05).addScaledVector(r, 0.05)
+      bowl = offHand(W, left)
       // (its handle turned out over the rim the way it lies, and down onto the pot's floor)
       if (k < 0.75) {
         const kk = k / 0.75, e = sm((kk - 0.2) / 0.8)

@@ -236,7 +236,7 @@ import { RICE_GO_AFTER_MS, SCOOP_S, SHAPE_EACH, WASH_S, emptyKama, kamaTick, ric
 import { businessDay, dryAhead, weatherOf } from '@/game/world/weather'
 import { MAKE_S, SOUP_BOWLS, potTick, setSoup, soupGoes, soupReady, takeBowl, topUpGoes } from '@/game/kitchen/soup'
 import { SoupHand, type SoupFor, type SoupHandProps } from './guestbar/soupHand'
-import { LADLE_CUP, SeatBowls, fillRice, fillSoup, ladleRest, leftOf, riceFillPose, soupFillPose, useSideProps, type FillAt, type FillPose, type WareAt } from '@/shops/grill/kitchen/SideBowls'
+import { LADLE_CUP, STIR_SIDE, SeatBowls, fillRice, fillSoup, ladleRest, leftOf, riceFillPose, soupFillPose, useSideProps, type FillAt, type FillPose, type WareAt } from '@/shops/grill/kitchen/SideBowls'
 import { addWares, bowlCount, canFill, layPlace, leftAdded, noWares, takeForFill, wareCount, wareIntoWasher, wareOut, wareTrip, wareUrgent, wareWashNow, type Wares } from '@/game/service/ware'
 import { canTip, coatSound, umbrellaSound } from '@/shops/grill/sounds/restroomSound'
 import { bottleClink, lightSwitchSound, plateClink, plateDownSound, scrubSound, landSound, stoolSound, washSplash } from '@/shops/grill/sounds/restroomSound'
@@ -349,7 +349,7 @@ import { SOUS_AT, toBar } from './roasting/kitchen'
 import { CHEF_CARRY } from './roasting/crew'
 import { CHEF_TURN } from './roasting/turnOver'
 import { BOSS_DRINK, BOSS_TASTE, drawnCentre } from './staff/Boss'
-import { STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, STIR_HANDS, STIR_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
+import { STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, LID_BY, lidEdge, STIR_HANDS, STIR_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
 import { OwnerWalker } from './guestbar/ownerWalker'
 import { STAFF_DOOR_AT, koiHang, FOLK_FIT } from './guestbar/decorTex'
 import { STOCKER_FIG, STOCKER_STEP, Stocker } from './guestbar/stocker'
@@ -3386,7 +3386,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const sz = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3())
       r = Math.min(sz.x, sz.z) / 2 / f.getWorldScale(new THREE.Vector3()).x
     }
-    return { top, face, right: new THREE.Vector3(-face.z, 0, face.x), r, low: foot.y, stand }
+    return { top, face, right: new THREE.Vector3(-face.z, 0, face.x), r, low: foot.y, stand, ground: -KITCHEN_DROP / GRILL_SCALE }
   }
   /** the soup pot: its rim's middle, how wide it is inside, its floor, its soup's face; how wide it is over all (its lid too) (the pot's own
    * model: the steam over it isn't the pot (its box with the steam had the rim up in the air, and the ladle there)) */
@@ -3498,9 +3498,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // place is from the cooker, it stood in the counter: the pot's further in))
     const stand = frontOf(p.top, c.stand, c.top)
     // (the counter's top the one it stands in: the cooker's (one counter, the two joined))
-    return { top: p.top, face: c.face, right: c.right, r: p.r, surface: p.surface, floor: p.floor, rimR: p.rimR, rimTop: p.rimTop, stand, low: c.low, open: p.open,
+    return { top: p.top, face: c.face, right: c.right, r: p.r, surface: p.surface, floor: p.floor, rimR: p.rimR, rimTop: p.rimTop, stand, low: c.low, ground: c.ground, open: p.open,
       put: besideOf(p.top, p.outer, c.right, c.face, c.low, c.top, c.r) }
   }
+  // (in development, `__fillAt(rice)`: where a bowl of rice, or of soup, is filled, in the bar's frame (item 2044))
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __fillAt: (rice: boolean) => (rice ? riceFillAt() : soupFillAt()) })
   /** (item 1882) what the player's own bowl of soup asks of the bar (guestbar/soupHand), made once, read as it is when it's asked: the pot; whether one of the staff's
    * at it; whose place a bowl's held by and whether they've asked for the soup and nobody's begun theirs (the staff's own list: BOWLS.want); it set before them
    * as a server sets one, their asking done with; the pot run low said, as the third cook would */
@@ -10934,13 +10936,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const W = (pl.stirAt ??= soupFillAt()), fr = frame.current
             // (item 2012: his hand no further in than its near rim, the dipper's handle on over it: out over the pot, his head came after it)
             const nearR = W.rimR ? W.rimR(W.face.clone().negate()) : W.r
-            const over = W.top.clone().addScaledVector(W.face, -nearR).setY((W.rimTop ?? W.top.y) + 0.06)
+            // (item 2044: before his right shoulder, over the half the lid's off, and the other on the rim to the left of it: it was to the right, his arms crossed)
+            const over = W.top.clone().addScaledVector(W.face, -nearR).addScaledVector(W.right, STIR_SIDE).setY((W.rimTop ?? W.top.y) + 0.045)
             const turn = new THREE.Vector3(Math.sin(pl.t * 5) * 0.04, 0, Math.cos(pl.t * 5) * 0.04)
             at = over.clone().addScaledVector(W.face, 0.06).add(turn).add(new THREE.Vector3(0, -0.04, 0))
             tip = 0.6
             if (fr) {
               fr.localToWorld(STIR_HANDS.right.copy(over).add(turn))
-              fr.localToWorld(STIR_HANDS.left.copy(W.top).addScaledVector(W.face, -(nearR + 0.05)).addScaledVector(W.right, 0.12).setY((W.rimTop ?? W.top.y) + 0.01))
+              fr.localToWorld(STIR_HANDS.left.copy(W.top).addScaledVector(W.face, -(nearR + 0.05)).addScaledVector(W.right, -STIR_SIDE).setY((W.rimTop ?? W.top.y) + 0.01))
               STIR_HANDS_ON.v = true
             }
           }
@@ -17580,11 +17583,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       BOWL_HANDS_ON.v = !!pose && !!f
       BOWL_CARRY_ON.v = false
       if (pose && f) { f.localToWorld(BOWL_HANDS.left.copy(pose.left)); f.localToWorld(BOWL_HANDS.right.copy(pose.right)) }
-      // (lifting the cooker's lid off and putting it back on: the right hand on its knob where it really is, as it lifts and tips back; on
+      // (lifting the cooker's lid off and putting it back on: the right hand on it where it really is, as it lifts and tips back; on
       // its way there, where the pose has it (item 387: up and over the cooker's front, not through it))
       if (pose && f && j?.stage === 'rice' && pose.onKnob) {
         const lid = markOf('DenkiLid')
-        if (lid) { const b = new THREE.Box3().setFromObject(lid); BOWL_HANDS.right.set((b.min.x + b.max.x) / 2, b.max.y + 0.01, (b.min.z + b.max.z) / 2) }
+        // (item 2044: by its edge, not its knob over the cooker's middle, further than a short arm goes: the nearest of its rim to them, before them as it's shut and round its side as it's up)
+        if (lid) lidEdge(lid, f.localToWorld(LID_BY.copy(j.W!.stand).addScaledVector(j.W!.right, 0.15).setY((j.W!.ground ?? 0) + 0.45)), BOWL_HANDS.right)
       }
       // (item 1829: and off with whoever's tipping a new pot's rice in)
       RICE.lid = Math.max(POT_LID.v, pose && j?.stage === 'rice' ? pose.lid : 0)
