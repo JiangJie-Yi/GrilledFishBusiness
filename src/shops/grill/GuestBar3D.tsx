@@ -349,7 +349,7 @@ import { SOUS_AT, toBar } from './roasting/kitchen'
 import { CHEF_CARRY } from './roasting/crew'
 import { CHEF_TURN } from './roasting/turnOver'
 import { BOSS_DRINK, BOSS_TASTE, drawnCentre } from './staff/Boss'
-import { STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, STIR_HANDS, STIR_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
+import { STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, LID_BY, lidEdge, STIR_HANDS, STIR_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
 import { OwnerWalker } from './guestbar/ownerWalker'
 import { STAFF_DOOR_AT, koiHang, FOLK_FIT } from './guestbar/decorTex'
 import { STOCKER_FIG, STOCKER_STEP, Stocker } from './guestbar/stocker'
@@ -3386,7 +3386,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const sz = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3())
       r = Math.min(sz.x, sz.z) / 2 / f.getWorldScale(new THREE.Vector3()).x
     }
-    return { top, face, right: new THREE.Vector3(-face.z, 0, face.x), r, low: foot.y, stand, ground: inBar('cooker-front', new THREE.Vector3()).y }
+    return { top, face, right: new THREE.Vector3(-face.z, 0, face.x), r, low: foot.y, stand, ground: -KITCHEN_DROP / GRILL_SCALE }
   }
   /** the soup pot: its rim's middle, how wide it is inside, its floor, its soup's face; how wide it is over all (its lid too) (the pot's own
    * model: the steam over it isn't the pot (its box with the steam had the rim up in the air, and the ladle there)) */
@@ -17583,11 +17583,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       BOWL_HANDS_ON.v = !!pose && !!f
       BOWL_CARRY_ON.v = false
       if (pose && f) { f.localToWorld(BOWL_HANDS.left.copy(pose.left)); f.localToWorld(BOWL_HANDS.right.copy(pose.right)) }
-      // (lifting the cooker's lid off and putting it back on: the right hand on its knob where it really is, as it lifts and tips back; on
+      // (lifting the cooker's lid off and putting it back on: the right hand on it where it really is, as it lifts and tips back; on
       // its way there, where the pose has it (item 387: up and over the cooker's front, not through it))
       if (pose && f && j?.stage === 'rice' && pose.onKnob) {
         const lid = markOf('DenkiLid')
-        if (lid) { const b = new THREE.Box3().setFromObject(lid); BOWL_HANDS.right.set((b.min.x + b.max.x) / 2, b.max.y + 0.01, (b.min.z + b.max.z) / 2) }
+        // (item 2044: by its edge, not its knob over the cooker's middle, further than a short arm goes: the nearest of its rim to them, before them as it's shut and round its side as it's up)
+        if (lid) lidEdge(lid, f.localToWorld(LID_BY.copy(j.W!.stand).addScaledVector(j.W!.right, 0.15).setY((j.W!.ground ?? 0) + 0.45)), BOWL_HANDS.right)
       }
       // (item 1829: and off with whoever's tipping a new pot's rice in)
       RICE.lid = Math.max(POT_LID.v, pose && j?.stage === 'rice' ? pose.lid : 0)

@@ -38,7 +38,8 @@ export type Room = { slow?: number; /** leant no further than this in all, as th
   /** it's on something upright before them (a shut door, a wall): along it and up, and no nearer it than their head has room for; never leant to it, their head would be through it */ flat?: boolean
   /** (item 2026) and how far round to their left that is from the way they face, stood side on to it (radians; none: square before them) */ round?: number
   /** the notch they're stood in: no further than its sides */ within?: Within
-  /** what they have in hand they never let go of, however far off it's put (his tongs, out over the fire) */ keeps?: boolean }
+  /** what they have in hand they never let go of, however far off it's put (his tongs, out over the fire) */ keeps?: boolean
+  /** (item 2044) their hand turned along its arm as it goes out (alongArm): its wrist behind it, not over it */ straight?: boolean }
 /** the notch they stand in: where in it they are (off their place at the middle of it, along it and in toward what's before it) and how they're turned there; how far along it either way, and in, their middle may be (their measure) */
 export type Within = { x: number; z: number; yaw: number; side: number; fore: number }
 const AT_HEAD = 0.22
@@ -61,7 +62,7 @@ export const SAT: Room = { top: 0, lean: 0.6, tall: TALLER, squat: 0.1, toes: 0.
 export const overEdge = (top: number, edge: number): Room => ({ top, edge, lean: LEAN.most, tall: TALLER, squat: 0, toes: 0.1, hop: 0, turn: 0.8, step: 0.18, back: 0.25, slow: 0.4, own: AT_HEAD })
 /** stood at the till, its top as high as a little one's chin: up at it on their toes, and a jump for what's far over it, as high as has a child's hand over its screen (at 0.45 it stayed 0.2 off what they paid with;
  * `top` and `edge` as they're sat at the bar) */
-export const atTill = (top: number, edge: number): Room => ({ ...overEdge(top, edge), tall: TALLER, toes: 0.07, hop: 0.6 * JUMPS, back: 0.35 })
+export const atTill = (top: number, edge: number): Room => ({ ...overEdge(top, edge), tall: TALLER, toes: 0.07, hop: 0.6 * JUMPS, back: 0.35, straight: true })
 export const POSED: Room = { top: 0, lean: 0.06, tall: TALLER, squat: 0, toes: 0, hop: 0, turn: 0, own: AT_HEAD }
 /** someone of the shop's after something: on a counter for the most part, its edge this far off their middle and its top just under their hands; with both their hands at it (a board, a sink, a broom),
  * not off the floor; at home upstairs or on their phone (`AT_HOME`), it's as much at their own head; by the bar, in between two of its customers (the way in to it straight before them, as far as that: GuestBar3D's besideSeat); and on their way with something held out before them */
@@ -80,7 +81,9 @@ export function byTheBar(edge: number, room: Room): Room {
  * the rim (bent over it as over a counter, their head was up through the lid) */
 export const AT_THE_FREEZER: Room = { ...WORKING, top: 0.77, edge: 0.5, lean: 0.2, tall: TALLER, squat: 0 }
 /** at the soup's pot, stirring it: its rim up at their brow: drawn up long at it on their toes, short of the rim (leant after the ladle, their head was over the pot and its lid through their hair) */
-export const AT_THE_POT: Room = { ...WORKING, top: 0.9, edge: 0.3, lean: 0.12, squat: 0, toes: 0.1 }
+export const AT_THE_POT: Room = { ...WORKING, top: 0.9, edge: 0.3, lean: 0.12, squat: 0, toes: 0.1, straight: true }
+/** (item 2044) a bowl filled at the cooker or the pot: the counter's top as high as their chin (0.6), its edge 0.29 before them; up at it on their toes, and over it */
+export const FILLING: Room = { ...WORKING, top: 0.6, edge: 0.29, toes: 0.1, straight: true }
 /** (where he is in his notch, told every frame: staff/Boss; as far along it and in as his tongs have him stand: roasting/tongsCarry's standTo) */
 export const HIS_NOTCH: Within = { x: 0, z: 0, yaw: 0, side: 0.19, fore: 0.045 }
 /** the owner in his notch at the fire: the seasonings' ledge as high as his shoulder, the fire past it: stood up at it on his toes (bent over it he's no nearer, for all that it had him off the
@@ -183,6 +186,24 @@ export const tellsOf = (y: number, over: number) => (over + 1e-6) * (0.02 + ramp
 /** how high what they lean over comes, by the hands out past an arm (its wrist's height, their measure): a thing's on something, just under the hand; one on the
  * floor, or over their head (on a wall, a hook), isn't */
 export const topUnder = (y: number) => (y < 0.25 ? 0 : y < 0.4 ? (y - 0.25) / 0.15 * 0.31 : y < 0.75 ? y - 0.09 : Math.max(0.45, 0.66 - (y - 0.75)))
+
+/** (item 2044) from how far off their shoulder (their measure) a hand begins to turn along its arm, and by where it's round */
+const ALONG = [0.18, 0.28] as const
+/**
+ * The turn that has a hand along its arm: hanging by them its wrist is over it, and out to a pot's rim, as high as their chin, it was so still, their wrist to go a hand higher than what
+ * the hand's at. `s` their shoulder, `c` the hand's middle, `o` the wrist off that as it's posed, `k` how much of it (0..1). Its axis and angle, in `out`
+ */
+export function alongArm(s: P3, c: P3, o: P3, unit: number, k: number, out: { x: number; y: number; z: number; a: number }) {
+  const dx = s.x - c.x, dy = s.y - c.y, dz = s.z - c.z, d = Math.hypot(dx, dy, dz), l = Math.hypot(o.x, o.y, o.z)
+  out.a = 0
+  k *= ramp(d / unit, ALONG[0], ALONG[1])
+  if (k <= 0 || d < 1e-6 || l < 1e-6) return out
+  let x = o.y * dz - o.z * dy, y = o.z * dx - o.x * dz, z = o.x * dy - o.y * dx
+  const c0 = (o.x * dx + o.y * dy + o.z * dz) / (d * l), n = Math.hypot(x, y, z)
+  if (n < 1e-9) { if (c0 > 0) return out; x = 1; y = z = 0 } else { x /= n; y /= n; z /= n }
+  out.x = x; out.y = y; out.z = z; out.a = Math.acos(Math.max(-1, Math.min(1, c0))) * k
+  return out
+}
 
 /** how far past an arm the furthest of the hands they're after is with them at `q` (their measure) */
 function past(s: readonly P3[], w: readonly (P3 | null)[], b: Placed, unit: number, q: BodyReach) {

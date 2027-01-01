@@ -4,7 +4,7 @@ import { rimmedOblong } from '@/scene/people/trayGeometry'
 import { OBON_FIG } from '@/game/service/obon'
 import { SERVE_TOP, newStationPose } from '@/shops/grill/kitchen/SakeStation'
 import { RICE_BEATS, SOUP_BEATS, beatsLength } from '@/game/kitchen/sides'
-import { AT_THE_POT } from '@/game/staff/shortArm'
+import { AT_THE_POT, FILLING } from '@/game/staff/shortArm'
 
 // (item 1524: the people's and the staff's scales are in fixedSizes, which imports nothing; handed on from here as they were)
 export { OWNER_IN_STAFF, PEOPLE_SCALE, STAFF_SCALE }
@@ -15,7 +15,7 @@ export const STATION_POSE = newStationPose()
 export const SAKE_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
 export const SAKE_HANDS_ON = { v: false }
 /** the hands of the one filling a bowl of rice or of soup (items 205, 206: SideBowls' poses), in the world, and whether one's filling now */
-export const BOWL_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
+export const BOWL_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3(), room: FILLING }
 export const BOWL_HANDS_ON = { v: false }
 /** (item 387) the plater's hands stirring the soup (the world's): the right on the dipper over the pot's near rim, the left on its rim (item 2012: how they come to it) */
 export const STIR_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3(), room: AT_THE_POT }
@@ -46,3 +46,25 @@ export const OWNER_BONE = new THREE.Vector3()
 /** the owner's tray: a server's rimmed lacquered one (scene/trayGeometry, item 249: a flat black disc, it read as "a black plate"); item 1420:
  * the servers' oblong one (game/service/obon, 38 by 28), what's on it laid as on theirs (it was a round one 25 cm across, 30 cm plates on it) */
 export const OWNER_TRAY_GEO = rimmedOblong(OBON_FIG.w, OBON_FIG.d, OBON_FIG.h, OBON_FIG.t, OBON_FIG.corner)
+/** (item 2044) the point of a round lid's rim nearest `from` (the shop's frame), where it is just now, in `out`; its own box found once */
+const LID_BOX = new WeakMap<THREE.Object3D, THREE.Box3>(), RIM_AT = new THREE.Vector3(), LID_M = new THREE.Matrix4()
+export const LID_BY = new THREE.Vector3()
+export function lidEdge(lid: THREE.Object3D, from: THREE.Vector3, out: THREE.Vector3) {
+  let box = LID_BOX.get(lid)
+  if (!box) {
+    box = new THREE.Box3()
+    LID_M.copy(lid.matrixWorld).invert()
+    const part = new THREE.Box3(), to = new THREE.Matrix4()
+    lid.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (!g) return; if (!g.boundingBox) g.computeBoundingBox(); if (g.boundingBox) box!.union(part.copy(g.boundingBox).applyMatrix4(to.multiplyMatrices(LID_M, o.matrixWorld))) })
+    LID_BOX.set(lid, box)
+  }
+  const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2, r = Math.min(box.max.x - box.min.x, box.max.z - box.min.z) / 2
+  let best = Infinity
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2
+    RIM_AT.set(cx + Math.cos(a) * r, box.min.y + 0.01, cz + Math.sin(a) * r).applyMatrix4(lid.matrixWorld)
+    const d = RIM_AT.distanceToSquared(from)
+    if (d < best) { best = d; out.copy(RIM_AT) }
+  }
+  return out
+}
