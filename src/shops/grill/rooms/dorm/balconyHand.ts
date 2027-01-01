@@ -7,10 +7,10 @@ import type { DoorId } from '@/game/world/doorHands'
 import type { Pin } from '@/scene/people/pinnedHand'
 import { doorHands, doorOnWay, doorPlace, doorYaw, leaveDoor, newPin, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 
-/** the room's metres: its leaf's own line, the middle of the way through it, the floor; how far it slides; a figure's own measure up here (DormRoom's FIG_SCALE) */
+/** (narrower than the shop's doors: whoever goes through it waits till it's right open.) The room's metres: its leaf's own line, the middle of the way through it, the floor; how far it slides; a figure's own measure up here (DormRoom's FIG_SCALE) */
 export const BALCONY_DOOR = { x: 1.832, z: (DOORWAY.z0 + DOORWAY.z1) / 2, floor: 0.055, slide: 0.6, scale: 0.823 }
 
-const DOOR: readonly DoorId[] = ['balcony'], HOW: How = { hands: 'free' }
+const DOOR: readonly DoorId[] = ['balcony'], HOW: How = { hands: 'free', broad: true }
 /** how quick they're back on their own way, called off from it half way (metres a second); how quick they turn */
 const BACK_V = 0.6, TURN = 9
 const turned = (by: number) => Math.atan2(Math.sin(by), Math.cos(by))
