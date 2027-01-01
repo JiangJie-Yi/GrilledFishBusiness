@@ -329,25 +329,33 @@ export function ladleRest(W: FillAt) {
   const lift = clearLift(W, cup, back, HANDLE_LIFT - 0.3)
   return { ...ladleAt(W, cup, lift, 0, back), cup, lift, back }
 }
+/** in the ladle's own frame: the way its grip is from its cup's middle; the way its handle runs out over its cup's rim, level */
+const TO_GRIP = CUP.clone().negate().normalize(), ALONG = new THREE.Vector3(1, 0, 0)
 /** the ladle with its cup's middle at `cup`, its handle rising back toward the one filling (`lift`, rad up from level, along `back`), tipped
- * over its handle's line by `tip` (rad: pouring); its grip */
-function ladleAt(W: FillAt, cup: THREE.Vector3, lift: number, tip: number, back = ladleBack(W)) {
+ * over its handle's line by `tip` (rad: pouring), or over about its grip (`over` TO_GRIP), which stays where it is then; its grip */
+function ladleAt(W: FillAt, cup: THREE.Vector3, lift: number, tip: number, back = ladleBack(W), over = ALONG) {
   // (the model's handle runs from the cup up and along +x to the grip: turned so it runs along `back`)
   const yaw = Math.atan2(-back.z, back.x)
   const q = new THREE.Quaternion().setFromAxisAngle(UP, yaw)
     .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), lift - 0.52))
-    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), tip))
+    .multiply(new THREE.Quaternion().setFromAxisAngle(over, tip))
   const grip = cup.clone().sub(CUP.clone().applyQuaternion(q))
   return { grip, q }
 }
 
 /** (item 1882) the ladle in the player's hand, as the staff's is held: its cup's middle at `cup`, its handle back toward the front of the counter and as steep as it must be to
- * clear the pot's rim, tipped over by `tip` (rad); `rest` of the way (0..1) turned to how it lies in the pot */
-export function heldLadle(W: FillAt, cup: THREE.Vector3, tip: number, rest = 0) {
+ * clear the pot's rim, tipped over by `tip` (rad); `rest` of the way (0..1) turned to how it lies in the pot; `beside` (0..1) as it's over the bowl by the pot: its handle straight to
+ * the counter's front then (item 2045: run across toward the pot, and dropping as it was tipped, it went in through the pot's side and the burner's ring). `lip`: where it runs out */
+export function heldLadle(W: FillAt, cup: THREE.Vector3, tip: number, rest = 0, beside = 0) {
   const back = ladleBack(W)
+  if (beside > 0) back.addScaledVector(W.right, -back.dot(W.right) * beside).normalize()
   let lift = 0.35
   if (rest > 0) { const r = ladleRest(W); back.lerp(r.back, rest).normalize(); lift += (r.lift - lift) * rest }
-  return ladleAt(W, cup, clearLift(W, cup, back, lift), tip, back)
+  const held = ladleAt(W, cup, clearLift(W, cup, back, lift), tip, back, TO_GRIP)
+  // (out of its rim where that's lowest)
+  const up = UP.clone().applyQuaternion(held.q), down = up.clone().multiplyScalar(up.y).sub(UP)
+  const lip = cup.clone().addScaledVector(up, CUP_H / 2).addScaledVector(down.normalize(), CUP_R)
+  return { ...held, lip }
 }
 /** ... and where it's dipped: over the pot's mouth, and down in the soup till it's over its cup (on the floor when there's little) */
 export function ladleDip(W: FillAt) {

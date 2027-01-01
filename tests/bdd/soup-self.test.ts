@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { SOUP_BOWLS, SOUP_LOW, emptyPot, setSoup, takeBowl, topUpGoes, type SoupPot } from '@/game/kitchen/soup'
-import { LADLE, WARM_MIN, bowlHeat, bowlState, bowlsSaid, dipLadle, freshBowl, giveTo, pourBack, pourInto, ranLow, takesMore, type Pot } from '@/game/kitchen/soupSelf'
+import { LADLE, WARM_MIN, bowlHeat, bowlState, bowlsSaid, dipLadle, freshBowl, giveTo, lidBetween, lidCrest, overLid, pourBack, pourInto, ranLow, takesMore, type Pot } from '@/game/kitchen/soupSelf'
 
 const hot: SoupPot = { state: 'hot', left: 0 }
 
@@ -51,5 +51,17 @@ feature('裝好的湯端給點了的客人；涼了要倒掉', () => {
     given('200 分時裝滿的一碗', (w) => { w.b = { fill: 1, at: 200 } })
     then('熱氣越來越少，最後沒有', (w) => { expect(bowlHeat(w.b, 200 + WARM_MIN / 2)).toBeCloseTo(0.5); expect(bowlHeat(w.b, 200 + WARM_MIN)).toBe(0) })
     and('涼了的不能給客人，也不能再加熱湯進去', (w) => { expect(giveTo(w.b, 200 + WARM_MIN, true)).toBe('cold'); expect(takesMore(w.b, 200 + WARM_MIN)).toBe(false) })
+  })
+  // (item 2045: straight across, the ladle went in through the lid that leans between the two)
+  scenario('鍋蓋掀開、斜靠在鍋子和湯碗中間：湯杓從蓋子上面越過去', ({ given, then, and, but }) => {
+    given('斜靠著的鍋蓋，靠鍋子那邊高', (w) => { const t = 0.95; w.lid = { x: -0.15, y: 0.1, z: 0, nx: -Math.sin(t), ny: Math.cos(t), nz: 0, r: 0.17 }; w.at = (x: number, z = 0) => overLid(w.lid, x, z, 0, -1) })
+    then('經過蓋子的每一處，都比蓋子的面高', (w) => {
+      for (let x = -0.24; x <= -0.06; x += 0.01) expect(w.at(x)).toBeGreaterThan(0.1 + (x + 0.15) * Math.tan(0.95) + 0.05)
+    })
+    and('最高就是越過蓋子頂端那麼高', (w) => { expect(w.at(-0.04)).toBeCloseTo(lidCrest(w.lid)); expect(lidBetween(w.lid, 0.06, 0, -0.33, 0)).toBe(true) })
+    but('在鍋子裡、在湯碗上，或從蓋子前面繞過去，不用抬高', (w) => {
+      expect(w.at(0.06)).toBe(-Infinity); expect(w.at(-0.33)).toBe(-Infinity); expect(w.at(-0.15, -0.25)).toBe(-Infinity)
+      expect(lidBetween(w.lid, 0.06, 0, 0.01, 0.05)).toBe(false)
+    })
   })
 })

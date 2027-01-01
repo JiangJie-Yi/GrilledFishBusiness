@@ -55,3 +55,20 @@ export function giveTo(b: Readonly<SelfBowl>, now: number, wants: boolean): 'giv
 export const ranLow = (was: number, left: number) => was > SOUP_LOW && left <= SOUP_LOW
 /** as it's said: whole bowls, a ladle's worth counted as one more */
 export const bowlsSaid = (left: number) => Math.max(0, Math.ceil(left - 1e-6))
+
+/** (item 2045) the pot's lid as it leans once it's lifted off: its middle, the way straight up out of its face (unit), how wide from its middle */
+export type LidAt = { x: number; y: number; z: number; nx: number; ny: number; nz: number; r: number }
+/** how far round the ladle's cup, and over the lid, is to be clear of it (the bar's metres) */
+const LID_CLEAR = 0.05, LID_OVER = 0.06
+/** how far up that lid's slope (x, z) is, from its middle; and how far up its crest is (along the level) */
+const upLid = (l: LidAt, x: number, z: number) => { const h = Math.hypot(l.nx, l.nz) || 1; return -((x - l.x) * l.nx + (z - l.z) * l.nz) / h }
+/** how high the ladle's cup must be to go over the lid's crest */
+export const lidCrest = (l: LidAt) => l.y + l.r * Math.hypot(l.nx, l.nz) + LID_OVER
+/** how high it must be at (x, z) to be over the lid there; -Infinity where that isn't in its way. Its handle runs to the front (`fx`, `fz`, unit): only before the lid is it past it */
+export function overLid(l: LidAt, x: number, z: number, fx: number, fz: number) {
+  const up = upLid(l, x, z), half = l.r * l.ny
+  if (up < -half - LID_CLEAR || up > half + LID_CLEAR || (x - l.x) * fx + (z - l.z) * fz > l.r + LID_CLEAR) return -Infinity
+  return l.y + (Math.min(half, up + LID_CLEAR) * Math.hypot(l.nx, l.nz)) / l.ny + LID_OVER
+}
+/** whether the lid's crest is between the two */
+export const lidBetween = (l: LidAt, ax: number, az: number, bx: number, bz: number) => (upLid(l, ax, az) > l.r * l.ny) !== (upLid(l, bx, bz) > l.r * l.ny)
