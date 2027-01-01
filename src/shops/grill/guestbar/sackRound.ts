@@ -186,6 +186,7 @@ function inArms(r: Trip, o: THREE.Object3D, up: number, back = 0) {
  * swung; their hands on it into `at` */
 export function heldBefore(b: Bag, o: THREE.Object3D, up: number, back: number, at: Hands) {
   const all = b.parts!.all, z = sackSize(b.kind), e = ease(up)
+  all.visible = true
   o.updateWorldMatrix(true, false)
   P.set(0, HUG.off - SACK.foot * z.l * OF_HIM - 0.05 * back, HUG.out + SACK.body * z.w * OF_HIM - 0.02 * back)
   if (up < 1) P.lerp(A.set(0, SACK.under * z.t * OF_HIM, FLOOR_OUT), 1 - e)
