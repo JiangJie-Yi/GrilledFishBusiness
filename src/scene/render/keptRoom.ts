@@ -1552,7 +1552,8 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     for (const k of list) { const why = changed(k); if (why) off.push([k, why]) }
     // (one that's been let go of with another, being kept as one with it: known to have changed too)
     for (const [k, why] of off) { if (!k.small) gone++; if (of.get(k.o) === k) letGo(k, why); else { noted.delete(k.o); disturbed(k.o) } }
-    for (let i = list.length - 1; i >= 0; i--) if (list[i].pool) lookOver(list[i])
+    // (item 2045: one looked over may let others go with it, or all of them: what's next by its place is past the end of the list then, and the frame threw)
+    for (let i = list.length - 1; i >= 0; i--) { const k = list[i]; if (k?.pool) lookOver(k) }
     if (gone > 80 || list.length <= few) { stop('many'); return }
     // (what's come or changed since: gone over now and then; those that have been still for long enough taken in together, once what's open is closed)
     watch()

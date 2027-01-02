@@ -113,17 +113,26 @@ export function crowdHead(out: Crowd, d: number, round: number) {
   if (s > out.beside) out.beside = s
 }
 
+/** (item 2021) with a sack in their arms, half a step before them: how near ahead, and how far off their line (the bar's frame), somebody's in the way of it: coming at them (at `comes` a
+ * second or more), or going on before them; and how long they stand for it at the most (s) */
+export const SACK_WAITS = { meets: 0.85, meetsAside: 0.3, follows: 0.55, followsAside: 0.2, comes: 0.12, most: 2.5 } as const
+/** whether whoever's `ahead` of them, `aside` off their line, coming at them so fast (under 0: going away), is to be let by first */
+export const sackWaits = (ahead: number, aside: number, comes: number) => ahead > 0 && (comes > SACK_WAITS.comes
+  ? ahead < SACK_WAITS.meets && aside < SACK_WAITS.meetsAside : ahead < SACK_WAITS.follows && aside < SACK_WAITS.followsAside)
+
 /**
  * Which way, and how far, one turns side on to the other going by (radians, + to their left), as it begins: `fx`, `fz` the way they face, `ux`, `uz`
  * the way the other's going by them (a length of one), `ox`, `oz` where the other is from them, `stood` whether they're stood. Side on is square to
  * the way the other goes by: of its two, the nearer; either as near (they face along it), the one toward the other. No more than TURN_MOST (stood:
- * TURN_STOOD); stood and already side on, none.
+ * TURN_STOOD); stood and already side on, none. `away` (item 2021: a sack of rice in their arms): the one with their back to the other, what they
+ * hold on the far side of them; turned to them, it went through whoever they passed.
  */
-export function sideOnTurn(fx: number, fz: number, ux: number, uz: number, ox: number, oz: number, stood: boolean): number {
+export function sideOnTurn(fx: number, fz: number, ux: number, uz: number, ox: number, oz: number, stood: boolean, away = false): number {
   // (the two square to it: the other's way turned a quarter to its left, and to its right; a turn + to the left (x to z))
   const a1 = angleTo(fx, fz, uz, -ux), a2 = angleTo(fx, fz, -uz, ux)
   let a: number
-  if (Math.abs(Math.abs(a1) - Math.abs(a2)) < TIE) {
+  if (away) a = (uz * ox - ux * oz) >= 0 ? a2 : a1
+  else if (Math.abs(Math.abs(a1) - Math.abs(a2)) < TIE) {
     // (either: the one facing the other)
     a = (uz * ox - ux * oz) >= 0 ? a1 : a2
   } else a = Math.abs(a1) < Math.abs(a2) ? a1 : a2

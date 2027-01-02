@@ -26,6 +26,7 @@ import { DOOR } from './doorBoxes'
 import { STAFF_SCALE } from './fixedSizes'
 import { facing, runOf } from './ownerTrip'
 import { binPlace, HUG, placed } from './ricePour'
+import { PASS_POSES } from '@/scene/people/passPose'
 import { vanInLane } from './vanNow'
 import { LANE_TAKEN } from './walking'
 
@@ -193,6 +194,9 @@ export function heldBefore(b: Bag, o: THREE.Object3D, up: number, back: number, 
   P.set(0, HUG.off - SACK.foot * z.l * OF_HIM - 0.05 * back, HUG.out + SACK.body * z.w * OF_HIM - 0.02 * back)
   if (up < 1) P.lerp(A.set(0, SACK.under * z.t * OF_HIM, FLOOR_OUT), 1 - e)
   QP.setFromAxisAngle(X, -Math.PI / 2 * (1 - e) - 0.16 * back)
+  // (side on as they squeeze past somebody: it goes round with them, in their arms)
+  const side = PASS_POSES.get(o)
+  if (side) { side.load = performance.now(); if (side.turned) { P.applyAxisAngle(ROUND, side.turned); QP.premultiply(Q_SIDE.setFromAxisAngle(ROUND, side.turned)) } }
   placed(all, o, P, QP)
   shapeAtRest(SHAPE, false, false, 1)
   SHAPE.stood = e
@@ -201,6 +205,7 @@ export function heldBefore(b: Bag, o: THREE.Object3D, up: number, back: number, 
   b.parts!.shape(SHAPE)
   hands(all, z, at)
 }
+const ROUND = new THREE.Vector3(0, 1, 0), Q_SIDE = new THREE.Quaternion()
 /** one swung onto the others, `go` of the way from where it was let fly (`from`, `turn`: its own frame); hands on it still, if `at` */
 export function swung(b: Bag, go: number, from: THREE.Vector3, turn: THREE.Quaternion, at: Hands | null) {
   const all = b.parts!.all, z = sackSize(b.kind), n = RICE_BIN.pile.length, e = ease((go - OFF[0]) / (OFF[1] - OFF[0]))

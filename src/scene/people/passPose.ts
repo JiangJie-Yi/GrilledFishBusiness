@@ -13,8 +13,14 @@ import type { Crowd, PassOut } from '@/game/guests/squeezePast'
  * before them that the shop lays things on (a server's tray: what's on it is the shop's to place), so it's whoever moves them that turns them, the
  * tray and all, and lifts the tray (GuestBar3D's servers). Item 1827: and how close anyone else is just now, round their head (squeezePast's Crowd),
  * their figure saying which way it's turned by what they're acting out (`yaw`, radians from the way they face) */
-export type PassPose = PassOut & Crowd & { sat: boolean; held: boolean; yaw: number }
-export const newPassPose = (): PassPose => ({ k: 0, turn: 0, lean: 0, hold: 0, breath: 0, tuck: 0, up: 0, look: 0, nod: 0, sat: false, held: false, behind: 0, beside: 0, before: 0, yaw: 0 })
+export type PassPose = PassOut & Crowd & { sat: boolean; held: boolean; yaw: number
+  /** (item 2021) when they last had a sack in their arms (ms, performance's), which goes round with them; how far their figure's turned now (radians) */
+  load: number; turned: number
+  /** and when somebody was last in the way of it (squeezePast's sackWaits) */
+  blocked: number }
+/** a sack in their arms now: they turn their back to whoever's going by, not their front */
+export const loaded = (p: PassPose, now: number) => now - p.load < 250
+export const newPassPose = (): PassPose => ({ k: 0, turn: 0, lean: 0, hold: 0, breath: 0, tuck: 0, up: 0, look: 0, nod: 0, sat: false, held: false, behind: 0, beside: 0, before: 0, yaw: 0, load: -Infinity, turned: 0, blocked: -Infinity })
 /** by whoever moves them (their walker's group) */
 export const PASS_POSES = new WeakMap<object, PassPose>()
 
