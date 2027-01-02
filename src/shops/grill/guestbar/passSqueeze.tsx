@@ -155,11 +155,13 @@ export const PassSqueeze = memo(function PassSqueeze({ counters }: { counters: C
       if (a.pose.sat) continue
       for (let j = i + 1; j < n; j++) {
         const b = LIST[j]
-        if (b.pose.sat || (a.stood && b.stood) || Math.abs(a.y - b.y) > LEVEL) continue
+        if (b.pose.sat || Math.abs(a.y - b.y) > LEVEL) continue
         const px = b.x - a.x, pz = b.z - a.z
         if (px * px + pz * pz > FAR * FAR) continue
         if (loaded(a.pose, now)) inWay(a, b, px, pz, now)
         if (loaded(b.pose, now)) inWay(b, a, -px, -pz, now)
+        // (both stood: no one going by anyone; one with a sack still waits for who's stood before them: forgotten as they stopped, they went on at them, and stopped, and went on)
+        if (a.stood && b.stood) continue
         const vx = b.vx - a.vx, vz = b.vz - a.vz
         meetOf(px, pz, vx, vz, MEET)
         if (MEET.rel <= SQUEEZE.slow || MEET.along > MEET.rel * (SQUEEZE.lead + SQUEEZE.early) || MEET.along < -SQUEEZE.after) continue
@@ -188,7 +190,7 @@ export const PassSqueeze = memo(function PassSqueeze({ counters }: { counters: C
       // (item 1687: one asked to by whoever stood them aside, as much as they're asked if that's more: side on to the way the other's going by)
       const ask = PASS_ASKS.size ? PASS_ASKS.get(m.o) : undefined
       if (ask && ask.k > m.want && now - ask.at < ASK_FRESH) asked(m, ask)
-      squeezeStep(m.sq, m.pose.sat ? 0 : m.want, m.turn, m.side, step)
+      squeezeStep(m.sq, m.pose.sat ? 0 : m.want, m.turn, m.side, step, loaded(m.pose, now))
       passOut(m.sq, m.pose)
     }
     // (those gone from the scene let go of, now and then)
@@ -204,7 +206,8 @@ function inWay(m: Mover, o: Mover, px: number, pz: number, now: number) {
   // (stood for them with it round on the far side already, however slowly they come: the owner by the till went through it as it was held out at him)
   if (m.want >= 1) return
   m.want = 1; m.with = o
-  m.turn = sideOnTurn(m.fx, m.fz, -px / d, -pz / d, px, pz, m.stood, true); m.side = sideOf(m.fx, m.fz, px, pz)
+  // (away from the side of their own way the other's on: of the line between the two, which side was the last digit's, and half the time it swung round into them)
+  m.turn = sideOnTurn(m.fx, m.fz, -m.fx, -m.fz, px, pz, m.stood, true); m.side = sideOf(m.fx, m.fz, px, pz)
 }
 /** (item 1687) one squeezing past someone as they're asked to (PASS_ASKS): where the other is from them and the way they go by, in the bar's frame */
 function asked(m: Mover, ask: PassAsk) {
