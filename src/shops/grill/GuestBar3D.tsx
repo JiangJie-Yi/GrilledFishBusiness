@@ -78,6 +78,7 @@ import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnClea
 import { tripDoor, tripFaces, tripHands } from '@/shops/grill/staff/tripDoor'
 import { actsOn, PAYS_U } from '@/shops/grill/guestbar/guestActs'
 import { folkAtDoor, frontStep, standAtDoor, wcDoorStep, type AtFront } from '@/shops/grill/guestbar/guestDoor'
+import { clearOfIt, inAtIt } from '@/game/world/doorHands'
 import { doneAtDoor, leaveDoor } from '@/shops/grill/staff/doorRun'
 import { atGate, backOnWay, byLine, facesGate, standsAt, type AtGate, type OffWay } from '@/shops/grill/staff/gateWay'
 import { carryHand } from '@/scene/people/cleanTools'
@@ -7883,16 +7884,19 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (g && s.front) folkAtDoor(gearAtOf(s), g, s.front.door)
         // (item 2026: the stool drawn out and up onto it with the whole of them; its last, slid in on it, below)
         if (s.pullT) actsOn(gearAtOf(s), 'sitDown', s.pullT / SITS_S)
+        // (item 2045: that bow, once the door's shut behind them and they've turned back to the shop: bowed to its leaf, their hat was through it)
+        if (s.bows && clearOfIt(s.front?.door?.pass)) { s.bows = undefined; askMotion(s.id, 'bow', performance.now() + 120, 1500) }
         // (welcomed in as they come through the noren: the owner's call passed along by those in (crewTalk, item 324: only the owner and
         // the first server had said it))
-        // (item 832: as they come in at the door, not as they're first seen out in the street)
-        if (!s.welcomed && s.t > 0.5 && (!!s.from || d >= doorLead.waitD)) {
+        // (item 832: as they come in at the door, not as they're first seen out in the street; item 2045: once it's open to them, slid by their own
+        // hand now: it was called to a shut door)
+        if (!s.welcomed && s.t > 0.5 && (!!s.from || d >= doorLead.pane || inAtIt(s.front?.door?.pass))) {
           s.welcomed = true
           // (item 1133: and those calling it look round at them as they say it, free (StaffFigure); they called it to the wall)
           // (item 1929: one come in wet through, called in out of it instead, once they've said so)
           const callers = bareIn ? crewSoaked(lang) : crewWelcome(lang)
           // (item 1529: and a small bow back to it as it's called, those who do (game/guests/motionCues))
-          if (doesCue(s.id, 'bow', isChild(s.id))) askMotion(s.id, 'bow', performance.now() + 500, 1500)
+          if (doesCue(s.id, 'bow', isChild(s.id))) s.bows = true
           if (g && callers.length) {
             g.getWorldPosition(WELCOME_AT)
             const nowMs = performance.now()

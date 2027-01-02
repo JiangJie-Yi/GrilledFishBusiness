@@ -264,7 +264,7 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
   const s = w.sees, leaf = l.leaf
   handOn(d, !inward, leaf.k, HAND)
   s.toSide = w.there && p.step === 'wait' ? Math.abs((load ? 0 : standFor(d, !inward, 'open', HAND.along, full ? undefined : how.free)) - w.slide) : 0
-  s.toStop = w.toStop; s.toPast = w.toPast; s.open = leaf.k; s.shutting = leaf.to === 0; s.kept = stays(l); s.wide = load > 0 || !!how.broad
+  s.toStop = w.toStop; s.toPast = w.toPast; s.open = leaf.k; s.shutting = leaf.to === 0; s.kept = stays(l); s.wide = load > 0 || !!how.broad; s.goesAt = d.goes
   const had = p.has, working = p.step === 'open' || p.step === 'shut'
   const r = passStep(p, s, open, shut, working ? dt / d.weight : dt, w.does)
   if (r.at !== null) {

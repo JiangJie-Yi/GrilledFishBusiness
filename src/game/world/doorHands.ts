@@ -23,6 +23,8 @@ export type DoorSpec = {
   stop: { out: number; in: number }; past: { out: number; in: number }; room: { out: number; in: number }; aside: number
   /** how heavy it is to draw (1: a light one's) */
   weight: number
+  /** (item 2045) open this far, whoever opened it goes on through (none: GO): a narrow way through, its leaf's edge by their ear at that */
+  goes?: number
   /** who goes through it */
   by: readonly ('owner' | 'crew' | 'guest')[]
 }
@@ -42,7 +44,7 @@ export const DOORS: Record<DoorId, DoorSpec> = {
   // (the shop's own, from the leaves' line (bar's DOOR_LANE) in the middle of the way through it: its moving leaf's the outer one, its pull by the fixed leaf (blender/genkandoor.py). Come to from
   // the step under the eave, and shut from it, before an umbrella's put up there)
   front: inShop({ zh: '玄關拉門', ja: '玄関の引き戸', en: 'Front door', way: 0.56, leaf: 0.56, opens: -1, run: 0.56, pull: { up: 0.62, in: 0.565, out: 0.021 }, back: 0.002,
-    stop: { out: 0.395, in: 0.37 }, past: { out: 0.41, in: 0.37 }, room: { out: 0.27, in: 0.17 }, aside: 0.67, weight: 1, by: ['guest', 'crew', 'owner'] }),
+    stop: { out: 0.395, in: 0.37 }, past: { out: 0.41, in: 0.37 }, room: { out: 0.27, in: 0.17 }, aside: 0.67, weight: 1, goes: 0.8, by: ['guest', 'crew', 'owner'] }),
   dormBath: { zh: '二樓浴室的門', ja: '二階の浴室の戸', en: 'Bathroom door', way: 0.72, leaf: 0.72, opens: 1, run: 0.7, pull: { up: 0.61, in: 0.08, out: 0.05 }, back: 0.05,
     stop: { out: 0.42, in: 0.36 }, past: { out: 0.42, in: 0.36 }, room: { out: 0.15, in: 0.12 }, aside: 0.55, weight: 0.9, by: ['owner', 'crew'] },
   // (item 2015's glass one: its outside's the landing here, its leaf the one on that side of the two, its iron by the post it shuts to; the stair's well close by on their right as they stop before it)
@@ -189,6 +191,8 @@ export type PassSees = {
   open: number; shutting: boolean; kept: boolean
   /** they need it right open: what's in their arms is all but as wide as the way through */
   wide: boolean
+  /** open this far, they go (the door's own `goes`) */
+  goesAt?: number
   /** (othersAt's) someone else's hand on it or on its way to it; someone else in the way through it, or let through first; someone right behind them, or coming to it from the other side; how many
    * there are before them in line for it; (item 2039) someone else is at it, opening it, on through it or shutting it */
   taken: boolean; busy: boolean; behind: boolean; ahead: number; goes: boolean
@@ -261,11 +265,15 @@ function beats(p: Pass, m: Motion, open: number, dt: number, out: PassDoes) {
   }
   if (p.beat >= m.s) p.beat = -1
 }
+/** (item 2045) it's open to them and they're on their way in through it, or through (none: not at one): the shop sees them, and calls out to them; done with it and turned back to their way on: what
+ * they do with the whole of them then (a bow back) has no leaf before it, their hat was through it */
+export const inAtIt = (p: Pass | null | undefined) => !!p && p.step !== 'come' && p.step !== 'wait' && p.step !== 'open'
+export const clearOfIt = (p: Pass | null | undefined) => !p || p.step === 'done' || (p.step === 'away' && p.turned < 0.2)
 /** a frame of one going through a door: what they do, into `out`. `open` and `shut`: the motions they'd do it with (their hands full, both a shove) */
 export function passStep(p: Pass, sees: PassSees, open: Motion, shut: Motion, dt: number, out: PassDoes): PassDoes {
   out.hold = null; out.short = 0; out.aside = false; out.grip = 0; out.at = null; out.lets = null; out.v = 0; out.u = -1
   p.t += dt
-  const enough = sees.wide ? WIDE : GO, stood = sees.wide ? WIDE : OPEN
+  const enough = sees.wide ? WIDE : sees.goesAt ?? GO, stood = sees.wide ? WIDE : OPEN
   if (p.step === 'come') {
     out.short = sees.ahead * LINE
     // (open already as they come up to it: on through it without a stop)
