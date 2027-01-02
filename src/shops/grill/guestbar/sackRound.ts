@@ -4,6 +4,7 @@
 // on, is kitchen/riceStore's (`brought`); where it lies, dining/riceSpots'.
 import * as THREE from 'three'
 import { RICE_KINDS } from '@/data/rice'
+import { turnClear } from '@/game/guests/squeezePast'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
 import { ease } from '@/game/staff/binRound'
 import { GATE_TURNS, gatesLeft } from '@/game/staff/gateTurn'
@@ -196,6 +197,8 @@ export function heldBefore(b: Bag, o: THREE.Object3D, up: number, back: number, 
   QP.setFromAxisAngle(X, -Math.PI / 2 * (1 - e) - 0.16 * back)
   // (side on as they squeeze past somebody: it goes round with them, in their arms)
   const side = PASS_POSES.get(o)
+  const bin = side && RICE_BIN.bin?.root
+  if (bin) { const by = (side.by ??= { x: 0, z: 0, out: 0, apart: 0 }); o.worldToLocal(bin.getWorldPosition(V)); by.x = V.x; by.z = V.z; by.out = P.z; by.apart = BY_BIN * OF_HIM; side.turned = turnClear(side.turned, by.x, by.z, by.out, by.apart) }
   if (side) { side.load = performance.now(); if (side.turned) { P.applyAxisAngle(ROUND, side.turned); QP.premultiply(Q_SIDE.setFromAxisAngle(ROUND, side.turned)) } }
   placed(all, o, P, QP)
   shapeAtRest(SHAPE, false, false, 1)
@@ -205,6 +208,8 @@ export function heldBefore(b: Bag, o: THREE.Object3D, up: number, back: number, 
   b.parts!.shape(SHAPE)
   hands(all, z, at)
 }
+/** how near the bin's middle the sack's may come as he turns aside by it with it (the bar's units): the two's halves and a little over */
+const BY_BIN = 0.44
 const ROUND = new THREE.Vector3(0, 1, 0), Q_SIDE = new THREE.Quaternion()
 /** one swung onto the others, `go` of the way from where it was let fly (`from`, `turn`: its own frame); hands on it still, if `at` */
 export function swung(b: Bag, go: number, from: THREE.Vector3, turn: THREE.Quaternion, at: Hands | null) {

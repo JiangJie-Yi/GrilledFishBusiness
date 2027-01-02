@@ -1952,7 +1952,6 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       g[2] += ((satNow ? 0 : 1) - g[2]) * e
       g[3] += ((satNow || busy ? 0 : 1) - g[3]) * e
       applyPassPose(o, pp, g[0], g[1])
-      if (pp) pp.turned = pp.turn * g[0]
       passTuck = pp ? pp.tuck * g[0] : 0
       const up = passHoldOf(pp, g[2], PASS_HOLD_NOW)
       if (fig.waist) {

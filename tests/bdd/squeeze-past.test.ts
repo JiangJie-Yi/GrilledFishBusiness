@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BODY } from '@/game/guests/stepAside'
 import { CELL, cellOf, crowdLevel, crowdNear, newTally, tallyAdd, tallyAt, tallyCell, tallyClear } from '@/game/guests/floorGrid'
-import { CLOSE, LEAN, LOOK, PLAY, SQUEEZE, TURN_MOST, TURN_STOOD, angleTo, closeOf, crowdHead, meetOf, newSqueezing, passOut, sackWaits, sideOf, sideOnTurn, squeezeStep, squeezeWant, turnIn, type PassOut } from '@/game/guests/squeezePast'
+import { CLOSE, LEAN, LOOK, PLAY, SQUEEZE, TURN_MOST, TURN_STOOD, angleTo, closeOf, crowdHead, meetOf, newSqueezing, passOut, sackWaits, sideOf, sideOnTurn, squeezeStep, squeezeWant, turnClear, turnIn, type PassOut } from '@/game/guests/squeezePast'
 
 type At = [number, number]
 /** two walking past each other along x (a going +x, b going -x), `apart` across (z), each at `v` a second, starting `gap` apart along; `room` the room
@@ -253,6 +253,19 @@ feature('窄的地方兩人錯身會擠過去（第 1555 項）', () => {
     })
   })
 
+  scenario('抱著米在白米桶旁邊讓人（第 2021 項）：往桶子那一側只轉到米袋碰不到桶子為止', ({ given, when, then, and }) => {
+    const OUT = 0.35, APART = 0.53, left: [number, number, number][] = []
+    given('桶子在他左前方、左邊、右邊、正後方，遠的近的都有', () => { for (let a = -Math.PI; a < Math.PI; a += 0.15) for (const d of [0.5, 0.6, 0.75, 0.9, 1.4]) left.push([Math.sin(a) * d, Math.cos(a) * d, d]) })
+    when('往左、往右各轉到底', () => {})
+    then('米袋不比原本更靠近桶子，也不進到桶子裡', () => {
+      for (const [x, z] of left) for (const turn of [-TURN_MOST, TURN_MOST]) {
+        const to = turnClear(turn, x, z, OUT, APART), gap = (t: number) => Math.hypot(x - OUT * Math.sin(t), z - OUT * Math.cos(t))
+        expect(gap(to), `${x.toFixed(2)},${z.toFixed(2)} ${turn}`).toBeGreaterThanOrEqual(Math.min(APART, gap(0)) - 1e-6)
+        expect(Math.sign(to) * Math.sign(turn)).toBeGreaterThanOrEqual(0)
+      }
+    })
+    and('離桶子遠的時候照樣轉到底', () => { expect(turnClear(TURN_MOST, 1.4, 0, OUT, APART)).toBe(TURN_MOST) })
+  })
   scenario('轉身的曲線：靜止開始、靜止結束', ({ then }) => {
     then('開頭與結尾的斜率都是 0，中途過頭一成左右', () => {
       const e = 1e-4

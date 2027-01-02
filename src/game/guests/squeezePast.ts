@@ -140,6 +140,17 @@ export function sideOnTurn(fx: number, fz: number, ux: number, uz: number, ox: n
   const most = stood ? TURN_STOOD : TURN_MOST
   return a > most ? most : a < -most ? -most : a
 }
+/**
+ * (item 2021) How far of `turn` one may go round with a sack in their arms by something stood next to them (the rice bin), at `bx` to their left and `bz` ahead of them: no nearer it than `apart`,
+ * the sack's middle `out` before them. Turned away from whoever went by in the corner by it, they put the sack 15 to 40 cm into the bin. Already that near straight ahead: none of it
+ */
+export function turnClear(turn: number, bx: number, bz: number, out: number, apart: number): number {
+  const far = Math.hypot(bx, bz)
+  if (far >= out + apart || far < 1e-6 || out < 1e-6) return turn
+  const at = Math.atan2(bx, bz), c = (out * out + far * far - apart * apart) / (2 * out * far), near = Math.acos(Math.max(-1, Math.min(1, c)))
+  if (Math.abs(at) <= near) return 0
+  return at > 0 ? Math.min(turn, at - near) : Math.max(turn, at + near)
+}
 /** the turn (radians, + to the left: from facing +z toward +x, as a figure's yaw) from facing (fx, fz) to facing (tx, tz): also the way to the
  * other from where they face (passSqueeze's look) */
 export function angleTo(fx: number, fz: number, tx: number, tz: number) {
