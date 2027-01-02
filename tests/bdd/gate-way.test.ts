@@ -129,6 +129,41 @@ feature('水槽旁那道只往外開的閘門', () => {
       }
     })
   })
+  scenario('每格長短不一（快轉、畫面忙的時候）：手一碰上門就站著把它拉開，不會走回路上、下一格再被拉到門前', ({ given, when, then, and }) => {
+    // (item 2046: as the servers' walk asks it (GuestBar3D's gateHold): this frame's step counted in first, and taken back if they're to stand)
+    const FRAMES = [0.1, 0.1, 0.066, 0.067, 0.067, 0.034, 0.1]
+    type Seen = { h: number; short: number; hold: boolean; theirs: boolean; k: number }
+    given('外場端完菜走回來，一格 0.03 秒、一格 0.1 秒，從哪一格走到門前都可能', (w) => { w.starts = FRAMES.flatMap((_, n) => [1.6, 1.53, 1.46].map((from) => [n, from] as const)) })
+    when('他們一路走進門裡', (w) => {
+      w.walks = (w.starts as (readonly [number, number])[]).map(([n0, from]) => {
+        GATE_SHOVE.hung[1] = PUT
+        const who = new THREE.Group(), leaf = leafOf(), off = { x: 0, z: 0 }, p = { x: 0, z: -from }, rows: Seen[] = []
+        let to = from
+        for (let n = n0; to > -1 && n < 400; n++) {
+          const h = FRAMES[n % FRAMES.length], next = to - 2.6 * h
+          clock += h * 1000
+          const at = atGate(1, who, next, -1, h, byLine(p, facesGate(LINE), LINE, 1))
+          if (!at.hold) to = next + 2.6 * h * at.ease
+          p.x = 0; p.z = -to
+          if (at.hold) standsAt(off, p, LINE, 1, at); else backOnWay(off, p, 1, h)
+          leaf.step(h, toLeaf(-p.z, -1, PUT), p.x)
+          rows.push({ h, short: -p.z, hold: at.hold, theirs: GATE_SHOVE.draws[1].who === who, k: leaf.g.ang / FULL })
+        }
+        beforeAgain()
+        return rows
+      })
+    })
+    then('開始拉門以後，一直站在門前，到門開了才走', (w) => {
+      for (const rows of w.walks as Seen[][]) {
+        const first = rows.findIndex((r) => r.theirs)
+        expect(first).toBeGreaterThan(-1)
+        const went = rows.findIndex((r, i) => i > first && !r.hold)
+        expect(rows[went].k).toBeGreaterThan(GATE_SWING.open - 0.05)
+      }
+    })
+    and('沒有一格走得比快步還遠', (w) => { for (const rows of w.walks as Seen[][]) for (let i = 1; i < rows.length; i++) expect(Math.abs(rows[i].short - rows[i - 1].short)).toBeLessThan(4.2 * rows[i].h + 1e-6) })
+    and('都走得進去', (w) => { for (const rows of w.walks as Seen[][]) expect(rows.at(-1)!.short).toBeLessThan(-0.9) })
+  })
   scenario('快轉、幀數低時一步跨很遠：手跟著人走，不會留在他身後', ({ given, when, then }) => {
     const room = new THREE.Group(), man = new THREE.Group(), hand = new THREE.Group(), ahead = new THREE.Vector3()
     const pin: Pin = { side: 1, at: new THREE.Vector3(), k: 1, palm: null, now: () => { pin.at.copy(man.position).add(ahead) } }

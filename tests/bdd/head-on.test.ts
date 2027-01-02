@@ -179,4 +179,11 @@ feature('讓路的人走到要去的地方時，已經回到自己的路上（�
     then('最快是平常走路的 1.3 倍（以前到 1.9 倍）', () => { for (const v of fastest) expect(v).toBeLessThanOrEqual(BRISK + 1e-6); expect(Math.max(...plain)).toBeGreaterThan(1.6) })
     and('到的時候正好站在終點', () => { for (const v of ends) expect(v).toBeLessThan(1e-6) })
   })
+  scenario('讓完人走回來，碰到慢的一格：還是只走快步那麼遠，不會一次補完', ({ given, when, then, and }) => {
+    given('慢的一格（0.133 秒），平常一格走 0.28，這一格要走 0.71 才跟得上', (w) => { w.walk = 2.1 * 0.133; w.far = 0.712 })
+    when('照快步的上限走', (w) => { w.goes = w.far * brisk(w.far, w.walk) })
+    then('只走平常的 1.3 倍', (w) => { expect(w.goes).toBeCloseTo(w.walk * 1.3, 6) })
+    and('一般的一步照走，不打折', (w) => { expect(brisk(w.walk, w.walk)).toBe(1) })
+    and('隔了一公尺半以上是換了一個人，不拖著他走過去', (w) => { expect(brisk(1.6, w.walk)).toBe(1) })
+  })
 })

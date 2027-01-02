@@ -2037,6 +2037,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       if (lent.on && !lent.in && s.phase === 'idle') {
         lent.in = true
         s.pos.copy(lent.at); s.yaw = o.rotation.y = lent.yaw
+        // (item 2046: nobody's stood aside in there for them as they came: the figure waiting hidden at its place had stepped aside for them, and come to it they were a metre and a half off it at once)
+        away.current.k = 0; away.current.go = false
         s.chore = null
         set([home.clone(), ...outOfStore(), lent.at.clone()])
         s.phase = 'back'

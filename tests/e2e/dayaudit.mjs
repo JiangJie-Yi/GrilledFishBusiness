@@ -7,6 +7,11 @@
 //     last over a step of the scene's 100 ms read 8 a second for a walk of 3.5)) or
 //     up or down in one (a step's more than half of it) noted with what it was doing: a customer's phase (GuestBar3D's shown), a staff
 //     member's role, every server's phase, how many frames the scene ran in it;
+//   - each of the staff and the owner as one person, whichever of their figures has them just then (their own at their place, the walker that
+//     plates and cooks, the floor's, the stock room's, the owner's out on a job): where the one drawn now is from where they were last drawn,
+//     so one put away here and brought out over there counts as well. (Item 2046: till then the staff weren't looked at at all: a group and
+//     the figure in it have the one staffId, each took the other's place in `seen` every frame, and neither was ever put against itself; and
+//     nobody handed from one figure to another was. Nine leaps an evening, up to 1.7, had gone unseen);
 //   - every notice put up (the bar along the bottom), and every line of the day's log, with the shop's clock;
 //   - everyone the cook table's guard put out of the table (Roasting's HearthGuard; tests/e2e/guardlog.mjs for what they were doing): how
 //     often, how far, and how often the place it put them at changed sides in a frame (a flip: a leap on the screen; item 54's third cook).
@@ -37,17 +42,29 @@ await p.evaluate(([JUMP, JUMP_SPEED, JUMP_SPEED_Y]) => {
     return (jobs[who] = r ?? '')
   }
   const A = window.__audit = { jumps: [], notices: [], chat: [], seen: new Map(), maxStep: {}, frames: 0, guard: {}, pushSeen: new WeakSet(), lastPush: {} }
+  /** what the owner's out on, if he is (bar.ts's OWNER_OUT); the quickest anybody walks (world units a second of the scene's time) */
+  let ownerOut = null
+  import('/src/shops/grill/bar.ts').then((m) => { ownerOut = m.OWNER_OUT })
+  const WALK = 6.1
+  /** the staff's figures and the owner's, the outermost of each (what's in it has the same id) */
+  const people = []
+  const BY_NAME = new Set(['plater-walker', 'BossFollow', 'owner-floor', 'owner-visit', 'owner-bath', 'owner-safe', 'owner-upstairs', 'owner-alone-upstairs'])
+  const isOne = (o) => o.userData?.staffId !== undefined || BY_NAME.has(o.name)
   const figures = () => {
     const out = []
+    people.length = 0
     window.__scene.traverse((o) => {
       const u = o.userData
       if (!u) return
+      if (isOne(o)) {
+        for (let q = o.parent; q; q = q.parent) if (isOne(q)) return
+        people.push(o)
+        return
+      }
       // (a customer's group: theirs alone has `guest` (not `shown` as well: React hands the group a new userData each time the bar's drawn
       // again, `shown` back only at the next frame, and a customer missed in that look was put against where they'd been two looks back,
       // a leap of two or three frames' walk: the second day's audit's 0.6-0.94 at x2)
       if (u.guest !== undefined) out.push(['guest' + u.guest, o])
-      else if (u.staffId !== undefined) out.push(['staff:' + u.staffId, o])
-      else if (o.name === 'BossFollow' || o.name === 'plater-walker' || o.name === 'stocker-walker') out.push([o.name, o])
       // (those waiting on the benches by the genkan)
       else if (o.name.startsWith('bench-sitter-')) out.push(['bench' + o.name.slice(13), o])
     })
@@ -63,14 +80,53 @@ await p.evaluate(([JUMP, JUMP_SPEED, JUMP_SPEED_Y]) => {
   const clock = () => { const c = window.__clock?.get?.(); return c ? `${String(Math.floor(c.minute / 60) % 24).padStart(2, '0')}:${String(Math.floor(c.minute % 60)).padStart(2, '0')}` : '' }
   const plain = (u) => Object.fromEntries(Object.entries(u).filter(([, b]) => b === null || ['string', 'number', 'boolean'].includes(typeof b)).slice(0, 10))
   const phaseOf = (o, k) => {
-    // (the plater off their place: what they're about, how far along, the way they're on (GuestBar3D's platerRun))
     // (one on the bench: what they're about, how far, the place they're going to, where they set out from going (item 411))
     if (k.startsWith('bench')) { const v = window.__sitters?.current?.get(+k.slice(5)); return v ? `${v.phase} t${(+v.t).toFixed(2)}${v.handed ? ' handed' : ''} at${v.at ? `${v.at.x.toFixed(2)},${v.at.z.toFixed(2)}` : '-'}${v.outFrom ? ` from${v.outFrom.x.toFixed(2)},${v.outFrom.z.toFixed(2)}` : ''}` : null }
-    if (k === 'plater-walker') { const r = window.__platerRun?.current; return r ? `${r.phase} t${(+r.t).toFixed(2)} len${(+r.len).toFixed(2)} path${r.path.length}:${r.path.map((q) => q.x.toFixed(2) + ',' + q.z.toFixed(2)).join(' ')}` : null }
     if (k?.startsWith('takeout')) { const v = window.__visitors?.current?.get(+k.slice(7)); return v ? `${v.rider ? 'rider' : 'takeout'} ${v.phase} t${(+v.t).toFixed(2)}` : null }
     const id = o.userData.guest
     const s = id !== undefined ? (window.__shown?.current ?? []).find((x) => x.id === id) : null
     return s ? `${s.phase} t${typeof s.t === 'number' ? s.t.toFixed(2) : s.t} seat${s.seat}` : null
+  }
+  // ---- each of the staff and the owner, as one person
+  const inSight = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true }
+  /** whose it is just now: the walker that plates is whoever's doing it */
+  const whose = (o) => (o.name === 'plater-walker' ? (window.__platerRun?.current?.owner ? 'owner' : window.__platerKept?.current?.id ?? null) : o.userData.staffId ?? 'owner')
+  const nameOf = (o) => (o.name || `the ${o.userData.role ?? 'floor'}'s`) + (ownerOut?.on && whose(o) === 'owner' ? ` (${ownerOut.by})` : '')
+  /** what that figure's about: the plater's run and the way they're on, or the nearest of the servers' runs */
+  const aboutOf = (o) => {
+    if (o.name === 'plater-walker') { const r = window.__platerRun?.current; return r ? `${nameOf(o)} ${r.phase} t${(+r.t).toFixed(2)} len${(+r.len).toFixed(2)} path${r.path.length}:${r.path.map((q) => q.x.toFixed(2) + ',' + q.z.toFixed(2)).join(' ')}` : nameOf(o) }
+    let best = null, near = 0.3
+    for (const w of o.name ? [] : window.__waiters?.current ?? []) { if (!w?.pos) continue; const d = Math.hypot(w.pos.x - o.position.x, w.pos.z - o.position.z); if (d < near) { near = d; best = w } }
+    return best ? `${nameOf(o)} ${best.phase} t${(+best.t).toFixed(2)} len${(+best.len).toFixed(2)}` : nameOf(o)
+  }
+  /** each where they were last drawn, in which of their figures; `gone`, the scene's time since (s) */
+  const was = new Map()
+  const follow = (dt) => {
+    const step = R.calls ? R.sum : dt / 1000, now = new Map()
+    for (const o of people) {
+      if (!inSight(o) || (o.userData.fade ?? 1) < 0.02) continue
+      const id = whose(o), e = o.matrixWorld.elements
+      if (id === null || (e[12] === 0 && e[13] === 0 && e[14] === 0)) continue
+      // (two of theirs at once, one being put by: the one that was them the frame before)
+      const w = was.get(id)
+      if (!now.has(id) || w?.o === o) now.set(id, o)
+    }
+    for (const [id, o] of now) {
+      const e = o.matrixWorld.elements, x = e[12], y = e[13], z = e[14], w = was.get(id), about = aboutOf(o)
+      if (w && dt < 250) {
+        const gone = w.gone + step, d = Math.hypot(x - w.x, z - w.z), dy = Math.abs(y - w.y), speed = d / Math.max(gone, 1e-3), climb = dy / Math.max(gone, 1e-3), same = w.o === o, kind = id === 'owner' ? id : 'staff'
+        if (w.gone === 0) A.maxStep[kind] = Math.max(A.maxStep[kind] ?? 0, d)
+        // (up onto the till's chair or down off it: 4.6 a second at the quickest; handed from one figure to another: further than they'd have walked meanwhile)
+        if ((d > JUMP && speed > JUMP_SPEED) || (same && dy > JUMP * 0.5 && climb > JUMP_SPEED_Y * 2) || (!same && d > JUMP * 0.5 && speed > WALK)) {
+          let role = null
+          o.traverse((m) => { if (m.userData?.staffRole && !role) role = m.userData.staffRole })
+          A.jumps.push({ k: id === 'owner' ? id : 'staff:' + id, at: clock(), d: +d.toFixed(2), dy: +dy.toFixed(2), dt: Math.round(dt), role, from: [w.x, w.y, w.z].map((n) => +n.toFixed(2)), to: [x, y, z].map((n) => +n.toFixed(2)),
+            phase: about, prevPhase: w.about, waiters: (window.__waiters?.current ?? []).map((q) => `${q.phase} t${(+q.t).toFixed(2)}`).join(', '), frames: `${R.calls}x${R.maxDelta.toFixed(3)}`, speed: +speed.toFixed(2), climb: +climb.toFixed(2), ud: plain(o.userData) })
+        }
+      }
+      was.set(id, { x, y, z, o, about, gone: 0 })
+    }
+    for (const [id, w] of was) if (!now.has(id)) w.gone += step
   }
   const tick = () => {
     const now = performance.now(), dt = now - prevT
@@ -109,6 +165,7 @@ await p.evaluate(([JUMP, JUMP_SPEED, JUMP_SPEED_Y]) => {
       }
       A.seen.set(k, { x: v.x, y: v.y, z: v.z, vis, o, phase: phaseOf(o, k), n: A.frames })
     }
+    follow(dt)
     // (the cook table's guard: each push it's logged since the last look, by who; a flip when where it put them moved more than GUARD_LEAP
     // from where it had put them the frame before)
     for (const e of window.__hearthPushes ?? []) {

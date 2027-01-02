@@ -58,7 +58,7 @@ import { floorWay } from '@/shops/grill/staff/daisFrame'
 import { boxSetSound, lanternDoorSound, matchStrikeSound } from '@/shops/grill/sounds/candleSound'
 import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, HEAD_GEO, HEAD_MAT, MATCH_LEN, STICK_GEO, STICK_MAT, STONE_CANDLE, flicker, setCandle } from './candleParts'
 import type { OwnerPose } from './doorStand'
-import { along, facing, onFloor, runOf } from './ownerTrip'
+import { along, facing, onFloor, rightHome, runOf } from './ownerTrip'
 import { boxRound, clearForBoxes, dropBoxRound } from './boxRound'
 import { atStacks, byLantern } from './doorBoxes'
 import { ownerMayGo } from './ownerThrough'
@@ -387,7 +387,7 @@ export const LanternRound = memo(function LanternRound() {
     const from = out.length ? out[out.length - 1] : here
     const way = BOSS_BED.home(fr.worldToLocal(par.localToWorld(from.clone())), r.homeFr.clone())
     if (!way || way.length < 2) return null
-    const pts = way.map((p) => par.worldToLocal(fr.localToWorld(p.clone())))
+    const pts = rightHome(way, r.homeFr).map((p) => par.worldToLocal(fr.localToWorld(p.clone())))
     return out.length ? [...out.map((p) => p.clone()), ...pts.slice(1)] : pts
   }
   /** (item 1782) the player's hand at the lantern while he's on his way out to it: back home from where he is, along the way he came as far as

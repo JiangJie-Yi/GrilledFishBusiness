@@ -5314,6 +5314,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     s.at = null
     return facesGate(L)
   }
+  /** (item 2046) `p`, where their way has them this frame, brought back to no more than a brisk walk from where they were, as the cook plating's is (item 2045): a step aside taken or let go of while going on
+   * along it as well was twice their pace, up to 0.9 in a frame. What's over's taken back of their time on it (`mine`, this frame's). Not at a gate: there they've its leaf to keep clear of. Whether they're
+   * where it has them */
+  const keptBrisk = (w: { t: number; pos: THREE.Vector3 }, p: THREE.Vector3, adv: number, mine: number, atGate: boolean) => {
+    const k = atGate || w.t <= adv ? 1 : brisk(Math.hypot(p.x - w.pos.x, p.z - w.pos.z), adv * SERVER_SPEED)
+    if (k < 1) { p.lerpVectors(w.pos, p, k); w.t = Math.max(0, w.t - mine * (1 - k)) }
+    return k === 1
+  }
   /** (item 1508) how far the owner's drawn in (0 to 1) at `p` (the bar's frame) for the narrow way in through a gate that swings out only
    * (game/staff/gateSwing's squeezeAt: through its doorway and on between the plate rack and the root sacks inside it) */
   const ownerSqueeze = (p: THREE.Vector3) => {
@@ -10853,8 +10861,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (offTill !== null) o.rotation.y = pl.yaw = pl.yawTo = offTill
         // (item 1085: no longer drawn back off the work counter at the bowls, the grater and the board (item 509: its top's slab was at his
         // head's widest, 2 cm off it): the counter's at half his height now (bar.ts's WORK_TOP))
-        // (item 1832: the second cook gone to the irons in the third's bay, let into it as he is (roasting/hearthGuard))
-        if (plater && plater.role !== 'sous') FIGURES.set(o, pl.fire === 'coal' || pl.fire === 'tidy' ? 'sous' : 'other')
         // (item 1843: the owner's tray put by on his last steps home, as from the floor's jobs)
         o.userData.trayDown = !plater && pl.n <= 0 && (pl.phase === 'settle' || (pl.phase === 'home' && pl.len - pl.t * SERVER_SPEED < TRAY_HOME))
         // (never the idle fanning of a cook at his place: his hands are full with the work here; bent forward to it: well down to the
@@ -12257,6 +12263,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           p.x += ho.x; p.z += ho.z
           atGateYaw = gateStepped(wi, p, step)
         }
+        const there = keptBrisk(w, p, adv, mine, atGateYaw !== null)
         w.pos.copy(p)
         // (item 1145: a short first leg off a sharp turn (stepping back out from beside a customer to the aisle) walked turning to the next)
         const pv = STAFF_PIVOT.on ? pivotDir(w.path, d, false, PIVOT_DIR, w.offBar ? OFF_BAR : STEP_OUT) : null
@@ -12267,7 +12274,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         else if (atGateYaw !== null) w.yaw = atGateYaw
         else if (pv) w.yaw = Math.atan2(pv.x, pv.z)
         else if (dir.x || dir.z) w.yaw = Math.atan2(dir.x, dir.z)
-        if (d >= w.len) { w.t = 0; then() }
+        if (d >= w.len && there) { w.t = 0; then() }
       }
       const face = (at: THREE.Vector3) => { w.yaw = Math.atan2(at.x - w.pos.x, at.z - w.pos.z) }
       // (items 1999, 2029: carrying in what's by the front door: guestbar/partPort has them, till there's none left for them; or, the stock keeper at it too, till they're wanted on the floor
@@ -15174,6 +15181,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           p.x += ho.x; p.z += ho.z
           atGateYaw = gateStepped(wi, p, step)
         }
+        const there = keptBrisk(w, p, adv, mine, atGateYaw !== null)
         w.pos.copy(p)
         // (item 1145: stepping back out from beside the customer to the aisle, turned to the way on as they go: pivotDir)
         const pv = STAFF_PIVOT.on ? pivotDir(w.path, d, true, PIVOT_DIR, w.offBar ? OFF_BAR : STEP_OUT) : null
@@ -15186,7 +15194,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           w.homeTurn = (w.homeTurn ?? 0) + adv
         }
         const turned = settle === null || (w.homeTurn ?? 0) > HOME_TURN_MOST || Math.abs(Math.atan2(Math.sin(settle - (w.look ?? settle)), Math.cos(settle - (w.look ?? settle)))) < 0.06
-        if (d >= w.len && turned) {
+        if (d >= w.len && turned && there) {
           w.homeTurn = undefined
           // (item 1380: the owner at his place again from a drink of his own, his hands' way as it was before it)
           if (ownerServes && wi !== H) handsBack()
@@ -18634,7 +18642,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           platerObj.current = PLATER_OUT.walker = o
           // (out from his place and back to it: the third cook's is his bay, the second cook's his board; none, the owner)
           // (item 1580: the owner's, out on his own rice of an afternoon (ownerRice), the third cook left at theirs)
-          if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, !plater || ownerRice ? 'owner' : plater.role === 'sous' ? 'sous' : 'other') }
+          // (item 2046: whichever of them it is, let into the third cook's bay by the cook table's guard (roasting/hearthGuard), as he is: the second cook gone to the irons there (item 1832), or
+          // stood there in his stead, his own job another by then. Set off from it, or back in it, as one of the rest, he was put out past the table's end: over a metre in one frame)
+          if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, !plater || ownerRice ? 'owner' : 'sous') }
         }} name="plater-walker" scale={STAFF_SCALE} visible={false}>
           <BlobShadow r={0.17} />
           {plater && !ownerRice ? <StaffFigure id={plater.id} role={plater.role} look={plater.look} board swaps /> : <OwnerWalker />}
@@ -18741,7 +18751,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const was = waiterObjs.current[H]
           if (was && was !== o) { KITCHEN_FOLK.delete(was); FIGURES.delete(was) }
           waiterObjs.current[H] = HELPER_OUT.walker = o
-          if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, aide.role === 'sous' ? 'sous' : 'other'); o.userData.staffId = aide.id }
+          if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, 'sous'); o.userData.staffId = aide.id }
         }} scale={STAFF_SCALE} visible={false}>
           <BlobShadow r={0.17} />
           <StaffFigure id={aide.id} role={aide.role} look={aide.look} tray swaps />

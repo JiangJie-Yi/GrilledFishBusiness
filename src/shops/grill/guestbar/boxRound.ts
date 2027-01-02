@@ -22,7 +22,7 @@ import { LANTERN_WALKER, STONE_CANDLE } from './candleParts'
 import { DOOR, IN_BY, keeperAbout, leftOut } from './doorBoxes'
 import { standAt, staffStand, type OwnerPose } from './doorStand'
 import { STAFF_SCALE } from './fixedSizes'
-import { along, facing, onFloor, runOf } from './ownerTrip'
+import { along, facing, onFloor, rightHome, runOf } from './ownerTrip'
 import { carriedBy, comesOutBy, endPort, GATE, newPort, portStep, portWanted, roomOut, type PortTrip } from './porter'
 import { SPEED } from './walking'
 
@@ -90,8 +90,8 @@ function wayHome(par: THREE.Object3D, from: THREE.Vector3, homeAt: THREE.Vector3
   fr.updateWorldMatrix(true, false)
   const h = fr.worldToLocal(homeAt.clone()), way = home(fr.worldToLocal(from.clone()), h.clone())
   if (!way || way.length < 2) return null
-  way[0].y = way[1].y; way[way.length - 1].y = h.y
-  return way.map((p) => par.worldToLocal(fr.localToWorld(p.clone())))
+  way[0].y = way[1].y
+  return rightHome(way, h).map((p) => par.worldToLocal(fr.localToWorld(p.clone())))
 }
 function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THREE.Object3D): boolean {
   if (now - tried < TRY_MS) { if (waits) ownerWaited('boxes'); return false }

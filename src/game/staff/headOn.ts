@@ -91,9 +91,10 @@ export const HEAD_NONE: Readonly<Flat> = Object.freeze({ x: 0, z: 0 })
  * (item 2045) No faster than a brisk walk: of what's between where they were drawn the frame before and where their way and their step aside have them now (`far`), the share gone this frame;
  * `walk`, what they walk in it. Back onto their way over the last of it (BACK_V) while going on along it as well, the cook plating went 0.36 in a frame, at twice their walk, some seven times a
  * night by the hearth's corner. What's not gone is taken back of their time on the way (GuestBar3D's walk of theirs). LEAPS or more: no step of theirs, somebody else from this frame on
+ * (item 2046: 0.7 at first: a step aside let go of in a slow frame, 0.71 on in it, wasn't taken for theirs)
  */
 export const BRISK = 1.3
-const LEAPS = 0.7
+const LEAPS = 1.5
 export const brisk = (far: number, walk: number) => (far > walk * BRISK && far < LEAPS ? (walk * BRISK) / far : 1)
 
 /**

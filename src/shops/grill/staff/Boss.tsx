@@ -5586,6 +5586,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 652: stood where he was put, not at his fire: no tongs, no fan, no walk of his round from there; he looks about, waves, or has his
     // phone out as his round comes to it)
     if (away.current && (act === 'tongs' || act === 'fan' || act === 'walk' || act === 'run')) act = 'idle'
+    // (item 2046: nor a step of it while he's out on a job of the floor's, his own figure here hidden: it waits where he set off from, and that's where he's back to. Walked on unseen meanwhile, he was
+    // home at his fire by the time the one out came in where he'd been: up to 1.6 m in one frame)
+    if (OWNER_OUT.on && !edit && (act === 'walk' || act === 'run')) { act = 'idle'; s.t = Math.max(0, s.t - dt) }
     // (item 1233, the owner's 「沒東西烤?」: his tongs and his fan by what's so at his fire (game/staff/bossChores); shut with it cold, the big
     // chopping board at his side wiped down, when it's there by him with nothing on it and he's at his place)
     let wipeBoard: THREE.Object3D | null = null

@@ -18,7 +18,7 @@ import { COMMUTERS, turnEase } from '@/shops/grill/staff/commuteWalk'
 import { LANTERN_WALKER, STONE_CANDLE } from './candleParts'
 import type { OwnerPose } from './doorStand'
 import { STAFF_SCALE } from './fixedSizes'
-import { along, facing, onFloor, runOf } from './ownerTrip'
+import { along, facing, onFloor, rightHome, runOf } from './ownerTrip'
 import { SPEED } from './walking'
 
 /** how often he looks whether he's wanted (ms); out on it no longer than this (s of the game); home, the longest he's turned for before his own figure's there again */
@@ -45,8 +45,7 @@ export function dropOwnerCare(o?: THREE.Object3D) {
 function wayHome(fr: THREE.Object3D, par: THREE.Object3D, from: THREE.Vector3, homeAt: THREE.Vector3): THREE.Vector3[] | null {
   const way = BOSS_BED.home?.(fr.worldToLocal(from.clone()), homeAt.clone())
   if (!way || way.length < 2) return null
-  way[way.length - 1].y = homeAt.y
-  return way.map((p) => par.worldToLocal(fr.localToWorld(p.clone())))
+  return rightHome(way, homeAt).map((p) => par.worldToLocal(fr.localToWorld(p.clone())))
 }
 /** whether he may set out now, and does */
 function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THREE.Object3D): boolean {
