@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { beforeDoors, fetchSays, fetchTurn, freeHand, ordersForCook, OWNER_RICE_BY, platerFree, platerOf, readiesKitchen, seatsFirst, carriesFirst, HELP_AFTER, bowlsWithPlate, bowlsBeforeFood, COOKER_WAIT } from '@/game/kitchen/kitchenCrew'
+import { beforeDoors, fetchSays, fetchTurn, freeHand, ordersForCook, OWNER_RICE_BY, platerFree, platerMay, platerOf, readiesKitchen, seatsFirst, carriesFirst, HELP_AFTER, bowlsWithPlate, bowlsBeforeFood, COOKER_WAIT } from '@/game/kitchen/kitchenCrew'
 import { OPEN_AT } from '@/game/world/hours'
 
 const HOUSE = { id: 'house-chef', role: 'chef' }
@@ -37,6 +37,18 @@ feature('內場分工：老闆掌爐、二廚取料穿串、三廚擺盤顧火',
   })
   // (item 1844: with no third cook the orders were never among what he picked from: eight waiting, the board and the fire bare)
   // (item 1975: he stood by a full board through the busiest of the night, kept from the dirty places by orders he couldn't have fetched for)
+  scenario('換人裝盤、或裝盤的人要去休息、下班時，他做完手上這件就不再接下一件（第 2045 項）', ({ given, when, then, and, but }) => {
+    type At = Parameters<typeof platerMay>[0]
+    given('二廚在裝盤，人在自己的位置上', (w) => { w.at = { now: 'b2', kept: 'b2', open: true, in: true, going: false, off: false } satisfies At; expect(platerMay(w.at)).toBe(true) })
+    when('三廚休息回來了，裝盤輪到三廚', (w) => { w.at = { ...w.at, now: 'b3' } })
+    then('二廚做完手上這件，不會再接下一件', (w) => { expect(platerMay(w.at)).toBe(false) })
+    and('交給三廚之後，三廚可以開始做', (w) => { expect(platerMay({ ...w.at, kept: 'b3' })).toBe(true) })
+    and('輪到休息、已經往門口走、或還沒到店裡的人也不接', (w) => {
+      const own = { ...w.at, now: 'b2' } satisfies At
+      expect(platerMay({ ...own, off: true })).toBe(false); expect(platerMay({ ...own, going: true })).toBe(false); expect(platerMay({ ...own, in: false })).toBe(false)
+    })
+    but('沒有廚師、老闆自己裝盤時照做', () => { expect(platerMay({ now: null, kept: null, open: true, in: false, going: false, off: false })).toBe(true) })
+  })
   scenario('料理板滿了，等著拿料的單子先不算在二廚身上，他可以去幫外場', ({ then, but }) => {
     then('板上沒有空位：單子再多也不算', () => { expect(ordersForCook(5, 0)).toBe(0) })
     but('有空位就照單子算', () => { expect(ordersForCook(5, 1)).toBe(5); expect(ordersForCook(0, 3)).toBe(0) })

@@ -15,6 +15,14 @@ export function platerOf<T extends Cook>(crew: T[], house: T): T {
 /** whether the plater may go off now (for plates, charcoal, the rice): not the second cook while he's on a round with an order */
 export const platerFree = (isFetcher: boolean, fetching: boolean) => !(isFetcher && fetching)
 
+/**
+ * (item 2045) whether whoever's at the plating (`kept`; null: the owner) may begin another job at it: not with somebody else come to it (`now`: the third cook back from his break, the second off for his), it's theirs
+ * from here on; nor told he's off, nor on his way out (`going`), nor not in yet. Done with one job, he'd begun on the next before it was handed over, job after job, his own figure off out of the door meanwhile: and
+ * home from them to where that was by then, out on the street, he walked straight through the front wall
+ */
+export const platerMay = (w: { now: string | null; kept: string | null; open: boolean; in: boolean; going: boolean; off: boolean }) =>
+  w.now === w.kept && (w.kept === null || (!w.off && !w.going && (!w.open || w.in)))
+
 /** (item 1844) as good as nothing raw on the board: this many are on the fire before he's back with more (one's a good five of the game's minutes in the
  * owner's hands, a trip six) */
 const BOARD_LOW = 1
