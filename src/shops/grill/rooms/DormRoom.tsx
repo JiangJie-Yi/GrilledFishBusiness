@@ -317,8 +317,10 @@ const CREW_CHIN = 0.634, BOSS_CHIN = 0.637
  * behind and of the boards before them. In there side on (SIDE_ON): their hands 62 cm across at their sides, their fronts and backs 42 low
  * down, their heads 50 to 57 long at 60 cm up; the doorway's 72 (its left jamb at 1.0), the cabinet (19 deep, to 1.61) just in at its
  * right and the toilet's bowl 57 from it at its left: square on they'd be into one or the other, side on there are 1 to 5 cm either side */
-const BATH_AT = { front: new THREE.Vector3(1.335, 0.055, -1.12), past: new THREE.Vector3(1.315, 0.175, -1.5), inside: new THREE.Vector3(1.315, 0.175, -1.78),
+const BATH_AT = { front: new THREE.Vector3(1.335, 0.055, -1.08), past: new THREE.Vector3(1.315, 0.175, -1.5), inside: new THREE.Vector3(1.315, 0.175, -1.78),
   mat: new THREE.Vector3(1.315, 0.187, -2.02), tub: new THREE.Vector3(0.78, 0, -2.87) }
+/** from so far before its door he walks no longer leant into it */
+const UPRIGHT_FROM = 0.35
 /** the way sideways in through the doorway: from before it on the landing, past the cabinet's front, to just in */
 const SIDLE = [BATH_AT.front, BATH_AT.past, BATH_AT.inside]
 /** which way they face in the changing room, side on: the owner to the basin (+x), his face (27 cm out at 60 up) clear of the cabinet and
@@ -1005,7 +1007,7 @@ const STEPS_S = 0.8 / 0.28
 const OwnerBath = memo(function OwnerBath({ living, marks }: { living: readonly Living[]; marks: Marks }) {
   const g = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null)
   const [soak, setSoak] = useState(false)
-  const st = useRef({ ph: 0, key: '', way: [] as THREE.Vector3[], len: 0, endYaw: Math.PI })
+  const st = useRef({ ph: 0, lean: 0, key: '', way: [] as THREE.Vector3[], len: 0, endYaw: Math.PI })
   const after = useRef<AfterNow>({ phase: 'walk', k: 0 })
   const hand = useMemo(() => newBathHand(), []), slides = useMemo(() => newOwnerHands(), []), does = useRef<Acting | null>(null), acting = useCallback(() => does.current, [])
   // (his ways up here: from the stair's head to the bathroom's door (and back from it, to bed downstairs); up the stair and down it)
@@ -1076,7 +1078,9 @@ const OwnerBath = memo(function OwnerBath({ living, marks }: { living: readonly 
     if (moving) st.current.ph += dt * STEPS_S
     const ph = st.current.ph
     b.position.y = moving ? Math.abs(Math.sin(ph * Math.PI)) * 0.035 : bob
-    b.rotation.set(moving ? 0.09 : 0, 0, moving ? Math.sin(ph * Math.PI) * 0.09 : 0)
+    // (item 2045: upright by the time he's at its door, and on through it: leant into his walk, his brow was in it as he came up to it)
+    st.current.lean += ((moving && o.position.z > BATH_AT.front.z + UPRIGHT_FROM ? 0.09 : 0) - st.current.lean) * Math.min(1, dt * 9)
+    b.rotation.set(st.current.lean, 0, moving ? Math.sin(ph * Math.PI) * 0.09 : 0)
     // (item 2026: at its door, his body with it and his hand on its pull)
     does.current = atIt ? bathActing(hand, does.current) : null
     if (b.children[0]) ownerAtDoor(slides, b.children[0], atIt ? hand.pin : null, dt)
