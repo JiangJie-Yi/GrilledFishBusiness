@@ -137,7 +137,7 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   from?: THREE.Vector3
   fromWay?: { path: THREE.Vector3[]; len: number }
   /** their shoes in a cubby of the cupboard; welcomed in */
-  shoesIn?: boolean; welcomed?: boolean
+  shoesIn?: boolean; welcomed?: boolean; /** (item 2045) a bow back to it still to come, once they're done at the door */ bows?: boolean
   /** (item 2026) at the front door, coming in or going out (guestbar/guestDoor's frontStep) */
   front?: AtFront
   /** (leaving) how long they've stood in the queue for the till, or for the genkan's step; what's been said on the way out (getting up,

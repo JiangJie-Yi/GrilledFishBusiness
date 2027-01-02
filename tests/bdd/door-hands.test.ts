@@ -2,7 +2,7 @@ import { feature, scenario } from './bdd'
 import { expect } from 'vitest'
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import type { Motion } from '@/game/staff/acting'
-import { ACROSS, DOORS, GO, OPEN, gripAt, gripsOf, handFor, handOn, leafHeld, leafLet, leafRolls, leafShown, letGo, newDoes, newLeaf, newPass, newSees, othersAt, passStep, pullAlong, shadeOf, SIDE_V, sidle, standFor, type AtDoor, type DoorId, type DoorSpec, type Leaf, type PassDoes } from '@/game/world/doorHands'
+import { ACROSS, DOORS, GO, OPEN, clearOfIt, inAtIt, gripAt, gripsOf, handFor, handOn, leafHeld, leafLet, leafRolls, leafShown, letGo, newDoes, newLeaf, newPass, newSees, othersAt, passStep, pullAlong, shadeOf, SIDE_V, sidle, standFor, type AtDoor, type DoorId, type DoorSpec, type Leaf, type PassDoes } from '@/game/world/doorHands'
 
 // (item 2026, the owner's 「老闆下來前門就開了，很不合邏輯，請製作開門的動作」: a door on its own, the people at it walking up to it, through it and on, as the shop has them)
 const WALK = 0.95, BODY = 0.24
@@ -28,7 +28,7 @@ function run(w: World, s: number, h = 1 / 60) {
     for (const o of here) {
       o.toStop = o.stop - o.d; o.toPast = o.past - o.d
       othersAt(o, here, sees)
-      sees.toStop = o.toStop; sees.toPast = o.toPast; sees.open = w.leaf.k; sees.shutting = w.leaf.to === 0 || (!!here.find((x) => x !== o && x.pass.has && x.pass.does === 'shut')); sees.kept = w.kept
+      sees.toStop = o.toStop; sees.toPast = o.toPast; sees.open = w.leaf.k; sees.goesAt = w.spec.goes; sees.shutting = w.leaf.to === 0 || (!!here.find((x) => x !== o && x.pass.has && x.pass.does === 'shut')); sees.kept = w.kept
       const step = o.pass.step
       passStep(o.pass, sees, o.full ? w.shove : w.open, o.full ? w.shove : w.shut, h, o.does)
       if (o.pass.step !== step) o.log.push(o.pass.step)
@@ -156,6 +156,18 @@ feature('每一扇門都要有人用手開', () => {
       const b = comes(w.w, true, 0.5); run(w.w, 9)
       expect(b.gone).not.toBeNull(); expect(w.w.leaf.k).toBe(0)
     })
+  })
+  scenario('（第 2045 項）歡迎光臨是門開了才喊，客人關好門、轉回身才鞠躬', ({ given, when, then, and }) => {
+    given('前門關著，一位客人走到門前', (w) => { w.w = world('front'); w.g = comes(w.w, true, 1.2); w.seen = [] })
+    when('他開門、走進來、關門、往裡走', (w) => {
+      for (let k = 0; k < 900; k++) { run(w.w, 1 / 60); w.seen.push({ k: w.w.leaf.k, called: inAtIt(w.g.pass), bows: inAtIt(w.g.pass) && clearOfIt(w.g.pass), out: outOf(w.w, w.g), turned: w.g.pass.turned }) }
+      w.called = w.seen.find((s: { called: boolean }) => s.called); w.bows = w.seen.find((s: { bows: boolean }) => s.bows)
+    })
+    then('喊的時候門已經拉開八成，不是對著關著的門喊', (w) => expect(w.called.k).toBeGreaterThanOrEqual(0.8))
+    and('這時候他還在門外，正要走進來', (w) => expect(w.called.out).toBeGreaterThan(0))
+    and('鞠躬的時候他已經在門裡、背對著門：帽子不會低進門板', (w) => { expect(w.bows.out).toBeLessThan(-0.3); expect(w.bows.turned).toBeLessThan(0.2) })
+    and('門是他自己關上的', (w) => expect(w.g.shutBy).toBe(true))
+    and('走過去的時候門已經讓開，沒有從門板穿過去', (w) => expect(w.w.squeezed).toBe(0))
   })
   scenario('改了動作的關鍵影格，門就照新的開', ({ given, when, then, and }) => {
     const m = (tracks: Motion['tracks'], s = 1.5): Motion => ({ s, tracks: { ...CREW_MOTIONS.slideOpen.tracks, ...tracks } })
