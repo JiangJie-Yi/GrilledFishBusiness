@@ -154,6 +154,8 @@ const ACC: Partial<Record<GuestKind, string[]>> = {
 }
 const FEMALE = new Set<GuestKind>(['officeLady', 'schoolgirl', 'yukataLady', 'maidCoser', 'gyaru', 'housewife', 'nurse', 'shrineMaiden', 'cabinCrew', 'florist'])
 /** what's worn on the head (turns with it) */
+/** (item 2045) what sticks out before their face: a cap's peak, a hat's brim, a pompadour: at a sliding door their head's further round to the side it runs to, the tip of it along the leaf and not in it */
+const PEAKED = new Set(['sunhat', 'schoolhat', 'drivercap', 'cap', 'brimhat', 'policecap', 'postcap', 'teamcapT', 'teamcapK', 'rescuecap']), ROUND_MORE = 0.85
 const ON_HEAD = new Set(['glasses', 'moustache', 'phones', 'sunhat', 'schoolhat', 'maidcap', 'hachimaki', 'hoops', 'kanzashi', 'hardhat', 'drivercap', 'cap', 'chefband', ...HATS])
 /** (item 1278, the owner's 「外送員又背一支吉他，感覺很怪」: a rider in the band musician's kind kept his guitar on his back, through the
  * delivery box worn there (item 1134), and the student his backpack, his headphones' cups out through the helmet's sides) what a rider's box
@@ -2022,7 +2024,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
   // (item 2012: their arms short, the body after their hands (./bodyReach); how far it may go for them, by what they're at)
   const reaching = useMemo(() => newFigureReach(fig.body, [fig.handL, fig.handR], [fig.root.getObjectByName('armL'), fig.root.getObjectByName('armR')], [[() => fig.parked, -1], [() => rain.coat, 2]], [fig.head]), [fig, rain])
   const reachBy = useRef<Room>(POSED), overIt = useMemo(() => ({ bar: overEdge(0, 0), till: atTill(0, 0) }), [])
-  const hoodOver = useMemo(() => hoodFit(spec.hair, spec.acc), [spec])
+  const hoodOver = useMemo(() => hoodFit(spec.hair, spec.acc), [spec]), peaked = useMemo(() => spec.hair.startsWith('pomp') || spec.acc.some((a) => PEAKED.has(shapeOf(a))), [spec])
   useEffect(() => {
     fig.handL?.add(rain.root)
     fig.root.add(rain.bundle)
@@ -2277,7 +2279,10 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     mixPlays(plays, nowMs, mx)
     // (item 2026: opening a door or shutting it, their body with their hand on it)
     const atDoor = gear?.()?.door, moment = gear?.()?.act
-    if (atDoor?.act) addClip(mx, atDoor.act.id, atDoor.act.t, weightAt(CLIPS[atDoor.act.id], atDoor.act.t), atDoor.left)
+    if (atDoor?.act) {
+      addClip(mx, atDoor.act.id, atDoor.act.t, weightAt(CLIPS[atDoor.act.id], atDoor.act.t), atDoor.left)
+      if (peaked) mx.yaw *= 1 + ROUND_MORE
+    }
     // (and at the other moments of their visit: their shoes, the stool, a fridge's door, the till's tray)
     if (moment && nowMs - moment.at < 250) addClip(mx, moment.id, moment.t, weightAt(CLIPS[moment.id], moment.t))
     acting?.(mx)

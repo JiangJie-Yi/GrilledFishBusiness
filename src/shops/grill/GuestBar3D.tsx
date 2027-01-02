@@ -77,8 +77,8 @@ import { abandoned, askew, leftAs, nextStool, standBehind, STOOL_TIDY_S, tidyAt,
 import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnClear, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { tripDoor, tripFaces, tripHands } from '@/shops/grill/staff/tripDoor'
 import { actsOn, PAYS_U } from '@/shops/grill/guestbar/guestActs'
-import { folkAtDoor, frontStep, standAtDoor, wcDoorStep, type AtFront } from '@/shops/grill/guestbar/guestDoor'
-import { clearOfIt, inAtIt } from '@/game/world/doorHands'
+import { folkAtDoor, frontStep, offTheDoor, standAtDoor, wcDoorStep, type AtFront } from '@/shops/grill/guestbar/guestDoor'
+import { inAtIt } from '@/game/world/doorHands'
 import { doneAtDoor, leaveDoor } from '@/shops/grill/staff/doorRun'
 import { atGate, backOnWay, byLine, facesGate, standsAt, type AtGate, type OffWay } from '@/shops/grill/staff/gateWay'
 import { carryHand } from '@/scene/people/cleanTools'
@@ -7885,7 +7885,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 2026: the stool drawn out and up onto it with the whole of them; its last, slid in on it, below)
         if (s.pullT) actsOn(gearAtOf(s), 'sitDown', s.pullT / SITS_S)
         // (item 2045: that bow, once the door's shut behind them and they've turned back to the shop: bowed to its leaf, their hat was through it)
-        if (s.bows && clearOfIt(s.front?.door?.pass)) { s.bows = undefined; askMotion(s.id, 'bow', performance.now() + 120, 1500) }
+        if (s.bows && g && offTheDoor(s.front?.door, g)) { s.bows = undefined; askMotion(s.id, 'bow', performance.now() + 120, 1500) }
         // (welcomed in as they come through the noren: the owner's call passed along by those in (crewTalk, item 324: only the owner and
         // the first server had said it))
         // (item 832: as they come in at the door, not as they're first seen out in the street; item 2045: once it's open to them, slid by their own
