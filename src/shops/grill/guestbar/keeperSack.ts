@@ -77,7 +77,7 @@ function letGo() {
 }
 /** it's over (home again), or he's been taken off it part way: the one in his arms in the stock room as it was */
 export function sackOver() {
-  if (RUN.bag && !RUN.put) laysSack(false)
+  if (RUN.bag && !RUN.put && RUN.bag === RICE_BIN.brought) laysSack(false)
   if (RUN.bag) leavesBin('stock')
   letGo()
   RUN.bag = null; RUN.ud = null

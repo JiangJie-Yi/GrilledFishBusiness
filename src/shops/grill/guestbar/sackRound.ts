@@ -73,10 +73,12 @@ const clear = (o: THREE.Object3D) => { const ud = o.userData; ud.holdR = ud.hold
 /** let go of (his figure's gone, or he's been out too long): his own back at his place, what he had in his arms in the stock room as it was */
 export function dropSackRound(o?: THREE.Object3D) {
   if (!TRIP.current) return
+  const { bag } = TRIP.current
   TRIP.current = null
   COMMUTERS.delete(LANTERN_WALKER)
   gatesLeft(GATE_TURNS, LANTERN_WALKER)
-  laysSack(false)
+  // (his own: the stock keeper may have the next of them in his arms by now, the shop opened as he was on his way home)
+  if (bag && bag === RICE_BIN.brought) laysSack(false)
   if (o) { o.visible = false; clear(o) }
   ownerAway('sack', false)
 }
