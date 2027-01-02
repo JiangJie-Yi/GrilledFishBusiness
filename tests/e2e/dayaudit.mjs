@@ -42,6 +42,10 @@ await p.evaluate(([JUMP, JUMP_SPEED, JUMP_SPEED_Y]) => {
     return (jobs[who] = r ?? '')
   }
   const A = window.__audit = { jumps: [], notices: [], chat: [], seen: new Map(), maxStep: {}, frames: 0, guard: {}, pushSeen: new WeakSet(), lastPush: {} }
+  /** what the owner's out on, if he is (bar.ts's OWNER_OUT); the quickest anybody walks (world units a second of the scene's time) */
+  let ownerOut = null
+  import('/src/shops/grill/bar.ts').then((m) => { ownerOut = m.OWNER_OUT })
+  const WALK = 6.1
   /** the staff's figures and the owner's, the outermost of each (what's in it has the same id) */
   const people = []
   const BY_NAME = new Set(['plater-walker', 'BossFollow', 'owner-floor', 'owner-visit', 'owner-bath', 'owner-safe', 'owner-upstairs', 'owner-alone-upstairs'])
@@ -87,7 +91,7 @@ await p.evaluate(([JUMP, JUMP_SPEED, JUMP_SPEED_Y]) => {
   const inSight = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true }
   /** whose it is just now: the walker that plates is whoever's doing it */
   const whose = (o) => (o.name === 'plater-walker' ? (window.__platerRun?.current?.owner ? 'owner' : window.__platerKept?.current?.id ?? null) : o.userData.staffId ?? 'owner')
-  const nameOf = (o) => o.name || `the ${o.userData.role ?? 'floor'}'s`
+  const nameOf = (o) => (o.name || `the ${o.userData.role ?? 'floor'}'s`) + (ownerOut?.on && whose(o) === 'owner' ? ` (${ownerOut.by})` : '')
   /** what that figure's about: the plater's run and the way they're on, or the nearest of the servers' runs */
   const aboutOf = (o) => {
     if (o.name === 'plater-walker') { const r = window.__platerRun?.current; return r ? `${nameOf(o)} ${r.phase} t${(+r.t).toFixed(2)} len${(+r.len).toFixed(2)} path${r.path.length}:${r.path.map((q) => q.x.toFixed(2) + ',' + q.z.toFixed(2)).join(' ')}` : nameOf(o) }
@@ -112,7 +116,8 @@ await p.evaluate(([JUMP, JUMP_SPEED, JUMP_SPEED_Y]) => {
       if (w && dt < 250) {
         const gone = w.gone + step, d = Math.hypot(x - w.x, z - w.z), dy = Math.abs(y - w.y), speed = d / Math.max(gone, 1e-3), climb = dy / Math.max(gone, 1e-3), same = w.o === o, kind = id === 'owner' ? id : 'staff'
         if (w.gone === 0) A.maxStep[kind] = Math.max(A.maxStep[kind] ?? 0, d)
-        if ((d > JUMP && speed > JUMP_SPEED) || (same && dy > JUMP * 0.5 && climb > JUMP_SPEED_Y) || (!same && d > JUMP * 0.5 && gone < 0.5)) {
+        // (up onto the till's chair or down off it: 4.6 a second at the quickest; handed from one figure to another: further than they'd have walked meanwhile)
+        if ((d > JUMP && speed > JUMP_SPEED) || (same && dy > JUMP * 0.5 && climb > JUMP_SPEED_Y * 2) || (!same && d > JUMP * 0.5 && speed > WALK)) {
           let role = null
           o.traverse((m) => { if (m.userData?.staffRole && !role) role = m.userData.staffRole })
           A.jumps.push({ k: id === 'owner' ? id : 'staff:' + id, at: clock(), d: +d.toFixed(2), dy: +dy.toFixed(2), dt: Math.round(dt), role, from: [w.x, w.y, w.z].map((n) => +n.toFixed(2)), to: [x, y, z].map((n) => +n.toFixed(2)),

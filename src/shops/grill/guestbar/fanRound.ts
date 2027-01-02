@@ -23,7 +23,7 @@ import { FIRST_LINE, SECOND_LINE, firstLineIn, secondLineIn, waitLag } from '@/s
 import { LANTERN_WALKER, STONE_CANDLE } from './candleParts'
 import type { OwnerPose } from './doorStand'
 import { STAFF_SCALE } from './fixedSizes'
-import { along, facing, onFloor, runOf } from './ownerTrip'
+import { along, facing, onFloor, rightHome, runOf } from './ownerTrip'
 import { SPEED } from './walking'
 
 /** (the world's) how far out from the wall he stands at its cords: before the benches, his arm's length and a bend at the waist from them */
@@ -73,7 +73,8 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THRE
   const homeAt = fr.worldToLocal(at.clone()), way = home(fr.worldToLocal(stand.clone()), homeAt.clone())
   if (!way || way.length < 2) return false
   // (its ends at their floors' own heights: the room's, his place's)
-  way[0].y = way[1].y; way[way.length - 1].y = homeAt.y
+  way[0].y = way[1].y
+  rightHome(way, homeAt)
   if (!ownerReady('fan')) { waits = true; return false }
   const pts = way.map((p) => par.worldToLocal(fr.localToWorld(p.clone()))).reverse()
   W.copy(FAN_CORD.out).negate()

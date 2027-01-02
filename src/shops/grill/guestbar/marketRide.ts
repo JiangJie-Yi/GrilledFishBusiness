@@ -36,7 +36,7 @@ import { LANTERN_WALKER, STONE_CANDLE } from './candleParts'
 import type { OwnerPose } from './doorStand'
 import { STAFF_SCALE } from './fixedSizes'
 import { fadeOwner, turnHead, wearOn } from './ownerRides'
-import { along, facing, onFloor, runOf } from './ownerTrip'
+import { along, facing, onFloor, rightHome, runOf } from './ownerTrip'
 import { atIt, AT_SIDE, CLOTH_GRIPS, CRATE_GRIPS, goOn, gripAt, handAt, hasIt, hugs, hump, IN_ARMS, knock, leap, moveOn, newMoves, putAway, setUp, type Moves, type RideEnv } from './rideMoves'
 import { putBack, shows } from './scooterModel'
 import { CRATE_SPOT, SCOOTER, type ScooterOwn } from './scooterNow'
@@ -695,8 +695,8 @@ function ashore(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now
         const at = mine && fr ? fr.worldToLocal(mine.getWorldPosition(new THREE.Vector3())) : null, from = fr?.worldToLocal(par.localToWorld((r.round ?? o.position).clone()))
         const way = at && from && BOSS_BED.home?.(from, at.clone())
         if (!way || way.length < 2 || !fr) { dropMarketRide(o); return }
-        way[0].y = from.y; way[way.length - 1].y = at.y
-        const pts = way.map((p) => par.worldToLocal(fr.localToWorld(p.clone())))
+        way[0].y = from.y
+        const pts = rightHome(way, at).map((p) => par.worldToLocal(fr.localToWorld(p.clone())))
         r.way = { ...laid(r.round ? [o.position.clone(), ...pts] : pts, par, scene), key: 0 }
       }
       if (!walk(r, o, par, dt, now, shade, lengthOf(r.way))) return

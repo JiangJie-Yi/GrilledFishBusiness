@@ -15,6 +15,16 @@ export function facing(o: THREE.Object3D, par: THREE.Object3D) {
   return Math.atan2(L_B.x - L_A.x, L_B.z - L_A.z)
 }
 
+/**
+ * (item 2046) One of his ways home (BOSS_BED.home's, its frame's) brought right to `home`, his own figure's place: over the kitchen's floor they stop at the clear floor before it, and setting off on a round
+ * from there, or let go back to himself there, he was put 0.37 on in a frame. That floor keeps its own height, his place its own (on its boards).
+ */
+export function rightHome(way: THREE.Vector3[], home: THREE.Vector3) {
+  const e = way[way.length - 1]
+  if (Math.hypot(e.x - home.x, e.z - home.z) > 0.02) way.push(home.clone())
+  else e.y = home.y
+  return way
+}
 /** a way's points' running lengths, up and down with it (item 1430: over the steps he's as much slower along as he goes up or down them, not
  * down a step in the time the flat of it takes) */
 export function runOf(pts: THREE.Vector3[]) {

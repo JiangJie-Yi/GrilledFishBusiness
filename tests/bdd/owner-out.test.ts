@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { Vector3 } from 'three'
+import { rightHome } from '@/shops/grill/guestbar/ownerTrip'
 import { OWNER_OUT, backAlong, ownerAway, ownerBack, ownerFree, ownerRound, pathLength, rightTo, type OwnerJob } from '@/shops/grill/bar'
 
 /** nobody has him: his own figure at his fire, shown or not (`visible`) */
@@ -30,6 +31,15 @@ feature('老闆一次只在一個地方（第 216、1836 項）', () => {
     given('他上樓睡了，誰都沒找他', (w) => { w.own = atHisFire(false) })
     when('外場每一格都說沒有找他', () => { for (let k = 0; k < 5; k++) ownerAway('serve', false) })
     then('也不會把他叫出來', (w) => { expect(w.own.visible).toBe(false) })
+  })
+  scenario('打烊後去擦檯面、關風扇、搬紙箱：從自己的位置出發，也走到自己的位置才換人', ({ given, when, then, and }) => {
+    // (item 2046: the kitchen's ways stop at the clear floor before his place, 0.37 short of it)
+    given('廚房的路只到他位置前的空地，他的位置在木台上', (w) => { w.way = [new Vector3(4, 0, 3), new Vector3(1, 0, 2), new Vector3(0.37, 0, 0)]; w.place = new Vector3(0, 0.08, 0) })
+    when('排好他回家的路', (w) => { w.home = rightHome((w.way as Vector3[]).map((p) => p.clone()), w.place) })
+    then('最後一步就是他的位置，踩上木台', (w) => { expect(w.home.at(-1).distanceTo(w.place)).toBeLessThan(1e-9); expect(w.home).toHaveLength(4) })
+    and('空地那一點還是地板的高度', (w) => { expect(w.home.at(-2).y).toBe(0) })
+    when('路本來就到他的位置', (w) => { w.again = rightHome([new Vector3(1, 0, 2), new Vector3(0.01, 0, 0)], w.place) })
+    then('不多走一步，只是站上木台的高度', (w) => { expect(w.again).toHaveLength(2); expect(w.again.at(-1).y).toBe(0.08) })
   })
   scenario('下午他自己去洗米，走到一半外場的位置重排（熱更新）：他照樣走完那一趟，爐前不會多一個', ({ given, when, then, and }) => {
     given('他去洗米（走三廚的路線）', (w) => { w.own = atHisFire(); ownerAway('plate', true) })

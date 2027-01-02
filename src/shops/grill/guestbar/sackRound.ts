@@ -25,7 +25,7 @@ import { turnOf, walkLeg, type Leg } from './boxRound'
 import { LANTERN_WALKER } from './candleParts'
 import { DOOR } from './doorBoxes'
 import { STAFF_SCALE } from './fixedSizes'
-import { facing, runOf } from './ownerTrip'
+import { facing, rightHome, runOf } from './ownerTrip'
 import { binPlace, HUG, placed } from './ricePour'
 import { PASS_POSES } from '@/scene/people/passPose'
 import { vanInLane } from './vanNow'
@@ -140,8 +140,8 @@ function toHome(par: THREE.Object3D, o: THREE.Object3D, yaw: number, atBinNow: b
   const s = atBinNow ? null : BOSS_BED.store?.(to.clone()), from = by ? fr.worldToLocal(by.atW.clone()) : s?.on[2].clone()
   const way = from && BOSS_BED.home(from, to.clone())
   if (!way || way.length < 2) return null
-  way[0].y = way[1].y; way[way.length - 1].y = to.y
-  const pts = way.map(mineOf(par, fr))
+  way[0].y = way[1].y
+  const pts = rightHome(way, to).map(mineOf(par, fr))
   return legOf(by ? outOf(by.on, o.position, pts) : [o.position.clone(), mineOf(par, fr)(s!.on[1]), ...pts], yaw)
 }
 
