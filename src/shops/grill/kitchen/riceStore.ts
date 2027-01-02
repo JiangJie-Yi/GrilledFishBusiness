@@ -21,7 +21,7 @@ import { OPEN_S } from '@/game/kitchen/sackOpen'
 import { businessDay } from '@/game/world/weather'
 import { getClock } from '@/ui/kit/clockStore'
 import { SHOP } from '@/game/world/shopState'
-import { batchOf, ONIGIRI_TRAY, RICE, SUPPLIES } from '@/shops/grill/bar'
+import { batchOf, ONIGIRI_TRAY, RICE, STORE_PASS, SUPPLIES } from '@/shops/grill/bar'
 
 /** how a sack's made up (each 0..1 unless said): stood on its foot, from lying on its back; its seam pulled off; its mouth open, and its neck rolled down outside; that turned on
  * down as what's in it goes (how far, on the model); its rice gone out of it; flat and folded up; pressed down on itself as it lands (less than 0: drawn up) */
@@ -383,7 +383,7 @@ export function riceTick(dt: number) {
   // (item 2021: those come in since are somebody's to bring; the bin in want meanwhile, none by it, and nobody bringing one: there after a while all the same)
   const h = RICE_BIN.held!, bare = sewn > 0 && RICE_BIN.mat === 0 && !openIn(h).length && wantsPour(h, out) && !(RICE_BIN.clock - RICE_BIN.brings < 1)
   RICE_BIN.lacks = bare ? (RICE_BIN.lacks || 0) + dt : 0
-  RICE_BIN.mat = onMat(RICE_BIN.mat, SEEN.sacks, sewn, bare && RICE_BIN.lacks > bareFor(SHOP.open, getClock().minute), LYING_MOST)
+  RICE_BIN.mat = onMat(RICE_BIN.mat, SEEN.sacks, sewn, bare && RICE_BIN.lacks > bareFor(SHOP.open, getClock().minute, performance.now() - STORE_PASS.at < 1000), LYING_MOST)
   SEEN.sacks = sewn
   if (seesTo(RICE_BIN.held!)) tell()
   else if (TOLD.stale && RICE_BIN.clock - TOLD.at >= TELLS_S) tellLeft()

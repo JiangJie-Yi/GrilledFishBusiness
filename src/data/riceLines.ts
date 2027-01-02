@@ -8,6 +8,12 @@ export const RICE_GO: SayLines = {
   ja: ['米びつが底をつきそうだ。一袋あけてくる。', '米が残り少ない。新しい袋を移しておこう。'],
   en: ["The rice bin's nearly empty. I'll pour a sack in.", "Rice is running low. I'll open another sack."],
 }
+/** (item 2021) the stock keeper, taking a sack from the stock room over to the bin */
+export const SACK_GO: SayLines = {
+  zh: ['我把米袋搬到米桶旁。', '倉庫的米，先抱一袋過去。'],
+  ja: ['米袋を米びつの横まで運んでおく。', '倉庫の米、一袋持っていくよ。'],
+  en: ["I'll take a sack of rice over to the bin.", 'One sack from the back, over by the bin.'],
+}
 /** whoever cooks, the bin short of a pot */
 export const RICE_FIRST: SayLines = {
   zh: ['桶裡的米不夠一鍋，先開一袋。', '先把米袋倒進桶裡，再來洗米。'],

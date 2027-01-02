@@ -41,7 +41,7 @@ export const storeFree = (now: number) => (now - STORE_PASS.at > 400 || STORE_PA
  * the bin till whoever's at it is done, no longer than this; none of it this near opening time (the game's minutes) */
 const TRY_MS = 500, LONGEST = 200, NO_MORE = 130, HOME_TURN = 1.2, BIN_WAIT = 14, BEFORE_OPEN = 25
 /** one taken up, and one laid (s): when in it the sack leaves the floor and is in his arms; when he draws back with it, lets it go, and it lies there */
-const TAKE_S = 1.3, UP = [0.3, 0.84] as const, LAY_S = 1.35, LAY = { back: 0.24, go: 0.39, there: 0.68 } as const
+export const TAKE_S = 1.3, UP = [0.3, 0.84] as const, LAY_S = 1.35, LAY = { back: 0.24, go: 0.39, there: 0.68 } as const
 /** where it stood on the stock room's floor before him, how far off (his own units); how high it's tossed onto the pile (the bar's: over the bin's rim and the heads of those that stand open before it), and when in that it's off over there, and over it; how wide his hands are off its cloth, how high on it and how near him */
 const FLOOR_OUT = 0.5, TOSS = 0.5, OFF = [0.12, 0.86] as const, PALM = 0.012, HOLD = { up: -0.02, near: 0.075 } as const
 /** down to the floor with it, and bent to the pile (ownerWalker's StoopShape) */
@@ -73,10 +73,12 @@ const clear = (o: THREE.Object3D) => { const ud = o.userData; ud.holdR = ud.hold
 /** let go of (his figure's gone, or he's been out too long): his own back at his place, what he had in his arms in the stock room as it was */
 export function dropSackRound(o?: THREE.Object3D) {
   if (!TRIP.current) return
+  const { bag } = TRIP.current
   TRIP.current = null
   COMMUTERS.delete(LANTERN_WALKER)
   gatesLeft(GATE_TURNS, LANTERN_WALKER)
-  laysSack(false)
+  // (his own: the stock keeper may have the next of them in his arms by now, the shop opened as he was on his way home)
+  if (bag && bag === RICE_BIN.brought) laysSack(false)
   if (o) { o.visible = false; clear(o) }
   ownerAway('sack', false)
 }
@@ -85,7 +87,7 @@ export function dropSackRound(o?: THREE.Object3D) {
 const V = new THREE.Vector3(), W = new THREE.Vector3()
 const legOf = (pts: THREE.Vector3[], yaw: number): Leg => ({ pts, cum: runOf(pts), d: 0, yaw })
 /** in the corner by the bin: where anyone at it stands (the world's), his way in there to where he lays one from, and which way he's turned */
-function corner(par: THREE.Object3D): { atW: THREE.Vector3; on: THREE.Vector3[]; held: number; tossed: number } | null {
+export function corner(par: THREE.Object3D): { atW: THREE.Vector3; on: THREE.Vector3[]; held: number; tossed: number } | null {
   const bar = DOOR.scene?.frame.parent, place = bar ? binPlace(bar) : null
   if (!bar || !place) return null
   const off = ([along, lay]: readonly [number, number]) => par.worldToLocal(bar.localToWorld(place.bin.clone().addScaledVector(C0.along, along).addScaledVector(C0.lay, lay)))
@@ -94,7 +96,7 @@ function corner(par: THREE.Object3D): { atW: THREE.Vector3; on: THREE.Vector3[];
 }
 const mineOf = (par: THREE.Object3D, fr: THREE.Object3D) => (p: THREE.Vector3) => par.worldToLocal(fr.localToWorld(p.clone()))
 /** where along `way` he leaves it for the corner, or comes onto it from there: its nearest to `p`. (Not its end, where anyone at the bin stands: turned to the bin there, he'd have had the sack in it) */
-function turnsOff(way: readonly THREE.Vector3[], p: THREE.Vector3) {
+export function turnsOff(way: readonly THREE.Vector3[], p: THREE.Vector3) {
   let j = 0
   const off = (q: THREE.Vector3) => Math.hypot(q.x - p.x, q.z - p.z)
   for (let i = 1; i < way.length; i++) if (off(way[i]) < off(way[j])) j = i
@@ -146,7 +148,7 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THRE
   if (now - tried < TRY_MS) { if (waits) ownerWaited('sack'); return false }
   tried = now
   waits = false
-  if (!sackWaits() || SHOP.open || SHOP.leaving) return false
+  if (!sackWaits() || RICE_BIN.brought || SHOP.open || SHOP.leaving) return false
   const { minute } = getClock()
   if (minute > OPEN_AT - BEFORE_OPEN && minute < OPEN_AT) return false
   if (OWNER_OUT.by !== null || bossAway() || BOSS_TASTE.at || BOSS_DRINK.at || now - OWNER_AT.hereAt > 600 || HOOD_DUTY.wait || HOOD_DUTY.due || CAT_FEED.coming) return false
@@ -165,19 +167,28 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THRE
 }
 
 const P = new THREE.Vector3(), A = new THREE.Vector3(), QP = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), SHAPE = newSackShape(), HL = new THREE.Vector3(), HR = new THREE.Vector3(), AT = new THREE.Vector3(), TURN = new THREE.Quaternion()
-/** both his hands by its sides (the one on his right the model's left hand's: ownerWalker), wherever it is */
-function hands(o: THREE.Object3D, all: THREE.Object3D, z: SackSize) {
+type Hands = { left: THREE.Vector3; right: THREE.Vector3 }
+const HANDS: Hands = { left: HL, right: HR }
+/** both hands by its sides (the world's; `left` the one on their right, as the figures' own hands are named), wherever it is */
+function hands(all: THREE.Object3D, z: SackSize, at: Hands) {
   all.updateWorldMatrix(true, false)
   const x = SACK.body * z.w + PALM
-  o.userData.holdL = HL.set(-x, HOLD.up * z.l, -HOLD.near * z.t).applyMatrix4(all.matrixWorld)
-  o.userData.holdR = HR.set(x, HOLD.up * z.l, -HOLD.near * z.t).applyMatrix4(all.matrixWorld)
+  at.left.set(-x, HOLD.up * z.l, -HOLD.near * z.t).applyMatrix4(all.matrixWorld)
+  at.right.set(x, HOLD.up * z.l, -HOLD.near * z.t).applyMatrix4(all.matrixWorld)
 }
-/** it in his arms, `up` of the way there from the floor before his feet, on its back, its mouth to him; `back`: drawn in to him, a little down, to be swung */
+/** it in his arms; nothing in them while it isn't drawn yet */
 function inArms(r: Trip, o: THREE.Object3D, up: number, back = 0) {
-  const b = r.bag, all = b?.parts?.all
-  o.userData.holding = !!all
-  if (!b || !all) return
-  const z = sackSize(b.kind), e = ease(up)
+  const drawn = !!r.bag?.parts
+  o.userData.holding = drawn
+  if (!drawn) return
+  heldBefore(r.bag!, o, up, back, HANDS)
+  o.userData.holdL = HL; o.userData.holdR = HR
+}
+/** one in somebody's arms (`o`, their figure as it's walked), `up` of the way there from the floor before their feet, on its back, its mouth to them; `back`: drawn in to them, a little down, to be
+ * swung; their hands on it into `at` */
+export function heldBefore(b: Bag, o: THREE.Object3D, up: number, back: number, at: Hands) {
+  const all = b.parts!.all, z = sackSize(b.kind), e = ease(up)
+  all.visible = true
   o.updateWorldMatrix(true, false)
   P.set(0, HUG.off - SACK.foot * z.l * OF_HIM - 0.05 * back, HUG.out + SACK.body * z.w * OF_HIM - 0.02 * back)
   if (up < 1) P.lerp(A.set(0, SACK.under * z.t * OF_HIM, FLOOR_OUT), 1 - e)
@@ -188,7 +199,19 @@ function inArms(r: Trip, o: THREE.Object3D, up: number, back = 0) {
   // (drawn long as it's pulled up by its sides, and into his arms with its weight)
   SHAPE.squash = up < 1 ? -0.25 * Math.sin(Math.PI * Math.min(1, up / 0.6)) : 0.2 * back
   b.parts!.shape(SHAPE)
-  hands(o, all, z)
+  hands(all, z, at)
+}
+/** one swung onto the others, `go` of the way from where it was let fly (`from`, `turn`: its own frame); hands on it still, if `at` */
+export function swung(b: Bag, go: number, from: THREE.Vector3, turn: THREE.Quaternion, at: Hands | null) {
+  const all = b.parts!.all, z = sackSize(b.kind), n = RICE_BIN.pile.length, e = ease((go - OFF[0]) / (OFF[1] - OFF[0]))
+  liesAt(C0, n, [...RICE_BIN.pile.map((p) => sackSize(p.kind)), z], AT, TURN)
+  // (up first, over there and turned over in the air, down onto the others at the last)
+  all.position.lerpVectors(from, AT, e).y = from.y + (AT.y - from.y) * go + 4 * TOSS * go * (1 - go)
+  all.quaternion.slerpQuaternions(turn, TURN, ease((go - 0.34) / 0.6))
+  shapeAtRest(SHAPE, false, false, 1)
+  SHAPE.stood = 1 - ease((go - 0.34) / 0.6); SHAPE.over = n ? 1 - SHAPE.stood : 0; SHAPE.squash = -0.18 * Math.sin(Math.PI * e)
+  b.parts!.shape(SHAPE)
+  if (at) hands(all, z, at)
 }
 /** the next of them fetched, or home */
 function onward(r: Trip, o: THREE.Object3D, par: THREE.Object3D, atBinNow: boolean): boolean {
@@ -264,15 +287,7 @@ export function sackRound(o: THREE.Object3D, par: THREE.Object3D, dt: number, no
     if (!r.put && (!all || !sackWaits())) { laysSack(false); r.put = true; clear(o) }
     if (!r.put && all && r.bag) {
       if (go <= 0) { inArms(r, o, 1, ease(k / LAY.back)); r.from.copy(all.position); r.fromTurn.copy(all.quaternion) } else {
-        const z = sackSize(r.bag.kind), n = RICE_BIN.pile.length, e = ease((go - OFF[0]) / (OFF[1] - OFF[0]))
-        liesAt(C0, n, [...RICE_BIN.pile.map((b) => sackSize(b.kind)), z], AT, TURN)
-        // (up first, over there and turned over in the air, down onto the others at the last)
-        all.position.lerpVectors(r.from, AT, e).y = r.from.y + (AT.y - r.from.y) * go + 4 * TOSS * go * (1 - go)
-        all.quaternion.slerpQuaternions(r.fromTurn, TURN, ease((go - 0.34) / 0.6))
-        shapeAtRest(SHAPE, false, false, 1)
-        SHAPE.stood = 1 - ease((go - 0.34) / 0.6); SHAPE.over = n ? 1 - SHAPE.stood : 0; SHAPE.squash = -0.18 * Math.sin(Math.PI * e)
-        r.bag.parts!.shape(SHAPE)
-        if (k < LAY.go) hands(o, all, z)
+        swung(r.bag, go, r.from, r.fromTurn, k < LAY.go ? HANDS : null)
         if (go >= 1) { laysSack(); r.put = true }
       }
     }

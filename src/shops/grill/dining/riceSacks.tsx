@@ -72,6 +72,8 @@ const Sack = memo(function Sack({ bag, model, mat, press }: { bag: Bag; model: S
     inkModel(inked, undefined, { width: 0.004 })
     all.add(cloth, inked.children[0])
     all.name = `rice-sack-${bag.kind}`
+    // (one somebody's about to take up in the stock room: seen once it's where they have it (guestbar/sackRound's heldBefore): a frame of it was in the middle of the bar)
+    all.visible = bag !== RICE_BIN.brought
     const parts: SackParts = {
       all, wide: size.w, long: size.l, shape: (x, cup = null) => { if (s.shape(x, cup)) print.needsUpdate = true; at.needsUpdate = faces.needsUpdate = out.needsUpdate = true },
       leaves: () => { const e = on.current; on.current = null; if (e) tipOver('', '').onPointerOut({ nativeEvent: e, eventObject: all }) },
