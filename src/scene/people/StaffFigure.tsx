@@ -53,7 +53,7 @@ import { CREW_BUSY, CREW_TIRED } from '@/data/crewMoodLines'
 import { EMOTE_VIEW, makeEmote, type Emote } from './crewEmote'
 import { OVERHEAD_MARKS } from './overheadMarks'
 import { SHOWN_WALKERS } from './staffWalkers'
-import { applyPassPose, newPassHold, PASS_HOLD, passHoldOf, passPoseOf } from './passPose'
+import { applyPassPose, loaded, newPassHold, PASS_HOLD, passHoldOf, passPoseOf } from './passPose'
 import { activityOf } from '@/data/staff'
 import { TO_SIGHT } from '@/data/moodActs'
 import { CLEAN_URL, SWEEP_STOOP, levelIn, mopPose, ownerSweepPose, poseMop, poseSweepSet, toolMesh, type MopJob, type SweepJob } from './cleanTools'
@@ -1944,7 +1944,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     {
       const pp = passPoseOf(o), satNow = sat || satK > 0
       const busy = viewer || !!job?.prep || !!job?.fanNow || job?.wipe !== undefined || job?.sweep !== undefined || job?.floorWipe !== undefined || !!job?.broom || !!job?.mop || job?.mopping !== undefined
-        || !!job?.handsAt || !!job?.reachR || !!job?.stoop || !!job?.stretch || slack || nap === 'doze' || !!job0?.onStair
+        || (!!job?.handsAt && !(pp && loaded(pp, performance.now()))) || !!job?.reachR || !!job?.stoop || !!job?.stretch || slack || nap === 'doze' || !!job0?.onStair
       const held = !!holder && hold > 0.02, g = passGate.current, e = 1 - Math.exp(-8 * dt)
       if (pp) { pp.sat = satNow; pp.held = held && !satNow }
       g[0] += ((satNow || busy || held ? 0 : 1) - g[0]) * e
@@ -1952,6 +1952,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       g[2] += ((satNow ? 0 : 1) - g[2]) * e
       g[3] += ((satNow || busy ? 0 : 1) - g[3]) * e
       applyPassPose(o, pp, g[0], g[1])
+      if (pp) pp.turned = pp.turn * g[0]
       passTuck = pp ? pp.tuck * g[0] : 0
       const up = passHoldOf(pp, g[2], PASS_HOLD_NOW)
       if (fig.waist) {

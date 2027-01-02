@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BODY } from '@/game/guests/stepAside'
 import { CELL, cellOf, crowdLevel, crowdNear, newTally, tallyAdd, tallyAt, tallyCell, tallyClear } from '@/game/guests/floorGrid'
-import { CLOSE, LEAN, LOOK, PLAY, SQUEEZE, TURN_MOST, TURN_STOOD, angleTo, closeOf, crowdHead, meetOf, newSqueezing, passOut, sideOf, sideOnTurn, squeezeStep, squeezeWant, turnIn, type PassOut } from '@/game/guests/squeezePast'
+import { CLOSE, LEAN, LOOK, PLAY, SQUEEZE, TURN_MOST, TURN_STOOD, angleTo, closeOf, crowdHead, meetOf, newSqueezing, passOut, sackWaits, sideOf, sideOnTurn, squeezeStep, squeezeWant, turnIn, type PassOut } from '@/game/guests/squeezePast'
 
 type At = [number, number]
 /** two walking past each other along x (a going +x, b going -x), `apart` across (z), each at `v` a second, starting `gap` apart along; `room` the room
@@ -192,6 +192,18 @@ feature('窄的地方兩人錯身會擠過去（第 1555 項）', () => {
       const t = sideOnTurn(1, 0, -1, 0, 0.5, -0.3, false)
       expect(left).toBe(1)
       expect(t).toBeCloseTo(TURN_MOST, 5)
+    })
+    and('（第 2021 項）抱著一大袋米的人背對對方，米袋在另一邊；對方從左邊、右邊來都一樣', () => {
+      // (facing +x, turned t to their left they face cos t, -sin t; the other on their left at z -0.3, then on their right at +0.3)
+      for (const z of [-0.3, 0.3]) for (const stood of [true, false]) {
+        const t = sideOnTurn(1, 0, -1, 0, 0.5, z, stood, true)
+        expect(Math.abs(t)).toBeCloseTo(Math.min(Math.PI / 2, stood ? TURN_STOOD : TURN_MOST), 5)
+        expect(-Math.sin(t) * z).toBeLessThan(0)
+      }
+    })
+    and('（第 2021 項）他抱著米走，前面有人迎面走來、或貼著前一個人，就先停一下；旁邊的、後面的、走遠了的不用等', () => {
+      expect(sackWaits(0.7, 0.1, 0.5)).toBe(true); expect(sackWaits(0.4, 0.1, -0.3)).toBe(true); expect(sackWaits(0.4, 0.05, 0)).toBe(true)
+      expect(sackWaits(0.7, 0.1, -0.3)).toBe(false); expect(sackWaits(0.7, 0.45, 0.5)).toBe(false); expect(sackWaits(-0.2, 0.1, 0.5)).toBe(false); expect(sackWaits(1.4, 0, 0.5)).toBe(false)
     })
     and('有人朝站著的人直直走過來（要排在後面）不算錯身', () => {
       expect(squeezeWant(0.3, 0.02, 1, Infinity, 0, true)).toBe(0)

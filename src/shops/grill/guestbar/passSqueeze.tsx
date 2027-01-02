@@ -13,8 +13,8 @@ import { FIGURES, type Counter } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
 import { GOING_S, WALK_MOST } from '@/game/guests/stepAside'
 import { crowdNear, newTally, tallyAdd, tallyClear } from '@/game/guests/floorGrid'
-import { angleTo, CLOSE, crowdHead, meetOf, newSqueezing, passOut, sideOf, sideOnTurn, squeezeStep, squeezeWant, SQUEEZE, type Squeezing } from '@/game/guests/squeezePast'
-import { newPassPose, PASS_POSES, type PassPose } from '@/scene/people/passPose'
+import { angleTo, CLOSE, crowdHead, meetOf, newSqueezing, passOut, sackWaits, sideOf, sideOnTurn, squeezeStep, squeezeWant, SQUEEZE, type Squeezing } from '@/game/guests/squeezePast'
+import { loaded, newPassPose, PASS_POSES, type PassPose } from '@/scene/people/passPose'
 import { roomTo, type HeadRoom } from '@/game/staff/headOn'
 
 /** the room there is about the shop, as the staff's passing each other has it (GuestBar3D's headRoom: the kitchen's free floor, the first counter's
@@ -158,6 +158,8 @@ export const PassSqueeze = memo(function PassSqueeze({ counters }: { counters: C
         if (b.pose.sat || (a.stood && b.stood) || Math.abs(a.y - b.y) > LEVEL) continue
         const px = b.x - a.x, pz = b.z - a.z
         if (px * px + pz * pz > FAR * FAR) continue
+        if (loaded(a.pose, now)) inWay(a, b, px, pz, now)
+        if (loaded(b.pose, now)) inWay(b, a, -px, -pz, now)
         const vx = b.vx - a.vx, vz = b.vz - a.vz
         meetOf(px, pz, vx, vz, MEET)
         if (MEET.rel <= SQUEEZE.slow || MEET.along > MEET.rel * (SQUEEZE.lead + SQUEEZE.early) || MEET.along < -SQUEEZE.after) continue
@@ -174,8 +176,8 @@ export const PassSqueeze = memo(function PassSqueeze({ counters }: { counters: C
         if (wa <= 0 && wb <= 0) continue
         // (the side each will pass the other on: where the other's going to be from them as they're abreast, as they're going now)
         const sx = px + vx * tm, sz = pz + vz * tm
-        if (wa > a.want) { a.want = wa; a.with = b; a.turn = sideOnTurn(a.fx, a.fz, ux, uz, px, pz, a.stood); a.side = sideOf(a.fx, a.fz, sx, sz) }
-        if (wb > b.want) { b.want = wb; b.with = a; b.turn = sideOnTurn(b.fx, b.fz, -ux, -uz, -px, -pz, b.stood); b.side = sideOf(b.fx, b.fz, -sx, -sz) }
+        if (wa > a.want) { a.want = wa; a.with = b; a.turn = sideOnTurn(a.fx, a.fz, ux, uz, px, pz, a.stood, loaded(a.pose, now)); a.side = sideOf(a.fx, a.fz, sx, sz) }
+        if (wb > b.want) { b.want = wb; b.with = a; b.turn = sideOnTurn(b.fx, b.fz, -ux, -uz, -px, -pz, b.stood, loaded(b.pose, now)); b.side = sideOf(b.fx, b.fz, -sx, -sz) }
       }
     }
     for (let i = 0; i < n; i++) {
@@ -194,6 +196,16 @@ export const PassSqueeze = memo(function PassSqueeze({ counters }: { counters: C
   })
   return <group ref={g} name="pass-squeeze" />
 })
+/** (item 2021) one with a sack in their arms, and whoever's (px, pz) from them: in the way of it or not */
+function inWay(m: Mover, o: Mover, px: number, pz: number, now: number) {
+  const d = Math.hypot(px, pz)
+  if (!(d > 1e-6) || !sackWaits(px * m.fx + pz * m.fz, Math.abs(px * m.fz - pz * m.fx), -(o.vx * px + o.vz * pz) / d)) return
+  m.pose.blocked = now
+  // (stood for them with it round on the far side already, however slowly they come: the owner by the till went through it as it was held out at him)
+  if (m.want >= 1) return
+  m.want = 1; m.with = o
+  m.turn = sideOnTurn(m.fx, m.fz, -px / d, -pz / d, px, pz, m.stood, true); m.side = sideOf(m.fx, m.fz, px, pz)
+}
 /** (item 1687) one squeezing past someone as they're asked to (PASS_ASKS): where the other is from them and the way they go by, in the bar's frame */
 function asked(m: Mover, ask: PassAsk) {
   V.set(ask.x, 0, ask.z).applyMatrix4(INV)
@@ -202,7 +214,7 @@ function asked(m: Mover, ask: PassAsk) {
   if (!(ul > 1e-6)) return
   const ux = D.x / ul, uz = D.z / ul, px = V.x - m.x, pz = V.z - m.z, along = px * ux + pz * uz
   m.want = ask.k
-  m.turn = sideOnTurn(m.fx, m.fz, ux, uz, px, pz, m.stood)
+  m.turn = sideOnTurn(m.fx, m.fz, ux, uz, px, pz, m.stood, loaded(m.pose, performance.now()))
   // (the side they'll pass on: where the other is from them as they're abreast)
   m.side = sideOf(m.fx, m.fz, px - ux * along, pz - uz * along)
   m.sq.look = angleTo(m.fx, m.fz, px, pz)

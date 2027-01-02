@@ -38,6 +38,8 @@ import { laneClearOf, laneWaits } from '@/game/staff/storeLane'
 import { HOME_FREE, SETS_OFF, TURN_FIRST, setOffPace } from '@/game/staff/setOff'
 import { STAFF_SCALE } from './fixedSizes'
 import { type WallKeep, measureWall, SERVER_HALF, aisleSqueeze, squeezePath } from './aisle'
+import { loaded, PASS_POSES } from '@/scene/people/passPose'
+import { SACK_WAITS } from '@/game/guests/squeezePast'
 import { DUMPSTER_LIDS } from './dumpster'
 import { GROUND_FADE } from '@/game/world/groundEdge'
 import { groundShowOf, inwardAt } from './onGround'
@@ -863,7 +865,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
      * yard with it (item 1178: it was at the front); 6 back in, the back door slid shut; 4 a new
      * bag out of the cupboard under the sink; 3 at the bins, the new bag in; 7 going home from out there, the back door slid shut behind him), his ways, and
      * what's in his hands; how far along his way he waits for one of the floor's staff in the stock room's lane (`hold`) */
-    leg: 0, ways: null as BinWays | null, bag: null as BinKind | 'new' | null, hold: 0,
+    leg: 0, waits: 0, goes: 1, ways: null as BinWays | null, bag: null as BinKind | 'new' | null, hold: 0,
     /** (item 1178) the recycling's bag's things (sorted out at the bins outside), the bins he sorts them into (the nearest the door first) and which
      * he's at; a lid he's lifted and not yet let down; where he stepped over from; how much is left in the bag (of 1); (item 1542) how quick
      * its things are handled (game/staff/binRound's sortPace), the bin's beats and how many of its kind, how many were sorted at the bins
@@ -1992,6 +1994,11 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         const { dir } = alongPath(s.path, s.len - s.d)
         if (dir.x || dir.z) pace = setOffPace(Math.atan2(-dir.x, -dir.z) - g.current.rotation.y, s.d * GRILL_SCALE)
       }
+      // (item 2021: a sack in his arms, half a step before him: whoever's coming let by first, whoever's before him not walked into the back of)
+      const pass = g.current ? PASS_POSES.get(g.current) : undefined, t = performance.now(), stop = !!pass && loaded(pass, t) && t - pass.blocked < 150
+      s.waits = stop ? Math.min(SACK_WAITS.most, s.waits + dt) : Math.max(0, s.waits - dt)
+      s.goes += ((stop && s.waits < SACK_WAITS.most ? 0 : 1) - s.goes) * Math.min(1, dt * 9)
+      pace *= s.goes
       // (item 1842: out with the night's bag at his own pace, as on his way home, not worn into the shift; and as briskly as the others go home (closing's BAG_STEP))
       const was = s.d
       s.d = Math.min(s.len, s.d + (s.closing ? dtWalk * BAG_STEP : dt * pace))
