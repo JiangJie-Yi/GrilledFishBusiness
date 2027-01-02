@@ -3,6 +3,7 @@ import { useState, useRef, useCallback } from 'react'
 import type { ViewId } from '@/data/views'
 import type { OfficeTab } from '@/ui/panels/Office'
 import { hhmm } from '@/game/world/clock'
+import { floorStep } from '@/game/world/floorMove'
 import { MARKET } from '@/shops/grill/stock/marketNow'
 import { FLY_S } from '@/app/camera'
 
@@ -29,6 +30,9 @@ export function useViewCore() {
   const [dorm, setDorm] = useState(false)
   const [floorGo, setFloorGo] = useState<{ dir: 'up' | 'down'; stage: number } | null>(null)
   const beforeUp = useRef<ViewId>('free')
+  // (item 2045: on the way up, not there yet; and the move between the floors under way: what's still to come of one called off, or begun again, isn't heard)
+  const rising = useRef(false), move = useRef(0)
+  const inMove = useCallback((ms: number, then: () => void) => { const mine = move.current; window.setTimeout(() => { if (move.current === mine) then() }, ms) }, [])
   const viewNow = useRef(view)
   // (item 2032: his own view asked for with him out at the market: how often so far, and about when he's back)
   const [ownerOut, setOwnerOut] = useState({ k: 0, back: '' })
@@ -36,27 +40,31 @@ export function useViewCore() {
     setViewMenu(false)
     // (nobody there to go with: the whole shop instead, and where he is said at the foot of the screen)
     if (id === 'boss' && MARKET.trip.phase === 'away') { setOwnerOut((o) => ({ k: o.k + 1, back: hhmm(MARKET.trip.due + RIDE_HOME) })); id = 'free' }
-    const cur = viewNow.current
-    if (id === 'upstairs' && cur !== 'upstairs') {
-      beforeUp.current = cur
+    const cur = viewNow.current, step = floorStep(cur, id, rising.current)
+    if (step === 'wait') return
+    if (step === 'up') {
+      beforeUp.current = cur; rising.current = true; move.current++
       setFloorGo({ dir: 'up', stage: 0 })
       // (the cover up first, the room put in under it a frame or two after: its making a moment's stall, not to be seen at the view left)
-      window.setTimeout(() => setDorm(true), 70)
+      inMove(70, () => setDorm(true))
       return
     }
-    if (cur === 'upstairs' && id !== 'upstairs') {
-      const to = id === 'down' ? beforeUp.current : id
+    if (step === 'down') {
+      const to = id === 'down' ? beforeUp.current : id as ViewId
+      move.current++
       setFloorGo({ dir: 'down', stage: 1 })
       // (the camera sent back behind the cover; the room let go once it's there)
-      window.setTimeout(() => { setView(to); setResetView((n) => n + 1); setFloorGo({ dir: 'down', stage: 2 }) }, 260)
-      window.setTimeout(() => { setDorm(false); setFloorGo(null) }, 260 + FLY_S * 1000 + 120)
+      inMove(260, () => { setView(to); setResetView((n) => n + 1); setFloorGo({ dir: 'down', stage: 2 }) })
+      inMove(260 + FLY_S * 1000 + 120, () => { setDorm(false); setFloorGo(null) })
       return
     }
+    // (item 2045: another asked for before they're up: the cover was waiting for a room let go of here, over everything for good)
+    if (step === 'off') { rising.current = false; move.current++; setFloorGo(null); setDorm(false) }
     if (id === 'down') return
     // (the room upstairs let go if it was still in from the developer's mode, the view not up there)
     if (id !== 'upstairs') setDorm(false)
     setView(id); setResetView((n) => n + 1)
-  }, [])
-  return { dorm, floorGo, goView, office, ownerOut, resetView, setFloorGo, setOffice, setResetView, setShowRating, setTillOpen, setToolsOpen, setView, setViewMenu, showRating, tillOpen, toolsOpen, view, viewMenu, viewNow }
+  }, [inMove])
+  return { dorm, floorGo, goView, inMove, office, ownerOut, resetView, rising, setFloorGo, setOffice, setResetView, setShowRating, setTillOpen, setToolsOpen, setView, setViewMenu, showRating, tillOpen, toolsOpen, view, viewMenu, viewNow }
 }
 export type ViewCore = ReturnType<typeof useViewCore>

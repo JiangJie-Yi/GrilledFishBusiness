@@ -11,7 +11,7 @@ import type { ViewCore } from '@/app/core/view'
 import type { GuidePart } from './guide'
 
 export function useNavigation(viewCore: ViewCore, guidePart: GuidePart) {
-  const { goView, setFloorGo, setOffice, setResetView, setShowRating, setView, view, viewNow } = viewCore
+  const { goView, inMove, rising, setFloorGo, setOffice, setResetView, setShowRating, setView, view, viewNow } = viewCore
   const { setTipPut, setTipsSeen, tipsSeen } = guidePart
   viewNow.current = view
   // (item 748: the view kept for the scene too (scene/kit/viewNow): the owner walked by the keys through his own eyes)
@@ -30,11 +30,11 @@ export function useNavigation(viewCore: ViewCore, guidePart: GuidePart) {
   }, [goView, tipsSeen, setTipsSeen, setTipPut, setShowRating, setOffice])
   // (the room upstairs in and drawn: the camera up to it behind the cover, the cover off once it's there)
   const onDormDrawn = useCallback(() => {
-    if (viewNow.current === 'upstairs') return
+    if (viewNow.current === 'upstairs' || !rising.current) return
     setFloorGo({ dir: 'up', stage: 1 })
-    window.setTimeout(() => { setView('upstairs'); setResetView((n) => n + 1); setFloorGo({ dir: 'up', stage: 2 }) }, 120)
-    window.setTimeout(() => setFloorGo(null), 120 + FLY_S * 1000 + 120)
-  }, [viewNow, setFloorGo, setView, setResetView])
+    inMove(120, () => { rising.current = false; setView('upstairs'); setResetView((n) => n + 1); setFloorGo({ dir: 'up', stage: 2 }) })
+    inMove(120 + FLY_S * 1000 + 120, () => setFloorGo(null))
+  }, [viewNow, rising, inMove, setFloorGo, setView, setResetView])
   // (a view asked for from the room itself: the stair up behind the staff door, the stair down upstairs (item 325))
   useEffect(() => {
     const ask = (e: Event) => {
