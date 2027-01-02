@@ -4,7 +4,7 @@ import { rimmedOblong } from '@/scene/people/trayGeometry'
 import { OBON_FIG } from '@/game/service/obon'
 import { SERVE_TOP, newStationPose } from '@/shops/grill/kitchen/SakeStation'
 import { RICE_BEATS, SOUP_BEATS, beatsLength } from '@/game/kitchen/sides'
-import { AT_THE_POT, FILLING } from '@/game/staff/shortArm'
+import { AT_THE_POT, FILLING, type Room } from '@/game/staff/shortArm'
 
 // (item 1524: the people's and the staff's scales are in fixedSizes, which imports nothing; handed on from here as they were)
 export { OWNER_IN_STAFF, PEOPLE_SCALE, STAFF_SCALE }
@@ -15,7 +15,7 @@ export const STATION_POSE = newStationPose()
 export const SAKE_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
 export const SAKE_HANDS_ON = { v: false }
 /** the hands of the one filling a bowl of rice or of soup (items 205, 206: SideBowls' poses), in the world, and whether one's filling now */
-export const BOWL_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3(), room: FILLING }
+export const BOWL_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3(), room: FILLING as Room }
 export const BOWL_HANDS_ON = { v: false }
 /** (item 387) the plater's hands stirring the soup (the world's): the right on the dipper over the pot's near rim, the left on its rim (item 2012: how they come to it) */
 export const STIR_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3(), room: AT_THE_POT }

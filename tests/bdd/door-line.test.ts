@@ -1,7 +1,7 @@
 // (item 2022, the owner's 「當排隊的人潮有擋到送貨車輛時，車子會按喇叭。」) the next ones to come in stood in line outside, where they'd been kept unseen
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { cameIn, drawnAlong, gapAfter, LINE, lineUp, openersOf, OPENS_WITH, opensWith, placeInLine, stillInLine, waitsForStaff } from '@/game/guests/doorLine'
+import { cameIn, comers, comes, drawnAlong, gapAfter, inNow, LINE, lineUp, openersOf, OPENS_WITH, opensWith, placeBehind, placeInLine, stillInLine, waitsForStaff, waitsInLine } from '@/game/guests/doorLine'
 import { OPEN_AT } from '@/game/world/hours'
 
 /** how far along their way in the door's stop is, how fast they walk, how long the first is at the door from when they're first seen (s); a frame */
@@ -40,6 +40,26 @@ function queue(n: number, gap: number, busy: number, staff: readonly [number, nu
   return out
 }
 
+/** (item 2045) some of each kind, come at `at` s: a stool's, the bench's, one for their bag, all in the one line (doorLine's comers), and one let in from beside the door at `aside` s, who came first of all */
+function together(at: readonly number[], aside = -1) {
+  const c = comers(), each = at.map((a, i) => ({ id: i % 2 ? -i : i + 1, at: a, t: 0, line: undefined as number | undefined, d: 0, seen: false })), out: { t: number; d: (number | null)[]; by: number | null }[] = []
+  const v = { own: STOP - 0.6, id: -99, off: false }
+  for (let t = 0; t < at.length * 4 + 12; t += DT) {
+    if (aside >= 0 && t >= aside && v.own < STOP + 0.9 && (v.off ||= !waitsInLine(c, v.id, t, true))) { v.own += V * DT * (Math.abs(v.own - STOP) < 0.02 ? 0.02 : 1); if (v.own < STOP + 0.53) comes(c, v.id, 1, undefined, v.own, t); else inNow(c, v.id) }
+    for (const s of each) {
+      if (t < s.at) continue
+      s.t += DT
+      if (s.t < 0.5 && waitsInLine(c, s.id, t)) { s.t = 0; s.line = lineUp(s.line, placeBehind(c, s.id, STOP, false), V * DT) }
+      const own = s.t * V > STOP ? STOP + Math.max(0, s.t * V - STOP - 1.2 * V) : s.t * V
+      if (s.line !== undefined && own >= s.line) s.line = undefined
+      s.d = drawnAlong(own, s.line); s.seen = s.t > 0 || s.line !== undefined
+      if (own < STOP + 0.53) comes(c, s.id, s.t, s.line, s.d, t); else inNow(c, s.id)
+    }
+    out.push({ t, d: each.map((s) => (s.seen ? s.d : null)), by: v.off ? v.own : null })
+  }
+  return out
+}
+
 feature('門口排隊看得到（第 2022 項）', () => {
   scenario('四位一起到：一位一位往前補，誰也不撞上前面那位的背', ({ given, then, and }) => {
     given('隔一秒半到一位，每一位在門口三秒多', (w) => { w.q = queue(4, 1.6, 3.2) })
@@ -50,6 +70,26 @@ feature('門口排隊看得到（第 2022 項）', () => {
     })
     and('沒有人一格跳過去，也沒有人往回走', (w) => { for (let k = 1; k < w.q.length; k++) for (let i = 0; i < 4; i++) { const a = w.q[k - 1].d[i], b = w.q[k].d[i]; if (a !== null && b !== null) { expect(b - a).toBeGreaterThanOrEqual(-1e-9); expect(b - a).toBeLessThanOrEqual(V * DT + 1e-6) } } })
     and('最後每一位都進去了', (w) => { for (const d of w.q.at(-1).d) expect(d).toBeGreaterThan(STOP + 0.5) })
+  })
+  scenario('坐吧台的、坐長凳的、來拿外帶的差不多同時到（第 2045 項）：排同一條隊，誰也不從別人身上走過去', ({ given, then, and }) => {
+    given('五位在三秒內到，其中兩位同一刻', (w) => { w.q = together([0, 0.4, 0.4, 1.5, 3]) })
+    then('看得到的任兩位之間一直有一個身位以上', (w) => {
+      let near = 9
+      for (const f of w.q) for (let i = 0; i < 5; i++) for (let j = 0; j < i; j++) if (f.d[i] !== null && f.d[j] !== null && Math.max(f.d[i], f.d[j]) < STOP + 0.6) near = Math.min(near, Math.abs(f.d[i] - f.d[j]))
+      expect(near).toBeGreaterThan(0.5)
+    })
+    and('照到的順序進去，最後全都進去了', (w) => {
+      const when = [0, 1, 2, 3, 4].map((i) => w.q.find((f: { d: (number | null)[] }) => (f.d[i] ?? 0) > STOP + 0.5)?.t ?? Infinity)
+      for (let i = 1; i < 5; i++) expect(when[i]).toBeGreaterThan(when[i - 1] + 1)
+      expect(when[4]).toBeLessThan(30)
+    })
+    and('在門邊等外帶的那位先到：輪到他時他先進，排隊的等他', (w) => {
+      const q = together([5, 5.2, 6], 9)
+      let near = 9
+      for (const f of q) if (f.by !== null && f.by < STOP + 0.5) for (const d of f.d) if (d !== null && d > STOP - 0.55 && d < STOP + 0.6) near = Math.min(near, Math.abs(d - f.by))
+      expect(near).toBeGreaterThan(0.3)
+      for (const d of q.at(-1)!.d) expect(d).toBeGreaterThan(STOP + 0.5)
+    })
   })
   scenario('店裡的人抱著貨從門口進出：排隊的站在原地等他過去，不迎面走上去', ({ given, then, and }) => {
     given('四位排隊，第五秒到第九秒有人在門口進出', (w) => { w.q = queue(4, 1.6, 3.2, [5, 9]) })
