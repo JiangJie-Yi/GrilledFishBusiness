@@ -2,7 +2,7 @@ import { expect, vi } from 'vitest'
 import * as THREE from 'three'
 import { RICE_BEATS, SOUP_BEATS, beatsLength } from '@/game/kitchen/sides'
 import { GRILL_SCALE, KITCHEN_DROP } from '@/shops/grill/bar'
-import { alongArm, AT_THE_POT, FILLING, movedBy, NEAR_ENOUGH, newReach, reachFor, type Placed } from '@/game/staff/shortArm'
+import { alongArm, AT_THE_POT, CARRYING, FILL_POT, FILLING, movedBy, NEAR_ENOUGH, newReach, POT_OFF, reachFor, type Placed } from '@/game/staff/shortArm'
 import { BOWL_HELD, LADLE_SCALE, STIR_SIDE, ladleRest, riceFillPose, soupFillPose, type FillAt } from '@/shops/grill/kitchen/SideBowls'
 import { feature, scenario } from './bdd'
 
@@ -34,13 +34,15 @@ const faceOff = (W: FillAt, q: ReturnType<typeof newReach>) => {
   const n = movedBy(q, UNIT, U, 0, 0.5, 0, { x: 0, y: 0, z: 0 }), a = q.lz * 0.35, c = own(W, W.top), up = n.y / U + 0.29 * Math.cos(a), far = Math.hypot(n.x - c.x, n.z + 0.29 * U * Math.sin(a) - c.z) / U - (W.r + 0.008) / U
   return (up > c.y / U ? Math.hypot(Math.max(0, far), up - c.y / U) : far) - 0.27
 }
+/** (item 2045) where they come to a stand for it: for the soup a little short of its place, up to it as they fill */
+const stoodAt = (W: FillAt, rice: boolean): FillAt => (rice ? W : { ...W, stand: W.stand.clone().addScaledVector(W.face, -POT_OFF) })
 const through = (W: FillAt, rice: boolean): Row[] => {
-  const out: Row[] = []
+  const out: Row[] = [], B = stoodAt(W, rice)
   // (from just after they've let go of what they came with: where their hands were as they carried it is the walk's)
   for (let t = 0.06; t < beatsLength(rice ? RICE_BEATS : SOUP_BEATS); t += 0.02) {
-    const P = rice ? riceFillPose(W, t) : soupFillPose(W, t), l = own(W, P.left), r = own(W, P.right), q = newReach()
+    const P = rice ? riceFillPose(W, t) : soupFillPose(W, t), l = own(B, P.left), r = own(B, P.right), q = newReach()
     // (the two at once, as they are: each by itself was had, and the one on a bowl off to a side kept the other from the ladle)
-    out.push({ beat: P.beat, short: reachFor(SHOULDERS, [wrist(r, 0), wrist(l, 1)], UNIT, U, rice ? FILLING : AT_THE_POT, q) / U, face: faceOff(W, q), high: Math.max(l.y, r.y) / U, low: Math.min(l.y, r.y) / U,
+    out.push({ beat: P.beat, short: reachFor(SHOULDERS, [wrist(r, 0), wrist(l, 1)], UNIT, U, rice ? FILLING : FILL_POT, q) / U, face: faceOff(B, q), high: Math.max(l.y, r.y) / U, low: Math.min(l.y, r.y) / U,
       clear: P.bowl && ['scoop', 'pat', 'dip', 'pour'].includes(P.beat) ? P.bowl.clone().sub(W.top).setY(0).length() - W.r - BOWL_R : 1 })
   }
   return out
@@ -62,6 +64,11 @@ feature('盛飯、盛湯：手短短的也握得到', () => {
     when('舀兩杓湯', () => { rows = through(SOUP, false) })
     then('手還是靠得到湯杓', () => { expect(Math.max(...rows.map((r) => r.short))).toBeLessThan(0.28) })
     and('整個過程臉都在鍋子外面，離鍋壁一指以上', () => { expect(Math.min(...rows.map((r) => r.face))).toBeGreaterThan(0.03) })
+    and('端著托盤走到鍋子前、端著湯離開時身子會往前傾一點，臉離鍋壁還有半個手掌以上', () => {
+      const q = newReach(); q.lz = CARRYING.lean
+      expect(faceOff(stoodAt(SOUP, false), q)).toBeGreaterThan(0.06)
+      expect(faceOff(stoodAt(SOUP, false), q) - faceOff(SOUP, q)).toBeGreaterThan(0.05)
+    })
   })
   scenario('碗端在左手裡盛，右手才空得出來', ({ given, when, then, and }) => {
     let rows: Row[]

@@ -82,6 +82,9 @@ export function byTheBar(edge: number, room: Room): Room {
 export const AT_THE_FREEZER: Room = { ...WORKING, top: 0.77, edge: 0.5, lean: 0.2, tall: TALLER, squat: 0 }
 /** at the soup's pot, stirring it or (item 2045) filling a bowl from it: its rim up at their brow: drawn up long at it on their toes, short of the rim (leant after the ladle, their head was over the pot and its lid through their hair; bent over the counter with a bowl, as at the cooker, their hair was in through its side) */
 export const AT_THE_POT: Room = { ...WORKING, top: 0.9, edge: 0.3, lean: 0.12, squat: 0, toes: 0.1, straight: true }
+/** (item 2045) a bowl filled from it: they come to a stand so far short of it (the bar's units), and step up to it with their hands out to the ladle; the filled bowl in their hands, back off it again: walking up with a tray
+ * and off with the bowl they lean a little, and stood right at it their hair was in through its side each time */
+export const POT_OFF = 0.045, FILL_POT: Room = { ...AT_THE_POT, edge: 0.355 }
 /** (item 2044) a bowl filled at the cooker or the pot: the counter's top as high as their chin (0.6), its edge 0.29 before them; up at it on their toes, and over it */
 export const FILLING: Room = { ...WORKING, top: 0.6, edge: 0.29, toes: 0.1, straight: true }
 /** (where he is in his notch, told every frame: staff/Boss; as far along it and in as his tongs have him stand: roasting/tongsCarry's standTo) */
