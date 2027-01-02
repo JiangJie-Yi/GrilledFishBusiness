@@ -4,6 +4,7 @@
 // on, is kitchen/riceStore's (`brought`); where it lies, dining/riceSpots'.
 import * as THREE from 'three'
 import { RICE_KINDS } from '@/data/rice'
+import { turnClear } from '@/game/guests/squeezePast'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
 import { ease } from '@/game/staff/binRound'
 import { GATE_TURNS, gatesLeft } from '@/game/staff/gateTurn'
@@ -197,7 +198,7 @@ export function heldBefore(b: Bag, o: THREE.Object3D, up: number, back: number, 
   // (side on as they squeeze past somebody: it goes round with them, in their arms)
   const side = PASS_POSES.get(o)
   const bin = side && RICE_BIN.bin?.root
-  if (bin) { const by = (side.by ??= { x: 0, z: 0, out: 0, apart: 0 }); o.worldToLocal(bin.getWorldPosition(V)); by.x = V.x; by.z = V.z; by.out = P.z; by.apart = BY_BIN * OF_HIM }
+  if (bin) { const by = (side.by ??= { x: 0, z: 0, out: 0, apart: 0 }); o.worldToLocal(bin.getWorldPosition(V)); by.x = V.x; by.z = V.z; by.out = P.z; by.apart = BY_BIN * OF_HIM; side.turned = turnClear(side.turned, by.x, by.z, by.out, by.apart) }
   if (side) { side.load = performance.now(); if (side.turned) { P.applyAxisAngle(ROUND, side.turned); QP.premultiply(Q_SIDE.setFromAxisAngle(ROUND, side.turned)) } }
   placed(all, o, P, QP)
   shapeAtRest(SHAPE, false, false, 1)
