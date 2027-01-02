@@ -1,3 +1,4 @@
+import { PEAK } from '@/scene/people/folkLooks'
 import * as THREE from 'three'
 import { beforeEach, expect } from 'vitest'
 import { feature, scenario } from './bdd'
@@ -151,7 +152,9 @@ feature('店裡的門真的照手走', () => {
     given('每一扇拉門，每一種各走一次', () => {
       const guest = { open: guestSheet('slideOpen'), shut: guestSheet('slideShut') }
       for (const id of IDS) for (const inward of [true, false]) for (const [name, how] of [['空手', undefined], ['左手有東西', { hands: 'one', free: 1 }], ['右手有東西', { hands: 'one', free: -1 }], ['抱箱', { hands: 'full', load: 0.42 }], ['抱著衣服', { hands: 'full' }],
-        ['客人', { hands: 'free', ...guest }], ['客人左手有東西', { hands: 'one', free: 1, ...guest }], ['客人右手有東西', { hands: 'one', free: -1, ...guest }]] as [string, How | undefined][]) {
+        ['客人', { hands: 'free', ...guest }], ['客人左手有東西', { hands: 'one', free: 1, ...guest }], ['客人右手有東西', { hands: 'one', free: -1, ...guest }],
+        // (item 2045: a cap's peak, a pompadour before their face)
+        ['戴帽子的客人', { hands: 'free', more: PEAK, broad: true, ...guest }], ['戴帽子的客人一隻手有東西', { hands: 'one', free: -1, more: PEAK, broad: true, ...guest }]] as [string, How | undefined][]) {
         if (how?.open && (id === 'stair' || id === 'balcony')) continue
         const w = world(id), m = comes(w, inward, 0, how)
         run(w, 10)
