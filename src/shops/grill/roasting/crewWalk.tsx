@@ -831,6 +831,9 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       // (off fetching plates for the plating place: GuestBar3D walks them meanwhile; or out carrying for the floor, item 845. Item 1843: put away and shown as
       // that sets off and comes home (bar's crewAway); here, that it stays so)
       o.visible = PLATER_OUT.id !== id && HELPER_OUT.id !== id
+      // (item 2046: called away to the plating, or out to the floor, half way over to the kitchen's other place (changeOver): that's where he's walked home to, and his going over's done with. Himself
+      // again there, it went on from as far as it had got: over four metres away in one frame)
+      if (!o.visible && changing.current) { here.current = { at, yaw, seat }; changing.current = null }
       if (helper) HELPER_OUT.atBoard = false
       // (coming in as the shop opens: in at the front door, or down the stair through the staff door, each at their own moment; unseen
       // before it. Item 1117: each at their own time of the day's getting ready before it opens (game/shopState's comeInNow), unseen till
