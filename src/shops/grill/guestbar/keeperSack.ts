@@ -40,7 +40,10 @@ export function sackLaid(s: { yaw: number }, dt: number): boolean {
   const to = RUN.t > LAY.back * LAY_S ? RUN.tossed : RUN.held
   s.yaw = turnEase(s.yaw, to, dt, 7)
   if (RUN.t > 0 || Math.abs(Math.atan2(Math.sin(to - s.yaw), Math.cos(to - s.yaw))) < 0.1) RUN.t += dt
-  return RUN.t >= LAY_S
+  if (RUN.t < LAY_S) return false
+  // (a frame so long that it went by its landing: it lies there for all that)
+  if (!RUN.put) { laysSack(); RUN.put = true }
+  return true
 }
 
 /** a frame of it on his figure (`o`: his walker, placed), after whatever else poses it: `take` (`t` s into that), on his `way`, or `lay` */
