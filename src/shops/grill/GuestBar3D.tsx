@@ -399,7 +399,7 @@ import { dozeSignals } from './staff/dozeWake'
 // empties pushed in through the recycling's hole)
 import { TRAY_ASIDE, tossFoot, tossLid, tossPlan, tossTrayUp, beatAt as tossBeatAt, ease as binEase, endOf as tossEnd } from '@/game/staff/binRound'
 import { GATE_LINES, GATE_SWITCH, GATE_TURN, GATE_TURNS, crossingAhead, gatesGo, gatesLeft, type Crossing, type GateLine } from '@/game/staff/gateTurn'
-import { headOnStep as stepHeadOn, type HeadRoom, type HeadState, type HeadTune } from '@/game/staff/headOn'
+import { brisk, headOnStep as stepHeadOn, type HeadRoom, type HeadState, type HeadTune } from '@/game/staff/headOn'
 import { NARROW, NARROW_SWITCH, NARROW_TURNS, narrowGo, narrowStand, narrowStretches, narrowWaiting, type AisleFrame, type Stretch } from '@/game/staff/narrowTurn'
 import { squeezeAt } from '@/game/staff/gateSwing'
 import { binLidTurn, binPedalTurn } from '@/shops/grill/kitchen/Sink'
@@ -9843,11 +9843,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1133, its seventh batch: one of the staff coming at them on their line, or stood on it: a step aside, as the servers take)
         const ho = headOnStep(p, dir, d, pl.len, PLATER_KEY, step)
         p.x += ho.x; p.z += ho.z
+        // (item 2045: no faster than a brisk walk, as they come back from a step aside over the last of it: what's over taken back of their time)
+        const go = pl.t > adv ? brisk(Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z), adv * SERVER_SPEED) : 1
+        if (go < 1) { p.lerpVectors(pl.pos, p, go); pl.t = Math.max(0, pl.t - mine * (1 - go)) }
         pl.pos.copy(p)
         // (turned to the way quickly but not at once: setting off from their place, they snapped round from how they stood there)
         if (there !== null) pl.yawTo = there
         else if (dir.x || dir.z) pl.yawTo = Math.atan2(dir.x, dir.z)
-        if (d >= pl.len) { pl.t = 0; pl.sets = false; then() }
+        if (d >= pl.len && go === 1) { pl.t = 0; pl.sets = false; then() }
       }
       // (going: stood in for from just how the one at their place stands)
       const away = (on: boolean) => {
