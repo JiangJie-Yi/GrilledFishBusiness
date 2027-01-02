@@ -115,7 +115,7 @@ export function crowdHead(out: Crowd, d: number, round: number) {
 
 /** (item 2021) with a sack in their arms, half a step before them: how near ahead, and how far off their line (the bar's frame), somebody's in the way of it: coming at them (at `comes` a
  * second or more), or going on before them; and how long they stand for it at the most (s) */
-export const SACK_WAITS = { meets: 0.85, meetsAside: 0.3, follows: 0.55, followsAside: 0.2, comes: 0.12, most: 2.5 } as const
+export const SACK_WAITS = { meets: 1.15, meetsAside: 0.3, follows: 0.55, followsAside: 0.2, comes: 0.12, most: 2.5 } as const
 /** whether whoever's `ahead` of them, `aside` off their line, coming at them so fast (under 0: going away), is to be let by first */
 export const sackWaits = (ahead: number, aside: number, comes: number) => ahead > 0 && (comes > SACK_WAITS.comes
   ? ahead < SACK_WAITS.meets && aside < SACK_WAITS.meetsAside : ahead < SACK_WAITS.follows && aside < SACK_WAITS.followsAside)
@@ -181,9 +181,9 @@ export const turnIn = (u: number) => {
 
 /**
  * A frame of one's squeezing past: `want` the most any of those going by them wants of it (0..1) now, with the `turn` (radians) and the `side` (+1:
- * the other on their left) for that one, taken as it begins (kept till it's done); `dt` (s).
+ * the other on their left) for that one, taken as it begins (kept till it's done); `dt` (s). `now` (item 2021: a sack of rice in their arms): round at once, no breath in first the other way
  */
-export function squeezeStep(s: Squeezing, want: number, turn: number, side: number, dt: number) {
+export function squeezeStep(s: Squeezing, want: number, turn: number, side: number, dt: number, now = false) {
   if (!(dt > 0)) return s
   const P = PLAY, S = SQUEEZE
   s.t += dt
@@ -192,7 +192,7 @@ export function squeezeStep(s: Squeezing, want: number, turn: number, side: numb
     case 0:
       s.k = 0
       if (want >= S.on) {
-        s.phase = 1; s.t = 0; s.amt = want; s.turn = turn; s.side = side; s.from = 0
+        s.phase = now ? 2 : 1; s.t = 0; s.amt = want; s.turn = turn; s.side = side; s.from = 0
         // (item 1691: a new one: the breath from now; a nod on every other, the first of them too)
         s.age = 0; s.n++; s.nod = s.n % LOOK.every === 1 % LOOK.every; s.nodAt = -1
       }

@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BODY } from '@/game/guests/stepAside'
 import { CELL, cellOf, crowdLevel, crowdNear, newTally, tallyAdd, tallyAt, tallyCell, tallyClear } from '@/game/guests/floorGrid'
-import { CLOSE, LEAN, LOOK, PLAY, SQUEEZE, TURN_MOST, TURN_STOOD, angleTo, closeOf, crowdHead, meetOf, newSqueezing, passOut, sackWaits, sideOf, sideOnTurn, squeezeStep, squeezeWant, turnClear, turnIn, type PassOut } from '@/game/guests/squeezePast'
+import { CLOSE, LEAN, LOOK, PLAY, SACK_WAITS, SQUEEZE, TURN_MOST, TURN_STOOD, angleTo, closeOf, crowdHead, meetOf, newSqueezing, passOut, sackWaits, sideOf, sideOnTurn, squeezeStep, squeezeWant, turnClear, turnIn, type PassOut } from '@/game/guests/squeezePast'
 
 type At = [number, number]
 /** two walking past each other along x (a going +x, b going -x), `apart` across (z), each at `v` a second, starting `gap` apart along; `room` the room
@@ -204,6 +204,18 @@ feature('窄的地方兩人錯身會擠過去（第 1555 項）', () => {
     and('（第 2021 項）他抱著米走，前面有人迎面走來、或貼著前一個人，就先停一下；旁邊的、後面的、走遠了的不用等', () => {
       expect(sackWaits(0.7, 0.1, 0.5)).toBe(true); expect(sackWaits(0.4, 0.1, -0.3)).toBe(true); expect(sackWaits(0.4, 0.05, 0)).toBe(true)
       expect(sackWaits(0.7, 0.1, -0.3)).toBe(false); expect(sackWaits(0.7, 0.45, 0.5)).toBe(false); expect(sackWaits(-0.2, 0.1, 0.5)).toBe(false); expect(sackWaits(1.4, 0, 0.5)).toBe(false)
+    })
+    and('（第 2021 項）抱著米要讓人時馬上轉開，不先往反方向吸一口氣：對方走到跟前以前就轉好', () => {
+      const a = newSqueezing(), b = newSqueezing(), DT = 1 / 60
+      let least = 0, ready = 0, plain = 0
+      for (let t = DT; t < 1.5; t += DT) {
+        squeezeStep(a, 1, TURN_MOST, 1, DT, true); squeezeStep(b, 1, TURN_MOST, 1, DT)
+        least = Math.min(least, a.k)
+        if (!ready && a.k > 0.95) ready = t
+        if (!plain && b.k > 0.95) plain = t
+      }
+      // (coming at a walk, 2.1 of the bar's units a second, from where he first waits for them to where the sack's end would be: 0.5 before him)
+      expect(least).toBe(0); expect(ready).toBeLessThan(plain - 0.05); expect(ready).toBeLessThan((SACK_WAITS.meets - 0.5) / 2.1 + 0.1)
     })
     and('有人朝站著的人直直走過來（要排在後面）不算錯身', () => {
       expect(squeezeWant(0.3, 0.02, 1, Infinity, 0, true)).toBe(0)

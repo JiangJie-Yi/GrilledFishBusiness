@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BAR_APART } from '@/game/service/barWipe'
-import { headOnStep, sideKey, type Flat, type HeadOther, type HeadRoom, type HeadState, type HeadTune } from '@/game/staff/headOn'
+import { BRISK, brisk, headOnStep, sideKey, type Flat, type HeadOther, type HeadRoom, type HeadState, type HeadTune } from '@/game/staff/headOn'
 
 // (item 1510) Two of the staff passing each other, each stepping aside as GuestBar3D has them (game/staff/headOn), walked a frame at a time.
 // GuestBar3D's measures as they are (12-12): between two passing a drawn head across, 0.5 (item 1531; a body's width, 0.36, before); out on
@@ -158,5 +158,25 @@ feature('讓路的人走到要去的地方時，已經回到自己的路上（�
     then('橫著移動最快跟走路差不多，每秒 2.7 公尺以內（以前最後一格一次移 14 公分，等於每秒 8.6 公尺）', () => { for (const [short, v] of across) expect(v / DT, `${short}`).toBeLessThan(2.7) })
     and('到的時候正好站在終點', () => { for (const z of ends) expect(Math.abs(z)).toBeLessThan(1e-6) })
     and('路上讓開他的寬度跟以前一樣，約 0.47', () => expect(r.most[1]).toBeGreaterThan(0.45))
+  })
+  scenario('要去的地方旁邊站著人，讓開以後走回來（第 2045 項）：沒有哪一格比快步走還快，到的時候站在終點', ({ given, when, then, and }) => {
+    const PACE3 = 2.1, fastest: number[] = [], plain: number[] = [], ends: number[] = []
+    given('別人站在終點前 0.05～0.6 公尺、偏一點點的地方', () => {})
+    when('照裝盤的人走路的速度走過去；差得太遠的那一格先不走完，路上的時間也還回去', () => {
+      for (const short of [0.05, 0.2, 0.35, 0.6]) for (const held of [false, true]) {
+        const me = walker(1, [{ x: -3, z: 0 }, { x: 0, z: 0 }], { pace: PACE3 }), walk = PACE3 * DT
+        let at: Flat | null = null, fast = 0
+        go([walker(0, [{ x: -short, z: 0.03 }, { x: -short, z: 0.03 }], { pace: 0 }), me], KITCHEN, 4, () => {
+          const was = at ?? me.at, k = held ? brisk(Math.hypot(me.at.x - was.x, me.at.z - was.z), walk) : 1
+          at = { x: was.x + (me.at.x - was.x) * k, z: was.z + (me.at.z - was.z) * k }
+          me.d -= walk * (1 - k)
+          fast = Math.max(fast, Math.hypot(at.x - was.x, at.z - was.z) / walk)
+        })
+        ;(held ? fastest : plain).push(fast)
+        if (held) ends.push(Math.hypot(at!.x, at!.z))
+      }
+    })
+    then('最快是平常走路的 1.3 倍（以前到 1.9 倍）', () => { for (const v of fastest) expect(v).toBeLessThanOrEqual(BRISK + 1e-6); expect(Math.max(...plain)).toBeGreaterThan(1.6) })
+    and('到的時候正好站在終點', () => { for (const v of ends) expect(v).toBeLessThan(1e-6) })
   })
 })
