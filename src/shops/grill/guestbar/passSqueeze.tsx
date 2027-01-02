@@ -199,7 +199,12 @@ export const PassSqueeze = memo(function PassSqueeze({ counters }: { counters: C
 /** (item 2021) one with a sack in their arms, and whoever's (px, pz) from them: in the way of it or not */
 function inWay(m: Mover, o: Mover, px: number, pz: number, now: number) {
   const d = Math.hypot(px, pz)
-  if (d > 1e-6 && sackWaits(px * m.fx + pz * m.fz, Math.abs(px * m.fz - pz * m.fx), -(o.vx * px + o.vz * pz) / d)) m.pose.blocked = now
+  if (!(d > 1e-6) || !sackWaits(px * m.fx + pz * m.fz, Math.abs(px * m.fz - pz * m.fx), -(o.vx * px + o.vz * pz) / d)) return
+  m.pose.blocked = now
+  // (stood for them with it round on the far side already, however slowly they come: the owner by the till went through it as it was held out at him)
+  if (m.want >= 1) return
+  m.want = 1; m.with = o
+  m.turn = sideOnTurn(m.fx, m.fz, -px / d, -pz / d, px, pz, m.stood, true); m.side = sideOf(m.fx, m.fz, px, pz)
 }
 /** (item 1687) one squeezing past someone as they're asked to (PASS_ASKS): where the other is from them and the way they go by, in the bar's frame */
 function asked(m: Mover, ask: PassAsk) {
