@@ -2,7 +2,7 @@ import { expect, vi } from 'vitest'
 import * as THREE from 'three'
 import { RICE_BEATS, SOUP_BEATS, beatsLength } from '@/game/kitchen/sides'
 import { GRILL_SCALE, KITCHEN_DROP } from '@/shops/grill/bar'
-import { alongArm, AT_THE_POT, FILLING, NEAR_ENOUGH, newReach, reachFor, type Placed } from '@/game/staff/shortArm'
+import { alongArm, AT_THE_POT, FILLING, movedBy, NEAR_ENOUGH, newReach, reachFor, type Placed } from '@/game/staff/shortArm'
 import { BOWL_HELD, LADLE_SCALE, STIR_SIDE, ladleRest, riceFillPose, soupFillPose, type FillAt } from '@/shops/grill/kitchen/SideBowls'
 import { feature, scenario } from './bdd'
 
@@ -28,14 +28,19 @@ const wrist = (p: { x: number; y: number; z: number }, i: number) => {
 }
 /** a place as they have it: to their left, up off the floor they're on, before them */
 const own = (W: FillAt, p: THREE.Vector3) => { const d = p.clone().sub(W.stand); return { x: -d.dot(W.right), y: d.y - GROUND, z: d.dot(W.face) } }
-type Row = { beat: string; short: number; high: number; low: number; clear: number }
+type Row = { beat: string; short: number; high: number; low: number; clear: number; face: number }
+/** how far their face (round, its middle over their neck) is off the outside of what they fill it from, its rim as high as it is */
+const faceOff = (W: FillAt, q: ReturnType<typeof newReach>) => {
+  const n = movedBy(q, UNIT, U, 0, 0.5, 0, { x: 0, y: 0, z: 0 }), a = q.lz * 0.35, c = own(W, W.top), up = n.y / U + 0.29 * Math.cos(a), far = Math.hypot(n.x - c.x, n.z + 0.29 * U * Math.sin(a) - c.z) / U - (W.r + 0.008) / U
+  return (up > c.y / U ? Math.hypot(Math.max(0, far), up - c.y / U) : far) - 0.27
+}
 const through = (W: FillAt, rice: boolean): Row[] => {
   const out: Row[] = []
   // (from just after they've let go of what they came with: where their hands were as they carried it is the walk's)
   for (let t = 0.06; t < beatsLength(rice ? RICE_BEATS : SOUP_BEATS); t += 0.02) {
-    const P = rice ? riceFillPose(W, t) : soupFillPose(W, t), l = own(W, P.left), r = own(W, P.right)
+    const P = rice ? riceFillPose(W, t) : soupFillPose(W, t), l = own(W, P.left), r = own(W, P.right), q = newReach()
     // (the two at once, as they are: each by itself was had, and the one on a bowl off to a side kept the other from the ladle)
-    out.push({ beat: P.beat, short: reachFor(SHOULDERS, [wrist(r, 0), wrist(l, 1)], UNIT, U, FILLING, newReach()) / U, high: Math.max(l.y, r.y) / U, low: Math.min(l.y, r.y) / U,
+    out.push({ beat: P.beat, short: reachFor(SHOULDERS, [wrist(r, 0), wrist(l, 1)], UNIT, U, rice ? FILLING : AT_THE_POT, q) / U, face: faceOff(W, q), high: Math.max(l.y, r.y) / U, low: Math.min(l.y, r.y) / U,
       clear: P.bowl && ['scoop', 'pat', 'dip', 'pour'].includes(P.beat) ? P.bowl.clone().sub(W.top).setY(0).length() - W.r - BOWL_R : 1 })
   }
   return out
@@ -50,6 +55,13 @@ feature('盛飯、盛湯：手短短的也握得到', () => {
     then('兩隻手同時算，平均差不到一個手掌', () => { for (const [k, most] of [['飯', 0.09], ['湯', 0.135]] as const) expect(rows[k].reduce((a, r) => a + r.short, 0) / rows[k].length, k).toBeLessThan(most) })
     and('最遠的那一下也在兩個手掌以內', () => { for (const k of ['飯', '湯'] as const) expect(Math.max(...rows[k].map((r) => r.short)), k).toBeLessThan(0.28) })
     and('手不會舉過頭頂，也不會垂到膝蓋以下', () => { for (const k of ['飯', '湯'] as const) { expect(Math.max(...rows[k].map((r) => r.high)), k).toBeLessThan(1.1); expect(Math.min(...rows[k].map((r) => r.low)), k).toBeGreaterThan(0.2) } })
+  })
+  scenario('湯鍋的鍋緣跟外場的眉毛一樣高：盛湯時臉不會伸進鍋子裡（第 2045 項）', ({ given, when, then, and }) => {
+    let rows: Row[]
+    given('外場站在湯鍋前面', () => { expect(AT_THE_POT.top).toBeCloseTo(0.907, 1) })
+    when('舀兩杓湯', () => { rows = through(SOUP, false) })
+    then('手還是靠得到湯杓', () => { expect(Math.max(...rows.map((r) => r.short))).toBeLessThan(0.28) })
+    and('整個過程臉都在鍋子外面，離鍋壁一指以上', () => { expect(Math.min(...rows.map((r) => r.face))).toBeGreaterThan(0.03) })
   })
   scenario('碗端在左手裡盛，右手才空得出來', ({ given, when, then, and }) => {
     let rows: Row[]

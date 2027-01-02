@@ -350,6 +350,7 @@ import { SOUS_AT, toBar } from './roasting/kitchen'
 import { CHEF_CARRY } from './roasting/crew'
 import { CHEF_TURN } from './roasting/turnOver'
 import { BOSS_DRINK, BOSS_TASTE, drawnCentre } from './staff/Boss'
+import { AT_THE_POT, FILLING } from '@/game/staff/shortArm'
 import { STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, LID_BY, lidEdge, STIR_HANDS, STIR_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
 import { OwnerWalker } from './guestbar/ownerWalker'
 import { STAFF_DOOR_AT, koiHang, FOLK_FIT } from './guestbar/decorTex'
@@ -16884,6 +16885,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1603: from where they were as they filled it (the left steadying it at its rim, the right on the cooker's lid or the ladle)
         // onto its sides where it stands, before it's taken up: the left was eased from the rim to under it as it rose, the bowl coming up out
         // of their hands, the left 5 cm over its rim a third of the way)
+        // (item 2045: and by the pot's side still, or the cooker's, as they stood to fill it: a step in to it, their face was in there)
+        H2.room = b.from && w.phase === 'bowlUp' ? BOWL_HANDS.room : undefined
         if (b.from && b.up < GRAB) {
           const g = THREE.MathUtils.smoothstep(b.up, 0, GRAB)
           H2.left.lerpVectors(HAND_BOWL_FROM[wi].left, H2.left, g); H2.right.lerpVectors(HAND_BOWL_FROM[wi].right, H2.right, g)
@@ -17630,6 +17633,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (filling) pose = j.stage === 'rice' ? riceFillPose(j.W, j.t, !!j.own) : soupFillPose(j.W, j.t)
       }
       BOWL_HANDS_ON.v = !!pose && !!f
+      // (item 2045: the soup's as it's stirred: stood up at the pot, their face short of its side)
+      if (pose) BOWL_HANDS.room = j!.stage === 'soup' ? AT_THE_POT : FILLING
       BOWL_CARRY_ON.v = false
       if (pose && f) { f.localToWorld(BOWL_HANDS.left.copy(pose.left)); f.localToWorld(BOWL_HANDS.right.copy(pose.right)) }
       // (lifting the cooker's lid off and putting it back on: the right hand on it where it really is, as it lifts and tips back; on
@@ -19036,7 +19041,7 @@ const HAND_BOWL_FW = (CARRY_FRONT + HOLD_AIR) * STAFF_SCALE + BOWL_ACROSS.rice /
 /** (item 1595) at a counter both hands at the bowl's sides, HAND_GRIP_UP up its walls (their bottoms 3 mm over the top it stands on: at
  * 0.035 the left was a centimetre in it); the left under it only as they walk with it, in the way's first HAND_IN and out in its last */
 const HAND_GRIP_UP = 0.048, HAND_IN = 0.5
-const HAND_BOWL_HANDS = WALKERS.map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
+const HAND_BOWL_HANDS = WALKERS.map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3(), room: undefined as typeof FILLING | undefined }))
 /** (item 1595) where the hands were at the cooker or the pot (the world's) as the one who filled it took it up from there: eased from */
 const HAND_BOWL_FROM = WALKERS.map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
 /** (item 1603) a bowl filled in their own hands: how long their hands take to come onto its sides where it was filled (game seconds), before
