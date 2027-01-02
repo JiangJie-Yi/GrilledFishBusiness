@@ -159,7 +159,10 @@ export type How = { hands: Hands; load?: number; on?: THREE.Vector3 | null; left
   /** (item 2045) a broader head than theirs (the owner's): gone through with the leaf right open, as with one's arms full; his brow was in the end of it as it ran past him */
   broad?: boolean
   /** (item 2045) how much further off it they stop, either side: something sticks out before their face (folkLooks' PEAK) */
-  more?: number }
+  more?: number
+  /** (item 2045) so much to see to yet before they come to it (an umbrella closed, someone let by): as if they were that much further off. Where they stand for it is none the further off for that:
+   * it was, and as that was done they were a step further on in a frame */
+  yet?: number }
 const PLAIN: How = { hands: 'free' }
 export type DoorWalk = AtDoor & {
   door: DoorId
@@ -233,6 +236,13 @@ const HERE = new THREE.Vector3()
 const IN_WAY = 0.11
 const inWay = (l: Live, who: THREE.Object3D) => !!l.root && Math.abs(l.root.worldToLocal(who.getWorldPosition(HERE)).z) < DOORS[l.id].way / 2 + IN_WAY
 const soft = (k: number) => k * k * (3 - 2 * k)
+/** how round one going through is, and how far either side of its line the leaves and the posts come (the figures' measure) */
+const ROUND = 0.29, THICK = 0.06
+/** how short of it one `aside` of the middle of a way through (`way` wide) has to stay, not to be in its post: nothing, as good as in the middle */
+export function shortOf(way: number, aside: number) {
+  const in2 = Math.max(0, way / 2 - Math.abs(aside)), r = Math.min(ROUND, way / 2 - 0.02)
+  return in2 >= r ? -Infinity : THICK + Math.sqrt(r * r - in2 * in2)
+}
 /** a load's front this far off it as it's stood before it; how near where they stop they're turned square to it; from how far off where they stop they make for its pull's side */
 const LOAD_GAP = 0.012, SQUARE = 0.3, NEARS = 0.5
 /** as quick as this (the figures' measure a second) they're walking up to it */
@@ -255,12 +265,12 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
   const p = w.pass, full = how.hands === 'full', load = full ? how.load ?? 0 : 0
   const open = how.open ?? motionOf(full ? 'shoveDoor' : 'slideOpen'), shut = how.shut ?? motionOf(full ? 'shoveDoor' : 'slideShut')
   // (item 2045: a cap's peak before their face: that much further off it, both sides)
-  const more = load ? 0 : how.more ?? 0
-  const toStop = toPane - (load ? load + d.pull.out + LOAD_GAP : (inward ? d.stop.out : d.stop.in) + more)
+  const more = load ? 0 : how.more ?? 0, yet = how.yet ?? 0
+  const toStop = toPane + yet - (load ? load + d.pull.out + LOAD_GAP : (inward ? d.stop.out : d.stop.in) + more)
   if (dt > 1e-6) { if (w.seen) w.pace += (Math.max(0, w.toStop - toStop) / dt - w.pace) * Math.min(1, dt * 6); w.walks = w.pace > WALKS }
   w.seen = l.frame
   w.toStop = toStop
-  w.toPast = Math.min(toPane + (inward ? d.past.in : d.past.out) + more, how.left ?? Infinity)
+  w.toPast = Math.min(toPane + yet + (inward ? d.past.in : d.past.out) + more, how.left ?? Infinity)
   // (their way done here: not turned back to it, they'll be off some other)
   if (p.step === 'away' && how.left !== undefined && how.left < 0.02) p.turned = 0
   othersAt(w, l.at, w.sees)
@@ -300,7 +310,7 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
   // (stood there from the moment they stop before it, wherever their way has bent off to: to the side for the pull, a shoulder's or an elbow's breadth nearer)
   stood(w, line || nears || p.step === 'wait' || p.step === 'open' || p.step === 'turn' || p.step === 'shut' || (p.step === 'away' && Number.isFinite(w.hold)), dt)
   if (w.there) {
-    const back = before ? (load ? load + d.pull.out + LOAD_GAP : (inward ? d.stop.out : d.stop.in) + more) + (line || nears ? w.toStop : 0) : (inward ? d.past.in : d.past.out) + more
+    const back = before ? (load ? load + d.pull.out + LOAD_GAP : (inward ? d.stop.out : d.stop.in) + more) + (line || nears ? w.toStop - yet : 0) : (inward ? d.past.in : d.past.out) + more
     // (from the leaf's own face on that side)
     const face = within ? -d.back : d.pull.out, nearer = full && !load && p.step === 'open' ? (back - face - SHOULDERED.from) * r.grip : swung ? (back - face - ELBOW.from) * r.grip : 0
     w.near = nearer > w.near ? nearer : Math.max(nearer, w.near - dt * NEAR_V)
@@ -315,6 +325,9 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
   root.getWorldQuaternion(Q)
   OUT.set(l.out, 0, 0).applyQuaternion(Q); ALONG.set(0, 0, 1).applyQuaternion(Q)
   w.into.copy(OUT).multiplyScalar(within ? 1 : -1)
+  // (item 2045: over from the side they had its pull from to the middle of the way before they're in it: gone on still off to the side, their shoulder was in the leaf's end or the post,
+  // and at the front door (shopFront's DOOR_R) they were held back before it and then put past it in a frame)
+  if (p.step === 'through' && toPane > 0) w.hold = Math.min(w.hold, Math.max(0, toPane - shortOf(d.way, (w.rest.dot(ALONG) * (1 - soft(w.by))) / root.getWorldScale(HERE).x)))
   // (none of it with both full)
   if (!full && r.grip > 0) {
     // (and as far off that as the motion's own has their hand: along to the side the leaf's going, up, and out)
@@ -395,8 +408,9 @@ export function doorOnWay(was: DoorWalk | null | undefined, doors: readonly Door
     // (the figures' measure to the way's: the door's own frame's in the figures')
     const per = par.getWorldScale(B).x / l.root.getWorldScale(A).x
     if (!meets(l, path, par, d - DOOR_FROM / per)) continue
-    const to = (MET.at - d) * per + ahead
-    if (Math.abs(to) > DOOR_FROM) continue
+    const to = (MET.at - d) * per
+    if (Math.abs(to + ahead) > DOOR_FROM) continue
+    ON_HOW.yet = ahead
     ON_HOW.hands = how.hands; ON_HOW.load = how.load; ON_HOW.left = how.left; ON_HOW.open = how.open; ON_HOW.shut = how.shut; ON_HOW.free = how.free; ON_HOW.back = how.back; ON_HOW.size = how.size; ON_HOW.broad = how.broad
     ON_HOW.on = how.on ?? WAY_ON
     const w = goThrough(was, id, MET.inward, who, to, dt, ON_HOW)

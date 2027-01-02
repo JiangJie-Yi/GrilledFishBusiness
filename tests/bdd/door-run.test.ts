@@ -18,15 +18,15 @@ import { DOOR_LOG, LIVE, doorHands, doorOnWay, doorPlace, doorYaw, newPin, notBa
 
 // (item 2026: the doors as the shop runs them (staff/doorRun), figures walked along their own way through each, whatever way the door's turned in the room; what's measured is what's drawn)
 const WALK = 1.05, BODY = 0.2, HANDS = { side: 0.31, up: 0.26 }
-type Man = { o: THREE.Group; path: THREE.Vector3[]; len: number; d: number; w: DoorWalk | null; pin: ReturnType<typeof newPin>; yaw: number; from: number; how?: How; gone: boolean; was: THREE.Vector3; quick: number; him?: boolean }
-type World = { id: DoorId; room: THREE.Group; root: THREE.Group; men: Man[]; t: number; off: number; startOff: number; startGrip: number; squeezed: number; near: number; k: number; most: number; short: number; tall: number; head: number }
+type Man = { o: THREE.Group; path: THREE.Vector3[]; len: number; d: number; w: DoorWalk | null; pin: ReturnType<typeof newPin>; yaw: number; from: number; how?: How; gone: boolean; was: THREE.Vector3; quick: number; him?: boolean; yet?: number; pace?: number }
+type World = { id: DoorId; room: THREE.Group; root: THREE.Group; men: Man[]; t: number; off: number; startOff: number; startGrip: number; squeezed: number; near: number; k: number; most: number; short: number; tall: number; head: number; post: number }
 const V = new THREE.Vector3(), P = new THREE.Vector3(), Q = new THREE.Vector3()
 function world(id: DoorId): World {
   const room = new THREE.Group(), root = new THREE.Group(), l = LIVE[id]
   root.position.set(1.3, 0.2, -0.7); root.rotation.y = 0.9; room.add(root); room.updateMatrixWorld(true)
   Object.assign(l, { root, out: -1, kept: false, frame: 0, held: false, alone: 0, back: null, since: 0, owed: 0 }); l.at.length = 0; Object.assign(l.leaf, { k: 0, v: 0, to: null, knock: 0, end: 0 })
   DOOR_LOG.on = true; DOOR_LOG.rows.length = 0
-  return { id, room, root, men: [], t: 0, off: 0, startOff: NaN, startGrip: NaN, squeezed: 0, near: 9, k: 0, most: 0, short: 0, tall: 0, head: 9 }
+  return { id, room, root, men: [], t: 0, off: 0, startOff: NaN, startGrip: NaN, squeezed: 0, near: 9, k: 0, most: 0, short: 0, tall: 0, head: 9, post: 0 }
 }
 /** one on their way in at it (from its outside) or out, setting off `from` s in: a figure with two hands, as far off it as a room */
 function comes(w: World, inward: boolean, from = 0, how?: How): Man {
@@ -39,8 +39,10 @@ function comes(w: World, inward: boolean, from = 0, how?: How): Man {
 }
 function step(w: World, m: Man, h: number) {
   for (const [name, x] of [['handL', -HANDS.side], ['handR', HANDS.side]] as const) m.o.getObjectByName(name)!.position.set(x, HANDS.up, 0.05)
-  m.w = m.d < m.len ? doorOnWay(m.w, [w.id], m.o, m.path, m.d, h, m.how) : null
-  m.d = Math.min(m.len, Math.max(m.d, Math.min(m.w ? m.d + m.w.hold / m.w.per : Infinity, m.d + WALK * h)))
+  m.w = m.d < m.len ? doorOnWay(m.w, [w.id], m.o, m.path, m.d, h, m.how, w.t < (m.yet ?? 0) ? 0.4 : 0) : null
+  // (something to see to first: stopped a little short of it, as those at the front door are)
+  const stop = DOORS[w.id].stop, own = w.t < (m.yet ?? 0) ? m.len / 2 - (w.root.worldToLocal(V.copy(m.path[0])).x < 0 ? stop.out : stop.in) - 0.07 : Infinity
+  m.d = Math.min(m.len, Math.max(m.d, Math.min(m.w ? m.d + m.w.hold / m.w.per : Infinity, m.d + (m.pace ?? WALK) * h, own)))
   P.copy(m.path[0]).lerp(m.path[1], m.d / m.len)
   doorPlace(m.w, w.room, P)
   const to = (m.w && doorYaw(m.w, w.room)) ?? Math.atan2(m.path[1].x - m.path[0].x, m.path[1].z - m.path[0].z)
@@ -105,6 +107,8 @@ function run(w: World, s: number, h = 1 / 60, again = 0) {
         w.head = Math.min(w.head, Math.hypot(Math.max(0, d.back + H.x, -H.x - d.pull.out), Math.max(0, lo - H.z, H.z - lo - d.leaf)) / (m.how?.size ?? 1))
       }
       w.root.worldToLocal(V.copy(m.o.position))
+      // (going through it: how deep their shoulder, 0.29 round, comes into the posts either side of the way)
+      if (at?.pass.step === 'through') w.post = Math.max(w.post, Math.min(0.29, d.way / 2 - 0.02) - Math.hypot(Math.max(0, Math.abs(V.x) - 0.06), Math.max(0, d.way / 2 - Math.abs(V.z))))
       // (in the way through it: its edge past them)
       if (Math.abs(V.x) < 0.1 && (-d.leaf / 2 + d.run * w.k) - (V.z * d.opens - BODY) < 0) w.squeezed++
     }
@@ -235,6 +239,19 @@ feature('店裡的門真的照手走', () => {
       for (const { name, w, rows, vanished } of all) { expect(w.k, name).toBe(0); expect(rows, name).not.toContain('opened by nobody'); if (!vanished) expect(rows, name).not.toContain('shut by nobody') }
     })
     and('沒有人從門板穿過去，沒有人瞬移', () => { for (const { name, w } of all) { expect(w.squeezed, name).toBe(0); for (const m of w.men) expect(m.quick, name).toBeLessThan(2.2) } })
+  })
+  scenario('開門時站在門把那一側，門開了先回到門口正中間再進去（第 2045 項）：肩膀不從門框、疊起來的門板裡過', ({ given, when, then, and }) => {
+    const all: { name: string; w: World; m: Man }[] = []
+    given('客人走路的快慢（一秒 1.6），每一扇門進去、出來各走一次，一格長一格短都算', () => { for (const id of IDS) for (const inward of [true, false]) for (const h of [1 / 60, 1 / 30, 1 / 15]) { const w = world(id), m = comes(w, inward); m.pace = 1.6; run(w, 12, h); all.push({ name: `${id} ${inward ? '進' : '出'} ${h.toFixed(3)}`, w, m }) } })
+    when('都走到了另一頭', () => { for (const { name, m } of all) expect(m.d, name).toBe(m.len) })
+    then('過門的時候肩膀在門框之間', () => { for (const { name, w } of all) expect(w.post, name).toBeLessThan(0.07) })
+    and('沒有一格衝過去', () => { for (const { name, m } of all) expect(m.quick, name).toBeLessThan(3) })
+  })
+  scenario('收好傘、讓完人才輪到他開門（第 2045 項）：站在原地等，輪到的那一格不會往前跳一步', ({ given, when, then, and }) => {
+    const all: { name: string; m: Man }[] = []
+    given('走到玄關門前還有事，過幾秒才好：早一點、晚一點、還沒走到就好了', () => { for (const inward of [true, false]) for (const yet of [1, 1.6, 2.2, 3, 5]) { const w = world('front'), m = comes(w, inward); m.yet = yet; run(w, 14); all.push({ name: `${inward ? '進' : '出'} ${yet}`, m }) } })
+    when('都走到了另一頭', () => { for (const { name, m } of all) expect(m.d, name).toBe(m.len) })
+    then('一路上最快也就是走路加上往旁邊的一步', () => { for (const { name, m } of all) expect(m.quick, name).toBeLessThan(2.2) })
   })
   scenario('同一格把店面多畫幾次（拍照、量畫面）：走到一半的人不會被當成走掉了', ({ given, then }) => {
     const all: { name: string; w: World; rows: string[] }[] = []
