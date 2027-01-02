@@ -66,7 +66,7 @@ import { CHILDREN, KINDS as GUEST_KINDS, kindOf, WOMEN, type GuestKind } from '@
 import { OUTFITS } from '@/data/outfits'
 import { hairIn, inGlasses, monthFor, outfitNo, satchelOf } from '@/game/guests/dress'
 import { airbrush, gradientMap, hash, lookOf } from './Person3D'
-import { dyeOf, END_PART, HAT_RISE, HATS, hidByHat, IN_THE_HAND, IN_WIDE, onlyFaces, onStrip, OVER_CLOTHES, pieceOf, plainPiece, shapeOf, SLUNG, STRIP, tintOf, tintsOf, underSkirt, WIDE_CUFF, wideSleeved,
+import { dyeOf, END_PART, HAT_RISE, HATS, hidByHat, IN_THE_HAND, IN_WIDE, onlyFaces, onStrip, OVER_CLOTHES, pieceOf, plainPiece, peakedAs, shapeOf, SLUNG, STRIP, tintOf, tintsOf, underSkirt, WIDE_CUFF, wideSleeved,
   type FolkTint } from './folkLooks'
 import { PHONE_STEP } from './crewPhone'
 import { phoneBuzz } from './phoneBuzz'
@@ -154,8 +154,8 @@ const ACC: Partial<Record<GuestKind, string[]>> = {
 }
 const FEMALE = new Set<GuestKind>(['officeLady', 'schoolgirl', 'yukataLady', 'maidCoser', 'gyaru', 'housewife', 'nurse', 'shrineMaiden', 'cabinCrew', 'florist'])
 /** what's worn on the head (turns with it) */
-/** (item 2045) what sticks out before their face: a cap's peak, a hat's brim, a pompadour: at a sliding door their head's further round to the side it runs to, the tip of it along the leaf and not in it */
-const PEAKED = new Set(['sunhat', 'schoolhat', 'drivercap', 'cap', 'brimhat', 'policecap', 'postcap', 'teamcapT', 'teamcapK', 'rescuecap']), ROUND_MORE = 0.85
+/** (item 2045) how much further round their head is at a sliding door, with a peak or a pompadour before their face (folkLooks' peakedAs) */
+const ROUND_MORE = 0.85
 const ON_HEAD = new Set(['glasses', 'moustache', 'phones', 'sunhat', 'schoolhat', 'maidcap', 'hachimaki', 'hoops', 'kanzashi', 'hardhat', 'drivercap', 'cap', 'chefband', ...HATS])
 /** (item 1278, the owner's 「外送員又背一支吉他，感覺很怪」: a rider in the band musician's kind kept his guitar on his back, through the
  * delivery box worn there (item 1134), and the student his backpack, his headphones' cups out through the helmet's sides) what a rider's box
@@ -2024,7 +2024,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
   // (item 2012: their arms short, the body after their hands (./bodyReach); how far it may go for them, by what they're at)
   const reaching = useMemo(() => newFigureReach(fig.body, [fig.handL, fig.handR], [fig.root.getObjectByName('armL'), fig.root.getObjectByName('armR')], [[() => fig.parked, -1], [() => rain.coat, 2]], [fig.head]), [fig, rain])
   const reachBy = useRef<Room>(POSED), overIt = useMemo(() => ({ bar: overEdge(0, 0), till: atTill(0, 0) }), [])
-  const hoodOver = useMemo(() => hoodFit(spec.hair, spec.acc), [spec]), peaked = useMemo(() => spec.hair.startsWith('pomp') || spec.acc.some((a) => PEAKED.has(shapeOf(a))), [spec])
+  const hoodOver = useMemo(() => hoodFit(spec.hair, spec.acc), [spec]), peaked = useMemo(() => peakedAs(spec), [spec])
   useEffect(() => {
     fig.handL?.add(rain.root)
     fig.root.add(rain.bundle)

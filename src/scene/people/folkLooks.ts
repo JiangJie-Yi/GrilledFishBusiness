@@ -114,6 +114,11 @@ export const SLUNG: Readonly<Record<string, { rx: number; rz: number; x: number;
 export const OVER_CLOTHES: ReadonlySet<string> = new Set(['hood', 'sailor', 'coatcollar', 'kesa', 'apronfront', 'muffler'])
 /** what's worn on the head */
 export const HATS = ['brimhat', 'policecap', 'postcap', 'ropeband', 'headtowel', 'kerchief', 'cabinhat', 'teamcapT', 'teamcapK', 'rescuecap', 'flowerpin'] as const
+/** (item 2045) what sticks out before their face: a cap's peak, a hat's brim, a pompadour. At a sliding door they stop that much further off it (`PEAK`: their measure), and their head's further round to
+ * the side it runs to, the tip of it along the leaf and not in it */
+const PEAKED = new Set<string>(['sunhat', 'schoolhat', 'drivercap', 'cap', 'brimhat', 'policecap', 'postcap', 'teamcapT', 'teamcapK', 'rescuecap'])
+export const peakedAs = (spec: { hair: string; acc: readonly string[] }) => spec.hair.startsWith('pomp') || spec.acc.some((a) => PEAKED.has(shapeOf(a)))
+export const PEAK = 0.11
 /** how much higher than their hair a hat stands, for the name over their head (as FolkFigure's HAIR_RISE) */
 export const HAT_RISE: Readonly<Record<string, number>> = { policecap: 0.04, postcap: 0.015, cabinhat: 0.015 }
 

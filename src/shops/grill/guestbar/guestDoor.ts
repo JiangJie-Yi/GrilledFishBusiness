@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { pathLength } from '@/shops/grill/bar'
 import type { GearAt } from '@/scene/people/rainGear3D'
 import { folkSpec } from '@/scene/people/FolkFigure'
+import { PEAK, peakedAs } from '@/scene/people/folkLooks'
 import { guestSheet } from '@/scene/people/guestMotionStore'
 import { pinAgain, type Pin } from '@/scene/people/pinnedHand'
 import { DOOR_FROM, doorPlace, doorYaw, goThrough, leaveDoor, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
@@ -16,7 +17,9 @@ const HOW: How = { hands: 'free' }, ON = new THREE.Vector3(), FACES = new THREE.
 const OUT = { d: 0, door: null as unknown as DoorWalk }
 /** the way on, from `a` to `b` (points in the frame `par`), and the customers' own beat; `id`: whose way it is */
 const howOn = (par: THREE.Object3D | null, a: THREE.Vector3 | undefined, b: THREE.Vector3 | undefined, hands: Hands, id: number) => {
-  HOW.hands = hands; HOW.size = folkSpec(id).size
+  // (item 2045: a cap's peak, a pompadour: a little further off it, and on through it once it's right open, their head back round from it: the tip went into the end of it)
+  const spec = folkSpec(id), peaked = peakedAs(spec)
+  HOW.hands = hands; HOW.size = spec.size; HOW.more = peaked ? PEAK : 0; HOW.broad = peaked
   // (an umbrella, or their bag of food, is in their right hand: their left does it)
   HOW.free = hands === 'one' ? -1 : undefined
   HOW.on = a && b && par ? ON.subVectors(b, a).transformDirection(par.matrixWorld).setY(0) : null

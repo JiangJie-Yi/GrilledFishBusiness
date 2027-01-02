@@ -157,7 +157,9 @@ export type How = { hands: Hands; load?: number; on?: THREE.Vector3 | null; left
   /** something in the one hand: the other (1: their right) does it, whichever side it's on; and they're coming back through it soon, and leave it open for that */
   free?: 1 | -1; back?: boolean
   /** (item 2045) a broader head than theirs (the owner's): gone through with the leaf right open, as with one's arms full; his brow was in the end of it as it ran past him */
-  broad?: boolean }
+  broad?: boolean
+  /** (item 2045) how much further off it they stop, either side: something sticks out before their face (folkLooks' PEAK) */
+  more?: number }
 const PLAIN: How = { hands: 'free' }
 export type DoorWalk = AtDoor & {
   door: DoorId
@@ -252,11 +254,13 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
   if (how.back) { l.back = who; l.since = 0 } else if (l.back === who) l.back = null
   const p = w.pass, full = how.hands === 'full', load = full ? how.load ?? 0 : 0
   const open = how.open ?? motionOf(full ? 'shoveDoor' : 'slideOpen'), shut = how.shut ?? motionOf(full ? 'shoveDoor' : 'slideShut')
-  const toStop = toPane - (load ? load + d.pull.out + LOAD_GAP : inward ? d.stop.out : d.stop.in)
+  // (item 2045: a cap's peak before their face: that much further off it, both sides)
+  const more = load ? 0 : how.more ?? 0
+  const toStop = toPane - (load ? load + d.pull.out + LOAD_GAP : (inward ? d.stop.out : d.stop.in) + more)
   if (dt > 1e-6) { if (w.seen) w.pace += (Math.max(0, w.toStop - toStop) / dt - w.pace) * Math.min(1, dt * 6); w.walks = w.pace > WALKS }
   w.seen = l.frame
   w.toStop = toStop
-  w.toPast = Math.min(toPane + (inward ? d.past.in : d.past.out), how.left ?? Infinity)
+  w.toPast = Math.min(toPane + (inward ? d.past.in : d.past.out) + more, how.left ?? Infinity)
   // (their way done here: not turned back to it, they'll be off some other)
   if (p.step === 'away' && how.left !== undefined && how.left < 0.02) p.turned = 0
   othersAt(w, l.at, w.sees)
@@ -296,7 +300,7 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
   // (stood there from the moment they stop before it, wherever their way has bent off to: to the side for the pull, a shoulder's or an elbow's breadth nearer)
   stood(w, line || nears || p.step === 'wait' || p.step === 'open' || p.step === 'turn' || p.step === 'shut' || (p.step === 'away' && Number.isFinite(w.hold)), dt)
   if (w.there) {
-    const back = before ? (load ? load + d.pull.out + LOAD_GAP : inward ? d.stop.out : d.stop.in) + (line || nears ? w.toStop : 0) : inward ? d.past.in : d.past.out
+    const back = before ? (load ? load + d.pull.out + LOAD_GAP : (inward ? d.stop.out : d.stop.in) + more) + (line || nears ? w.toStop : 0) : (inward ? d.past.in : d.past.out) + more
     // (from the leaf's own face on that side)
     const face = within ? -d.back : d.pull.out, nearer = full && !load && p.step === 'open' ? (back - face - SHOULDERED.from) * r.grip : swung ? (back - face - ELBOW.from) * r.grip : 0
     w.near = nearer > w.near ? nearer : Math.max(nearer, w.near - dt * NEAR_V)
