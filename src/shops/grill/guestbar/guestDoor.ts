@@ -4,19 +4,22 @@ import * as THREE from 'three'
 import { pathLength } from '@/shops/grill/bar'
 import type { GearAt } from '@/scene/people/rainGear3D'
 import { folkSpec } from '@/scene/people/FolkFigure'
+import { PEAK, peakedAs } from '@/scene/people/folkLooks'
 import { guestSheet } from '@/scene/people/guestMotionStore'
 import { pinAgain, type Pin } from '@/scene/people/pinnedHand'
 import { DOOR_FROM, doorPlace, doorYaw, goThrough, leaveDoor, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
-import { SHOP_ME, type Hands } from '@/game/world/doorHands'
+import { clearOfIt, SHOP_ME, type Hands } from '@/game/world/doorHands'
 import type { Shown } from './seats'
 
 /** how far out of the wall a toilet's way's point before the door is (bar's toiletsOf: `front`) */
 const FRONT_OUT = 0.45
-const HOW: How = { hands: 'free' }, ON = new THREE.Vector3(), PIN: Pin = { side: 1, at: new THREE.Vector3(), k: 1, palm: null }
+const HOW: How = { hands: 'free' }, ON = new THREE.Vector3(), FACES = new THREE.Vector3(), PIN: Pin = { side: 1, at: new THREE.Vector3(), k: 1, palm: null }
 const OUT = { d: 0, door: null as unknown as DoorWalk }
 /** the way on, from `a` to `b` (points in the frame `par`), and the customers' own beat; `id`: whose way it is */
 const howOn = (par: THREE.Object3D | null, a: THREE.Vector3 | undefined, b: THREE.Vector3 | undefined, hands: Hands, id: number) => {
-  HOW.hands = hands; HOW.size = folkSpec(id).size
+  // (item 2045: a cap's peak, a pompadour: a little further off it, and on through it once it's right open, their head back round from it: the tip went into the end of it)
+  const spec = folkSpec(id), peaked = peakedAs(spec)
+  HOW.hands = hands; HOW.size = spec.size; HOW.more = peaked ? PEAK : 0; HOW.broad = peaked
   // (an umbrella, or their bag of food, is in their right hand: their left does it)
   HOW.free = hands === 'one' ? -1 : undefined
   HOW.on = a && b && par ? ON.subVectors(b, a).transformDirection(par.matrixWorld).setY(0) : null
@@ -56,6 +59,8 @@ export function frontStep(f: AtFront, g: THREE.Object3D, inward: boolean, at: nu
   f.at = at - over
   return over
 }
+/** (item 2045) done at it and turned from it into the shop: a bow now has no leaf before it, nor the wall beside it (off to the shoe cupboard by it they're half turned to it yet) */
+export const offTheDoor = (w: DoorWalk | null | undefined, g: THREE.Object3D) => !w || (clearOfIt(w.pass) && g.getWorldDirection(FACES).dot(w.into) < -0.25)
 /** stood where they're to be for it, and which way they face (null: their own way); then their hand on it, last of all */
 export function standAtDoor(w: DoorWalk | null | undefined, g: THREE.Object3D): number | null {
   if (!w || !g.parent) return null
