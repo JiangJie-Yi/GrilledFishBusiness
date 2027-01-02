@@ -23,7 +23,7 @@ const howOn = (par: THREE.Object3D | null, a: THREE.Vector3 | undefined, b: THRE
   // (an umbrella, or their bag of food, is in their right hand: their left does it)
   HOW.free = hands === 'one' ? -1 : undefined
   HOW.on = a && b && par ? ON.subVectors(b, a).transformDirection(par.matrixWorld).setY(0) : null
-  HOW.open = guestSheet('slideOpen'); HOW.shut = guestSheet('slideShut')
+  HOW.open = guestSheet('slideOpen'); HOW.shut = guestSheet('slideShut'); HOW.yet = 0
   return HOW
 }
 
@@ -54,7 +54,9 @@ export function frontStep(f: AtFront, g: THREE.Object3D, inward: boolean, at: nu
     f.at = at
     return 0
   }
-  f.door = goThrough(f.door, 'front', inward, g, to + (ready ? 0 : 0.4), dt, howOn(g.parent, a, b, one ? 'one' : 'free', f.id))
+  const how = howOn(g.parent, a, b, one ? 'one' : 'free', f.id)
+  how.yet = ready ? 0 : 0.4
+  f.door = goThrough(f.door, 'front', inward, g, to, dt, how)
   const over = Math.max(0, at - was - f.door.hold * SHOP_ME)
   f.at = at - over
   return over
