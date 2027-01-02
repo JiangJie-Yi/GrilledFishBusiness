@@ -34,5 +34,42 @@ export const openersOf = (n: number): Openers => ({ left: n, early: Math.max(0, 
 export const gapAfter = (o: Openers) => (o.early > 0 ? 2 : 1)
 /** so many of them come in */
 export function cameIn(o: Openers, n: number) { if (o.left > 0) o.left = Math.max(0, o.left - n); else o.early = Math.max(0, o.early - n) }
+/**
+ * (Item 2045) Everyone on their way in at it from the street, whichever they are (to a stool, to the bench, for their bag), in the order they came, till they're in: one line for them all. Only those for a
+ * stool had stood in one: those for the bench and for their bag walked up through them, and stood at the door in whoever was there. `off`: their own walk begun; `line`: stood in it all the same, till that's
+ * come as far, or not to be seen yet (stillInLine); `d`: how far along they're drawn; `n`: who came first
+ */
+export type Comers = { n: number; by: Map<number, { n: number; off: boolean; line: boolean; d: number; heard: number }> }
+export const comers = (): Comers => ({ n: 0, by: new Map() })
+/** seconds not heard of: gone some other way (the shop shut, given up) */
+const GONE = 1.5
+/** this one's still on their way to it, this frame (`now`, s): their own walk `t` of it, their place in line, where they're drawn */
+export function comes(c: Comers, id: number, t: number, line: number | undefined, d: number, now: number) {
+  const me = c.by.get(id), off = t > 0, still = stillInLine(t, line)
+  if (me) { me.off = off; me.line = still; me.d = d; me.heard = now } else c.by.set(id, { n: ++c.n, off, line: still, d, heard: now })
+}
+/** in at it */
+export const inNow = (c: Comers, id: number) => { c.by.delete(id) }
+/** whether one in line (or just come) still waits for somebody: one already on their way up to it, or one come before them who isn't in yet (`first`: not for these: they've waited beside the door till there
+ * was room for them in there, and go in before the line) */
+export function waitsInLine(c: Comers, id: number, now: number, first = false): boolean {
+  const mine = c.by.get(id)?.n ?? Infinity
+  let waits = false
+  for (const [k, o] of c.by) {
+    if (k === id) continue
+    if (now - o.heard > GONE) c.by.delete(k)
+    else if (o.off || (!first && o.n < mine)) waits = true
+  }
+  return waits
+}
+/** ... and their place in it meanwhile (`stop`, `wet`: placeInLine's): a body's length behind whoever's before them as they walk up it, too. null: no room for them yet (two come at the same moment walked
+ * up in one another) */
+export function placeBehind(c: Comers, id: number, stop: number, wet: boolean): number | null {
+  const mine = c.by.get(id)?.n ?? Infinity
+  let k = 1, far = Infinity
+  for (const [i, o] of c.by) if (i !== id && (o.off || o.n < mine)) { if (o.line) k++; far = Math.min(far, o.d) }
+  const place = placeInLine(k, stop, wet), by = far - (wet ? LINE.wet : LINE.gap)
+  return place === null || by <= 0 ? null : Math.min(place, by)
+}
 /** where they're drawn along it: in their place, till their own walk (`own`) has come that far */
 export const drawnAlong = (own: number, line: number | undefined) => (line === undefined ? own : Math.max(own, line))

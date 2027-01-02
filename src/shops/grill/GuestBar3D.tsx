@@ -257,7 +257,7 @@ import { CAT_ASK, benchBusy, catFrame, catWord, guestCat, othersComing } from '.
 import { boardFrame, boardWait, boardWalks } from './guestbar/menuRead'
 import { eaveLead, eaveWait, eaveWalks, type EaveAt } from './guestbar/eaveWait'
 import { EAVE_STEPS } from '@/game/guests/eaveWait'
-import { drawnAlong, lineUp, placeInLine, stillInLine, waitsForStaff } from '@/game/guests/doorLine'
+import { comers, comes, drawnAlong, inNow, lineUp, placeBehind, waitsForStaff, waitsInLine } from '@/game/guests/doorLine'
 import { BoardThoughts } from './guestbar/boardThought'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
 import { murmur } from '@/game/kitchen/fireSound'
@@ -633,6 +633,8 @@ const lateUp = (s: Shown) => !!s.late && (s.umbLeave ? (s.outT ?? 0) < catchHold
 /** (item 1929) someone run in out of the rain with nothing over them: how far they stoop as they run; the beat shaking it off, to work in; how many drops fly off
  * them a second at its hardest, and where their head's middle is over their feet (their group's units) */
 const BARE_STOOP = 0.15, SHAKE_NOW = newShakeOff(), FLUNG_RATE = 70, FLUNG_UP = 0.62, FLUNG_AT = new THREE.Vector3()
+/** (item 2045) everyone on their way in at the front door from the street, in the one line (game/guests/doorLine) */
+const COMERS = comers()
 /** (item 2026) how long sitting down takes: the stool drawn out, up onto it, slid in on it */
 const SITS_S = STOOL_PULL_S + STOOL_STEP_S + STOOL_SLIDE_S
 /** (item 1764's review) a takeaway's things against the rain, none yet: made once, as a folding umbrella of theirs comes out */
@@ -2969,6 +2971,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** (item 1134) theirs the corner by the till's end (0), or next (1: out before the door till it's free); stepping to their place just
      * now; stood out before the door */
     slot: 0 | 1; moving?: boolean; outside?: boolean; via?: boolean
+    /** (item 2045) their place in the line outside the door (how far along their way in), stood in it; and, waited beside it, let in now */
+    line?: number; letIn?: boolean
     /** (item 1974) theirs out there up on the steps under the eave, it raining; and how they are there, or on their way to them or back */
     eaves?: boolean; eave?: EaveAt
     /** (item 1403) let in out of turn, straight up to the till for theirs, packed while they waited out there (the corner kept by whoever's in it); and the
@@ -3071,6 +3075,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** those waiting on the genkan's bench for a stool (bar.ts's BENCH): in from the door to their place on it, sat there, and when called (`up`)
    * handed over to the way in to their stool from where they sat (`benchFrom`); given up, out of the door again */
   type Sitter = { id: number; phase: 'in' | 'sit' | 'out'; t: number; fade: number; fadeT: number; pos: THREE.Vector3; yaw: number; spot: number; handed?: boolean
+    /** (item 2045) their place in the line outside the door (how far along their way in), stood in it */
+    line?: number
     /** their place on the bench and the way it faces, as last found from its marks: kept while the marks aren't there for a frame */
     at?: THREE.Vector3; face?: THREE.Vector3
     /** sent away (the shop shutting) before they'd sat: where they were on their way in, the way out from there */
@@ -7759,19 +7765,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 623: one still out at the door ahead of them (an umbrella being closed and stood in the stand: three times the door's usual
         // moment), the next one in not there yet: kept unseen, their walk not begun, till that one's in (the Tester window's: on a rain day the
         // next one in was put down in the first, 31 times in three minutes))
-        if (!s.from && doorLead.len && s.t < 0.5 && shown.some((o) => o !== s && o.phase === 'enter' && !o.from && (o.t > s.t || (o.t === s.t && o.id < s.id))
-          // (item 700: one with an umbrella till it's in the stand just inside: their moment at the door, the walk in, their moment there)
-          // (item 2026: the time at the door itself is out of their walk (stepHold))
-          && o.t - (o.stepHold ?? 0) < (o.gear === 'umbrella' ? UMB_IN_S + doorLead.len / (SPEED * walkSpeedOf(kindOf(o.id).kind))
-            // (item 1688: and one with a raincoat till it's on the rack's hook, at the same stop)
-            : (o.coatHook ?? -1) >= 0 ? COAT_HANG_S + DOOR_STEP_IN_S + doorLead.len / (SPEED * walkSpeedOf(kindOf(o.id).kind)) : (o.bare ? SHAKE_OFF_S : 0) + DOOR_STEP_IN_S + doorLead.waitD / (SPEED * walkSpeedOf(kindOf(o.id).kind))) + 0.4)) {
+        // (item 2045: and for those for the bench, and for their bag, who come in at it too: one line for them all (doorLine's comers))
+        const street = !s.from && doorLead.len > 0
+        if (street && s.t < 0.5 && waitsInLine(COMERS, s.id, performance.now() / 1000)) {
           s.t = 0; s.stepHold = 0
           // (item 2022, the owner's 「排隊的人潮」: in line behind them out there, seen, till then (game/guests/doorLine); not one come with nothing over them in the rain, run in under the eave)
-          if (!s.bare && (s.line !== undefined || !(staffAtDoor() || vanCrossing() || turnTaken()))) {
-            let k = 1
-            for (const o of shown) if (o !== s && o.phase === 'enter' && !o.from && o.id < s.id && stillInLine(o.t, o.line)) k++
-            if (!asideNow(s.id)) s.line = lineUp(s.line, placeInLine(k, doorLead.waitD, s.gear === 'umbrella'), went * v)
-          }
+          if (!s.bare && !asideNow(s.id) && (s.line !== undefined || !(staffAtDoor() || vanCrossing() || turnTaken()))) s.line = lineUp(s.line, placeBehind(COMERS, s.id, doorLead.waitD, s.gear === 'umbrella'), went * v)
         }
         // (item 1393: one of the staff in the doorway on their way in or out: not in sight yet either, till they're by)
         if (!s.from && doorLead.len && waitsForStaff(s.lastD, s.line) && (staffAtDoor() || vanCrossing() || turnTaken())) { s.t = 0; s.stepHold = 0 }
@@ -7843,6 +7842,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         let d = Math.min(stand, s.from ? raw : withPause(raw, stepD, (shoesS(s, true) + coatS) * v))
         // (item 2022: stood in line, till their own walk's come as far)
         if (s.line !== undefined) { if (d >= s.line) s.line = undefined; d = drawnAlong(d, s.line) }
+        // (item 2045: on their way to it still, for the line, till they're in and out of the next one's way)
+        if (street) {
+          // (item 700: one with an umbrella till it's in the stand just inside: their moment at the door, the walk in, their moment there)
+          // (item 2026: the time at the door itself is out of their walk (stepHold))
+          // (item 1688: and one with a raincoat till it's on the rack's hook, at the same stop)
+          const till = s.gear === 'umbrella' ? UMB_IN_S + doorLead.len / v : (s.coatHook ?? -1) >= 0 ? COAT_HANG_S + DOOR_STEP_IN_S + doorLead.len / v : (s.bare ? SHAKE_OFF_S : 0) + DOOR_STEP_IN_S + doorLead.waitD / v
+          if (s.t - (s.stepHold ?? 0) < till + 0.4) comes(COMERS, s.id, s.t, s.line, d, performance.now() / 1000); else inNow(COMERS, s.id)
+        }
         // (item 1406: their place still being cleared: they wait on the aisle a step short of it, that time out of their walk (the server stands
         // square behind it now, where they'd pull the stool out); where they were the frame before, all they've come since taken back)
         if (d > stand - SEAT_WAIT && d < stand && (s.seatHold ?? 0) < SEAT_WAIT_MOST && beingCleared(s.seat)) {
@@ -11173,6 +11180,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (out && v.t * sp > lead.outD) v.t = lead.outD / sp
           v.outside = out && v.t * sp >= lead.outD - 1e-6
           const by = v.cutVia ? [v.cutVia] : []
+          // (item 2045: in the one line outside it with the rest; one who's waited beside it till there was room goes in before the line, as soon as nobody's on their way up to it)
+          const key = visitorKey(v.id), nowS = performance.now() / 1000
+          if (doorLead.len && v.via && !out && !v.letIn && v.t * sp <= lead.outD + 0.5 * sp) { if (waitsInLine(COMERS, key, nowS, true)) { v.t = Math.min(v.t, lead.outD / sp); v.outside = true } else v.letIn = true }
+          if (doorLead.len && !v.via && v.t < 0.5 && waitsInLine(COMERS, key, nowS)) {
+            v.t = 0
+            if (v.line !== undefined || !(staffAtDoor() || vanCrossing() || turnTaken())) v.line = lineUp(v.line, placeBehind(COMERS, key, doorLead.waitD, false), step * sp)
+          }
           const path = doorLead.len ? [...(v.via ? lead.via : doorLead.pts), way.door, ...by, v.wait] : [way.door, ...by, v.wait]
           const len = pathLength(path), raw = v.t * sp, doorD = v.via ? lead.viaWaitD : doorLead.waitD
           // (item 1764's review: come up under a folding one, their moment at the door its closing and putting back in their bag (rainGear's
@@ -11189,8 +11203,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1393: one of the staff in the doorway just then let by first, stood at the door)
           // (item 1462: and whoever's on their way out through it)
           if (doorLead.len && raw >= doorD && raw < doorD + doorS * sp && (staffAtDoor() || doorWaits(false, v.doorWait ?? 0))) { v.t -= step; v.doorWait = (v.doorWait ?? 0) + step }
+          if (v.line !== undefined) { if (d >= v.line) v.line = undefined; d = drawnAlong(d, v.line) }
+          if (doorLead.len && !out && (!v.via || v.letIn)) { if (raw < doorD + (doorS + 0.4) * sp) comes(COMERS, key, v.t, v.line, v.via ? d - doorD + doorLead.waitD : d, nowS); else inNow(COMERS, key) }
           const { p, dir } = alongPath(path, d)
-          onWay(visitorObjs.current.get(v.id), path, d, false, doorLead.len ? doorD : undefined, out ? lead.outD : undefined)
+          onWay(visitorObjs.current.get(v.id), path, d, false, doorLead.len ? v.line ?? doorD : undefined, out ? lead.outD : undefined)
           v.pos.copy(p).setY(0)
           // (stood out there, turned to the door they're waiting to go in at)
           v.yaw = v.outside ? Math.atan2(doorLead.pts[1].x - v.pos.x, doorLead.pts[1].z - v.pos.z) : Math.atan2(dir.x, dir.z)
@@ -11581,7 +11597,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 203: the bench is on the room's boards))
           const len = pathLength(walk), hold = SHOE_OFF_S * sp, at0 = (v.stepIn ??= v.shoeAt ? toIn + way.door.distanceTo(v.shoeAt) : stepAt(walk))
           // (item 2026: up to the front door, a moment there, and in at it by their own hand, as the takeaways do)
-          const so = sitterObjs.current.get(v.id), doorS = DOOR_STEP_IN_S * sp, up = v.bare ? dashed(v.t * sp, doorLead.waitD) : v.t * sp
+          const so = sitterObjs.current.get(v.id), doorS = DOOR_STEP_IN_S * sp, key = SITTER_KEY - v.id, nowS = performance.now() / 1000
+          // (item 2045: in the one line outside it with those for a stool: they'd walked up through them. As those are: seen in it, behind whoever's before them, but one come with nothing over them in the rain)
+          if (lead.length && v.t < 0.5 && waitsInLine(COMERS, key, nowS)) {
+            v.t = 0
+            if (!v.bare && (v.line !== undefined || !(staffAtDoor() || vanCrossing() || turnTaken()))) v.line = lineUp(v.line, placeBehind(COMERS, key, doorLead.waitD, false), step * sp)
+          }
+          if (lead.length && waitsForStaff(v.inD, v.line) && (staffAtDoor() || vanCrossing() || turnTaken())) v.t = 0
+          const up = v.bare ? dashed(v.t * sp, doorLead.waitD) : v.t * sp
           let raw = lead.length ? withPause(up, doorLead.waitD, doorS) : up
           if (lead.length && so) {
             DOOR_PULLERS.add(so)
@@ -11590,9 +11613,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (up >= doorLead.waitD && up < doorLead.waitD + doorS && (staffAtDoor() || doorWaits(false, v.doorWait ?? 0))) { v.t -= step; v.doorWait = (v.doorWait ?? 0) + step }
             if (raw > doorLead.len && !v.front.door) BENCH_COMING.delete(v.id)
           }
-          const d = Math.min(len, withPause(raw, at0, hold)), { p, dir } = alongPath(walk, d)
+          let d = Math.min(len, withPause(raw, at0, hold))
+          if (v.line !== undefined) { if (d >= v.line) v.line = undefined; d = drawnAlong(d, v.line) }
+          if (lead.length) { if (raw < doorLead.waitD + doorS + 0.4 * sp) comes(COMERS, key, v.t, v.line, d, nowS); else inNow(COMERS, key) }
+          const { p, dir } = alongPath(walk, d)
           v.inD = d
-          onWay(so, walk, d, false, lead.length ? doorLead.waitD : undefined, at0)
+          onWay(so, walk, d, false, lead.length ? v.line ?? doorLead.waitD : undefined, at0)
           v.bow = at0 > 0 && raw >= at0 && raw < at0 + hold ? (raw - at0) / hold : -1
           if (at0 > 0 && raw >= at0 + hold * 0.55 && !v.shoes) {
             // (the pair left where they stood, toes out, in their place in the row; item 1431: down on the genkan's rug, not as high as the room's floor, in the air)
