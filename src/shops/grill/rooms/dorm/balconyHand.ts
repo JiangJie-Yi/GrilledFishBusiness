@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { DOORWAY, type Pt } from '@/game/staff/dormPlaces'
 import { throughDoor } from '@/game/staff/dormHome'
-import type { DoorId } from '@/game/world/doorHands'
+import { DOORS, type DoorId } from '@/game/world/doorHands'
 import type { Pin } from '@/scene/people/pinnedHand'
 import { doorHands, doorOnWay, doorPlace, doorYaw, leaveDoor, newPin, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 
@@ -18,6 +18,8 @@ const turned = (by: number) => Math.atan2(Math.sin(by), Math.cos(by))
 export type AtBalcony = { w: DoorWalk | null; pin: Pin; way: readonly Pt[] | null; path: THREE.Vector3[]; yaw: number; turns: boolean; off: THREE.Vector3 }
 export const newAtBalcony = (): AtBalcony => ({ w: null, pin: newPin(), way: null, path: [], yaw: 0, turns: false, off: new THREE.Vector3() })
 const P = new THREE.Vector3()
+/** (item 2045) the staff bow to the doors up here only so much of how they do downstairs: nearer to them as they stand, hair that's big or stands out was 4 to 6 cm in the glass as they bowed to it */
+export const BOW = 0.35
 /**
  * A frame of one of them on their way (`way`, `len` long, `s` along it; none: not on any), `o` stood where that has them and turned `yaw`: moved to where they're to be for the door and turned to it, `fig`
  * (their figure's own group) with its hand on it. How far along their way they may go yet (Infinity: as far as they like). `full`: something in their arms; `back`: they're out only for a moment, and
@@ -30,6 +32,7 @@ export function atBalcony(b: AtBalcony, o: THREE.Object3D, fig: THREE.Object3D, 
   if (!par || !b.path.length) { leaveDoor(b.w); b.w = null } else {
     HOW.hands = full ? 'full' : 'free'; HOW.left = (len - s) / BALCONY_DOOR.scale; HOW.back = back
     b.w = doorOnWay(b.w, DOOR, o, b.path, s, dt, HOW)
+    if (b.w && !full && !middleOf) b.w.said.amp = DOORS.balcony.weight * BOW
   }
   if (b.w && par) { P.copy(o.position); doorPlace(b.w, par, o.position); b.off.copy(o.position).sub(P) } else if (b.off.lengthSq() > 0) {
     // (called off from it with their hand to it, or done by it: from where they were stood back to their way)

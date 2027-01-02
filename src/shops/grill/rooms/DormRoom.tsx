@@ -78,7 +78,7 @@ import { makeHeld } from './dorm/held'
 import { AT_HOME, HOME_CTX, stepAtHome, walkerAt, type Folk, type HomeJob } from './dorm/homeNow'
 import type { Acting } from '@/game/staff/acting'
 import { bathActing, bathHand, bathLeaf, newBathHand } from './dorm/bathHand'
-import { atBalcony, newAtBalcony } from './dorm/balconyHand'
+import { BOW, atBalcony, newAtBalcony } from './dorm/balconyHand'
 import { Balcony } from './dorm/Balcony'
 import { LITS, type LitId } from './dorm/lit'
 import { LooseThings } from './dorm/LooseThings'
@@ -694,7 +694,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
           s.yaw = BEAT.yaw
           shown = BEAT.shown; moving = BEAT.moving; soak = BEAT.soak
           // (item 2026: their hand on its pull as they slide it)
-          if (bathHand(hand, b, o, BEAT.yaw)) { job.act = hand.said; job.pin = hand.pin }
+          if (bathHand(hand, b, o, BEAT.yaw)) { hand.said.amp = BOW; job.act = hand.said; job.pin = hand.pin }
         }
         bt.at.copy(o.position)
         yukata = inYukata(b); doing = soak ? 'soak' : 'bath'
