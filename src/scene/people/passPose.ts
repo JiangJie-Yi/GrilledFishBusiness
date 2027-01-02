@@ -7,7 +7,7 @@
 // steps, their head)
 
 import * as THREE from 'three'
-import type { Crowd, PassOut } from '@/game/guests/squeezePast'
+import { turnClear, type Crowd, type PassOut } from '@/game/guests/squeezePast'
 
 /** what the shop's put on one (squeezePast's PassOut), and what their figure says back: sat (neither squeezing nor squeezed past); something held
  * before them that the shop lays things on (a server's tray: what's on it is the shop's to place), so it's whoever moves them that turns them, the
@@ -17,10 +17,12 @@ export type PassPose = PassOut & Crowd & { sat: boolean; held: boolean; yaw: num
   /** (item 2021) when they last had a sack in their arms (ms, performance's), which goes round with them; how far their figure's turned now (radians) */
   load: number; turned: number
   /** and when somebody was last in the way of it (squeezePast's sackWaits) */
-  blocked: number }
+  blocked: number
+  /** and what stands by them that it's to be kept out of (the rice bin), from them (their own measure: across, ahead); how far before them its middle is, how near the two's middles may come */
+  by: { x: number; z: number; out: number; apart: number } | null }
 /** a sack in their arms now: they turn their back to whoever's going by, not their front */
 export const loaded = (p: PassPose, now: number) => now - p.load < 250
-export const newPassPose = (): PassPose => ({ k: 0, turn: 0, lean: 0, hold: 0, breath: 0, tuck: 0, up: 0, look: 0, nod: 0, sat: false, held: false, behind: 0, beside: 0, before: 0, yaw: 0, load: -Infinity, turned: 0, blocked: -Infinity })
+export const newPassPose = (): PassPose => ({ k: 0, turn: 0, lean: 0, hold: 0, breath: 0, tuck: 0, up: 0, look: 0, nod: 0, sat: false, held: false, behind: 0, beside: 0, before: 0, yaw: 0, load: -Infinity, turned: 0, blocked: -Infinity, by: null })
 /** by whoever moves them (their walker's group) */
 export const PASS_POSES = new WeakMap<object, PassPose>()
 
@@ -39,7 +41,8 @@ const Q_TURN = new THREE.Quaternion(), Q_LEAN = new THREE.Quaternion()
  * turn, the lean. None (or no pose): as it stands. Never sized (item 1691). Nothing new made.
  */
 export function applyPassPose(o: THREE.Object3D, p: PassPose | undefined, turn: number, lean: number) {
-  const a = p ? p.turn * turn : 0, l = p ? p.lean * lean : 0
+  const a = !p ? 0 : p.by && p.turn && loaded(p, performance.now()) ? turnClear(p.turn * turn, p.by.x, p.by.z, p.by.out, p.by.apart) : p.turn * turn, l = p ? p.lean * lean : 0
+  if (p) p.turned = a
   if (a === 0 && l === 0) { if (o.quaternion.w !== 1) o.quaternion.identity() }
   else {
     // (turned about their feet, then leant about the way they face (their walker's): off the other, whichever way they're turned)
