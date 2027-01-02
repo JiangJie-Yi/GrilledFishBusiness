@@ -40,7 +40,9 @@ export function atGate(gi: number, who: THREE.Object3D | null | undefined, to: n
   // (item 1508: coming in from the floor through a gate that swings out only (the one by the drinks' fridges): they stand off its swing till it's out of their way; item 2026: drawn open toward them by their
   // own hand, a step up to it for that and back again with it; one found open's kept so by them)
   else if (to > 0) {
-    const open = GATE_PULL.out[gi] >= GATE_SWING.open, near = !open && to <= stand + STOOD, theirs = dr.who === who && now - dr.at < SAID
+    // (item 2046: theirs to draw once they've begun on it, whatever a longer or a shorter frame's step would have them at: a tenth of a second and then half that, they were near enough, then not, back on
+    // their way for a frame or two with the drawing going on without them, and then half a metre on at its leaf)
+    const open = GATE_PULL.out[gi] >= GATE_SWING.open, theirs = dr.who === who && now - dr.at < SAID, near = !open && (theirs || to <= stand + STOOD)
     if (theirs || (near && GATE_PULL.out[gi] < 0.5 && now - dr.at > SAID)) {
       if (!theirs) { dr.who = who; dr.t = 0; dr.from = AT.short - hung; dr.over = Math.hypot(dr.from - DRAW.near, by?.along ?? 0) }
       // (up to it and turned to it before it's in their hand)
