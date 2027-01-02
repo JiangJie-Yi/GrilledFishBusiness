@@ -44,7 +44,7 @@ const TRY_MS = 500, LONGEST = 200, NO_MORE = 130, HOME_TURN = 1.2, BIN_WAIT = 14
 /** one taken up, and one laid (s): when in it the sack leaves the floor and is in his arms; when he draws back with it, lets it go, and it lies there */
 export const TAKE_S = 1.3, UP = [0.3, 0.84] as const, LAY_S = 1.35, LAY = { back: 0.24, go: 0.39, there: 0.68 } as const
 /** where it stood on the stock room's floor before him, how far off (his own units); how high it's tossed onto the pile (the bar's: over the bin's rim and the heads of those that stand open before it), and when in that it's off over there, and over it; how wide his hands are off its cloth, how high on it and how near him */
-const FLOOR_OUT = 0.5, TOSS = 0.5, OFF = [0.12, 0.86] as const, PALM = 0.012, HOLD = { up: -0.02, near: 0.075 } as const
+const FLOOR_OUT = 0.5, TOSS = 0.5, OVER = 0.05, OFF = [0.12, 0.86] as const, PALM = 0.012, HOLD = { up: -0.02, near: 0.075 } as const
 /** down to the floor with it, and bent to the pile (ownerWalker's StoopShape) */
 const TO_FLOOR = { bend: 0.5, squat: 0.5, back: 0.14, nod: 0.16 }, TO_PILE = { bend: 0.34, squat: 0.16, back: 0.06, nod: 0.14 }
 
@@ -211,7 +211,7 @@ export function swung(b: Bag, go: number, from: THREE.Vector3, turn: THREE.Quate
   const all = b.parts!.all, z = sackSize(b.kind), n = RICE_BIN.pile.length, e = ease((go - OFF[0]) / (OFF[1] - OFF[0]))
   liesAt(C0, n, [...RICE_BIN.pile.map((p) => sackSize(p.kind)), z], AT, TURN)
   // (up first, over there and turned over in the air, down onto the others at the last)
-  all.position.lerpVectors(from, AT, e).y = from.y + (AT.y - from.y) * go + 4 * TOSS * go * (1 - go)
+  all.position.lerpVectors(from, AT, e).y = from.y + (AT.y - from.y) * go + 4 * (TOSS + (RICE_BIN.front.length ? OVER : 0)) * go * (1 - go)
   all.quaternion.slerpQuaternions(turn, TURN, ease((go - 0.34) / 0.6))
   shapeAtRest(SHAPE, false, false, 1)
   SHAPE.stood = 1 - ease((go - 0.34) / 0.6); SHAPE.over = n ? 1 - SHAPE.stood : 0; SHAPE.squash = -0.18 * Math.sin(Math.PI * e)
